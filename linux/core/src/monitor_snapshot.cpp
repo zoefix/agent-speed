@@ -385,6 +385,10 @@ Warnings Monitor::warnings() const {
         unreadable += qoder_->unreadableCount();
         if (qoder_->unsupported()) w.unsupported.push_back(SourceKind::Qoder);
     }
+    if (openBitFun_) {
+        malformed += openBitFun_->malformedLines();
+        unreadable += openBitFun_->unreadableCount();
+    }
     w.malformedLines = malformed;
     w.unreadableFiles = unreadable;
     return w;

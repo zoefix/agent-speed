@@ -80,11 +80,19 @@ add_library(agentspeed_base STATIC
     src/monitor.cpp
     src/monitor_devin.cpp
     src/monitor_qoder.cpp
+    src/monitor_openbitfun.cpp
     src/monitor_hosts.cpp
     src/monitor_remote.cpp
     src/monitor_snapshot.cpp
     src/monitor_sources.cpp
     src/omp_parser.cpp
+    src/openbitfun_history.cpp
+    src/openbitfun_ledger.cpp
+    src/openbitfun_paths.cpp
+    src/openbitfun_reader.cpp
+    src/openbitfun_session.cpp
+    src/openbitfun_source.cpp
+    src/openbitfun_timing.cpp
     src/openclaw.cpp
     src/opencode.cpp
     src/opencode_set.cpp

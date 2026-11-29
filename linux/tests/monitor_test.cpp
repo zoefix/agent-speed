@@ -35,6 +35,7 @@ MonitorConfig fixtureConfig(std::set<SourceKind> enabled) {
     s.qoder = fixturePath("qoder/home/Library/Application Support/Qoder");
     s.qoderCli = fixturePath("qoder-cli");
     s.codeBuddyCode = fixturePath("codebuddy");
+    s.openBitFun = fixturePath("openbitfun/both");
     MonitorConfig config;
     config.locations = SourceLocations::resolve(s, processEnvironment(), "/nonexistent-home");
     config.enabled = std::move(enabled);

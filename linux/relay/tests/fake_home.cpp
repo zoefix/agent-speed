@@ -17,7 +17,7 @@ namespace {
 
 // Each fixture folder plays one folder of the home (parser-expected.json `_comment`); "" lays out its entries. The
 // `workbuddy` folder's `.codebuddy` (which WorkBuddy must not read) is left out: `codebuddy` plays CodeBuddy Code's.
-const std::vector<std::pair<std::string, std::string>> kFolders = {
+const FakeHome::Layout kFolders = {
     {"codex", ".codex"},
     {"claude", ".claude"},
     {"dsh", ".dsh"},
@@ -57,9 +57,12 @@ void setMtime(const fs::path& path, std::int64_t ms) {
     ::utimensat(AT_FDCWD, path.c_str(), times, 0);
 }
 
-FakeHome::FakeHome(const fs::path& home) : home_(agentspeed::fsx::normalize(home.string())) {
+FakeHome::FakeHome(const fs::path& home) : FakeHome(home, kFolders, "parser-expected.json") {}
+
+FakeHome::FakeHome(const fs::path& home, const Layout& folders, const std::string& expected)
+    : home_(agentspeed::fsx::normalize(home.string())) {
     const auto fixtures = fixtures::fixtureDir();
-    for (const auto& [fixture, target] : kFolders) {
+    for (const auto& [fixture, target] : folders) {
         if (!target.empty()) {
             layout_.emplace_back(fixture, target);
             continue;
@@ -74,8 +77,8 @@ FakeHome::FakeHome(const fs::path& home) : home_(agentspeed::fsx::normalize(home
         fs::create_directories(destination.parent_path());
         fs::copy(fixtures / fixture, destination, fs::copy_options::recursive | fs::copy_options::copy_symlinks);
     }
-    fixtures::JsonFile expected(fixtures / "parser-expected.json");
-    for (const auto& [relative, ms] : expected.root()["mtimes"].members()) {
+    fixtures::JsonFile times(fixtures / expected);
+    for (const auto& [relative, ms] : times.root()["mtimes"].members()) {
         if (const auto path = toHome(relative)) setMtime(*path, *fixtures::optInt(ms));
     }
 }

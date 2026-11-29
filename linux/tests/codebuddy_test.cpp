@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <limits>
 #include <map>
 
@@ -274,17 +275,17 @@ TEST(CodeBuddyRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
     EXPECT_FALSE(locationEntry(RootFamily::CodeBuddyCode, DataLocation::automaticEntry(), environmentOf({}), temp.file("none")).exists);
 }
 
-TEST(CodeBuddyRoots, TheSourceAndItsListComeLast) {
+TEST(CodeBuddyRoots, TheSourceAndItsListComeAfterQoderCli) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 20u);
-    EXPECT_EQ(order.back(), RootFamily::CodeBuddyCode);
+    EXPECT_EQ(order.size(), 21u);
+    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::CodeBuddyCode);
     EXPECT_EQ(listName(RootFamily::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(listNamed("codebuddyCode"), RootFamily::CodeBuddyCode);
     EXPECT_EQ(familyOf(SourceKind::CodeBuddyCode), RootFamily::CodeBuddyCode);
     EXPECT_EQ(sourceId(SourceKind::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(sourceFromId("codebuddyCode"), SourceKind::CodeBuddyCode);
-    EXPECT_EQ(*MonitorConfig::allSources().rbegin(), SourceKind::CodeBuddyCode) << "last in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 21u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 22u);
 }
 
 // MARK: - Discovery

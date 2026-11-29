@@ -13,7 +13,11 @@ namespace relay_test {
 
 class FakeHome {
 public:
+    using Layout = std::vector<std::pair<std::string, std::string>>;  // (fixture folder, home-relative; "" lays out its entries)
+
     explicit FakeHome(const std::filesystem::path& home);
+    // Another layout, with the modification times of `expected`'s `mtimes` (a file in spec/fixtures).
+    FakeHome(const std::filesystem::path& home, const Layout& folders, const std::string& expected);
 
     const std::string& path() const { return home_; }
     // A fixture path (relative to spec/fixtures) → its absolute path in the home; nullopt outside the layout.
@@ -23,7 +27,7 @@ public:
 
 private:
     std::string home_;
-    std::vector<std::pair<std::string, std::string>> layout_;  // (fixture, home-relative)
+    Layout layout_;  // (fixture, home-relative)
 };
 
 std::filesystem::path makeTempDir(const std::string& prefix);
