@@ -14,8 +14,8 @@ internal static class LocationRoots
     /// <summary>
     /// The automatic roots of a folder as read: Antigravity's store folders, WorkBuddy's <c>projects</c> folders, OpenCode's and
     /// ZCode's data folders, OpenClaw's state folders, Hermes Agent's home, Devin's CLI database, Qoder IDE's database of each
-    /// edition, Qoder CLI's <c>projects</c> folder of each edition, CodeBuddy Code's <c>projects</c> folder. Codex's agent-scoped
-    /// OpenClaw homes are not included.
+    /// edition, Qoder CLI's <c>projects</c> folder of each edition, CodeBuddy Code's <c>projects</c> folder, OpenBitFun's ledger and
+    /// home. Codex's agent-scoped OpenClaw homes are not included.
     /// </summary>
     public static IReadOnlyList<string> Automatic(LocationFolder folder) => folder switch
     {
@@ -39,6 +39,7 @@ internal static class LocationRoots
         LocationFolder.Qoder => Qoder.QoderPaths.AutomaticDatabases(),
         LocationFolder.QoderCli => Qoder.QoderCliPaths.AutomaticRoots(),
         LocationFolder.CodeBuddyCode => [WorkBuddy.CodeBuddyCodePaths.AutomaticRoot()],
+        LocationFolder.OpenBitFun => [LiveMonitor.DefaultOpenBitFunLedger, LiveMonitor.DefaultOpenBitFunHome],
         _ => [],
     };
 

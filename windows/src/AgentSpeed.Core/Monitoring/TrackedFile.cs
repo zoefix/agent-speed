@@ -53,6 +53,9 @@ internal enum RootFamily
 
     /// <summary>A CodeBuddy Code <c>projects</c> folder: WorkBuddy's layout and parser, detected by the folder itself (METRICS 4.20).</summary>
     CodeBuddyCode,
+
+    /// <summary>An OpenBitFun ledger or a home's <c>projects</c> folder read by <see cref="OpenBitFun.OpenBitFunSource"/>; watched only (METRICS 4.21).</summary>
+    OpenBitFun,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -84,6 +87,7 @@ internal static class Families
         RootFamily.Droid => TranscriptNaming.DroidSession,
         RootFamily.Devin => TranscriptNaming.DevinDatabase,
         RootFamily.Qoder => TranscriptNaming.QoderDatabase,
+        RootFamily.OpenBitFun => TranscriptNaming.OpenBitFunFiles,
         _ => TranscriptNaming.Jsonl,
     };
 
@@ -138,6 +142,7 @@ internal static class Families
         RootFamily.Qoder => enabled.Contains(SourceKind.Qoder),
         RootFamily.QoderCli => enabled.Contains(SourceKind.QoderCli),
         RootFamily.CodeBuddyCode => enabled.Contains(SourceKind.CodeBuddyCode),
+        RootFamily.OpenBitFun => enabled.Contains(SourceKind.OpenBitFun),
         _ => false,
     };
 
@@ -162,6 +167,7 @@ internal static class Families
         SourceKind.Qoder => RootFamily.Qoder,
         SourceKind.QoderCli => RootFamily.QoderCli,
         SourceKind.CodeBuddyCode => RootFamily.CodeBuddyCode,
+        SourceKind.OpenBitFun => RootFamily.OpenBitFun,
         _ => RootFamily.Claude,
     };
 }

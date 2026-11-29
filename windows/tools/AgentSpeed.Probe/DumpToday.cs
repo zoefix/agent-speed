@@ -25,8 +25,10 @@ internal static class DumpToday
         var todayStart = options.SinceMs ?? LocalDay.StartMs(now, TimeZoneInfo.Local);
         var collector = new Collector();
         using var core = new MonitorCore(MonitorConfiguration.Default, options.Locations, todayStart, collector);
-        var report = core.Seed(now, todayStart, CancellationToken.None);
         var nowMs = options.NowMs ?? now;
+
+        // The startup time decides which OpenBitFun records still wait for their turn (METRICS 4.21), as reference.py --now.
+        var report = core.Seed(nowMs, todayStart, CancellationToken.None);
         var perf = core.PerfViews(nowMs).Where(a => SeededLike(a.Source)).ToList();
         var (snapshot, _) = core.BuildSnapshot(now, todayStart, MonitorState.Running, observeLive: false);
 

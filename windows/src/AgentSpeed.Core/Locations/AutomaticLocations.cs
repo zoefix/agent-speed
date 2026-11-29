@@ -14,6 +14,7 @@ public static class AutomaticLocations
         LocationFolder.WorkBuddyAi => [LiveMonitor.DefaultWorkBuddyAiFolder],
         LocationFolder.Devin => [LiveMonitor.DefaultDevinRoot],
         LocationFolder.Qoder => LiveMonitor.DefaultQoderRoots,
+        LocationFolder.OpenBitFun => LiveMonitor.DefaultOpenBitFunRoots,
         _ => LocationRoots.Automatic(folder),
     };
 
@@ -52,7 +53,8 @@ public static class AutomaticLocations
     /// A location of the folder exists and is read: a folder (OpenCode, ZCode and OpenClaw also a database file); an Antigravity
     /// <c>*-backup</c> store never is (METRICS 4.8); a Devin folder only while it holds the CLI's database (METRICS 4.17), a Qoder
     /// IDE folder only while it holds the chat database (METRICS 4.18), a CodeBuddy Code config folder only while it holds
-    /// <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20).
+    /// <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20), an OpenBitFun folder only while it is a ledger or
+    /// a home (the automatic home while it exists, METRICS 4.21).
     /// </summary>
     public static bool IsReadable(LocationFolder folder, string path)
     {
@@ -77,6 +79,14 @@ public static class AutomaticLocations
         if (folder == LocationFolder.CodeBuddyCode)
         {
             path = WorkBuddy.CodeBuddyCodePaths.RootOf(path);
+        }
+
+        if (folder == LocationFolder.OpenBitFun)
+        {
+            var root = OpenBitFun.OpenBitFunRoot.Location(path);
+            return root.LedgerNow is not null || root.HomeNow is not null
+                || (string.Equals(path, LiveMonitor.DefaultOpenBitFunHome, StringComparison.OrdinalIgnoreCase)
+                    && OpenBitFun.OpenBitFunRoot.Home(path).HomeNow is not null);
         }
 
         try

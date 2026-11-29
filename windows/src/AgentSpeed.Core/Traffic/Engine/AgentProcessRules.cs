@@ -307,6 +307,13 @@ internal sealed class AgentProcessRules
             return SourceKind.CodeBuddyCode;
         }
 
+        // OpenBitFun's command-line edition, and the desktop app's own executable, whose process runs the agent runtime and makes the
+        // model calls: unlike the other desktop apps, its whole app tree counts (METRICS 10.5).
+        if (name is "openbitfun" or "openbitfun-desktop")
+        {
+            return SourceKind.OpenBitFun;
+        }
+
         // WorkBuddy's embedded CLI, never its app, helper or daemon processes (the same executable without the CLI entry).
         if (WorkBuddyEdition(name, bundle ?? (() => null)) is { } edition && arguments() is { Count: > 1 } args
             && args.Skip(1).Any(a => _platform.Normalize(a).Contains(WorkBuddyCli, StringComparison.Ordinal)))

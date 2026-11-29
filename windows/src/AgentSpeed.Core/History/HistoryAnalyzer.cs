@@ -132,8 +132,10 @@ internal sealed partial class HistoryAnalyzer
         var hermesAgents = new Dictionary<DayKey, HashSet<string>>();
         foreach (var entry in _entries.Values)
         {
-            // A Hermes session spans rotated files: its days count it once (distinct agent ids, METRICS 8).
-            var hermesAgent = entry.Family == HermesFamily ? HermesAgentOf(entry.Path) : null;
+            // A Hermes session spans rotated files, an OpenBitFun session ledger dates: their days count it once (distinct agent ids,
+            // METRICS 8).
+            var hermesAgent = entry.Family == HermesFamily ? HermesAgentOf(entry.Path)
+                : entry.Family == OpenBitFunAgentFamily ? OpenBitFunAgentOf(entry.Path) : null;
             foreach (var (key, day) in entry.Days)
             {
                 if (sources is not null && !sources.Contains(key.Source))
@@ -214,15 +216,17 @@ internal sealed partial class HistoryAnalyzer
         var plan = BuildPlan(locations, enabled, zoneChanged, repricing, zoneId, startedMs, cancellationToken);
         PlanHermes(plan, locations, enabled, zoneChanged, repricing, zone);
         var state = new HistoryProgress(0, plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count
-            + plan.HermesLogs.Count + plan.DevinSessions.Count + plan.QoderSessions.Count, 0, plan.Files.Sum(f => f.Size) + plan.HermesLogs.Sum(l => l.Size));
+            + plan.HermesLogs.Count + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count, 0,
+            plan.Files.Sum(f => f.Size) + plan.HermesLogs.Sum(l => l.Size));
         progress?.Invoke(state);
-        int analyzed = 0, sessions = 0, unreadable = plan.OpenCodeFailures + plan.ZCodeFailures + plan.DevinFailures + plan.QoderFailures;
+        int analyzed = 0, sessions = 0, unreadable = plan.OpenCodeFailures + plan.ZCodeFailures + plan.DevinFailures + plan.QoderFailures
+            + plan.OpenBitFunFailures;
         long bytes = 0;
         var cancelled = false;
         try
         {
             if (plan.Files.Count > 0 || plan.SessionCount > 0 || plan.ZCodeSessions.Count > 0 || plan.OpenClawDatabases.Count > 0
-                || plan.HermesLogs.Count > 0 || plan.DevinSessions.Count > 0 || plan.QoderSessions.Count > 0)
+                || plan.HermesLogs.Count > 0 || plan.DevinSessions.Count > 0 || plan.QoderSessions.Count > 0 || plan.OpenBitFunDates.Count > 0)
             {
                 var ledger = new KeyLedger();
                 var replaced = plan.Files.Select(f => f.Previous?.Id ?? 0).Concat(plan.OpenCode.SelectMany(d => d.Sessions).Select(s => s.Previous?.Id ?? 0)).Concat(plan.ZCodeSessions.Select(s => s.Previous?.Id ?? 0))
@@ -230,6 +234,7 @@ internal sealed partial class HistoryAnalyzer
                     .Concat(HermesReplacedIds(plan))
                     .Concat(plan.DevinSessions.Select(s => s.Previous?.Id ?? 0))
                     .Concat(plan.QoderSessions.Select(s => s.Previous?.Id ?? 0))
+                    .Concat(OpenBitFunReplacedIds(plan))
                     .Where(id => id != 0).ToHashSet();
                 _store.LoadKeys(ledger, replaced);
                 var labeler = new DayLabeler(zone);
@@ -280,6 +285,12 @@ internal sealed partial class HistoryAnalyzer
                             progress, startedMs, cancellationToken);
                     }
 
+                    if (!cancelled)
+                    {
+                        cancelled = !AnalyzeOpenBitFunDates(plan.OpenBitFunDates, ledger, labeler, pending, Flush, ref state, ref sessions,
+                            progress, cancellationToken);
+                    }
+
                     foreach (var database in plan.OpenCode)
                     {
                         if (cancelled)
@@ -324,7 +335,7 @@ internal sealed partial class HistoryAnalyzer
 
         return new HistoryReport(plan.Discovered,
             plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count + plan.HermesLogs.Count
-            + plan.DevinSessions.Count + plan.QoderSessions.Count,
+            + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count,
             analyzed, bytes, sessions, unreadable,
             stopwatch.ElapsedMilliseconds, cancelled);
     }
@@ -403,6 +414,7 @@ internal sealed partial class HistoryAnalyzer
         PlanOpenClaw(plan, locations, enabled, zoneChanged, repricing);
         PlanDevin(plan, locations, enabled, zoneChanged, repricing);
         PlanQoder(plan, locations, enabled, zoneChanged, repricing);
+        PlanOpenBitFun(plan, locations, enabled, zoneChanged, repricing);
         return plan;
     }
 
@@ -644,6 +656,9 @@ internal sealed partial class HistoryAnalyzer
         /// <summary>Qoder IDE's changed chat sessions, the databases in list order (METRICS 4.18).</summary>
         public List<PlannedQoderSession> QoderSessions { get; } = [];
 
+        /// <summary>OpenBitFun's changed ledger dates, the ledgers in list order (METRICS 4.21).</summary>
+        public List<PlannedOpenBitFunDate> OpenBitFunDates { get; } = [];
+
         /// <summary>The zone Hermes's wall times were read in; null when Hermes is not read.</summary>
         public TimeZoneInfo? HermesZone { get; set; }
 
@@ -652,6 +667,8 @@ internal sealed partial class HistoryAnalyzer
         public int DevinFailures { get; set; }
 
         public int QoderFailures { get; set; }
+
+        public int OpenBitFunFailures { get; set; }
 
         public int Discovered { get; set; }
 

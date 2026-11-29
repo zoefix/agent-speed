@@ -53,6 +53,9 @@ internal enum LinkKind : byte
 
     /// <summary>CodeBuddy Code: by the <c>subagents</c> folder layout, like WorkBuddy, within its own source (METRICS 4.20).</summary>
     CodeBuddyCodePath,
+
+    /// <summary>OpenBitFun: a sub-agent session names the agent of its <c>relationship.parentSessionId</c>, a tracked session (METRICS 4.21).</summary>
+    OpenBitFunSession,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>

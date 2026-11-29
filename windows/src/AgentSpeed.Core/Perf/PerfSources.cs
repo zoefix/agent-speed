@@ -4,12 +4,13 @@ namespace AgentSpeed.Core.Perf;
 public static class PerfSources
 {
     /// <summary>
-    /// Claude (both) and Codex log when a response's first content was written, Devin, WorkBuddy and CodeBuddy Code when its
-    /// first token arrived (METRICS 3.3 <c>firstMs</c>; the last three from measured attempts, 4.9).
+    /// Claude (both) and Codex log when a response's first content was written, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun
+    /// when its first token arrived (METRICS 3.3 <c>firstMs</c>; WorkBuddy and CodeBuddy Code from measured attempts, 4.9,
+    /// OpenBitFun from round timing, 4.21).
     /// </summary>
     public static bool RecordsLatency(SourceKind source) =>
         source is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop or SourceKind.Devin
-            or SourceKind.WorkBuddy or SourceKind.WorkBuddyAi or SourceKind.CodeBuddyCode;
+            or SourceKind.WorkBuddy or SourceKind.WorkBuddyAi or SourceKind.CodeBuddyCode or SourceKind.OpenBitFun;
 
     /// <summary>The sources whose tool calls are actions (METRICS 6.10).</summary>
     public static bool RecordsActions(SourceKind source) =>
