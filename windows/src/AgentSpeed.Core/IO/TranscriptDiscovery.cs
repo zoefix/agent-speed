@@ -51,6 +51,9 @@ internal enum TranscriptNaming
 
     /// <summary><c>local.db</c> and its WAL in one folder (Qoder IDE, METRICS 4.18); not enumerated.</summary>
     QoderDatabase,
+
+    /// <summary>OpenBitFun's ledger files and session documents below a ledger or a home's <c>projects</c> (METRICS 4.21); not enumerated.</summary>
+    OpenBitFunFiles,
 }
 
 /// <summary>Recursive transcript enumeration that never follows reparse points or symlinks (METRICS 2).</summary>
@@ -71,7 +74,8 @@ internal static class TranscriptDiscovery
                 || fileName.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase),
             TranscriptNaming.GeminiSession => Gemini.GeminiDiscovery.IsSessionFileName(fileName),
             TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
-                or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase => false,
+                or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
+                or TranscriptNaming.OpenBitFunFiles => false,
             TranscriptNaming.KimiSession => fileName.SequenceEqual("wire.jsonl"),
             TranscriptNaming.GrokBuildSession => fileName.SequenceEqual("updates.jsonl"),
             TranscriptNaming.OmpSession or TranscriptNaming.PiSession => Omp.OmpDiscovery.IsSessionFileName(fileName),
@@ -115,7 +119,8 @@ internal static class TranscriptDiscovery
         }
 
         if (naming is TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
-            or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase)
+            or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
+            or TranscriptNaming.OpenBitFunFiles)
         {
             return [];
         }

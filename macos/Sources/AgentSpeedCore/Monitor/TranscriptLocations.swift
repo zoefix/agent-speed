@@ -188,6 +188,11 @@ enum TranscriptLocations {
     /// Qoder IDE's automatic roots (METRICS 2, 4.18): the database of each edition.
     static var defaultQoderRoots: [QoderRoot] { QoderPaths.automaticRoots(home: home.path) }
 
+    /// OpenBitFun's automatic roots (METRICS 2, 4.21): the ledger of its user data folder and its home.
+    static var defaultOpenbitfunRoots: [OpenBitFunRoot] {
+        OpenBitFunPaths.automaticRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
+    }
+
     /// Qoder CLI's automatic roots (METRICS 2, 4.19): the `projects` folder of each edition's config folder.
     static var defaultQoderCliRoots: [URL] {
         QoderPaths.cliRoots(environment: ProcessInfo.processInfo.environment, home: home.path)

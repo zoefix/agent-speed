@@ -404,8 +404,8 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     EXPECT_EQ(sources.size(), MonitorConfig::allSources().size());
     for (const auto& s : sources) {
         const auto id = *s["source"].string();
-        // The harness, Devin and Qoder IDE fixtures are not laid out in the fake home.
-        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder";
+        // The harness, Devin, Qoder IDE and OpenBitFun fixtures are not laid out in this fake home.
+        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun";
         EXPECT_EQ(s["available"].isTrue(), fixtureSource) << id;
         if (id == "antigravity") {
             EXPECT_TRUE(s["unsupported"].isTrue());
@@ -541,6 +541,126 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     // The end of input ends the relay with status 0.
     relay.closeInput();
     EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    fs::remove_all(temp);
+}
+
+// METRICS 4.21 on a remote host: the relay reads OpenBitFun's automatic ledger (`~/.config/openbitfun`) and home
+// (`~/.openbitfun`), laid out from spec/fixtures/openbitfun, as openbitfun-expected.json's `history` scenario reads them.
+TEST(RelayEndToEnd, ReadsOpenBitFunFromItsAutomaticFolders) {
+    const auto temp = makeTempDir("agentspeed-relay-obf");
+    const FakeHome home(temp / "home",
+                        {{"openbitfun/home/Library/Application Support/openbitfun", ".config/openbitfun"},
+                         {"openbitfun/home/.openbitfun", ".openbitfun"}},
+                        "openbitfun-expected.json");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "openbitfun-expected.json");
+    ASSERT_TRUE(expected.ok);
+    const auto scenario = expected.root()["scenarios"]["history"];
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+
+    // 2026-11-20 UTC: the startup window leaves out the ledger files written before it and the records ending before it.
+    constexpr std::int64_t kObfDayStart = 1795132800000;
+    constexpr std::int64_t kSince = kObfDayStart - 15 * 60'000;
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()},
+                       {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(kObfDayStart) +
+                           R"(,"sources":["openbitfun"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    const auto status = next(relay, std::chrono::seconds(10));
+    ASSERT_TRUE(status);
+    ASSERT_EQ(status->type(), "status");
+    const auto sources = status->root()["sources"].elements();
+    ASSERT_EQ(sources.size(), 1u);
+    EXPECT_TRUE(sources[0]["source"].equals("openbitfun"));
+    EXPECT_TRUE(sources[0]["available"].isTrue());
+    EXPECT_EQ(fixtures::optInt(status->root()["malformed"]), 4) << "the files of 2026-11-20 and 2026-11-21";
+
+    // Every agent with a response in the window, with its fields; no response outside it is sent.
+    std::set<std::string> wantKeys;
+    for (const auto& [id, want] : scenario["agents"].members()) {
+        std::vector<json::Value> responses;
+        for (const auto& r : want["responses"].elements()) {
+            if (*r["endMs"].truncated() >= kSince) responses.push_back(r);
+        }
+        if (responses.empty()) continue;
+        SCOPED_TRACE(id);
+        const auto agentId = *home.toHome(id);
+        const auto agent = received.agents.find(agentId);
+        ASSERT_NE(agent, received.agents.end());
+        const auto a = agent->second->root()["a"];
+        EXPECT_TRUE(a["source"].equals("openbitfun"));
+        EXPECT_EQ(fixtures::optString(a["project"]), fixtures::optString(want["project"]));
+        EXPECT_EQ(fixtures::optString(a["model"]), fixtures::optString(want["model"]));
+        EXPECT_EQ(fixtures::optString(a["cwd"]), fixtures::optString(want["cwdPath"]));
+        EXPECT_EQ(a["subagent"].isTrue(), want["isSubagent"].isTrue());
+        EXPECT_EQ(*a["phase"].string(), *want["phase"].string());
+        EXPECT_EQ(fixtures::optInt(a["inFlightStartMs"]), fixtures::optInt(want["inFlightStartMs"]));
+        EXPECT_EQ(fixtures::optInt(a["lastLineMs"]), fixtures::optInt(want["lastLineMs"]));
+        const auto parent = received.parents.find(agentId);
+        EXPECT_EQ(parent == received.parents.end() ? std::nullopt : std::optional<std::string>(home.toFixture(parent->second)),
+                  fixtures::optString(want["parentId"]));
+        for (const auto& r : responses) {
+            const auto key = *r["key"].string();
+            wantKeys.insert(key);
+            const auto line = received.responses.find(key);
+            ASSERT_NE(line, received.responses.end()) << key;
+            EXPECT_TRUE(line->second->root()["r"]["agent"].equals(agentId)) << key;
+            expectResponse(line->second->root()["r"], r);
+        }
+    }
+    std::set<std::string> sentKeys;
+    for (const auto& [key, line] : received.responses) sentKeys.insert(key);
+    EXPECT_EQ(sentKeys, wantKeys);
+
+    // History (8.2): every ledger date, as the scenario's UTC days.
+    ASSERT_TRUE(relay.send(R"({"t":"history","digests":{}})"));
+    const auto answer = readHistory(relay);
+    ASSERT_TRUE(answer.done);
+    std::map<std::string, LinePtr> days;
+    for (const auto& d : answer.days) {
+        EXPECT_TRUE(d->root()["source"].equals("openbitfun"));
+        days[*d->root()["day"].string()] = d;
+    }
+    const auto wantDays = scenario["history"].members();
+    EXPECT_EQ(days.size(), wantDays.size());
+    for (const auto& [day, want] : wantDays) {
+        SCOPED_TRACE(day);
+        ASSERT_TRUE(days.contains(day));
+        const auto got = days[day]->root()["aggregate"];
+        for (const char* field : {"requests", "input", "cachedInput", "cacheWriteInput", "output", "reasoning", "measuredOutput", "measuredMs",
+                                  "agents"}) {
+            EXPECT_EQ(fixtures::optInt(got[field]), fixtures::optInt(want[field])) << field;
+        }
+        std::map<std::string, std::vector<std::int64_t>> gotModels, wantModels;
+        for (const auto& [name, m] : got["models"].members()) {
+            gotModels[name] = {*m.at(0).truncated(), *m.at(1).truncated(), *m.at(2).truncated(), *m.at(3).truncated()};
+        }
+        for (const auto& [name, m] : want["models"].members()) {
+            wantModels[name] = {*m["requests"].truncated(), *m["output"].truncated(), *m["measuredOutput"].truncated(), *m["measuredMs"].truncated()};
+        }
+        EXPECT_EQ(gotModels, wantModels);
+    }
+
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    // Reading changed nothing in OpenBitFun's folders.
+    for (const auto& name : fixtures::listFiles(fs::path(home.path()) / ".openbitfun")) EXPECT_EQ(name.find(".tmp"), std::string::npos) << name;
     fs::remove_all(temp);
 }
 

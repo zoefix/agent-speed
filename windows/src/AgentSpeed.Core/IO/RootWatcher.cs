@@ -66,6 +66,9 @@ internal sealed class RootWatcher : IDisposable
         TranscriptNaming.DevinDatabase => [Devin.DevinPaths.DatabaseName, Devin.DevinPaths.DatabaseName + Devin.DevinPaths.WalSuffix],
         TranscriptNaming.QoderDatabase => [Qoder.QoderPaths.DatabaseName, Qoder.QoderPaths.DatabaseName + Qoder.QoderPaths.WalSuffix],
 
+        // Ledger files, metadata.json and turn files; never the *.lock files OpenBitFun holds while it writes.
+        TranscriptNaming.OpenBitFunFiles => ["*.json"],
+
         // Never *-shm: readers touch it, so watching it would make every read trigger the next one.
         TranscriptNaming.AntigravityDatabase => ["*.db", "*.db-wal"],
         _ => ["*.jsonl"],

@@ -8,8 +8,8 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI). This is the append-only *source order*. |
-| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18.) |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun). This is the append-only *source order*. |
+| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
 
@@ -42,6 +42,7 @@ from cumulative session counters (4.16).
 | Qoder IDE (the agent chat of the editor; international and China editions) | `<data>/Qoder/SharedClientCache/cache/db/local.db` and `<data>/QoderCN/SharedClientCache/cache/db/local.db`, with `<data>` = macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config` (4.18) | the IDE's data folder, its `SharedClientCache` folder, or the folder that holds `local.db`: one database (4.18) |
 | Qoder CLI (`qodercli`, `qoderclicn`: interactive, `-p`) | `$QODER_CONFIG_DIR/projects`, else `~/.qoder/projects`; `$QODERCN_CONFIG_DIR/projects`, else `~/.qoder-cn/projects` (4.19) | a config folder or its `projects` folder: that `projects` folder |
 | CodeBuddy Code (`codebuddy`, `cbc`: interactive, `-p`, ACP, Web UI) | `$CODEBUDDY_CONFIG_DIR/projects` when the variable is not blank, else `~/.codebuddy/projects` (4.20) | a config folder or its `projects` folder: that `projects` folder |
+| OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -51,7 +52,8 @@ Discovery: recursive enumeration of `*.jsonl` (Codex also `*.jsonl.zst`, 5.3; De
 fixed depths, see 4.6; omp and Pi: see 4.7 and 4.13; Antigravity: conversation databases, see 4.8; WorkBuddy and
 CodeBuddy Code: fixed depths, see 4.9 and 4.20; OpenClaw: agent databases, see 4.14; Hermes Agent: `agent.log` and its rotated files, see
 4.15; Factory Droid: one or two levels below the root, each transcript with its settings file, see 4.16; Devin: one
-SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18),
+SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18; OpenBitFun: ledger files and session
+folders at fixed depths, see 4.21),
 maximum depth 6, never follow symlinks, at most 20 000 files per root.
 A source is *detected* when any of its roots (Antigravity: any store; WorkBuddy: the data folder) exists or it has data
 today; what an undetected source shows is DESIGN 2b (unavailable sources), 4 and 5.
@@ -62,21 +64,22 @@ WorkBuddy.
 For OpenClaw, a source is detected when a state folder (or a user location) exists; its session count is the
 number of transcript windows that are not sub-agents (4.14).
 For Devin, a source is detected when a CLI database exists; its session count is the number of sessions with a row
-today (4.17). Qoder IDE likewise counts the chat sessions with a row today (4.18).
+today (4.17). Qoder IDE likewise counts the chat sessions with a row today (4.18), and OpenBitFun its sessions with a
+response today, sub-agents not counted (4.21).
 
 ### 2.1 Location lists
 
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
-one, every other source has its own. The twenty lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
+one, every other source has its own. The twenty-one lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`.
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
   of every OpenClaw agent database; Gemini CLI: both `tmp` folders; omp: the default root and every profile;
   Antigravity: the native stores and, on Windows, valid T3 Code ACP stores; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
-  folders; CodeBuddy Code: its config folder's `projects`) — or a *user location*: one absolute path, read as the table's
+  folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home) — or a *user location*: one absolute path, read as the table's
   last column says.
 - **Shape.** 1 to 8 entries, each at most once. A user location is absolute and normalized (no `.` or `..` segment, no
   trailing separator). `automatic` appears at most once and, when present, first; user locations keep the order in which
@@ -121,7 +124,8 @@ one, every other source has its own. The twenty lists are named `codex`, `claude
      a ZCode data directory, its `.zcode/cli/db` folder and its `db.sqlite`, an OpenClaw agent folder and its
      `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder (both name one `sessions.db`), a Qoder IDE data
      folder, its `SharedClientCache` folder and its `cache/db` folder (all name one `local.db`), a Qoder CLI config
-     folder and its `projects` folder, a CodeBuddy Code config folder and its `projects` folder. A Hermes home and
+     folder and its `projects` folder, a CodeBuddy Code config folder and its `projects` folder, an OpenBitFun user
+     data folder and its `data/token_usage` folder when neither is a home (both name one ledger). A Hermes home and
      its `logs` folder differ (the home has profiles);
   3. refused (*already in the default location*) when `automatic` is in the list and the location is the same as one of
      the roots the automatic entry reads now (Codex's OpenClaw Codex homes included);
@@ -210,7 +214,8 @@ false (Codex records only the user's speed setting, not the tier a request was b
 - Minimum duration: if `endMs - startMs < 500 ms`, use `startMs' = endMs - 500`.
 - `speed = output / ((endMs - startMs') / 1000)` — this is end-to-end output speed and includes time to first token.
 - `firstMs` = when the response's first content was written (Claude 4.1, Codex 4.2), or its first token arrived
-  (Devin 4.17; WorkBuddy and CodeBuddy Code when the call's attempts are measured, 4.9), else null: no other source's
+  (Devin 4.17; WorkBuddy and CodeBuddy Code when the call's attempts are measured, 4.9; OpenBitFun with exact timing,
+  4.21), else null: no other source's
   log says it. `firstMs − startMs` is the response's first-content latency (6.9 L); it is never part of the interval.
 
 ### 3.4 Deduplication
@@ -252,7 +257,7 @@ is malformed (section 4).
 
 Each parser is a per-file state machine fed complete lines in order. It produces:
 - response upserts (`key`, `source`, `agentId`, `model`, `startMs`, `endMs`, `firstMs`, normalized tokens; `firstMs`
-  is null for every source but Claude, Codex, Devin, WorkBuddy and CodeBuddy Code)
+  is null for every source but Claude, Codex, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun)
 - the actions of 6.10 (sources with tool calls)
 - phase updates (`phase`, `phaseSinceMs`, `inFlightStartMs`; `inFlightStartMs` is null whenever the phase is not
   `generating`)
@@ -2354,6 +2359,206 @@ own, and it writes WorkBuddy's transcript format (4.9) to its own config folder.
   folder, the same files are read by two sources: their calls count once, under the source that reads them first
   (3.4), their sessions twice. The CodeBuddy IDE and the IDE plugins are not read.
 
+### 4.21 OpenBitFun
+
+OpenBitFun is an open-source agent workspace: a desktop app (Tauri) and, on Linux, a command-line edition
+(`openbitfun`, `openbitfun exec`), both running the same Rust runtime with the same folders. The runtime writes one
+usage record per model request attempt to a daily ledger, and each session's turns with the timing of their model
+rounds. The source `openbitfun` reads the ledger for tokens, and the session folders for timing, phase, project and
+sub-agent links. Of the session documents only the fields named below are read; they also hold conversation text,
+which is parsed with them and discarded at once. Never read: `config/app.json` (it holds API keys), `model_stats.json`,
+the logs, snapshots and request traces. Evidence: `spec/research/openbitfun.md` (the source of v1.0.12, and the
+command-line edition 1.0.12 run against a local mock server); fixtures: `spec/tools/openbitfun_fixtures.py`
+(`spec/fixtures/openbitfun`, `spec/fixtures/openbitfun-expected.json`, checked by `spec/tools/openbitfun_reference.py`).
+
+#### Roots
+
+- **User data folder** `<U>`: `$OPENBITFUN_USER_ROOT` when not blank (4.9 *Blank*; used as it is), else
+  `<config>/openbitfun` with `<config>` = macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux
+  `$XDG_CONFIG_HOME` when it is an absolute path, else `~/.config`. Its **ledger** is the folder
+  `<U>/data/token_usage/records`.
+- **Home** `<H>`: `$OPENBITFUN_HOME` when not blank, else `~/.openbitfun`. Its **sessions** are the folders
+  `<H>/projects/<key>/sessions/<session id>/` (exactly this depth; `<key>` is any folder name) that hold a regular
+  `metadata.json`.
+- **Automatic entry** (2.1): the ledger of `<U>` and the home `<H>`.
+- **User location**: a folder, looked up again at every rediscovery. It is a ledger when `<folder>/data/token_usage/records`
+  (the user data folder) or `<folder>/records` (its `token_usage` folder) is a folder, the first of the two that is; it
+  is a home when `<folder>/projects` is a folder. One folder can be both, and one that is neither reads nothing.
+- The source reads every ledger of its list, each once (resolved), in list order, and looks every session up in its
+  homes in list order: the first home that has a session's folder has it.
+- **Detected**: a ledger or a home exists. The session count (DESIGN 5) is the number of sessions, sub-agents not
+  counted, with a response today.
+- Agent Speed sees the two variables only when its own environment has them (an app started from the macOS Finder
+  does not); such folders are added as user locations.
+
+#### Ledger files
+
+For a date key `D` (`YYYY-MM-DD`) a ledger has the *record file* `<ledger>/model-attempts/D.json` (OpenBitFun 1.0.7
+and later) and the *projection* `<ledger>/D.json` (every version; OpenBitFun keeps it for older readers, with the same
+records plus those that have no request context). `D` is the UTC date of the records' attempt start. Only names of
+exactly this form are read (not the temporary `.<name>.….tmp` files, the `*.lock` files or `model_stats.json`); a file
+must be regular and at most 64 MiB. A file is a JSON object whose `records` is an array; a file that is not, or that
+does not parse (a write in progress on Windows), contributes nothing until it changes again. The elements of `records`
+that are objects are the records, in array order; any other element is malformed. Malformed elements count per file
+as last read (a file read again replaces its count).
+
+A record's *context* is `token_details.openbitfunModelRequest` when it is an object with `version == 1` and a string
+`attemptId` that is not blank. Fields read (nothing else):
+
+| Field | Use |
+| --- | --- |
+| `session_id` (string, not blank, else the record is malformed) | the agent (below) |
+| `turn_id`, context `roundId`, `attemptIndex` (integer ≥ 1) | the round's timing (below) |
+| `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens`, `token_details.reasoningTokenCount` | tokens |
+| context `responseModel`, `requestedModel`, record `effective_model_name` | model |
+| context `startedAt`, record `timestamp` | times (RFC 3339 text: 3.1) |
+| context `outcome`, `usageKnown` | below |
+| `is_subagent` | not read: the session's `metadata.json` decides (below) |
+
+- **Key**: `"openbitfun:" + attemptId` with a context; without one (OpenBitFun 1.0.6 and earlier, and the image-analysis
+  tool) `"openbitfun:" + session_id + "@" + timestamp`, the timestamp text as written (nanoseconds make it unique).
+  A record without a context and without a string `timestamp`, or with a context whose `startedAt` and `timestamp`
+  are both missing or not valid times, is malformed.
+- **Order**: a ledger's files are read by date, the record file of a date before its projection. The same key again
+  (the projection repeats the record file) is the same record: the first copy read is kept and later copies are skipped
+  (3.4; within the source they never update a response). Records never change once written.
+- **Tokens** (3.2): `input = input_tokens` (OpenBitFun's count includes cache reads and writes for every wire format),
+  `cachedInput = min(cached_tokens, input)`, `cacheWriteInput = min(cache_write_tokens, input − cachedInput)`,
+  `cacheWrite1hInput = 0`, `output = output_tokens`, `reasoning = min(token_details.reasoningTokenCount, output)`
+  (OpenBitFun stores reasoning apart only for Gemini, already inside `output_tokens`). A record whose context has
+  `usageKnown == false` (a failed or cancelled attempt that received no usage), or whose `input` and `output` are both
+  0, emits nothing and is not malformed.
+- **Model**: the first non-blank string (trimmed) of context `responseModel` (the provider's echo), context
+  `requestedModel`, record `effective_model_name`; else null. `provider` null: the record names only the wire format
+  and the user's own label for the model. `fast` false, `final` true, one request.
+
+#### Timing
+
+A record with a context has `startMs` = its context `startedAt` (OpenBitFun takes it right before it sends the
+request; else `timestamp`, which has the same value), and these times:
+
+- **Round**: the element of `modelRounds` whose `id` equals the context `roundId`, in the turn file (below) of the
+  record's session whose `turnId` equals `turn_id`. The record is the round's *accepted attempt* when its
+  `attemptIndex` equals the round's `attemptCount` (an integer): OpenBitFun times only that attempt. The round has
+  *timing* when `ttftMs`, `firstVisibleOutputMs` and `streamDurationMs` are finite numbers (3.6), truncated, with
+  `0 ≤ firstVisibleOutputMs ≤ ttftMs` and `streamDurationMs ≥ firstVisibleOutputMs`.
+- **Exact**: the accepted attempt of a round with timing has `firstMs = startMs + ttftMs` (the first visible output)
+  and `endMs = startMs + ttftMs − firstVisibleOutputMs + streamDurationMs` (the end of the stream: `ttftMs` runs from
+  the request, the other two from the opening of the stream).
+- **Usage time**: otherwise a record whose context `outcome` is `completed` and that the session's
+  `metadata.json` `currentContextUsage` describes — `source == "model_request"`, `turnId == turn_id`,
+  `inputTokens == input_tokens`, `outputTokens == output_tokens` (integers), and a finite `timestamp` (Unix ms,
+  truncated) not earlier than `startMs` — has `endMs` = that `timestamp` (when OpenBitFun stored the attempt's usage, a
+  few milliseconds after the stream ended) and `firstMs` null. The command-line edition writes a turn's rounds only when
+  the turn ends; this is how its responses are timed while the turn runs.
+- **Waiting**: otherwise a record whose `outcome` is `completed`, whose session's `lastTurn` (below) is the turn
+  `turn_id` in status `inprogress`, and whose `startMs ≥ nowMs − 15 min` emits nothing yet; it is tried again whenever
+  its session's files or its ledger change and at every rediscovery, until one of the rules above or the next applies.
+  The analysis (8) has no waiting: it applies the next rule at once.
+- **Untimed**: every other record — a failed or cancelled attempt that received usage and is not timed exactly (an
+  accepted attempt that OpenBitFun recovered from a broken stream is), an attempt that is not its
+  round's accepted one, a record whose session or round is not found (a session without a folder, a turn written by an
+  older OpenBitFun without timing) — has `startMs` null and `endMs` = its context `startedAt` (the attempt's start;
+  for a record without a context, `timestamp`, written when that response ended). It counts in totals, never in speed.
+- **Updates** (4.4): when a record that was emitted untimed or with its usage time gets exact timing later (the
+  command-line edition at the end of the turn; the desktop app about half a second after the record), its response is
+  emitted again with the same key and replaces the stored one. A record emitted with exact timing is final.
+- **Settled**: a record is never tried again, and a reader may keep only its key, once it is emitted with exact timing,
+  or emitted untimed or with its usage time while it has no context, its session has no folder or its turn (the
+  session's `lastTurn`) is no longer `inprogress` (OpenBitFun writes a finished turn's rounds once), or once its `endMs`
+  is before `todayStartMs − 15 min` of the current day.
+- The interval rules of 3.3 then apply (15 minutes at most; 500 ms minimum). The speed therefore covers the accepted
+  attempt from its request to the end of its stream, first-token latency included; failed attempts and back-off before
+  it are not part of it.
+
+#### Sessions
+
+- **Folders**: below a ledger or home, no symbolic link is followed: `model-attempts`, `projects`, `<key>`,
+  `sessions`, the session folder and `turns` must be folders, not links (METRICS 2); the ledger or home itself may be
+  one (2.1).
+- **Session folder** (*Roots*): its `metadata.json` (regular, at most 16 MiB) is read for `sessionId` (it must equal the
+  folder name, else the folder is no session), `sessionKind`, `relationship.kind`, `relationship.parentSessionId`,
+  `workspacePath`, `lastActiveAt`, `lastFinishedAt`, `lastTurn` (`turnId`, `turnIndex`, `status`, `endTime`) and
+  `currentContextUsage` (above); times are Unix ms (finite, truncated). Its turns are the regular files
+  `turns/turn-<n>.json`, `<n>` decimal digits (at least four, zero-padded), at most 64 MiB each, read for `turnId`,
+  `status`, `startTime`, `endTime` and, of each `modelRounds` element, `id`, `status`, `startTime`, `endTime`,
+  `attemptCount` and the three timing fields. A document that does not parse is treated as absent until it changes
+  (Windows can show a file OpenBitFun is overwriting in place); a folder whose `metadata.json` does not parse stays a
+  session, without metadata fields, so its agent id does not change: only a parsed document whose `sessionId` is
+  missing or other than the folder name makes a folder no session. Two folders of one home with the same session id (under two `<key>` folders): the
+  first `<key>` in ordinal order has it.
+- **Finding a turn**: the turn file with `turnId` equal to the one looked for, searched from the highest `<n>` down;
+  the `<n>` of a turn id found is remembered while the file keeps its size and modification time.
+- **Tracked**: a session folder is tracked when one of its records is read, or when its `metadata.json` is modified at
+  `todayStartMs − 15 min` or later (startup) or changes while running (watcher, the 1-second fallback, rediscovery);
+  a change of its turn files alone does not track a session.
+- **Agent**: one per tracked session folder, with the folder's path as agent id; the records of a session id no home
+  has a folder for (sessions OpenBitFun keeps no folder for: temporary conversations, short-lived children, deleted
+  sessions) make one agent per ledger and session id, agent id `<ledger path>#<session id>`. `project` = the last
+  path component of `workspacePath` (split on `/` and `\`), `cwdPath` = `workspacePath`; else the session id.
+  `model` = the model of the latest response emitted that names one (emission order).
+  A session whose `sessionKind` or `relationship.kind` is `subagent` is a sub-agent; its parent is the agent of
+  `relationship.parentSessionId` when that session is tracked (6.7).
+- **Phase**, from `lastTurn` (the turn file of `lastTurn.turnId` for its rounds):
+  - status `inprogress` and the turn's last round has status `streaming` or `pending` → `generating` from that round's
+    `startTime` (the desktop app writes a round when it starts);
+  - status `inprogress` and a last round with another status → `tools` from that round's `endTime`;
+  - status `inprogress` without rounds (the command-line edition writes them at the turn's end), or without a readable
+    turn file → `generating` from the later of the turn's `startTime` and the `timestamp` of a `currentContextUsage`
+    whose `turnId` is this turn's (the last request ended then; tools and the next request are not told apart);
+  - any other status → `idle` from `lastTurn.endTime`, else `lastFinishedAt`.
+  A phase without a time takes `lastActiveAt`. `lastLineMs` = the latest of the phase's time, `lastActiveAt` and the
+  agent's response `endMs`; so a turn the process left behind (killed: it stays `inprogress` for good) becomes `idle`
+  by the 300-second staleness rule (6.7).
+
+#### Reading
+
+Startup reads every ledger file modified at `todayStartMs − 15 min` or later (5), whole, ledgers in list order, then
+the session folders tracked by then; it processes the records as above, emitting those whose `endMs` is
+`todayStartMs − 15 min` or later. A ledger file modified earlier is not read then; when it changes later, it is read
+with the window of the day it is read then (`todayStartMs − 15 min`). A ledger or home that appears while running (a
+folder created, a location added) is read as at startup with the current day's window: its ledger files modified in
+the window are read, older ones only when they change, and its session folders are tracked by the startup rule. While running, a change of a ledger file (it is always rewritten whole) reads it again
+and processes the records not seen before; every rediscovery tries the waiting records again; a change of a tracked session's `metadata.json` or `turns` folder reads its
+metadata again and the turn files its phase and its untimed, usage-timed and waiting records need, which may time them
+(*Updates*). Files are opened read-only, sharing read, write and delete (on Windows: OpenBitFun replaces files by
+rename and loses a record when a reader blocks it), read whole and closed at once; `*.lock` files are never opened.
+
+#### History
+
+The analysis (8) reads every ledger file of every ledger with the same rules (no waiting). Contributions are kept per
+ledger and date `D` (key `<ledger path>#<D>`), the record file and projection together; identity: the size and
+modification time of both files and of the `metadata.json` of every session folder the date's records name (that file
+changes whenever a turn file does). A date whose identity changed is read again with every turn file it needs; the
+keys of a ledger date own their responses like a file's (3.4). A local day overlaps two UTC dates (east of UTC the
+second begins during the day), so the contributions keep each day's agent ids: a day's `agents` counts every agent
+once across a ledger's dates (distinct agent ids, as section 8 defines them), never once per date. Adding the source
+needs no analysis version.
+
+#### Effort, actions, traffic
+
+- Effort and speed (EXECUTION-MODES): none. Records name no reasoning effort; the model settings live in
+  `config/app.json`, which is never read.
+- Actions (6.10): none (tool calls exist only inside conversation content).
+- Traffic (10.5): the command-line edition `openbitfun` and the desktop app's own executable `openbitfun-desktop`
+  (macOS `OpenBitFun.app/Contents/MacOS/openbitfun-desktop`, bundle id `com.openbitfun.desktop`), whose process runs
+  the agent runtime and makes the model calls.
+
+#### Known approximations
+
+- A response is one attempt. The accepted attempt is timed exactly; a retried round's failed attempts count their
+  usage (rarely any) in totals only.
+- The command-line edition shows `generating` for a whole turn (tool runs included) and times a response by its
+  usage time, a few milliseconds late, until the turn ends; one whose `currentContextUsage` was overwritten by the next
+  request before Agent Speed read it waits until then.
+- OpenBitFun stores no reasoning count for OpenAI-format and Responses providers (their output counts include it).
+- The session-title request and OpenBitFun's other helper calls are not in the ledger and are not counted.
+- Ledger dates are UTC; an attempt that starts before midnight UTC is in the earlier file, and the startup window may
+  read one file more than the local day needs.
+- The desktop app and the macOS and Windows folders are read from the source; only the command-line edition on Linux
+  was run (`spec/research/openbitfun.md`). The Windows desktop executable is assumed to keep the macOS name.
+  Verification target (by hand): the output tokens of a session's records against OpenBitFun's own usage view.
+
 ## 5. Reading files
 
 - Startup reading order (it decides which file owns a duplicated key): files sorted by modification time ascending,
@@ -2529,6 +2734,8 @@ Parent links (`parentId`, an agent id or null):
   `<database path>#<parent_session_id>` when that session is a tracked agent (4.18).
 - Qoder CLI: as Claude (`<project folder>/<session id>/subagents/…` under `<project folder>/<session id>.jsonl`).
 - CodeBuddy Code: as WorkBuddy (4.20).
+- OpenBitFun: a session whose `sessionKind` or `relationship.kind` is `subagent` has the parent of its
+  `relationship.parentSessionId` when that session is a tracked agent (4.21).
 - Self references and cycles resolve to null.
 
 List:
@@ -2632,8 +2839,9 @@ Per agent `a` at `nowMs`, evaluated on every engine tick (500 ms) with that tick
 - **Sub-score** of a present component = `1000 × r_i` (clamped): the score that component alone would give. The card
   shows it beside the measure.
 - **Absent components** carry a reason: `notRecorded` when the agent's source never records what the component
-  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy and CodeBuddy Code (no `firstMs`, 3.3; the
-  last three have it from measured attempts, 4.9); N, U and S for sources without
+  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun (no `firstMs`,
+  3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun from round timing, 4.21); N, U and S
+  for sources without
   actions (6.10); R for DeepSeek Harness, whose output does not split out reasoning (the sources *Live thinking*
   leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
   (4.15) — and `fewSamples` otherwise (including `n < 3`, when every component is absent). Each component also
@@ -2929,7 +3137,7 @@ performance records of 6.11 — are stored, never requests, keys in plain text, 
 Scope: every discovered file of every enabled source with no date filter and no file-count limit (Codex `.jsonl.zst`,
 all Gemini roots with legacy `.json`, every omp root including profiles, every Antigravity conversation database
 of every store, both WorkBuddy roots and CodeBuddy Code's, the rotated logs of every Hermes Agent profile, every Factory Droid session
-with its sidecar, and every row of Devin's and Qoder IDE's databases included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
+with its sidecar, every row of Devin's and Qoder IDE's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
 database. Parsing uses exactly the rules of section 4 (same state machines, dedupe, copied-history rules) over whole
 files and complete database reads, in startup order (5; an Antigravity database's time is the newer of its `.db` and
 `-wal`, 5.4).
@@ -2976,6 +3184,9 @@ Qoder IDE (4.18): contributions are kept per chat session, with the identity of 
 like Claude. Adding the two sources needs no new analysis version. CodeBuddy Code (4.20): per file, like WorkBuddy; the
 source needs no analysis version of its own (version 12 is for the WorkBuddy files that already carry measured
 attempts).
+
+OpenBitFun (4.21): contributions are kept per ledger date, with the identity of 4.21 *History*. Adding the source needs
+no new analysis version.
 
 Cost (9.7): every row also has `costMicroUsd` and `unpricedRequests`, every model `costMicroUsd` and
 `unpricedRequests`, and every date a `priceVersion`. The cost feature bumps the store version; days kept from an
@@ -3546,6 +3757,7 @@ desktop app that runs its agent on its own executable, so its row needs the argu
 | `qoder` | `name == Qoder` and the executable lies in a `resources/bin/<platform>/` folder of a Qoder IDE install (macOS `…/Qoder IDE.app/Contents/Resources/app/resources/bin/aarch64_darwin/Qoder`; observed 2026-11-10): the IDE's agent core, which makes the model calls. The IDE's own processes (its `Contents/MacOS/Qoder`, Electron helpers) are app processes, below. |
 | `qoderCli` | `name` in `qodercli`, `qoderclicn` (native installers), or a script host whose arguments contain `/@qoder-ai/qodercli/` (npm `bundle/qodercli.js`). |
 | `codebuddyCode` | A script host whose arguments contain `/@tencent-ai/codebuddy-code/`: the npm package's `bin/codebuddy`, which the `codebuddy`, `codebuddy-code` and `cbc` links start (Windows: npm's shims run `node.exe` on the same path), and its `bin/cbc-prewarm` and `bin/codebuddy-lowmem`. No native build was found. WorkBuddy's embedded copy runs from `app.asar.unpacked/cli/` and is WorkBuddy's row. Read from the npm package; not verified with a running CLI. |
+| `openbitfun` | `name == openbitfun` (the command-line edition, Linux) or `name == openbitfun-desktop`: the desktop app's own executable (macOS `OpenBitFun.app/Contents/MacOS/openbitfun-desktop`, bundle id `com.openbitfun.desktop`, observed in the 1.0.12 bundle; Windows and Linux assumed the same name), whose process runs OpenBitFun's agent runtime and makes the model calls (4.21). The whole app tree counts, as DeepSeek Harness's. |
 
 The desktop apps' own processes are **not** agent processes, nor are their Electron or Tauri helpers: macOS
 `/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE}.app/Contents/MacOS/<name>`; Windows executables directly in
@@ -3553,8 +3765,8 @@ the `app` folder of the `WindowsApps\Claude_*`, `WindowsApps\OpenAI.Codex_*` and
 packages (`app\claude.exe`, `app\Codex.exe`; the tools a package bundles deeper follow the rows, so
 `app\resources\codex.exe` is a Codex agent), everything under `%LOCALAPPDATA%\AnthropicClaude\` and
 `%LOCALAPPDATA%\Programs\Devin\Devin.exe` itself. Their own traffic (chat UI, updates, telemetry) is outside the sources' scope, like
-Claude Desktop chats are in section 2; only the agent processes they start count. DeepSeek Harness is the exception
-above. WorkBuddy's main process, its helpers, renderers and its daemon (the same executable running
+Claude Desktop chats are in section 2; only the agent processes they start count. DeepSeek Harness and OpenBitFun are
+the exceptions above. WorkBuddy's main process, its helpers, renderers and its daemon (the same executable running
 `app.asar/main/daemon-app-server-entry.js`, which starts the CLI processes) are app processes like these, so the
 CLI processes are roots and their children are their tools.
 
@@ -3612,7 +3824,8 @@ parent's process). Each tick, for every root agent process `P` of source `s` wit
 `cwd`; Codex: `session_meta`/`turn_context` `cwd`; dsh: header `cwd`; OpenCode: `session_v2.directory`; Gemini CLI: the
 `.project_root` content; omp: header `cwd`; Antigravity: the decoded path of the first workspace URI; WorkBuddy: the
 latest `cwd`; Pi and OpenClaw: header `cwd`; Factory Droid: `session_start.cwd`; Devin: `sessions.working_directory`;
-Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the latest `cwd`.
+Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the latest `cwd`; OpenBitFun: the
+session's `workspacePath`.
 Null when absent.
 It is metadata only (no effect on tokens or history).
 

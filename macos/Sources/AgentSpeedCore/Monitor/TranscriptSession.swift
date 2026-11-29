@@ -125,6 +125,9 @@ final class TranscriptSession {
     /// Qoder IDE's databases, when that source is enabled (METRICS 4.18).
     let qoder: QoderSource?
     private var qoderLinks: [String: String] = [:]
+    /// OpenBitFun's ledgers and session folders, when that source is enabled (METRICS 4.21).
+    let openbitfun: OpenBitFunSource?
+    private var openbitfunLinks: [String: String] = [:]
     /// Today's start of the last seed or rediscovery, for databases found while running.
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
@@ -172,6 +175,8 @@ final class TranscriptSession {
                            limits: limits) : nil
         devin = configuration.readsDevin ? DevinSource(roots: configuration.resolvedDevinRoots) : nil
         qoder = configuration.readsQoder ? QoderSource(roots: configuration.resolvedQoderRoots) : nil
+        openbitfun = configuration.readsOpenbitfun
+            ? OpenBitFunSource(roots: configuration.resolvedOpenbitfunRoots, clock: clock) : nil
         modeContext = AgentModeContext(roots: roots.filter { $0.enabled && $0.readable }.map { ($0.family, $0.path) },
                                        geminiSettings: configuration.resolvedGeminiSettings)
         refreshAvailability()
@@ -182,6 +187,7 @@ final class TranscriptSession {
     var hasAvailableRoot: Bool {
         roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true
             || openclaw?.detected == true || hermes?.detected == true || devin?.detected == true || qoder?.detected == true
+            || openbitfun?.detected == true
     }
 
     var watchedPaths: [String] {
@@ -192,6 +198,7 @@ final class TranscriptSession {
         for directory in hermes?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in devin?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in qoder?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
+        for directory in openbitfun?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         return paths
     }
 
@@ -220,6 +227,13 @@ final class TranscriptSession {
     var qoderLocation: (path: String, available: Bool) {
         let root = qoder?.displayRoot ?? ""
         return (root.isEmpty ? configuration.resolvedQoderRoots.first?.displayFolder ?? "" : root, qoder?.detected ?? false)
+    }
+
+    /// The OpenBitFun row's path (the first root that names a ledger or a home now) and whether one does (METRICS 2.1).
+    var openbitfunLocation: (path: String, available: Bool) {
+        let root = openbitfun?.displayRoot ?? ""
+        return (root.isEmpty ? configuration.resolvedOpenbitfunRoots.first?.displayFolder ?? "" : root,
+                openbitfun?.detected ?? false)
     }
 
     /// The OpenCode row's path (the first folder whose `opencode.db` exists) and whether any database exists.
@@ -407,6 +421,12 @@ final class TranscriptSession {
             summary.filesRead += qoder.filesRead
             summary.bytesRead += qoder.bytesRead
         }
+        if let openbitfun {
+            apply(openbitfun.seed(todayStartMs: todayStartMs), source: .openbitfun, live: false)
+            summary.filesDiscovered += openbitfun.filesDiscovered
+            summary.filesRead += openbitfun.filesRead
+            summary.bytesRead += openbitfun.bytesRead
+        }
         refreshModeContext()
         summary.partialHistory = partialHistory
         summary.durationMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
@@ -464,6 +484,9 @@ final class TranscriptSession {
             changed = apply(qoder.handleChanges(atCanonicalPaths: paths, deduper: &deduper), source: .qoder, live: true)
                 || changed
         }
+        if let openbitfun {
+            changed = apply(openbitfun.handleChanges(atCanonicalPaths: paths), source: .openbitfun, live: true) || changed
+        }
         var handled: Set<String> = []
         for path in paths.sorted() {
             guard let (localPath, root) = localPath(forCanonical: path), handled.insert(localPath).inserted else { continue }
@@ -512,6 +535,7 @@ final class TranscriptSession {
         if let hermes { changed = apply(hermes.poll(nowMs: nowMs, deduper: &deduper), live: true) || changed }
         if let devin { changed = apply(devin.poll(deduper: &deduper), live: true) || changed }
         if let qoder { changed = apply(qoder.poll(deduper: &deduper), source: .qoder, live: true) || changed }
+        if let openbitfun { changed = apply(openbitfun.poll(), source: .openbitfun, live: true) || changed }
         let hot = files.values.filter { nowMs - $0.lastStat.modifiedMs <= Self.hotWindowMs }
         for file in hot.sorted(by: { $0.path < $1.path }) {
             guard let stat = file.family.stat(file.path) else {
@@ -588,6 +612,9 @@ final class TranscriptSession {
         if let qoder {
             changed = apply(qoder.rediscover(todayStartMs: todayStartMs, deduper: &deduper), source: .qoder, live: true)
                 || changed
+        }
+        if let openbitfun {
+            changed = apply(openbitfun.rediscover(todayStartMs: todayStartMs), source: .openbitfun, live: true) || changed
         }
         return refreshModeContext() || changed
     }
@@ -795,7 +822,7 @@ final class TranscriptSession {
         var parentLinks = self.parentLinks
         if parentLinksAreStale {
             let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
-                .merging(qoderLinks) { first, _ in first }
+                .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
             parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
         }
         var parents = parentLinks
@@ -818,7 +845,7 @@ final class TranscriptSession {
         if parentLinksAreStale || remoteParentsChanged {
             if parentLinksAreStale {
                 let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
-                    .merging(qoderLinks) { first, _ in first }
+                    .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
                 parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
             }
             engine.setParents(remote.hasHosts ? parentLinks.merging(remote.parents) { local, _ in local } : parentLinks)
@@ -837,13 +864,13 @@ final class TranscriptSession {
     var malformedLines: Int {
         files.values.reduce(removedMalformedLines) { $0 + $1.state.malformedLines } + (opencode?.malformedRows ?? 0)
             + (openclaw?.malformedRows ?? 0) + (hermes?.malformedLines ?? 0) + (devin?.malformedLines ?? 0)
-            + (qoder?.malformedLines ?? 0)
+            + (qoder?.malformedLines ?? 0) + (openbitfun?.malformedLines ?? 0)
     }
 
     var unreadableFileCount: Int {
         unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0)
             + (openclaw?.unreadableDatabaseCount ?? 0) + (hermes?.unreadableFileCount ?? 0) + (devin?.unreadableCount ?? 0)
-            + (qoder?.unreadableCount ?? 0)
+            + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0)
     }
 
     /// Antigravity databases whose connection is open.
@@ -886,6 +913,7 @@ final class TranscriptSession {
         if let hermes { counts[.hermes] = hermes.activeSessionCount(todayStartMs: todayStartMs) }
         if let devin { counts[.devin] = devin.activeSessionCount(todayStartMs: todayStartMs) }
         if let qoder { counts[.qoder] = qoder.activeSessionCount(todayStartMs: todayStartMs) }
+        if let openbitfun { counts[.openbitfun] = openbitfun.activeSessionCount(todayStartMs: todayStartMs) }
         return counts
     }
 
@@ -1015,12 +1043,17 @@ final class TranscriptSession {
         return true
     }
 
-    /// Devin's and Qoder IDE's databases (METRICS 4.17, 4.18); Qoder's sub-agent sessions name their parent.
+    /// Devin's and Qoder IDE's databases and OpenBitFun's ledgers (METRICS 4.17, 4.18, 4.21); Qoder's and OpenBitFun's
+    /// sub-agent sessions name their parent.
     @discardableResult
     private func apply(_ update: DevinSource.Update, source: SourceKind = .devin, live: Bool) -> Bool {
         guard !update.isEmpty else { return false }
         if source == .qoder, let links = qoder?.parentLinks, links != qoderLinks {
             qoderLinks = links
+            parentLinksAreStale = true
+        }
+        if source == .openbitfun, let links = openbitfun?.parentLinks, links != openbitfunLinks {
+            openbitfunLinks = links
             parentLinksAreStale = true
         }
         for entry in update.upserts {
@@ -1030,7 +1063,8 @@ final class TranscriptSession {
         for id in update.removedAgents { engine.removeAgent(id: id) }
         for (id, state) in update.agents {
             if state.lastLineMs != nil, enabledSources.contains(source) {
-                engine.setAgent(EngineAgent(id: id, state: state, parentId: source == .qoder ? parentLinks[id] : nil))
+                engine.setAgent(EngineAgent(id: id, state: state,
+                                            parentId: source == .qoder || source == .openbitfun ? parentLinks[id] : nil))
             } else {
                 engine.removeAgent(id: id)
             }

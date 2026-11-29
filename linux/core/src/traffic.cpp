@@ -325,6 +325,8 @@ std::optional<SourceKind> matchSource(const Env& env, const Process& p, const st
     }
     // The npm CLI (`bin/codebuddy`, `bin/cbc-prewarm`, …); WorkBuddy's embedded copy is WorkBuddy's row below.
     if (contains(script, "/@tencent-ai/codebuddy-code/")) return SourceKind::CodeBuddyCode;
+    // The command-line edition and the desktop app's own executable, which runs the agent runtime: the whole app tree counts.
+    if (name == "openbitfun" || name == "openbitfun-desktop") return SourceKind::OpenBitFun;
     const auto edition = workBuddyEdition(env.platform, env.platform == Platform::MacOS ? p.bundle.value_or("") : name);
     if (edition) {
         for (std::size_t i = 1; i < p.args.size(); ++i) {
@@ -619,7 +621,7 @@ void Engine::tick(const Sample& sample, const std::vector<AgentFacts>& agents) {
             src.unassignedTx += acc.v[1] + acc.v[3];
         }
     }
-    for (int k = 0; k <= static_cast<int>(SourceKind::CodeBuddyCode); ++k) {
+    for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) {
         const auto source = static_cast<SourceKind>(k);
         const auto it = totals.find(source);
         const std::array<std::uint64_t, 4> v = it == totals.end() ? std::array<std::uint64_t, 4>{} : it->second;
@@ -658,7 +660,7 @@ std::vector<HistoryRow> Engine::history() const {
     std::vector<HistoryRow> rows;
     for (const auto& [date, d] : days_) {
         rows.push_back({date, "machine", d.machine.rx, d.machine.tx, 0, 0, d.machine.sampledMs});
-        for (int k = 0; k <= static_cast<int>(SourceKind::CodeBuddyCode); ++k) {
+        for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) {
             const auto source = static_cast<SourceKind>(k);
             const auto it = d.sources.find(source);
             if (it == d.sources.end()) continue;

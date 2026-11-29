@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "agentspeed/devin_history.hpp"
+#include "agentspeed/openbitfun_history.hpp"
 #include "agentspeed/qoder_history.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/history.hpp"
@@ -83,6 +84,7 @@ private:
     void planHermes(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planDevin(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planQoder(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
+    void planOpenBitFun(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void analyzeFiles(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report, const std::function<bool()>& cancelled);
     void analyzeOpenClaw(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeHermes(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
@@ -90,6 +92,9 @@ private:
     void analyzeOpenCode(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeDevin(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeQoder(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
+    // One marker entry per ledger date that owns its keys, and one entry per agent of the date with its contributions, so
+    // a day counts an agent once across dates (METRICS 4.21 History).
+    void analyzeOpenBitFun(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     // One entry per database session (Devin, Qoder IDE); each database owns its calls' keys.
     void analyzeSessions(std::vector<DevinSession>& sessions, const char* family, SourceKind source, KeyLedger& ledger,
                          const DayLabeler& labeler, Report& report);
@@ -105,6 +110,7 @@ private:
     std::map<std::string, droid::SidecarSignature> droidUnreadableParents_;
     DevinPlanner devinPlanner_;
     QoderPlanner qoderPlanner_;
+    OpenBitFunPlanner openBitFunPlanner_;
 
     Store& store_;
     std::shared_ptr<pricing::PriceBook> prices_;

@@ -220,6 +220,19 @@ public sealed class LiveMonitor : IDisposable
     /// </summary>
     public static string DefaultCodeBuddyCodeRoot => WorkBuddy.CodeBuddyCodePaths.AutomaticRoot();
 
+    /// <summary>
+    /// OpenBitFun's ledger: <c>%OPENBITFUN_USER_ROOT%\data\token_usage\records</c> when the variable is not blank, else below
+    /// <c>%APPDATA%\openbitfun</c> (macOS <c>~/Library/Application Support</c>, Linux the XDG config folder), METRICS 2, 4.21.
+    /// </summary>
+    public static string DefaultOpenBitFunLedger => OpenBitFun.OpenBitFunPaths.Automatic().Ledger;
+
+    /// <summary>OpenBitFun's home: <c>%OPENBITFUN_HOME%</c> when not blank, else <c>~\.openbitfun</c> (METRICS 2, 4.21).</summary>
+    public static string DefaultOpenBitFunHome => OpenBitFun.OpenBitFunPaths.Automatic().Home;
+
+    /// <summary>The folders the automatic OpenBitFun entry names in Settings: the user data folder and the home (DESIGN 5).</summary>
+    public static IReadOnlyList<string> DefaultOpenBitFunRoots =>
+        [OpenBitFun.OpenBitFunPaths.UserFolderOf(DefaultOpenBitFunLedger), DefaultOpenBitFunHome];
+
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 

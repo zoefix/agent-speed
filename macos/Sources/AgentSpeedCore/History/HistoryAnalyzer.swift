@@ -1,9 +1,9 @@
 import Foundation
 
 /// Computes the daily history (METRICS 8): every transcript of the enabled sources (plus Codex `archived_sessions`,
-/// every omp and Pi root, every Antigravity conversation database, every Hermes Agent log of every profile and every
-/// Factory Droid session with its sidecar) and every OpenCode session, parsed completely with the live rules, in startup
-/// order, incrementally against a `HistoryDatabase`.
+/// every omp and Pi root, every Antigravity conversation database, every Hermes Agent log of every profile, every
+/// Factory Droid session with its sidecar and every OpenBitFun ledger file) and every OpenCode session, parsed completely
+/// with the live rules, in startup order, incrementally against a `HistoryDatabase`.
 ///
 /// Not thread-safe: one owner (a serial queue) drives it.
 final class HistoryAnalyzer {
@@ -28,6 +28,7 @@ final class HistoryAnalyzer {
     static let hermesFamily = "hermes"
     static let devinFamily = "devin"
     static let qoderFamily = "qoder"
+    static let openbitfunFamily = "openbitfun"
     static let maxWorkers = 4
 
     struct Options: Sendable {
@@ -96,6 +97,8 @@ final class HistoryAnalyzer {
     private let devinPlanner = DevinHistoryPlanner()
     /// Qoder IDE's databases as last read by this analyser (METRICS 4.18 *History*).
     private let qoderPlanner = QoderHistoryPlanner()
+    /// OpenBitFun's ledgers and sessions as last read by this analyser (METRICS 4.21 *History*).
+    private let openbitfunPlanner = OpenBitFunHistoryPlanner()
     /// Bumped whenever performance records are written.
     private(set) var perfVersion = 0
     /// Every file's share of the quota estimate's ledger (QUOTAS 10.3), by path, with the version it was made with.
@@ -220,6 +223,7 @@ final class HistoryAnalyzer {
         var hermes: [PlannedHermesFile] = []
         var devin: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var qoder: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
+        var openbitfun: [(entry: OpenBitFunHistoryEntry, previous: HistoryDatabase.Entry?)] = []
 
         var openclawWindows: Int { openclaw.reduce(0) { $0 + $1.windows.count } }
 
@@ -291,6 +295,17 @@ final class HistoryAnalyzer {
             }
             plan.discovered += qoderPlanner.discovered
             plan.qoder = planned.map { ($0, entries[$0.key]) }
+        }
+        if configuration.readsOpenbitfun {
+            let version = options.analysisVersion
+            let reprices = repricing && entries.values.contains { $0.family == Self.openbitfunFamily && $0.hasUnpriced }
+            let planned = openbitfunPlanner.plan(roots: configuration.resolvedOpenbitfunRoots) { key, size, modified in
+                guard let previous = entries[key], !zoneChanged, !reprices else { return false }
+                return previous.family == Self.openbitfunFamily && previous.version == version && previous.size == size
+                    && previous.modified == modified
+            }
+            plan.discovered += openbitfunPlanner.discovered
+            plan.openbitfun = planned.map { ($0, entries[$0.key]) }
         }
         return plan
     }
@@ -526,12 +541,13 @@ final class HistoryAnalyzer {
         report.filesDiscovered = plan.discovered
         let sessions = plan.opencode.flatMap(\.sessions)
         var state = Progress(filesTotal: plan.files.count + sessions.count + plan.zcode.count + plan.openclawWindows
-                                + plan.hermes.count + plan.devin.count + plan.qoder.count, bytesTotal: plan.bytes)
+                                + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count,
+                             bytesTotal: plan.bytes)
         progress(state)
         func elapsedMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
 
         if plan.files.isEmpty && sessions.isEmpty && plan.zcode.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
-            && plan.devin.isEmpty && plan.qoder.isEmpty {
+            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty {
             try finish(plan: plan, zone: zone, priceVersion: priceVersion)
             report.durationMs = elapsedMs()
             return report
@@ -540,7 +556,8 @@ final class HistoryAnalyzer {
         var deduper = Deduper.hashed()
         let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
             + plan.openclaw.flatMap { $0.windows.compactMap(\.previous?.id) } + plan.hermes.compactMap(\.previous?.id)
-            + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id))
+            + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id)
+            + plan.openbitfun.compactMap(\.previous?.id))
         try database.loadKeys(excluding: replaced, into: &deduper)
         var labeler = DayLabeler(timeZone: options.timeZone)
         var pending: [(path: String, entry: HistoryDatabase.Entry, keys: [UInt64])] = []
@@ -812,6 +829,34 @@ final class HistoryAnalyzer {
                 try flush(force: false)
                 progress(state)
             }
+        }
+
+        // OpenBitFun: one entry per ledger date (METRICS 4.21 *History*); an agent counts once per day across dates.
+        for (planned, previous) in plan.openbitfun where !report.cancelled {
+            if isCancelled() { report.cancelled = true; break }
+            let records = planned.records.filter { deduper.claim($0.key, for: planned.fileID) != .otherFile }
+            var days = DayAggregate.contributions(of: records, source: .openbitfun, labeler: &labeler, pricing: pricing)
+            var agents: [String: Int] = [:]
+            var claimed: Set<String> = []
+            for record in records where DayLabeler.hasDay(record.endMs) {
+                let day = labeler.label(forMs: record.endMs)
+                let marker = "openbitfun-agent-day:" + day + ":" + record.agentId
+                guard claimed.insert(marker).inserted else { continue }
+                if deduper.claim(marker, for: planned.fileID) == .new { agents[day, default: 0] += 1 }
+            }
+            for key in days.keys { days[key]?.agents = agents[key.day] ?? 0 }
+            let keys = deduper.finishFile()
+            pendingPerf[planned.key] = Self.perfRecords(responses: records, source: .openbitfun, timeZone: options.timeZone)
+            noteEstimate(planned.key, records)
+            let entry = HistoryDatabase.Entry(id: previous?.id, family: Self.openbitfunFamily, size: planned.size,
+                                              modified: planned.modified, version: options.analysisVersion, days: days)
+            entries[planned.key] = entry
+            pending.append((planned.key, entry, keys))
+            report.filesAnalyzed += 1
+            report.bytesAnalyzed += planned.size
+            state.filesDone += 1
+            try flush(force: false)
+            progress(state)
         }
 
         try flush(force: true)

@@ -245,6 +245,8 @@ facts, and one that names no effort has no effort facts.
   is written to no transcript, and the service reports no tier. Only the session-current and configured efforts exist.
 - **CodeBuddy Code** (METRICS 4.20): WorkBuddy's routing facts. The CLI keeps a session's effort in memory and has no
   `workbuddy.db`, so only the configured effort exists.
+- **OpenBitFun** (METRICS 4.21): no facts and no current or configured values. Its usage records name no effort or
+  tier, and the model settings are in `config/app.json`, which also holds API keys and is never read.
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -389,6 +391,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Gemini CLI | configured only | no local data | yes |
 | Devin | no local data | no local data | yes |
 | Qoder IDE, Qoder CLI | no local data | no local data | yes |
+| OpenBitFun | no local data | no local data | yes |
 
 What would settle the rules checked only against shipped code:
 

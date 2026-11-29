@@ -12,6 +12,7 @@
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/hermes.hpp"
+#include "agentspeed/openbitfun.hpp"
 #include "agentspeed/json.hpp"
 #include "agentspeed/path_text.hpp"
 
@@ -114,6 +115,7 @@ RootFamily familyOf(SourceKind source) {
         case SourceKind::Qoder: return RootFamily::Qoder;
         case SourceKind::QoderCli: return RootFamily::QoderCli;
         case SourceKind::CodeBuddyCode: return RootFamily::CodeBuddyCode;
+        case SourceKind::OpenBitFun: return RootFamily::OpenBitFun;
         default: return RootFamily::Claude;
     }
 }
@@ -348,6 +350,7 @@ std::string SourceLocations::defaultRoot(SourceKind source, const Environment& e
         case RootFamily::Qoder: return qoder::Root::database(qoder::automaticDatabases(environment, home).front()).displayFolder();
         case RootFamily::QoderCli: return qoder::cliRoots(environment, home).front();
         case RootFamily::CodeBuddyCode: return codebuddy::automaticRoot(environment, home);
+        case RootFamily::OpenBitFun: return openbitfun::automatic(environment, home).ledger;
     }
     return {};
 }

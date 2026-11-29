@@ -7,6 +7,7 @@
 #include "agentspeed/harness.hpp"
 #include "agentspeed/hermes.hpp"
 #include "agentspeed/locations.hpp"
+#include "agentspeed/openbitfun.hpp"
 #include "agentspeed/opencode.hpp"
 
 // METRICS 2.1 Reading: how the location lists become roots — every entry names roots, a source reads the union in list
@@ -37,6 +38,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::Qoder: return SourceKind::Qoder;
         case RootFamily::QoderCli: return SourceKind::QoderCli;
         case RootFamily::CodeBuddyCode: return SourceKind::CodeBuddyCode;
+        case RootFamily::OpenBitFun: return SourceKind::OpenBitFun;
     }
     return SourceKind::Codex;
 }
@@ -144,6 +146,10 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             return roots;
         }
         case RootFamily::QoderCli: return qoder::cliRoots(environment, home);
+        case RootFamily::OpenBitFun: {
+            const auto a = openbitfun::automatic(environment, home);
+            return {paths::normalizeRoot(a.ledger), paths::normalizeRoot(a.home)};
+        }
         default: return {main};
     }
 }
@@ -240,6 +246,21 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         for (const auto& database : qoder::automaticDatabases(environment, home)) addQoder(qoder::Root::database(paths::normalizeRoot(database)));
     }
 
+    const auto addOpenBitFun = [&](openbitfun::Root root) {
+        if (!root.path.empty() && std::find(l.openBitFunRoots.begin(), l.openBitFunRoots.end(), root) == l.openBitFunRoots.end()) {
+            l.openBitFunRoots.push_back(std::move(root));
+        }
+    };
+    for (const auto& entry : lists[RootFamily::OpenBitFun]) {
+        if (!entry.automatic) {
+            addOpenBitFun(openbitfun::Root::location(paths::normalizeRoot(entry.path)));
+            continue;
+        }
+        const auto a = openbitfun::automatic(environment, home);
+        addOpenBitFun(openbitfun::Root::ledger(paths::normalizeRoot(a.ledger)));
+        addOpenBitFun(openbitfun::Root::home(paths::normalizeRoot(a.home)));
+    }
+
     for (const auto& entry : lists[RootFamily::Gemini]) {
         const auto roots = entry.automatic ? automaticRoots(RootFamily::Gemini, lists, environment, home) : std::vector<std::string>{entry.path};
         const auto file = entry.automatic ? paths::geminiSettingsOf(roots, environment, home) : geminiSettingsBeside(entry.path);
@@ -305,6 +326,7 @@ bool SourceLocations::readsSame(const SourceLocations& other) const {
     return fileRoots() == other.fileRoots() && geminiSettings == other.geminiSettings && openCodeRoots == other.openCodeRoots &&
            zcodeRoots == other.zcodeRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
+           openBitFunRoots == other.openBitFunRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&
            piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic;
 }

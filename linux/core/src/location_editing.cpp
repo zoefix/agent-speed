@@ -8,6 +8,7 @@
 #include "agentspeed/harness.hpp"
 #include "agentspeed/location_lists.hpp"
 #include "agentspeed/locations.hpp"
+#include "agentspeed/openbitfun.hpp"
 #include "agentspeed/opencode.hpp"
 #include "agentspeed/qoder.hpp"
 
@@ -43,7 +44,11 @@ std::string resolvedPath(const std::string& path) {
     return real ? std::string(real.get()) : fsx::normalize(path);
 }
 
-std::string locationKey(const std::string& path, RootFamily list) { return resolvedPath(namedRoot(path, list)); }
+std::string locationKey(const std::string& path, RootFamily list) {
+    // An OpenBitFun user data folder and its `data/token_usage` folder name one ledger when neither is a home.
+    if (list == RootFamily::OpenBitFun) return openbitfun::Root::location(path).locationKey();
+    return resolvedPath(namedRoot(path, list));
+}
 
 bool automaticIsWiderThanDefault(RootFamily list) {
     return list == RootFamily::Omp || list == RootFamily::Antigravity || list == RootFamily::Pi || list == RootFamily::OpenClaw;

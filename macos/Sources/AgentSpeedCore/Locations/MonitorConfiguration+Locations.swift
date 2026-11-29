@@ -209,6 +209,17 @@ extension MonitorConfiguration {
         }.filter { seen.insert($0).inserted }
     }
 
+    /// OpenBitFun's roots (METRICS 2, 4.21): the automatic ledger and home, and every user location, each once.
+    var resolvedOpenbitfunRoots: [OpenBitFunRoot] {
+        var seen: Set<OpenBitFunRoot> = []
+        return locations[.openbitfun].flatMap { location -> [OpenBitFunRoot] in
+            switch location {
+            case .automatic: openbitfunAutomaticRoots ?? TranscriptLocations.defaultOpenbitfunRoots
+            case .path(let path): [.location(TranscriptDiscovery.normalizedRoot(path))]
+            }
+        }.filter { seen.insert($0).inserted }
+    }
+
     /// The zone Hermes's wall-clock times are read in: this computer's, unless a test sets one.
     var resolvedHermesTimeZone: TimeZone { hermesTimeZone ?? .autoupdatingCurrent }
 
@@ -220,6 +231,7 @@ extension MonitorConfiguration {
     var readsZcode: Bool { enabledSources.contains(.zcode) }
     var readsDevin: Bool { enabledSources.contains(.devin) }
     var readsQoder: Bool { enabledSources.contains(.qoder) }
+    var readsOpenbitfun: Bool { enabledSources.contains(.openbitfun) }
 
     func reads(_ family: TranscriptFamily) -> Bool {
         family.sources.contains { enabledSources.contains($0) }
@@ -237,6 +249,7 @@ extension MonitorConfiguration {
             || resolvedHermesRoots != other.resolvedHermesRoots
             || resolvedDevinRoots != other.resolvedDevinRoots
             || resolvedQoderRoots != other.resolvedQoderRoots
+            || resolvedOpenbitfunRoots != other.resolvedOpenbitfunRoots
     }
 }
 

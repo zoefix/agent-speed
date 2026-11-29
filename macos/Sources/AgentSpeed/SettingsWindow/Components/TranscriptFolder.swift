@@ -44,6 +44,7 @@ extension TranscriptFolder {
         case .qoder: LiveMonitor.defaultQoderRoots
         case .qoderCli: LiveMonitor.defaultQoderCliRoots
         case .codebuddyCode: [LiveMonitor.defaultCodebuddyCodeRoot]
+        case .openbitfun: LiveMonitor.defaultOpenbitfunRoots
         }
     }
 
@@ -71,6 +72,7 @@ extension TranscriptFolder {
         case .qoder: "mac.settings.sources.chooseQoder"
         case .qoderCli: "mac.settings.sources.chooseQoderCli"
         case .codebuddyCode: "mac.settings.sources.chooseCodebuddyCode"
+        case .openbitfun: "mac.settings.sources.chooseOpenbitfun"
         }
     }
 
@@ -97,6 +99,7 @@ extension TranscriptFolder {
         case .qoder: "settings.sources.qoderHint"
         case .qoderCli: "settings.sources.qoderCliHint"
         case .codebuddyCode: "settings.sources.codebuddyCodeHint"
+        case .openbitfun: "settings.sources.openbitfunHint"
         }
     }
 
@@ -143,7 +146,7 @@ extension TranscriptFolder {
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found
         case .codex, .claude, .dsh, .opencode, .gemini, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .hermes, .droid,
-             .devin, .qoder, .qoderCli, .codebuddyCode:
+             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun:
             return defaultURLs
         }
     }
@@ -154,10 +157,11 @@ extension TranscriptFolder {
     }
 
     /// The folder exists; for OpenClaw an agent database file counts too; for Devin and Qoder IDE the folder must name
-    /// the database (METRICS 4.17, 4.18).
+    /// the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21).
     func locationExists(_ url: URL) -> Bool {
         if self == .devin { return LiveMonitor.devinLocationExists(url) }
         if self == .qoder { return LiveMonitor.qoderLocationExists(url) }
+        if self == .openbitfun { return LiveMonitor.openbitfunLocationExists(url) }
         return Self.exists(url) || (acceptsDatabaseFile && FolderChooser.isOpenClawDatabase(url))
     }
 

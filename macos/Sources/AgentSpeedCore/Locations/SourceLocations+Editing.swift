@@ -74,10 +74,11 @@ extension SourceLocations {
     /// `opencode.db`, a ZCode data directory, its database folder and `db.sqlite`, an OpenClaw agent folder and its
     /// `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder, a Qoder IDE data folder, its
     /// `SharedClientCache` folder and its `cache/db` folder, a Qoder CLI or CodeBuddy Code config folder and its
-    /// `projects` folder.
+    /// `projects` folder, an OpenBitFun user data folder and its `data/token_usage` folder when neither is a home.
     public static func locationKey(_ path: String, folder: TranscriptFolder) -> String {
         if folder == .devin { return DevinRoot.location(path).locationKey }
         if folder == .qoder { return QoderRoot.location(path).locationKey }
+        if folder == .openbitfun { return OpenBitFunRoot.location(path).locationKey }
         return LocationPaths.resolved(namedRoot(path, folder: folder))
     }
 
@@ -107,6 +108,8 @@ extension SourceLocations {
             case .hermes: roots = [(configuration.hermesHome ?? .current).folder]
             case .devin: roots = (configuration.devinAutomaticRoots ?? TranscriptLocations.defaultDevinRoots).map(\.locationKey)
             case .qoder: roots = (configuration.qoderAutomaticRoots ?? TranscriptLocations.defaultQoderRoots).map(\.locationKey)
+            case .openbitfun:
+                roots = (configuration.openbitfunAutomaticRoots ?? TranscriptLocations.defaultOpenbitfunRoots).map(\.locationKey)
             default: roots = []
             }
         }

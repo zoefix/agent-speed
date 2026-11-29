@@ -42,6 +42,8 @@ add_executable(agentspeed_tests
     model_attribution_test.cpp
     monitor_test.cpp
     multi_location_test.cpp
+    openbitfun_fixture_test.cpp
+    openbitfun_source_test.cpp
     parser_fixture_test.cpp
     perf_score_test.cpp
     pricing_test.cpp
@@ -137,6 +139,7 @@ if(AGENTSPEED_BUILD_APP)
         app/codebuddy_settings_test.cpp
         app/devin_settings_test.cpp
         app/lan_loopback_test.cpp
+        app/openbitfun_settings_test.cpp
         app/orb_character_test.cpp
         app/orb_hide_idle_test.cpp
         app/orb_size_test.cpp

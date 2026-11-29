@@ -1119,6 +1119,47 @@
         "node",
         "/Users/dev/src/codebuddy-code/bin/codebuddy"
        ]
+      },
+      {
+       "pid": 1800,
+       "ppid": 1,
+       "start": 9960,
+       "exe": "/Applications/OpenBitFun.app/Contents/MacOS/openbitfun-desktop",
+       "bundle": "com.openbitfun.desktop"
+      },
+      {
+       "pid": 1801,
+       "ppid": 1800,
+       "start": 9970,
+       "exe": "/bin/zsh",
+       "args": [
+        "/bin/zsh",
+        "-c",
+        "cargo test"
+       ]
+      },
+      {
+       "pid": 1802,
+       "ppid": 1801,
+       "start": 9980,
+       "exe": "/Users/dev/.cargo/bin/cargo",
+       "args": [
+        "cargo",
+        "test"
+       ]
+      },
+      {
+       "pid": 1803,
+       "ppid": 1,
+       "start": 9990,
+       "exe": "/Applications/OpenBitFun.app/Contents/MacOS/openbitfun-miniapp-shell",
+       "bundle": "com.openbitfun.desktop"
+      },
+      {
+       "pid": 1804,
+       "ppid": 1,
+       "start": 9995,
+       "exe": "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent"
       }
      ]
     }
@@ -1231,7 +1272,12 @@
      "1702": "codebuddyCode/self",
      "1703": "codebuddyCode/agent",
      "1704": null,
-     "1705": null
+     "1705": null,
+     "1800": "openbitfun/agent",
+     "1801": "openbitfun/tool",
+     "1802": "openbitfun/tool",
+     "1803": null,
+     "1804": null
     }
    }
   },
@@ -1707,6 +1753,24 @@
        "args": [
         "powershell.exe"
        ]
+      },
+      {
+       "pid": 1800,
+       "ppid": 4,
+       "start": 9960,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\OpenBitFun\\OpenBitFun-Desktop.exe"
+      },
+      {
+       "pid": 1801,
+       "ppid": 1800,
+       "start": 9970,
+       "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+       "args": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "cargo test"
+       ]
       }
      ]
     }
@@ -1763,7 +1827,9 @@
      "1602": "qoder/tool",
      "1603": "qoderCli/agent",
      "1700": "codebuddyCode/agent",
-     "1701": "codebuddyCode/tool"
+     "1701": "codebuddyCode/tool",
+     "1800": "openbitfun/agent",
+     "1801": "openbitfun/tool"
     }
    }
   },
@@ -2188,6 +2254,103 @@
      "4202": "antigravity/agent",
      "4300": null,
      "4301": null
+    }
+   }
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "name": "classify-openbitfun-linux",
+   "_comment": "The command-line edition (METRICS 4.21; run on Linux, spec/research/openbitfun.md) and the desktop app's own executable, whose processes run OpenBitFun's agent runtime; the MiniApp shell, a window process of its own, is not an agent process.",
+   "samples": [
+    {
+     "t": 1792490400000,
+     "processes": [
+      {
+       "pid": 1,
+       "ppid": 0,
+       "start": 0,
+       "exe": "/usr/lib/systemd/systemd"
+      },
+      {
+       "pid": 100,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/usr/libexec/gnome-terminal-server"
+      },
+      {
+       "pid": 101,
+       "ppid": 100,
+       "start": 2000,
+       "exe": "/usr/bin/bash"
+      },
+      {
+       "pid": 102,
+       "ppid": 101,
+       "start": 3000,
+       "exe": "/home/dev/.local/bin/openbitfun",
+       "args": [
+        "openbitfun",
+        "exec",
+        "--output-format",
+        "stream-json",
+        "Read notes.txt"
+       ]
+      },
+      {
+       "pid": 103,
+       "ppid": 102,
+       "start": 4000,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "bash",
+        "-c",
+        "cat notes.txt"
+       ]
+      },
+      {
+       "pid": 104,
+       "ppid": 103,
+       "start": 4100,
+       "exe": "/usr/bin/cat"
+      },
+      {
+       "pid": 110,
+       "ppid": 1,
+       "start": 5000,
+       "exe": "/usr/bin/openbitfun-desktop"
+      },
+      {
+       "pid": 111,
+       "ppid": 110,
+       "start": 5100,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "bash",
+        "-lc",
+        "make"
+       ]
+      },
+      {
+       "pid": 120,
+       "ppid": 1,
+       "start": 6000,
+       "exe": "/usr/bin/openbitfun-miniapp-shell"
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "classes": {
+     "1": null,
+     "100": null,
+     "101": null,
+     "102": "openbitfun/agent",
+     "103": "openbitfun/tool",
+     "104": "openbitfun/tool",
+     "110": "openbitfun/agent",
+     "111": "openbitfun/tool",
+     "120": null
     }
    }
   },

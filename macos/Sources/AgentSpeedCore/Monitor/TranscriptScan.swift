@@ -37,7 +37,9 @@ public enum TranscriptScan {
     ) -> TodayScanReport {
         let nowMs = Clock.milliseconds(now)
         let todayStartMs = Clock.milliseconds(calendar.startOfDay(for: now))
-        let session = TranscriptSession(configuration: configuration, pricing: pricing)
+        // The startup time OpenBitFun's waiting records are judged at (METRICS 4.21): the evaluation time when given.
+        let startupMs = perfNowMs ?? nowMs
+        let session = TranscriptSession(configuration: configuration, pricing: pricing, clock: { startupMs })
         let seed = session.seed(todayStartMs: todayStartMs)
         let responses = session.responses
             .filter { $0.endMs >= todayStartMs }

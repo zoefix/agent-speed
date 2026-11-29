@@ -51,6 +51,9 @@ internal sealed partial record SourceLocations
     /// <summary>CodeBuddy Code's <c>projects</c> folders in list order (METRICS 4.20): the automatic root, then the user locations.</summary>
     public IReadOnlyList<string> CodeBuddyCodeRoots { get; init; } = [];
 
+    /// <summary>OpenBitFun's roots in list order (METRICS 4.21): the automatic ledger and home, then the user locations, each once.</summary>
+    public IReadOnlyList<OpenBitFun.OpenBitFunRoot> OpenBitFunRoots { get; init; } = [];
+
     /// <summary>Gemini CLI's <c>settings.json</c> for each of its roots (EXECUTION-MODES); a root missing here takes the default rule.</summary>
     public IReadOnlyDictionary<string, string> GeminiSettings { get; init; } = NoSettings;
 
@@ -88,6 +91,7 @@ internal sealed partial record SourceLocations
         Add("gemini", GeminiRoots.Select(root => GeminiSettingsOf(root)));
         Add("devin", DevinRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("qoder", QoderRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
+        Add("openbitfun", OpenBitFunRoots.Select(root => (int)root.Kind + root.Path));
         text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic);
         return text.ToString();
     }
@@ -144,6 +148,30 @@ internal sealed partial record SourceLocations
             {
                 if (root.Path.Length > 0
                     && !roots.Exists(known => known.IsDatabase == root.IsDatabase && LocationPaths.Comparer.Equals(known.Path, root.Path)))
+                {
+                    roots.Add(root);
+                }
+            }
+        }
+
+        return roots;
+    }
+
+    /// <summary>
+    /// OpenBitFun's roots (METRICS 2, 4.21): the automatic entry's ledger and home and every user location (a folder looked up again
+    /// at every rediscovery), each once.
+    /// </summary>
+    private static List<OpenBitFun.OpenBitFunRoot> OpenBitFunRootsOf(MonitorConfiguration configuration)
+    {
+        var roots = new List<OpenBitFun.OpenBitFunRoot>();
+        foreach (var entry in configuration.ListOf(LocationFolder.OpenBitFun))
+        {
+            IEnumerable<OpenBitFun.OpenBitFunRoot> named = entry.Path is { } user
+                ? [OpenBitFun.OpenBitFunRoot.Location(LocationPaths.Normalized(user))]
+                : OpenBitFun.OpenBitFunPaths.AutomaticRoots();
+            foreach (var root in named)
+            {
+                if (root.Path.Length > 0 && !roots.Exists(known => known.Kind == root.Kind && LocationPaths.Comparer.Equals(known.Path, root.Path)))
                 {
                     roots.Add(root);
                 }

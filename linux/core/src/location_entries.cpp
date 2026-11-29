@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "agentspeed/fs_util.hpp"
+#include "agentspeed/openbitfun.hpp"
 #include "agentspeed/path_text.hpp"
 
 namespace agentspeed {
@@ -18,6 +19,11 @@ bool locationExists(RootFamily list, const std::string& path) {
     if (list == RootFamily::Devin) return devin::databaseOf(path).has_value();
     // A Qoder IDE folder counts when it holds `local.db` in one of the IDE's layouts.
     if (list == RootFamily::Qoder) return qoder::databaseOf(path).has_value();
+    // An OpenBitFun folder counts when it names a ledger or a home.
+    if (list == RootFamily::OpenBitFun) {
+        const auto r = openbitfun::resolveLocation(path);
+        return r.ledger || r.home;
+    }
     return fsx::isDirectory(path) || (isDatabaseList(list) && fsx::isRegularFile(path));
 }
 
@@ -58,6 +64,11 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
             return folders;
         }
         case RootFamily::QoderCli: return qoder::cliRoots(environment, home);
+        // The ledger, then the home.
+        case RootFamily::OpenBitFun: {
+            auto a = openbitfun::automatic(environment, home);
+            return {std::move(a.ledger), std::move(a.home)};
+        }
         default: {
             const auto root = defaultOf(list, environment, home);
             return root.empty() ? std::vector<std::string>{} : std::vector<std::string>{root};
@@ -96,9 +107,12 @@ LocationEntry locationEntry(RootFamily list, const DataLocation& location, const
     const bool automaticDevin = location.automatic && list == RootFamily::Devin;
     // Qoder IDE's automatic entry names each edition's database folder; each is there when it holds `local.db`.
     const bool automaticQoder = location.automatic && list == RootFamily::Qoder;
+    // OpenBitFun's automatic entry names its ledger and its home; each is there when it is a folder.
+    const bool automaticOpenBitFun = location.automatic && list == RootFamily::OpenBitFun;
     const auto isReadable = [&](const std::string& path) {
         if (automaticDevin) return devin::Root::database(devin::automaticDatabase(environment, home)).databaseNow().has_value();
         if (automaticQoder) return qoder::isDatabaseFile(fsx::join(path, qoder::kDatabaseName));
+        if (automaticOpenBitFun) return fsx::isDirectory(path);
         return isReadableLocation(list, path);
     };
     for (const auto& path : shown) entry.shown.emplace_back(path, isReadable(path));
@@ -106,7 +120,8 @@ LocationEntry locationEntry(RootFamily list, const DataLocation& location, const
     entry.exists = readable != reads.end();
     if (entry.exists) {
         entry.reveal = *readable;
-    } else if (const auto any = std::find_if(reads.begin(), reads.end(), [&](const std::string& p) { return locationExists(list, p); });
+    } else if (const auto any = std::find_if(reads.begin(), reads.end(),
+                                             [&](const std::string& p) { return automaticOpenBitFun ? fsx::isDirectory(p) : locationExists(list, p); });
                any != reads.end()) {
         entry.reveal = *any;
     }
