@@ -302,6 +302,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Qoder IDE | `#B3329D` orchid |
 | Qoder CLI | `#7E61B6` heather |
 | CodeBuddy Code | `#18AB06` leaf |
+| OpenBitFun | `#F637F6` fuchsia |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -346,6 +347,13 @@ lime and Devin fern and is at least 0.13 from every other source color and from 
 fern 0.131, omp lime 0.131, WorkBuddy jade 0.132, Codex mint 0.157) and reads on both appearances (contrast against
 `#1E1E1E`: 5.5; against white: 3.1). Like every source it has no icon and no short name: its dot and
 `source.codebuddyCode` "CodeBuddy Code", in source order (METRICS 1) after Qoder CLI.
+
+OpenBitFun takes fuchsia `#F637F6` (OKLCH L 0.70, C 0.29, h 328°). Its mark is silver on black, and a gray would sit
+on the slate `#7C8798` and Grok Build's steel. With twenty-one colors taken, the one place at least 0.13 (OKLab) from all
+of them is the bright magenta between Antigravity's pink and Pi's violet: fuchsia is 0.144 from both, 0.179 from Qoder
+IDE's orchid and farther from the rest and the slate, and reads on both appearances (contrast against `#1E1E1E`: 5.4;
+against white: 3.1). Like every source it has no icon and no short name: its dot and `source.openbitfun` "OpenBitFun",
+in source order (METRICS 1) after CodeBuddy Code.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -2423,6 +2431,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `qoder` | `qoder` |
 | `qoderCli` | `qoder-cli` |
 | `codebuddyCode` | `codebuddy-code` |
+| `openbitfun` | `openbitfun` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2897,8 +2906,11 @@ with Mica). Sections:
     `settings.sources.workbuddyHint` and `settings.sources.workbuddyAiHint`, which also say that cloud conversations are
     not counted); CodeBuddy Code its main session files like WorkBuddy (METRICS 4.20; a config folder without `projects`
     is not found; caption `settings.sources.codebuddyCodeHint`, which also says that the CodeBuddy IDE and plugins are
-    not read and that the CLI deletes sessions after 30 days by default). Pi, OpenClaw, Hermes Agent, Factory Droid,
-    Devin, Qoder IDE, Qoder CLI and CodeBuddy Code sit in source order after Grok Build. Devin's
+    not read and that the CLI deletes sessions after 30 days by default); OpenBitFun its sessions with a response today,
+    sub-agents not counted (METRICS 4.21; caption `settings.sources.openbitfunHint`, which also says that only usage
+    numbers and times are read). Pi, OpenClaw,
+    Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code and OpenBitFun sit in source order after
+    Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -2908,7 +2920,8 @@ with Mica). Sections:
     folder (`mac.settings.sources.chooseDevin` on macOS); Qoder IDE the IDE's data folder, its `SharedClientCache`
     folder or the folder that holds `local.db` (`mac.settings.sources.chooseQoder`); Qoder CLI a config folder (`.qoder`)
     or its `projects` folder (`mac.settings.sources.chooseQoderCli`); CodeBuddy Code a config folder (`.codebuddy`) or
-    its `projects` folder (`mac.settings.sources.chooseCodebuddyCode`);
+    its `projects` folder (`mac.settings.sources.chooseCodebuddyCode`); OpenBitFun its user data folder (`openbitfun`),
+    that folder's `data/token_usage` folder or its home (`.openbitfun`) (`mac.settings.sources.chooseOpenbitfun`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document

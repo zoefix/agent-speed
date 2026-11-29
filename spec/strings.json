@@ -5784,6 +5784,12 @@
     "en": "CodeBuddy Code",
     "ja": "CodeBuddy Code"
   },
+  "source.openbitfun": {
+    "zh-Hant": "OpenBitFun",
+    "zh-Hans": "OpenBitFun",
+    "en": "OpenBitFun",
+    "ja": "OpenBitFun"
+  },
   "settings.sources.zcodeHint": {
     "zh-Hant": "讀取 ZCode 的本機工作階段資料庫；可選擇資料目錄或包含 db.sqlite 的資料夾。",
     "zh-Hans": "读取 ZCode 的本地会话数据库；可选择数据目录或包含 db.sqlite 的文件夹。",
@@ -5849,6 +5855,12 @@
     "zh-Hans": "CodeBuddy Code 命令行工具的会话文件夹，通常是 ~/.codebuddy/projects，也可以选择 .codebuddy 文件夹。对话记录只会读取、不会更改；CodeBuddy IDE 和 IDE 插件的对话不计入。CodeBuddy Code 默认会删除 30 天未使用的会话，已计入的用量会保留在用量历史中。",
     "en": "The session folder of the CodeBuddy Code command-line tool, usually ~/.codebuddy/projects. You can also choose the .codebuddy folder. Conversations are only read, never changed; the CodeBuddy IDE and its plugins are not counted. CodeBuddy Code deletes sessions unused for 30 days by default; usage already counted stays in Usage History.",
     "ja": "CodeBuddy Code（コマンドラインツール）のセッションフォルダです。通常は ~/.codebuddy/projects にあり、.codebuddy フォルダも選べます。会話は読み取るだけで、変更しません。CodeBuddy IDE と IDE プラグインの会話は集計されません。CodeBuddy Code は 30 日間使われていないセッションを既定で削除しますが、集計済みの使用量は使用履歴に残ります。"
+  },
+  "settings.sources.openbitfunHint": {
+    "zh-Hant": "OpenBitFun 的用量紀錄在使用者資料夾的 data/token_usage/records（macOS 為 ~/Library/Application Support/openbitfun，Windows 為 %APPDATA%\\openbitfun，Linux 為 ~/.config/openbitfun），工作階段在 ~/.openbitfun；兩個資料夾都可以選。只讀取用量數字和時間，不讀對話內容，也不會變更任何檔案。",
+    "zh-Hans": "OpenBitFun 的用量记录在用户文件夹的 data/token_usage/records（macOS 为 ~/Library/Application Support/openbitfun，Windows 为 %APPDATA%\\openbitfun，Linux 为 ~/.config/openbitfun），会话在 ~/.openbitfun；两个文件夹都可以选。只读取用量数字和时间，不读对话内容，也不会更改任何文件。",
+    "en": "OpenBitFun keeps its usage records in data/token_usage/records of its user folder (macOS ~/Library/Application Support/openbitfun, Windows %APPDATA%\\openbitfun, Linux ~/.config/openbitfun) and its sessions in ~/.openbitfun; you can choose either folder. Only usage numbers and times are read, never conversations, and nothing is changed.",
+    "ja": "OpenBitFun は使用量の記録をユーザーフォルダの data/token_usage/records（macOS では ~/Library/Application Support/openbitfun、Windows では %APPDATA%\\openbitfun、Linux では ~/.config/openbitfun）に、セッションを ~/.openbitfun に保存します。どちらのフォルダも選べます。読み取るのは使用量の数値と時刻だけで、会話は読まず、ファイルも変更しません。"
   },
   "mode.label": {
     "zh-Hant": "執行模式",

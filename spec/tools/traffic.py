@@ -31,7 +31,9 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode")
+           "codebuddyCode", "openbitfun")
+# OpenBitFun's agent runtime runs in its command-line edition and in the desktop app's own executable (METRICS 10.5).
+OPENBITFUN_NAMES = ("openbitfun", "openbitfun-desktop")
 
 
 # ---------------------------------------------------------------------------------------------------- formatting
@@ -102,10 +104,12 @@ class Env:
 CLAUDE_DESKTOP_CODE = {
     "macos": ["~/Library/Application Support/Claude/claude-code/"],
     "windows": ["%LOCALAPPDATA%/Claude/claude-code/", "%LOCALAPPDATA%/Claude-3p/claude-code/", "%APPDATA%/Claude/claude-code/"],
+    "linux": [],
 }
 CLAUDE_DESKTOP_APP = {
     "macos": ["/Applications/Claude.app/Contents/MacOS/Claude"],
     "windows": ["%LOCALAPPDATA%/AnthropicClaude/"],
+    "linux": [],
 }
 # Desktop apps' own executables, never agent processes (METRICS 10.5); Windows paths also by package folder.
 DESKTOP_APPS = {
@@ -114,6 +118,7 @@ DESKTOP_APPS = {
               "/Applications/Antigravity.app/Contents/MacOS/Antigravity", "/Applications/Devin.app/Contents/MacOS/Devin",
               "/Applications/Qoder IDE.app/Contents/MacOS/Qoder"],
     "windows": ["%LOCALAPPDATA%/AnthropicClaude/", "%LOCALAPPDATA%/Programs/Devin/Devin.exe"],
+    "linux": [],
 }
 # Windows desktop apps by location: an executable directly in the `app` folder of their packages. The CLIs a package
 # bundles deeper (`app/resources/codex.exe`) follow the rows.
@@ -123,11 +128,13 @@ DESKTOP_PACKAGE_APP = re.compile(r"/windowsapps/(claude_|openai\.codex_|openai\.
 WORKBUDDY_APPS = {
     "macos": {"com.tencent.workbuddy.mac": "workbuddy", "com.workbuddy.workbuddy-ai": "workbuddyAi"},
     "windows": {"workbuddy": "workbuddy", "workbuddyai": "workbuddyAi"},
+    "linux": {},
 }
 WORKBUDDY_CLI = "/app.asar.unpacked/cli/"
 DEEPSEEK_APP = {
     "macos": ["/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness"],
     "windows": [],
+    "linux": [],
 }
 
 
@@ -239,6 +246,8 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "qoderCli"
     if "/@tencent-ai/codebuddy-code/" in script:
         return "codebuddyCode"
+    if name in OPENBITFUN_NAMES:
+        return "openbitfun"
     edition = WORKBUDDY_APPS[env.platform].get(proc.get("bundle") if env.platform == "macos" else name)
     if edition and any(WORKBUDDY_CLI in env.norm(a) for a in args[1:]):
         return edition

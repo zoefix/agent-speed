@@ -1,0 +1,3050 @@
+{
+ "_comment": "OpenBitFun (METRICS 4.21), checked by spec/tools/openbitfun_reference.py. Paths are relative to the fixtures folder; set each file's modification time from `mtimes` (ms) first (git does not keep them). `automatic`: the automatic entry's ledger and home per platform and environment. `resolve`: what a user location names (null: not a ledger, not a home). Each scenario reads its `locations` (list order; `@auto` is the automatic entry on macOS with `home` as the home folder and no OPENBITFUN_* variables) completely, as the analysis does (no waiting), unless it has `todayStartMs`: then it is the startup read of that day at `nowMs` (window from todayStartMs - 15 min). `ledgers` and `homes` are the roots read, `malformed` the malformed ledger elements read per ledger, `unreadable` the ledger files read that do not parse or have no `records` array. `agents` lists every agent (agent id: the session folder, else `<ledger>#<session id>`) with its responses in emission order (phaseSinceMs: the time of the phase; inFlightStartMs: that time while generating); `waiting` the keys waiting after the startup read; `sessionCount` the sessions with a response today, sub-agents not counted. `contributions` are the history contributions per `<ledger>#<date>` (METRICS 4.21 History): [size, modification ms] of the date's files and of the metadata.json of every session folder its records name, and the keys whose responses it owns; `history` the UTC day totals of the listed responses. `live` replays METRICS 4.21 Updates in an empty scratch folder holding `locations` (user locations, relative to it): a `write` step writes `text` to the file (creating folders) and sets its modification time (ms); a `read` step is the startup read of todayStartMs at `nowMs`, or one read cycle at `nowMs` that reads the ledger files that changed, tracks and reads the session folders that changed (metadata.json or a turn file), and tries again every response not yet final of a changed session (and every waiting one of a changed ledger). `emitted` lists the upserts of that read in order (a key again replaces the stored response); `agents` the phase of every agent after it.",
+ "version": 1,
+ "automatic": [
+  {
+   "platform": "macos",
+   "env": {},
+   "home": "/Users/dev",
+   "ledger": "/Users/dev/Library/Application Support/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/Users/dev/.openbitfun"
+  },
+  {
+   "platform": "macos",
+   "env": {
+    "XDG_CONFIG_HOME": "/Users/dev/.cfg"
+   },
+   "home": "/Users/dev",
+   "ledger": "/Users/dev/Library/Application Support/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/Users/dev/.openbitfun"
+  },
+  {
+   "platform": "linux",
+   "env": {},
+   "home": "/home/dev",
+   "ledger": "/home/dev/.config/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/home/dev/.openbitfun"
+  },
+  {
+   "platform": "linux",
+   "env": {
+    "XDG_CONFIG_HOME": "/home/dev/.cfg"
+   },
+   "home": "/home/dev",
+   "ledger": "/home/dev/.cfg/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/home/dev/.openbitfun"
+  },
+  {
+   "platform": "linux",
+   "env": {
+    "XDG_CONFIG_HOME": "cfg"
+   },
+   "home": "/home/dev",
+   "ledger": "/home/dev/.config/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/home/dev/.openbitfun"
+  },
+  {
+   "platform": "linux",
+   "env": {
+    "OPENBITFUN_USER_ROOT": "/srv/obf",
+    "OPENBITFUN_HOME": "/srv/obf-home"
+   },
+   "home": "/home/dev",
+   "ledger": "/srv/obf/data/token_usage/records",
+   "openbitfunHome": "/srv/obf-home"
+  },
+  {
+   "platform": "linux",
+   "env": {
+    "OPENBITFUN_USER_ROOT": " \t",
+    "OPENBITFUN_HOME": ""
+   },
+   "home": "/home/dev",
+   "ledger": "/home/dev/.config/openbitfun/data/token_usage/records",
+   "openbitfunHome": "/home/dev/.openbitfun"
+  },
+  {
+   "platform": "linux",
+   "env": {
+    "OPENBITFUN_USER_ROOT": "obf-root"
+   },
+   "home": "/home/dev",
+   "ledger": "obf-root/data/token_usage/records",
+   "openbitfunHome": "/home/dev/.openbitfun"
+  },
+  {
+   "platform": "windows",
+   "env": {
+    "APPDATA": "C:\\Users\\dev\\AppData\\Roaming"
+   },
+   "home": "C:\\Users\\dev",
+   "ledger": "C:\\Users\\dev\\AppData\\Roaming\\openbitfun\\data\\token_usage\\records",
+   "openbitfunHome": "C:\\Users\\dev\\.openbitfun"
+  },
+  {
+   "platform": "windows",
+   "env": {
+    "APPDATA": "C:\\Users\\dev\\AppData\\Roaming",
+    "OPENBITFUN_HOME": "D:\\obf",
+    "OPENBITFUN_USER_ROOT": "D:\\obf-data",
+    "XDG_CONFIG_HOME": "/x"
+   },
+   "home": "C:\\Users\\dev",
+   "ledger": "D:\\obf-data\\data\\token_usage\\records",
+   "openbitfunHome": "D:\\obf"
+  }
+ ],
+ "resolve": {
+  "openbitfun/home/Library/Application Support/openbitfun": {
+   "ledger": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records",
+   "home": null
+  },
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage": {
+   "ledger": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records",
+   "home": null
+  },
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records": {
+   "ledger": null,
+   "home": null
+  },
+  "openbitfun/home/.openbitfun": {
+   "ledger": null,
+   "home": "openbitfun/home/.openbitfun"
+  },
+  "openbitfun/both": {
+   "ledger": "openbitfun/both/data/token_usage/records",
+   "home": "openbitfun/both"
+  },
+  "openbitfun/second-home": {
+   "ledger": null,
+   "home": "openbitfun/second-home"
+  },
+  "openbitfun/home": {
+   "ledger": null,
+   "home": null
+  },
+  "openbitfun/missing": {
+   "ledger": null,
+   "home": null
+  }
+ },
+ "mtimes": {
+  "openbitfun/both/data/token_usage/records/model-attempts/2026-11-20.json": 1795194003005,
+  "openbitfun/both/projects/d6ad426bcbc44605a3407eb3/sessions/3b1f0001-0010-4010-8001-e3779b97f4a1/metadata.json": 1795194003001,
+  "openbitfun/both/projects/d6ad426bcbc44605a3407eb3/sessions/3b1f0001-0010-4010-8001-e3779b97f4a1/turns/turn-0000.json": 1795194003000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": 1795168812001,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/turns/turn-0000.json": 1795168812000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95/metadata.json": 1795219084001,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95/turns/turn-0000.json": 1795219084000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07/metadata.json": 1795168811001,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07/turns/turn-0000.json": 1795168811000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0009-4009-8001-8ff34785799b/metadata.json": 1795183201000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779/metadata.json": 1795154403001,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779/turns/turn-0000.json": 1795154403000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3/metadata.json": 1795118401001,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3/turns/turn-0000.json": 1795118401000,
+  "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/index.json": 1794700800000,
+  "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd/metadata.json": 1795172730001,
+  "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd/turns/turn-0000.json": 1795172730000,
+  "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd/turns/turn-0001.json": 1795172730000,
+  "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d/metadata.json": 1795186802000,
+  "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d/turns/turn-0000.json": 1795186802000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/metadata.json": 1795176005001,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-0000.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-0001.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-0002.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-0003.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-10000.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-10001.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-12.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/turns/turn-9999.json": 1795176005000,
+  "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf/metadata.json": 1795219201160,
+  "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf/turns/turn-0000.json": 1795219201159,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29/metadata.json": 1795220404630,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29/turns/turn-0001.json": 1795220404629,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73/metadata.json": 1795215601010,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73/turns/turn-0000.json": 1795215601009,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-000b-400b-8001-cc623af8782f/metadata.json": 1795220971000,
+  "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-000b-400b-8001-cc623af8782f/turns/turn-0000.json": 1795220970999,
+  "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557/metadata.json": 1795190415001,
+  "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557/turns/turn-0000.json": 1795190415000,
+  "openbitfun/home/Library/Application Support/openbitfun/config/app.json": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/model_stats.json": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/.2026-11-20.json.4242.1795219201200000000.0.tmp": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-18.json": 1794992400005,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-19.json": 1795131668000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-20.json": 1795219201205,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-20.json.lock": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-21.json": 1795220404650,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-18.json": 1794992400000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-2.json": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-20.json": 1795219201200,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-20.json.lock": 1794700800000,
+  "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json": 1795220404700,
+  "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": 1795168812001,
+  "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51/metadata.json": 1795179612001,
+  "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51/turns/turn-0000.json": 1795179612000
+ },
+ "scenarios": {
+  "history": {
+   "locations": [
+    "@auto"
+   ],
+   "home": "openbitfun/home",
+   "ledgers": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records"
+   ],
+   "homes": [
+    "openbitfun/home/.openbitfun"
+   ],
+   "malformed": {
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records": 4
+   },
+   "unreadable": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-18.json",
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-18.json",
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json"
+   ],
+   "agents": {
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.5",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795118401000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795118401000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0001-000d-400d-8001-08d12e6b76c3@2026-11-19T20:00:00Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3",
+       "startMs": null,
+       "endMs": 1795118400000,
+       "firstMs": null,
+       "model": "glm-4.5",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.5v",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795168812000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168812000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-19T23:41:07.25Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": null,
+       "endMs": 1795131667250,
+       "firstMs": null,
+       "model": "glm-4.5",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 1200,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0001-4001-8003-9e3779b97f4d:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": 1795168803014,
+       "endMs": 1795168807631,
+       "firstMs": 1795168803618,
+       "model": "glm-4.6-0930",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-20T10:00:09.123456789Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": null,
+       "endMs": 1795168809123,
+       "firstMs": null,
+       "model": "glm-4.5v",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 1500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 80,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795154403000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795154403000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0011-4011-8003-81af155173ed:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779",
+       "startMs": 1795154400000,
+       "endMs": 1795154402000,
+       "firstMs": 1795154400500,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 8000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 200,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "gemini-2.5-pro",
+     "isSubagent": true,
+     "parentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+     "phase": "idle",
+     "phaseSinceMs": 1795168811000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168811000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0002-4002-8003-3c6ef372fe97:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168808050,
+       "endMs": 1795168809754,
+       "firstMs": 1795168808650,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 2714,
+       "reasoning": 1124
+      },
+      {
+       "key": "openbitfun:3b1f0003-0003-4003-8003-daa66d2c7de1:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168809900,
+       "endMs": 1795168810850,
+       "firstMs": 1795168810600,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 25100,
+       "cachedInput": 24818,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 300
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd": {
+     "project": "cascade",
+     "cwdPath": "/Users/dev/projects/cascade",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795172730000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795172730000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000c-400c-8003-6a99b4b1f77b:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172702754,
+       "endMs": 1795172707374,
+       "firstMs": 1795172703360,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172708020,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27000,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172710000,
+       "endMs": 1795172712020,
+       "firstMs": 1795172710900,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27100,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 420,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000e-400e-8003-a708a824f60f:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172720010,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27600,
+       "cachedInput": 27000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5": {
+     "project": "mosaic",
+     "cwdPath": "/Users/dev/projects/mosaic",
+     "model": "claude-opus-4-1-20250805",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795176005000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795176005000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000f-400f-8003-454021de7559:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176000000,
+       "endMs": 1795176003010,
+       "firstMs": 1795176000700,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 41000,
+       "cachedInput": 39000,
+       "cacheWriteInput": 2000,
+       "cacheWrite1hInput": 0,
+       "output": 777,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0010-4010-8003-e3779b97f4a3:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176004000,
+       "endMs": 1795176004400,
+       "firstMs": 1795176004300,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 500,
+       "cachedInput": 500,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51": {
+     "project": "3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+     "cwdPath": null,
+     "model": "glm-4.5-air",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795179610500,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0015-4015-8003-fa8cfc377115:attempt:1",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": null,
+       "endMs": 1795179600000,
+       "firstMs": null,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 3000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 100,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0008-4008-8001-f1bbcdcbfa51@2026-11-20T13:00:10.5Z",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": null,
+       "endMs": 1795179610500,
+       "firstMs": null,
+       "model": "glm-4.5-air",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b": {
+     "project": "3b1f0001-0009-4009-8001-8ff34785799b",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795183200000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0017-4017-8003-36fbefaa6fa9:attempt:1",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b",
+       "startMs": null,
+       "endMs": 1795183200000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d": {
+     "project": "3b1f0001-000e-400e-8001-a708a824f60d",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795186801510,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0012-4012-8003-1fe68f0af337:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d",
+       "startMs": 1795186800000,
+       "endMs": 1795186801510,
+       "firstMs": 1795186800450,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 5000,
+       "cachedInput": 4000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557": {
+     "project": "vintage",
+     "cwdPath": "/Users/dev/projects/vintage",
+     "model": "glm-4.6",
+     "isSubagent": true,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795190415000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795190415000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0013-4013-8003-be1e08c47281:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": null,
+       "endMs": 1795190400000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 6800,
+       "cachedInput": 6000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 180,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0014-4014-8003-5c55827df1cb:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": 1795190410000,
+       "endMs": 1795190414000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 7000,
+       "cachedInput": 6800,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 210,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "qwen3-coder-plus",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795215601000,
+     "inFlightStartMs": 1795215601000,
+     "lastLineMs": 1795215605000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000a-400a-8003-2e2ac13ef8e7:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73",
+       "startMs": null,
+       "endMs": 1795215605000,
+       "firstMs": null,
+       "model": "qwen3-coder-plus",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 9000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795219084000,
+     "inFlightStartMs": 1795219084000,
+     "lastLineMs": 1795219084000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0004-4004-8003-78dde6e5fd2b:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95",
+       "startMs": 1795219080120,
+       "endMs": 1795219083192,
+       "firstMs": 1795219080932,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 30000,
+       "cachedInput": 28000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 450,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf": {
+     "project": "ledger",
+     "cwdPath": "C:\\Users\\dev\\work\\ledger",
+     "model": "claude-sonnet-4-5-20250929",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "phaseSinceMs": 1795219201150,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795219201155,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0006-4006-8003-b54cda58fbbf:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf",
+       "startMs": 1795219198500,
+       "endMs": 1795219201150,
+       "firstMs": 1795219200000,
+       "model": "claude-sonnet-4-5-20250929",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 28034,
+       "cachedInput": 20412,
+       "cacheWriteInput": 3216,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "deepseek-chat",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795220404620,
+     "inFlightStartMs": 1795220404620,
+     "lastLineMs": 1795220404620,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0007-4007-8003-538454127b09:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29",
+       "startMs": null,
+       "endMs": 1795220160000,
+       "firstMs": null,
+       "model": "deepseek-chat",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0008-4008-8003-f1bbcdcbfa53:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29",
+       "startMs": 1795220400000,
+       "endMs": 1795220404620,
+       "firstMs": null,
+       "model": "deepseek-chat",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      }
+     ]
+    }
+   },
+   "contributions": {
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-18": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-18.json": [
+       2,
+       1794992400000
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-18.json": [
+       20,
+       1794992400005
+      ]
+     },
+     "sessions": {},
+     "keys": []
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-19": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-19.json": [
+       631,
+       1795131668000
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3/metadata.json": [
+       546,
+       1795118401001
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": [
+       729,
+       1795168812001
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0001-000d-400d-8001-08d12e6b76c3@2026-11-19T20:00:00Z",
+      "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-19T23:41:07.25Z"
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-20": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-20.json": [
+       21162,
+       1795219201200
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-20.json": [
+       18627,
+       1795219201205
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": [
+       729,
+       1795168812001
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07/metadata.json": [
+       933,
+       1795168811001
+      ],
+      "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd/metadata.json": [
+       729,
+       1795172730001
+      ],
+      "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/metadata.json": [
+       731,
+       1795176005001
+      ],
+      "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d/metadata.json": [
+       92,
+       1795186802000
+      ],
+      "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557/metadata.json": [
+       820,
+       1795190415001
+      ],
+      "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73/metadata.json": [
+       674,
+       1795215601010
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95/metadata.json": [
+       705,
+       1795219084001
+      ],
+      "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf/metadata.json": [
+       679,
+       1795219201160
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779/metadata.json": [
+       726,
+       1795154403001
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0003-0011-4011-8003-81af155173ed:attempt:1",
+      "openbitfun:3b1f0003-0001-4001-8003-9e3779b97f4d:attempt:1",
+      "openbitfun:3b1f0003-0002-4002-8003-3c6ef372fe97:attempt:1",
+      "openbitfun:3b1f0003-0003-4003-8003-daa66d2c7de1:attempt:1",
+      "openbitfun:3b1f0003-000c-400c-8003-6a99b4b1f77b:attempt:2",
+      "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:1",
+      "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:2",
+      "openbitfun:3b1f0003-000e-400e-8003-a708a824f60f:attempt:1",
+      "openbitfun:3b1f0003-000f-400f-8003-454021de7559:attempt:1",
+      "openbitfun:3b1f0003-0010-4010-8003-e3779b97f4a3:attempt:1",
+      "openbitfun:3b1f0003-0015-4015-8003-fa8cfc377115:attempt:1",
+      "openbitfun:3b1f0001-0008-4008-8001-f1bbcdcbfa51@2026-11-20T13:00:10.5Z",
+      "openbitfun:3b1f0003-0017-4017-8003-36fbefaa6fa9:attempt:1",
+      "openbitfun:3b1f0003-0012-4012-8003-1fe68f0af337:attempt:1",
+      "openbitfun:3b1f0003-0013-4013-8003-be1e08c47281:attempt:1",
+      "openbitfun:3b1f0003-0014-4014-8003-5c55827df1cb:attempt:1",
+      "openbitfun:3b1f0003-000a-400a-8003-2e2ac13ef8e7:attempt:1",
+      "openbitfun:3b1f0003-0004-4004-8003-78dde6e5fd2b:attempt:1",
+      "openbitfun:3b1f0003-0006-4006-8003-b54cda58fbbf:attempt:1",
+      "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-20T10:00:09.123456789Z"
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-21": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json": [
+       1914,
+       1795220404700
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-21.json": [
+       1855,
+       1795220404650
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29/metadata.json": [
+       708,
+       1795220404630
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0003-0007-4007-8003-538454127b09:attempt:1",
+      "openbitfun:3b1f0003-0008-4008-8003-f1bbcdcbfa53:attempt:1"
+     ]
+    }
+   },
+   "history": {
+    "2026-11-19": {
+     "requests": 2,
+     "input": 1700,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 170,
+     "reasoning": 0,
+     "measuredOutput": 0,
+     "measuredMs": 0,
+     "agents": 2,
+     "models": {
+      "glm-4.5": {
+       "requests": 2,
+       "output": 170,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      }
+     }
+    },
+    "2026-11-20": {
+     "requests": 19,
+     "input": 298855,
+     "cachedInput": 250483,
+     "cacheWriteInput": 2000,
+     "output": 9497,
+     "reasoning": 1424,
+     "measuredOutput": 8622,
+     "measuredMs": 28003,
+     "agents": 11,
+     "models": {
+      "glm-4.6-0930": {
+       "requests": 1,
+       "output": 1590,
+       "measuredOutput": 1590,
+       "measuredMs": 4617
+      },
+      "glm-4.5v": {
+       "requests": 1,
+       "output": 80,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "glm-4.6": {
+       "requests": 10,
+       "output": 3506,
+       "measuredOutput": 3201,
+       "measuredMs": 17222
+      },
+      "gemini-2.5-pro": {
+       "requests": 2,
+       "output": 3014,
+       "measuredOutput": 3014,
+       "measuredMs": 2654
+      },
+      "claude-opus-4-1-20250805": {
+       "requests": 2,
+       "output": 817,
+       "measuredOutput": 817,
+       "measuredMs": 3510
+      },
+      "": {
+       "requests": 1,
+       "output": 100,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "glm-4.5-air": {
+       "requests": 1,
+       "output": 90,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "qwen3-coder-plus": {
+       "requests": 1,
+       "output": 300,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      }
+     }
+    },
+    "2026-11-21": {
+     "requests": 3,
+     "input": 78971,
+     "cachedInput": 62365,
+     "cacheWriteInput": 3216,
+     "output": 4981,
+     "reasoning": 0,
+     "measuredOutput": 3391,
+     "measuredMs": 7270,
+     "agents": 2,
+     "models": {
+      "claude-sonnet-4-5-20250929": {
+       "requests": 1,
+       "output": 1590,
+       "measuredOutput": 1590,
+       "measuredMs": 2650
+      },
+      "deepseek-chat": {
+       "requests": 2,
+       "output": 3391,
+       "measuredOutput": 1801,
+       "measuredMs": 4620
+      }
+     }
+    }
+   }
+  },
+  "startup": {
+   "locations": [
+    "@auto"
+   ],
+   "home": "openbitfun/home",
+   "todayStartMs": 1795161600000,
+   "nowMs": 1795221000000,
+   "ledgers": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records"
+   ],
+   "homes": [
+    "openbitfun/home/.openbitfun"
+   ],
+   "malformed": {
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records": 4
+   },
+   "unreadable": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json"
+   ],
+   "agents": {
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.5v",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795168812000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168812000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0001-4001-8003-9e3779b97f4d:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": 1795168803014,
+       "endMs": 1795168807631,
+       "firstMs": 1795168803618,
+       "model": "glm-4.6-0930",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-20T10:00:09.123456789Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": null,
+       "endMs": 1795168809123,
+       "firstMs": null,
+       "model": "glm-4.5v",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 1500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 80,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795154403000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795154403000,
+     "responses": []
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "gemini-2.5-pro",
+     "isSubagent": true,
+     "parentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+     "phase": "idle",
+     "phaseSinceMs": 1795168811000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168811000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0002-4002-8003-3c6ef372fe97:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168808050,
+       "endMs": 1795168809754,
+       "firstMs": 1795168808650,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 2714,
+       "reasoning": 1124
+      },
+      {
+       "key": "openbitfun:3b1f0003-0003-4003-8003-daa66d2c7de1:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168809900,
+       "endMs": 1795168810850,
+       "firstMs": 1795168810600,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 25100,
+       "cachedInput": 24818,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 300
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd": {
+     "project": "cascade",
+     "cwdPath": "/Users/dev/projects/cascade",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795172730000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795172730000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000c-400c-8003-6a99b4b1f77b:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172702754,
+       "endMs": 1795172707374,
+       "firstMs": 1795172703360,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172708020,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27000,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172710000,
+       "endMs": 1795172712020,
+       "firstMs": 1795172710900,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27100,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 420,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000e-400e-8003-a708a824f60f:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172720010,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27600,
+       "cachedInput": 27000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5": {
+     "project": "mosaic",
+     "cwdPath": "/Users/dev/projects/mosaic",
+     "model": "claude-opus-4-1-20250805",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795176005000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795176005000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000f-400f-8003-454021de7559:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176000000,
+       "endMs": 1795176003010,
+       "firstMs": 1795176000700,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 41000,
+       "cachedInput": 39000,
+       "cacheWriteInput": 2000,
+       "cacheWrite1hInput": 0,
+       "output": 777,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0010-4010-8003-e3779b97f4a3:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176004000,
+       "endMs": 1795176004400,
+       "firstMs": 1795176004300,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 500,
+       "cachedInput": 500,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51": {
+     "project": "3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+     "cwdPath": null,
+     "model": "glm-4.5-air",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795179610500,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0015-4015-8003-fa8cfc377115:attempt:1",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": null,
+       "endMs": 1795179600000,
+       "firstMs": null,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 3000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 100,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0008-4008-8001-f1bbcdcbfa51@2026-11-20T13:00:10.5Z",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": null,
+       "endMs": 1795179610500,
+       "firstMs": null,
+       "model": "glm-4.5-air",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b": {
+     "project": "3b1f0001-0009-4009-8001-8ff34785799b",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795183200000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0017-4017-8003-36fbefaa6fa9:attempt:1",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b",
+       "startMs": null,
+       "endMs": 1795183200000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d": {
+     "project": "3b1f0001-000e-400e-8001-a708a824f60d",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795186801510,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0012-4012-8003-1fe68f0af337:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d",
+       "startMs": 1795186800000,
+       "endMs": 1795186801510,
+       "firstMs": 1795186800450,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 5000,
+       "cachedInput": 4000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557": {
+     "project": "vintage",
+     "cwdPath": "/Users/dev/projects/vintage",
+     "model": "glm-4.6",
+     "isSubagent": true,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795190415000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795190415000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0013-4013-8003-be1e08c47281:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": null,
+       "endMs": 1795190400000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 6800,
+       "cachedInput": 6000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 180,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0014-4014-8003-5c55827df1cb:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": 1795190410000,
+       "endMs": 1795190414000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 7000,
+       "cachedInput": 6800,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 210,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "qwen3-coder-plus",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795215601000,
+     "inFlightStartMs": 1795215601000,
+     "lastLineMs": 1795215605000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000a-400a-8003-2e2ac13ef8e7:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73",
+       "startMs": null,
+       "endMs": 1795215605000,
+       "firstMs": null,
+       "model": "qwen3-coder-plus",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 9000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795219084000,
+     "inFlightStartMs": 1795219084000,
+     "lastLineMs": 1795219084000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0004-4004-8003-78dde6e5fd2b:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95",
+       "startMs": 1795219080120,
+       "endMs": 1795219083192,
+       "firstMs": 1795219080932,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 30000,
+       "cachedInput": 28000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 450,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf": {
+     "project": "ledger",
+     "cwdPath": "C:\\Users\\dev\\work\\ledger",
+     "model": "claude-sonnet-4-5-20250929",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "phaseSinceMs": 1795219201150,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795219201155,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0006-4006-8003-b54cda58fbbf:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf",
+       "startMs": 1795219198500,
+       "endMs": 1795219201150,
+       "firstMs": 1795219200000,
+       "model": "claude-sonnet-4-5-20250929",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 28034,
+       "cachedInput": 20412,
+       "cacheWriteInput": 3216,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "deepseek-chat",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795220404620,
+     "inFlightStartMs": 1795220404620,
+     "lastLineMs": 1795220404620,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0008-4008-8003-f1bbcdcbfa53:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29",
+       "startMs": 1795220400000,
+       "endMs": 1795220404620,
+       "firstMs": null,
+       "model": "deepseek-chat",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-000b-400b-8001-cc623af8782f": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795220970000,
+     "inFlightStartMs": 1795220970000,
+     "lastLineMs": 1795220970000,
+     "responses": []
+    }
+   },
+   "waiting": [
+    "openbitfun:3b1f0003-0007-4007-8003-538454127b09:attempt:1"
+   ],
+   "detected": true,
+   "sessionCount": 10
+  },
+  "locations": {
+   "locations": [
+    "@auto",
+    "openbitfun/second-home",
+    "openbitfun/both",
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage"
+   ],
+   "home": "openbitfun/home",
+   "ledgers": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records",
+    "openbitfun/both/data/token_usage/records"
+   ],
+   "homes": [
+    "openbitfun/home/.openbitfun",
+    "openbitfun/second-home",
+    "openbitfun/both"
+   ],
+   "malformed": {
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records": 4,
+    "openbitfun/both/data/token_usage/records": 0
+   },
+   "unreadable": [
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-18.json",
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-18.json",
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json"
+   ],
+   "agents": {
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.5",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795118401000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795118401000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0001-000d-400d-8001-08d12e6b76c3@2026-11-19T20:00:00Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3",
+       "startMs": null,
+       "endMs": 1795118400000,
+       "firstMs": null,
+       "model": "glm-4.5",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.5v",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795168812000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168812000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-19T23:41:07.25Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": null,
+       "endMs": 1795131667250,
+       "firstMs": null,
+       "model": "glm-4.5",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 1200,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0001-4001-8003-9e3779b97f4d:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": 1795168803014,
+       "endMs": 1795168807631,
+       "firstMs": 1795168803618,
+       "model": "glm-4.6-0930",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-20T10:00:09.123456789Z",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+       "startMs": null,
+       "endMs": 1795168809123,
+       "firstMs": null,
+       "model": "glm-4.5v",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 1500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 80,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795154403000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795154403000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0011-4011-8003-81af155173ed:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779",
+       "startMs": 1795154400000,
+       "endMs": 1795154402000,
+       "firstMs": 1795154400500,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 8000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 200,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "gemini-2.5-pro",
+     "isSubagent": true,
+     "parentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b",
+     "phase": "idle",
+     "phaseSinceMs": 1795168811000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795168811000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0002-4002-8003-3c6ef372fe97:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168808050,
+       "endMs": 1795168809754,
+       "firstMs": 1795168808650,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 2714,
+       "reasoning": 1124
+      },
+      {
+       "key": "openbitfun:3b1f0003-0003-4003-8003-daa66d2c7de1:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07",
+       "startMs": 1795168809900,
+       "endMs": 1795168810850,
+       "firstMs": 1795168810600,
+       "model": "gemini-2.5-pro",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 25100,
+       "cachedInput": 24818,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 300
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd": {
+     "project": "cascade",
+     "cwdPath": "/Users/dev/projects/cascade",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795172730000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795172730000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000c-400c-8003-6a99b4b1f77b:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172702754,
+       "endMs": 1795172707374,
+       "firstMs": 1795172703360,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172708020,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27000,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:2",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": 1795172710000,
+       "endMs": 1795172712020,
+       "firstMs": 1795172710900,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27100,
+       "cachedInput": 26000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 420,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-000e-400e-8003-a708a824f60f:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd",
+       "startMs": null,
+       "endMs": 1795172720010,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 27600,
+       "cachedInput": 27000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5": {
+     "project": "mosaic",
+     "cwdPath": "/Users/dev/projects/mosaic",
+     "model": "claude-opus-4-1-20250805",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795176005000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795176005000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000f-400f-8003-454021de7559:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176000000,
+       "endMs": 1795176003010,
+       "firstMs": 1795176000700,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 41000,
+       "cachedInput": 39000,
+       "cacheWriteInput": 2000,
+       "cacheWrite1hInput": 0,
+       "output": 777,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0010-4010-8003-e3779b97f4a3:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5",
+       "startMs": 1795176004000,
+       "endMs": 1795176004400,
+       "firstMs": 1795176004300,
+       "model": "claude-opus-4-1-20250805",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 500,
+       "cachedInput": 500,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b": {
+     "project": "3b1f0001-0009-4009-8001-8ff34785799b",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795183200000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0017-4017-8003-36fbefaa6fa9:attempt:1",
+       "agentId": "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#3b1f0001-0009-4009-8001-8ff34785799b",
+       "startMs": null,
+       "endMs": 1795183200000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d": {
+     "project": "3b1f0001-000e-400e-8001-a708a824f60d",
+     "cwdPath": null,
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": null,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795186801510,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0012-4012-8003-1fe68f0af337:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d",
+       "startMs": 1795186800000,
+       "endMs": 1795186801510,
+       "firstMs": 1795186800450,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 5000,
+       "cachedInput": 4000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557": {
+     "project": "vintage",
+     "cwdPath": "/Users/dev/projects/vintage",
+     "model": "glm-4.6",
+     "isSubagent": true,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795190415000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795190415000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0013-4013-8003-be1e08c47281:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": null,
+       "endMs": 1795190400000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 6800,
+       "cachedInput": 6000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 180,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0014-4014-8003-5c55827df1cb:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557",
+       "startMs": 1795190410000,
+       "endMs": 1795190414000,
+       "firstMs": null,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 7000,
+       "cachedInput": 6800,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 210,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "qwen3-coder-plus",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795215601000,
+     "inFlightStartMs": 1795215601000,
+     "lastLineMs": 1795215605000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-000a-400a-8003-2e2ac13ef8e7:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73",
+       "startMs": null,
+       "endMs": 1795215605000,
+       "firstMs": null,
+       "model": "qwen3-coder-plus",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 9000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95": {
+     "project": "aurora",
+     "cwdPath": "/Users/dev/projects/aurora",
+     "model": "glm-4.6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795219084000,
+     "inFlightStartMs": 1795219084000,
+     "lastLineMs": 1795219084000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0004-4004-8003-78dde6e5fd2b:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95",
+       "startMs": 1795219080120,
+       "endMs": 1795219083192,
+       "firstMs": 1795219080932,
+       "model": "glm-4.6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 30000,
+       "cachedInput": 28000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 450,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf": {
+     "project": "ledger",
+     "cwdPath": "C:\\Users\\dev\\work\\ledger",
+     "model": "claude-sonnet-4-5-20250929",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "phaseSinceMs": 1795219201150,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795219201155,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0006-4006-8003-b54cda58fbbf:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf",
+       "startMs": 1795219198500,
+       "endMs": 1795219201150,
+       "firstMs": 1795219200000,
+       "model": "claude-sonnet-4-5-20250929",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 28034,
+       "cachedInput": 20412,
+       "cacheWriteInput": 3216,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29": {
+     "project": "borealis",
+     "cwdPath": "/home/dev/projects/borealis",
+     "model": "deepseek-chat",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "phaseSinceMs": 1795220404620,
+     "inFlightStartMs": 1795220404620,
+     "lastLineMs": 1795220404620,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0007-4007-8003-538454127b09:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29",
+       "startMs": null,
+       "endMs": 1795220160000,
+       "firstMs": null,
+       "model": "deepseek-chat",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 24818,
+       "cachedInput": 20412,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1590,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0003-0008-4008-8003-f1bbcdcbfa53:attempt:1",
+       "agentId": "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29",
+       "startMs": 1795220400000,
+       "endMs": 1795220404620,
+       "firstMs": null,
+       "model": "deepseek-chat",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 26119,
+       "cachedInput": 21541,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1801,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51": {
+     "project": "harbor",
+     "cwdPath": "/Users/dev/projects/harbor",
+     "model": "glm-4.5-air",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795179612000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795179612000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0015-4015-8003-fa8cfc377115:attempt:1",
+       "agentId": "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": 1795179600000,
+       "endMs": 1795179601850,
+       "firstMs": 1795179601000,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 3000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 100,
+       "reasoning": 0
+      },
+      {
+       "key": "openbitfun:3b1f0001-0008-4008-8001-f1bbcdcbfa51@2026-11-20T13:00:10.5Z",
+       "agentId": "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51",
+       "startMs": null,
+       "endMs": 1795179610500,
+       "firstMs": null,
+       "model": "glm-4.5-air",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 2500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 0
+      }
+     ]
+    },
+    "openbitfun/both/projects/d6ad426bcbc44605a3407eb3/sessions/3b1f0001-0010-4010-8001-e3779b97f4a1": {
+     "project": "zephyr",
+     "cwdPath": "/Users/dev/projects/zephyr",
+     "model": "kimi-k2",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "phaseSinceMs": 1795194003000,
+     "inFlightStartMs": null,
+     "lastLineMs": 1795194003000,
+     "responses": [
+      {
+       "key": "openbitfun:3b1f0003-0018-4018-8003-d5336963eef3:attempt:1",
+       "agentId": "openbitfun/both/projects/d6ad426bcbc44605a3407eb3/sessions/3b1f0001-0010-4010-8001-e3779b97f4a1",
+       "startMs": 1795194000000,
+       "endMs": 1795194002520,
+       "firstMs": 1795194000520,
+       "model": "kimi-k2",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "input": 6000,
+       "cachedInput": 5000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 0
+      }
+     ]
+    }
+   },
+   "contributions": {
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-18": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-18.json": [
+       2,
+       1794992400000
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-18.json": [
+       20,
+       1794992400005
+      ]
+     },
+     "sessions": {},
+     "keys": []
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-19": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-19.json": [
+       631,
+       1795131668000
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000d-400d-8001-08d12e6b76c3/metadata.json": [
+       546,
+       1795118401001
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": [
+       729,
+       1795168812001
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0001-000d-400d-8001-08d12e6b76c3@2026-11-19T20:00:00Z",
+      "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-19T23:41:07.25Z"
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-20": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-20.json": [
+       21162,
+       1795219201200
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-20.json": [
+       18627,
+       1795219201205
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": [
+       729,
+       1795168812001
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0007-4007-8001-538454127b07/metadata.json": [
+       933,
+       1795168811001
+      ],
+      "openbitfun/home/.openbitfun/projects/30d97af87d3babfcfa3edba2/sessions/3b1f0001-0006-4006-8001-b54cda58fbbd/metadata.json": [
+       729,
+       1795172730001
+      ],
+      "openbitfun/home/.openbitfun/projects/ced303df033c9f4c21bce1c6/sessions/3b1f0001-000a-400a-8001-2e2ac13ef8e5/metadata.json": [
+       731,
+       1795176005001
+      ],
+      "openbitfun/home/.openbitfun/projects/89a4e1c0d4ae9d6b18758106/sessions/3b1f0001-000e-400e-8001-a708a824f60d/metadata.json": [
+       92,
+       1795186802000
+      ],
+      "openbitfun/home/.openbitfun/projects/fa7dece184f05463f9d0a41a/sessions/3b1f0001-000f-400f-8001-454021de7557/metadata.json": [
+       820,
+       1795190415001
+      ],
+      "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0005-4005-8001-1715609f7c73/metadata.json": [
+       674,
+       1795215601010
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0002-4002-8001-3c6ef372fe95/metadata.json": [
+       705,
+       1795219084001
+      ],
+      "openbitfun/home/.openbitfun/projects/d5ceb884dea1fbd03a3edba7/sessions/3b1f0001-0003-4003-8001-daa66d2c7ddf/metadata.json": [
+       679,
+       1795219201160
+      ],
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-000c-400c-8001-6a99b4b1f779/metadata.json": [
+       726,
+       1795154403001
+      ],
+      "openbitfun/second-home/projects/1b7c5f997a70106ba5b327b1/sessions/3b1f0001-0008-4008-8001-f1bbcdcbfa51/metadata.json": [
+       546,
+       1795179612001
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0003-0011-4011-8003-81af155173ed:attempt:1",
+      "openbitfun:3b1f0003-0001-4001-8003-9e3779b97f4d:attempt:1",
+      "openbitfun:3b1f0003-0002-4002-8003-3c6ef372fe97:attempt:1",
+      "openbitfun:3b1f0003-0003-4003-8003-daa66d2c7de1:attempt:1",
+      "openbitfun:3b1f0003-000c-400c-8003-6a99b4b1f77b:attempt:2",
+      "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:1",
+      "openbitfun:3b1f0003-000d-400d-8003-08d12e6b76c5:attempt:2",
+      "openbitfun:3b1f0003-000e-400e-8003-a708a824f60f:attempt:1",
+      "openbitfun:3b1f0003-000f-400f-8003-454021de7559:attempt:1",
+      "openbitfun:3b1f0003-0010-4010-8003-e3779b97f4a3:attempt:1",
+      "openbitfun:3b1f0003-0015-4015-8003-fa8cfc377115:attempt:1",
+      "openbitfun:3b1f0001-0008-4008-8001-f1bbcdcbfa51@2026-11-20T13:00:10.5Z",
+      "openbitfun:3b1f0003-0017-4017-8003-36fbefaa6fa9:attempt:1",
+      "openbitfun:3b1f0003-0012-4012-8003-1fe68f0af337:attempt:1",
+      "openbitfun:3b1f0003-0013-4013-8003-be1e08c47281:attempt:1",
+      "openbitfun:3b1f0003-0014-4014-8003-5c55827df1cb:attempt:1",
+      "openbitfun:3b1f0003-000a-400a-8003-2e2ac13ef8e7:attempt:1",
+      "openbitfun:3b1f0003-0004-4004-8003-78dde6e5fd2b:attempt:1",
+      "openbitfun:3b1f0003-0006-4006-8003-b54cda58fbbf:attempt:1",
+      "openbitfun:3b1f0001-0001-4001-8001-9e3779b97f4b@2026-11-20T10:00:09.123456789Z"
+     ]
+    },
+    "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records#2026-11-21": {
+     "files": {
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/model-attempts/2026-11-21.json": [
+       1914,
+       1795220404700
+      ],
+      "openbitfun/home/Library/Application Support/openbitfun/data/token_usage/records/2026-11-21.json": [
+       1855,
+       1795220404650
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/e93a836d42f442e8f2ff595d/sessions/3b1f0001-0004-4004-8001-78dde6e5fd29/metadata.json": [
+       708,
+       1795220404630
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0003-0007-4007-8003-538454127b09:attempt:1",
+      "openbitfun:3b1f0003-0008-4008-8003-f1bbcdcbfa53:attempt:1"
+     ]
+    },
+    "openbitfun/both/data/token_usage/records#2026-11-20": {
+     "files": {
+      "openbitfun/both/data/token_usage/records/model-attempts/2026-11-20.json": [
+       1847,
+       1795194003005
+      ]
+     },
+     "sessions": {
+      "openbitfun/home/.openbitfun/projects/1fdd885ea3c45ab7bf35e7d7/sessions/3b1f0001-0001-4001-8001-9e3779b97f4b/metadata.json": [
+       729,
+       1795168812001
+      ],
+      "openbitfun/both/projects/d6ad426bcbc44605a3407eb3/sessions/3b1f0001-0010-4010-8001-e3779b97f4a1/metadata.json": [
+       726,
+       1795194003001
+      ]
+     },
+     "keys": [
+      "openbitfun:3b1f0003-0018-4018-8003-d5336963eef3:attempt:1"
+     ]
+    }
+   },
+   "history": {
+    "2026-11-19": {
+     "requests": 2,
+     "input": 1700,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 170,
+     "reasoning": 0,
+     "measuredOutput": 0,
+     "measuredMs": 0,
+     "agents": 2,
+     "models": {
+      "glm-4.5": {
+       "requests": 2,
+       "output": 170,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      }
+     }
+    },
+    "2026-11-20": {
+     "requests": 20,
+     "input": 304855,
+     "cachedInput": 255483,
+     "cacheWriteInput": 2000,
+     "output": 9797,
+     "reasoning": 1424,
+     "measuredOutput": 9022,
+     "measuredMs": 32373,
+     "agents": 12,
+     "models": {
+      "glm-4.6-0930": {
+       "requests": 1,
+       "output": 1590,
+       "measuredOutput": 1590,
+       "measuredMs": 4617
+      },
+      "glm-4.5v": {
+       "requests": 1,
+       "output": 80,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "glm-4.6": {
+       "requests": 10,
+       "output": 3506,
+       "measuredOutput": 3201,
+       "measuredMs": 17222
+      },
+      "gemini-2.5-pro": {
+       "requests": 2,
+       "output": 3014,
+       "measuredOutput": 3014,
+       "measuredMs": 2654
+      },
+      "claude-opus-4-1-20250805": {
+       "requests": 2,
+       "output": 817,
+       "measuredOutput": 817,
+       "measuredMs": 3510
+      },
+      "qwen3-coder-plus": {
+       "requests": 1,
+       "output": 300,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "": {
+       "requests": 1,
+       "output": 100,
+       "measuredOutput": 100,
+       "measuredMs": 1850
+      },
+      "glm-4.5-air": {
+       "requests": 1,
+       "output": 90,
+       "measuredOutput": 0,
+       "measuredMs": 0
+      },
+      "kimi-k2": {
+       "requests": 1,
+       "output": 300,
+       "measuredOutput": 300,
+       "measuredMs": 2520
+      }
+     }
+    },
+    "2026-11-21": {
+     "requests": 3,
+     "input": 78971,
+     "cachedInput": 62365,
+     "cacheWriteInput": 3216,
+     "output": 4981,
+     "reasoning": 0,
+     "measuredOutput": 3391,
+     "measuredMs": 7270,
+     "agents": 2,
+     "models": {
+      "claude-sonnet-4-5-20250929": {
+       "requests": 1,
+       "output": 1590,
+       "measuredOutput": 1590,
+       "measuredMs": 2650
+      },
+      "deepseek-chat": {
+       "requests": 2,
+       "output": 3391,
+       "measuredOutput": 1801,
+       "measuredMs": 4620
+      }
+     }
+    }
+   }
+  }
+ },
+ "live": {
+  "locations": [
+   "user",
+   "home",
+   "late"
+  ],
+  "todayStartMs": 1795248000000,
+  "steps": [
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-20.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":1000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":100,\"session_id\":\"3b1f0001-002d-402d-8001-cfc0659b6003\",\"timestamp\":\"2026-11-20T20:00:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0030-4030-8003-aa66d2c7dde3:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0030-4030-8003-aa66d2c7dde3\",\"startedAt\":\"2026-11-20T20:00:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":1100,\"turn_id\":\"3b1f0002-002d-402d-8002-cfc0659b6004\"}],\"version\":1}",
+    "mtime": 1795204805000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002e-402e-8001-6df7df54df4d/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002e-402e-8002-6df7df54df4e\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002e-402e-8001-6df7df54df4d\",\"timestamp\":1795201140000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002e-402e-8002-6df7df54df4e-user\",\"content\":\"<content>\",\"timestamp\":1795201140000},\"modelRounds\":[],\"startTime\":1795201140000,\"endTime\":1795201200000,\"durationMs\":60000,\"status\":\"completed\"}",
+    "mtime": 1795201202000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002e-402e-8001-6df7df54df4d/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002e-402e-8001-6df7df54df4d\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795201200000,\"lastFinishedAt\":1795201200000,\"lastTurn\":{\"turnId\":\"3b1f0002-002e-402e-8002-6df7df54df4e\",\"turnIndex\":0,\"status\":\"completed\",\"endTime\":1795201200000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795201205000
+   },
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"}],\"version\":1}",
+    "mtime": 1795270084605
+   },
+   {
+    "write": "user/data/token_usage/records/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"}]}",
+    "mtime": 1795270084610
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":1795269900000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-0029-4029-8002-56e27eb562dc-user\",\"content\":\"<content>\",\"timestamp\":1795269900000},\"modelRounds\":[],\"startTime\":1795269900000,\"status\":\"inprogress\"}",
+    "mtime": 1795269900005
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795269904725,\"lastTurn\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"status\":\"inprogress\",\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"inputTokens\":24818,\"outputTokens\":1590,\"totalTokens\":26408,\"timestamp\":1795269904725,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795269904730
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":1795268398000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002a-402a-8002-f519f86ee226-user\",\"content\":\"<content>\",\"timestamp\":1795268398000},\"modelRounds\":[],\"startTime\":1795268398000,\"status\":\"inprogress\"}",
+    "mtime": 1795268398005
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270084610,\"lastTurn\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"turnIndex\":0,\"status\":\"inprogress\",\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"inputTokens\":26119,\"outputTokens\":1801,\"totalTokens\":27920,\"timestamp\":1795270084610,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270084615
+   },
+   {
+    "read": "startup",
+    "nowMs": 1795270200000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225",
+      "startMs": null,
+      "endMs": 1795268400000,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 20000,
+      "cachedInput": 18000,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 900,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db",
+      "startMs": 1795269900100,
+      "endMs": 1795269904725,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 24818,
+      "cachedInput": 20412,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 1590,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225",
+      "startMs": 1795270080000,
+      "endMs": 1795270084610,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 26119,
+      "cachedInput": 21541,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 1801,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "generating",
+      "phaseSinceMs": 1795269904725,
+      "lastLineMs": 1795269904725
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270084610,
+      "lastLineMs": 1795270084610
+     }
+    }
+   },
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:10:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002a-402a-8003-f519f86ee227:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"startedAt\":\"2026-11-21T14:10:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":22670,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":27420,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2012,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:11:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":22670,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002b-402b-8003-935172286171:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002b-402b-8003-935172286171\",\"startedAt\":\"2026-11-21T14:11:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":29432,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":23799,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":28721,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2223,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:11:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":23799,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002e-402e-8003-6df7df54df4f\",\"startedAt\":\"2026-11-21T14:11:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":30944,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"}],\"version\":1}",
+    "mtime": 1795270295000
+   },
+   {
+    "write": "user/data/token_usage/records/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:10:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002a-402a-8003-f519f86ee227:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"startedAt\":\"2026-11-21T14:10:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":22670,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":27420,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2012,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:11:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":22670,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002b-402b-8003-935172286171:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002b-402b-8003-935172286171\",\"startedAt\":\"2026-11-21T14:11:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":29432,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":23799,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":28721,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2223,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:11:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":23799,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002e-402e-8003-6df7df54df4f\",\"startedAt\":\"2026-11-21T14:11:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":30944,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"}]}",
+    "mtime": 1795270295005
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270264850,\"lastTurn\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"status\":\"inprogress\",\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"inputTokens\":27420,\"outputTokens\":2012,\"totalTokens\":29432,\"timestamp\":1795270264850,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270264855
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270320000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-002b-402b-8003-935172286171:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db",
+      "startMs": 1795270260000,
+      "endMs": 1795270264850,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 27420,
+      "cachedInput": 22670,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 2012,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270264850,
+      "lastLineMs": 1795270264850
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270084610,
+      "lastLineMs": 1795270084610
+     }
+    }
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":1795269900000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-0029-4029-8002-56e27eb562dc-user\",\"content\":\"<content>\",\"timestamp\":1795269900000},\"modelRounds\":[{\"id\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":0,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":4613,\"ttftMs\":604,\"attemptCount\":1,\"status\":\"completed\"},{\"id\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":1,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":4614,\"ttftMs\":605,\"attemptCount\":1,\"status\":\"completed\"},{\"id\":\"3b1f0003-002b-402b-8003-935172286171\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":2,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-002b-402b-8003-935172286171\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":4612,\"ttftMs\":601,\"attemptCount\":1,\"status\":\"completed\"}],\"startTime\":1795269900000,\"endTime\":1795270350000,\"durationMs\":450000,\"status\":\"completed\"}",
+    "mtime": 1795270350002
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270350000,\"lastFinishedAt\":1795270350000,\"lastTurn\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"status\":\"completed\",\"endTime\":1795270350000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"inputTokens\":27420,\"outputTokens\":2012,\"totalTokens\":29432,\"timestamp\":1795270264850,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270350005
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270380000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db",
+      "startMs": 1795269900100,
+      "endMs": 1795269904717,
+      "firstMs": 1795269900704,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 24818,
+      "cachedInput": 20412,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 1590,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-002a-402a-8003-f519f86ee227:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db",
+      "startMs": 1795270230000,
+      "endMs": 1795270234619,
+      "firstMs": 1795270230605,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 26119,
+      "cachedInput": 21541,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 1801,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-002b-402b-8003-935172286171:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db",
+      "startMs": 1795270260000,
+      "endMs": 1795270264613,
+      "firstMs": 1795270260601,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 27420,
+      "cachedInput": 22670,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 2012,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270350000,
+      "lastLineMs": 1795270350000
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270084610,
+      "lastLineMs": 1795270084610
+     }
+    }
+   },
+   {
+    "write": "user/data/token_usage/records/.2026-11-21.json.4242.1795278840000000000.0.tmp",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:10:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002a-402a-8003-f519f86ee227:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"startedAt\":\"2026-11-21T14:10:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":22670,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":27420,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2012,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:11:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":22670,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002b-402b-8003-935172286171:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002b-402b-8003-935172286171\",\"startedAt\":\"2026-11-21T14:11:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":29432,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":23799,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":28721,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2223,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:11:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":23799,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002e-402e-8003-6df7df54df4f\",\"startedAt\":\"2026-11-21T14:11:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":30944,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"glm-4.6\",\"input_tokens\":100,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":100,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:13:50.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0031-4031-8003-489e4c815d2d:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"glm-4.6\",\"roundId\":\"3b1f0003-0031-4031-8003-489e4c815d2d\",\"startedAt\":\"2026-11-21T14:13:50.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":200,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"}]}",
+    "mtime": 1795270435000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":1795268398000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002a-402a-8002-f519f86ee226-user\",\"content\":\"<content>\",\"timestamp\":1795268398000},\"modelRounds\":[{\"id\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"roundIndex\":0,\"timestamp\":1795270440000,\"textItems\":[{\"id\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270440000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270440000,\"endTime\":1795270440000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":680,\"firstVisibleOutputMs\":680,\"streamDurationMs\":5200,\"ttftMs\":700,\"attemptCount\":1,\"status\":\"completed\"},{\"id\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"roundIndex\":1,\"timestamp\":1795270440000,\"textItems\":[{\"id\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270440000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270440000,\"endTime\":1795270440000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":4600,\"ttftMs\":610,\"attemptCount\":1,\"status\":\"completed\"}],\"startTime\":1795268398000,\"endTime\":1795270440000,\"durationMs\":2042000,\"status\":\"cancelled\"}",
+    "mtime": 1795270440002
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270440000,\"lastFinishedAt\":1795270440000,\"lastTurn\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"turnIndex\":0,\"status\":\"cancelled\",\"endTime\":1795270440000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"inputTokens\":26119,\"outputTokens\":1801,\"totalTokens\":27920,\"timestamp\":1795270084610,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270440005
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270470000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225",
+      "startMs": 1795268400000,
+      "endMs": 1795268405220,
+      "firstMs": 1795268400700,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 20000,
+      "cachedInput": 18000,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 900,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225",
+      "startMs": 1795270080000,
+      "endMs": 1795270084610,
+      "firstMs": 1795270080610,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 26119,
+      "cachedInput": 21541,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 1801,
+      "reasoning": 0
+     },
+     {
+      "key": "openbitfun:3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225",
+      "startMs": null,
+      "endMs": 1795270290000,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 28721,
+      "cachedInput": 23799,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 2223,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270350000,
+      "lastLineMs": 1795270350000
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270440000,
+      "lastLineMs": 1795270440000
+     }
+    }
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":1795269900000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-0029-4029-8002-56e27eb562dc-user\",\"content\":\"<content>\",\"timestamp\":1795269900000},\"modelRounds\":[{\"id\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":0,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":9000,\"ttftMs\":900,\"attemptCount\":1,\"status\":\"completed\"},{\"id\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":1,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":9000,\"ttftMs\":900,\"attemptCount\":1,\"status\":\"completed\"},{\"id\":\"3b1f0003-002b-402b-8003-935172286171\",\"turnId\":\"3b1f0002-0029-4029-8002-56e27eb562dc\",\"roundIndex\":2,\"timestamp\":1795270350000,\"textItems\":[{\"id\":\"3b1f0003-002b-402b-8003-935172286171\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795270350000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795270350000,\"endTime\":1795270350000,\"durationMs\":0,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":600,\"firstVisibleOutputMs\":600,\"streamDurationMs\":9000,\"ttftMs\":900,\"attemptCount\":1,\"status\":\"completed\"}],\"startTime\":1795269900000,\"endTime\":1795270350000,\"durationMs\":450000,\"status\":\"completed\"}",
+    "mtime": 1795270500000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270500000,\"lastFinishedAt\":1795270440000,\"lastTurn\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"turnIndex\":0,\"status\":\"cancelled\",\"endTime\":1795270440000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-002a-402a-8002-f519f86ee226\",\"inputTokens\":26119,\"outputTokens\":1801,\"totalTokens\":27920,\"timestamp\":1795270084610,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270500005
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270530000,
+    "emitted": [],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270350000,
+      "lastLineMs": 1795270350000
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270440000,
+      "lastLineMs": 1795270500000
+     }
+    }
+   },
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-20.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":1000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":100,\"session_id\":\"3b1f0001-002d-402d-8001-cfc0659b6003\",\"timestamp\":\"2026-11-20T20:00:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0030-4030-8003-aa66d2c7dde3:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0030-4030-8003-aa66d2c7dde3\",\"startedAt\":\"2026-11-20T20:00:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":1100,\"turn_id\":\"3b1f0002-002d-402d-8002-cfc0659b6004\"},{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":1100,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":110,\"session_id\":\"3b1f0001-002d-402d-8001-cfc0659b6003\",\"timestamp\":\"2026-11-20T21:00:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0032-4032-8003-e6d5c63adc77:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0032-4032-8003-e6d5c63adc77\",\"startedAt\":\"2026-11-20T21:00:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":1210,\"turn_id\":\"3b1f0002-002d-402d-8002-cfc0659b6004\"}],\"version\":1}",
+    "mtime": 1795270560000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002e-402e-8001-6df7df54df4d/turns/turn-0001.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002e-402e-8002-6df7df54df4e\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002e-402e-8001-6df7df54df4d\",\"timestamp\":1795270560000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002e-402e-8002-6df7df54df4e-user\",\"content\":\"<content>\",\"timestamp\":1795270560000},\"modelRounds\":[],\"startTime\":1795270560000,\"endTime\":1795270560000,\"durationMs\":0,\"status\":\"completed\"}",
+    "mtime": 1795270560000
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002b-402b-8002-935172286170\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002b-402b-8001-93517228616f\",\"timestamp\":1795270550000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002b-402b-8002-935172286170-user\",\"content\":\"<content>\",\"timestamp\":1795270550000},\"modelRounds\":[],\"startTime\":1795270550000,\"status\":\"inprogress\"}",
+    "mtime": 1795270550005
+   },
+   {
+    "write": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002b-402b-8001-93517228616f\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795270565000,\"lastTurn\":{\"turnId\":\"3b1f0002-002b-402b-8002-935172286170\",\"turnIndex\":0,\"status\":\"inprogress\",\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"currentContextUsage\":{\"turnId\":\"3b1f0002-002b-402b-8002-935172286170\",\"inputTokens\":111,\"outputTokens\":22,\"totalTokens\":133,\"timestamp\":1795270565000,\"source\":\"model_request\"},\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795270565005
+   },
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:10:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002a-402a-8003-f519f86ee227:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"startedAt\":\"2026-11-21T14:10:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":22670,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":27420,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2012,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:11:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":22670,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002b-402b-8003-935172286171:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002b-402b-8003-935172286171\",\"startedAt\":\"2026-11-21T14:11:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":29432,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":23799,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":28721,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2223,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:11:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":23799,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002e-402e-8003-6df7df54df4f\",\"startedAt\":\"2026-11-21T14:11:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":30944,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":25000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":30000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2400,\"session_id\":\"3b1f0001-002b-402b-8001-93517228616f\",\"timestamp\":\"2026-11-21T14:16:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":25000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002f-402f-8003-0c2f590e5e99:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002f-402f-8003-0c2f590e5e99\",\"startedAt\":\"2026-11-21T14:16:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":32400,\"turn_id\":\"3b1f0002-002b-402b-8002-935172286170\"},\"broken\"],\"version\":1}",
+    "mtime": 1795270570000
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270620000,
+    "emitted": [],
+    "malformed": {
+     "user/data/token_usage/records": 1
+    },
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270350000,
+      "lastLineMs": 1795270350000
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {
+      "phase": "idle",
+      "phaseSinceMs": 1795270440000,
+      "lastLineMs": 1795270500000
+     },
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270565000,
+      "lastLineMs": 1795270565000
+     },
+     "user/data/token_usage/records#3b1f0001-002d-402d-8001-cfc0659b6003": {}
+    }
+   },
+   {
+    "write": "user/data/token_usage/records/model-attempts/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":18000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":20000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":900,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T13:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":18000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002c-402c-8003-3188ebe1e0bb\",\"startedAt\":\"2026-11-21T13:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":20900,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":20412,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":24818,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1590,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:05:00.100123456Z\",\"token_details\":{\"cachedContentTokenCount\":20412,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0029-4029-8003-56e27eb562dd:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0029-4029-8003-56e27eb562dd\",\"startedAt\":\"2026-11-21T14:05:00.100123456Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":26408,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:08:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002d-402d-8003-cfc0659b6005:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002d-402d-8003-cfc0659b6005\",\"startedAt\":\"2026-11-21T14:08:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":21541,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":26119,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":1801,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:10:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":21541,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002a-402a-8003-f519f86ee227:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002a-402a-8003-f519f86ee227\",\"startedAt\":\"2026-11-21T14:10:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":27920,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":22670,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":27420,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2012,\"session_id\":\"3b1f0001-0029-4029-8001-56e27eb562db\",\"timestamp\":\"2026-11-21T14:11:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":22670,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002b-402b-8003-935172286171:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002b-402b-8003-935172286171\",\"startedAt\":\"2026-11-21T14:11:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":29432,\"turn_id\":\"3b1f0002-0029-4029-8002-56e27eb562dc\"},{\"cache_write_tokens\":0,\"cached_tokens\":23799,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":28721,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2223,\"session_id\":\"3b1f0001-002a-402a-8001-f519f86ee225\",\"timestamp\":\"2026-11-21T14:11:30.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":23799,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002e-402e-8003-6df7df54df4f:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002e-402e-8003-6df7df54df4f\",\"startedAt\":\"2026-11-21T14:11:30.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":30944,\"turn_id\":\"3b1f0002-002a-402a-8002-f519f86ee226\"},{\"cache_write_tokens\":0,\"cached_tokens\":25000,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":30000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":2400,\"session_id\":\"3b1f0001-002b-402b-8001-93517228616f\",\"timestamp\":\"2026-11-21T14:16:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":25000,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-002f-402f-8003-0c2f590e5e99:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-002f-402f-8003-0c2f590e5e99\",\"startedAt\":\"2026-11-21T14:16:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":32400,\"turn_id\":\"3b1f0002-002b-402b-8002-935172286170\"},\"broken\"],\"version\":1}",
+    "mtime": 1795270680000
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795270710000,
+    "emitted": [],
+    "malformed": {
+     "user/data/token_usage/records": 1
+    },
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270565000,
+      "lastLineMs": 1795270565000
+     },
+     "user/data/token_usage/records#3b1f0001-002d-402d-8001-cfc0659b6003": {}
+    }
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795271490000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-002f-402f-8003-0c2f590e5e99:attempt:1",
+      "agentId": "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f",
+      "startMs": null,
+      "endMs": 1795270560000,
+      "firstMs": null,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 30000,
+      "cachedInput": 25000,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 2400,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f": {
+      "phase": "generating",
+      "phaseSinceMs": 1795270565000,
+      "lastLineMs": 1795270565000
+     },
+     "user/data/token_usage/records#3b1f0001-002d-402d-8001-cfc0659b6003": {}
+    }
+   },
+   {
+    "write": "late/data/token_usage/records/model-attempts/2026-11-19.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":900,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":90,\"session_id\":\"3b1f0001-0031-4031-8001-489e4c815d2b\",\"timestamp\":\"2026-11-20T10:00:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0034-4034-8003-2344b9addb0b:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0034-4034-8003-2344b9addb0b\",\"startedAt\":\"2026-11-20T10:00:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":990,\"turn_id\":\"3b1f0002-0031-4031-8002-489e4c815d2c\"}],\"version\":1}",
+    "mtime": 1795168805000
+   },
+   {
+    "write": "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0030-4030-8001-aa66d2c7dde1/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-0030-4030-8002-aa66d2c7dde2\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-0030-4030-8001-aa66d2c7dde1\",\"timestamp\":1795165140000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-0030-4030-8002-aa66d2c7dde2-user\",\"content\":\"<content>\",\"timestamp\":1795165140000},\"modelRounds\":[],\"startTime\":1795165140000,\"endTime\":1795165200000,\"durationMs\":60000,\"status\":\"completed\"}",
+    "mtime": 1795165202000
+   },
+   {
+    "write": "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0030-4030-8001-aa66d2c7dde1/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-0030-4030-8001-aa66d2c7dde1\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795165200000,\"lastFinishedAt\":1795165200000,\"lastTurn\":{\"turnId\":\"3b1f0002-0030-4030-8002-aa66d2c7dde2\",\"turnIndex\":0,\"status\":\"completed\",\"endTime\":1795165200000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795165205000
+   },
+   {
+    "write": "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002f-402f-8001-0c2f590e5e97/turns/turn-0000.json",
+    "text": "{\"schema_version\":2,\"turnId\":\"3b1f0002-002f-402f-8002-0c2f590e5e98\",\"turnIndex\":0,\"sessionId\":\"3b1f0001-002f-402f-8001-0c2f590e5e97\",\"timestamp\":1795271990000,\"kind\":\"user_dialog\",\"agentType\":\"Standard\",\"userMessage\":{\"id\":\"3b1f0002-002f-402f-8002-0c2f590e5e98-user\",\"content\":\"<content>\",\"timestamp\":1795271990000},\"modelRounds\":[{\"id\":\"3b1f0003-0033-4033-8003-850d3ff45bc1\",\"turnId\":\"3b1f0002-002f-402f-8002-0c2f590e5e98\",\"roundIndex\":0,\"timestamp\":1795272000000,\"textItems\":[{\"id\":\"3b1f0003-0033-4033-8003-850d3ff45bc1\",\"content\":\"<content>\",\"isStreaming\":false,\"timestamp\":1795272000000,\"isMarkdown\":true,\"orderIndex\":0,\"status\":\"completed\"}],\"toolItems\":[],\"thinkingItems\":[],\"startTime\":1795272000000,\"endTime\":1795272003050,\"durationMs\":3050,\"modelConfigId\":\"model-primary\",\"effectiveModelName\":\"model\",\"firstChunkMs\":650,\"firstVisibleOutputMs\":650,\"streamDurationMs\":3000,\"ttftMs\":700,\"attemptCount\":1,\"status\":\"completed\"}],\"startTime\":1795271990000,\"endTime\":1795272005000,\"durationMs\":15000,\"status\":\"completed\"}",
+    "mtime": 1795272005002
+   },
+   {
+    "write": "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002f-402f-8001-0c2f590e5e97/metadata.json",
+    "text": "{\"schema_version\":2,\"sessionId\":\"3b1f0001-002f-402f-8001-0c2f590e5e97\",\"sessionName\":\"<content>\",\"agentType\":\"Standard\",\"sessionKind\":\"standard\",\"createdAt\":1795046400000,\"lastActiveAt\":1795272005000,\"lastFinishedAt\":1795272005000,\"lastTurn\":{\"turnId\":\"3b1f0002-002f-402f-8002-0c2f590e5e98\",\"turnIndex\":0,\"status\":\"completed\",\"endTime\":1795272005000,\"recoveryPending\":false},\"turnCount\":1,\"status\":\"active\",\"tags\":[],\"workspacePath\":\"/home/dev/projects/live\",\"projectWorkspacePath\":\"/home/dev/projects/live\",\"workspaceHostname\":\"localhost\"}",
+    "mtime": 1795272005005
+   },
+   {
+    "write": "late/data/token_usage/records/model-attempts/2026-11-21.json",
+    "text": "{\"records\":[{\"cache_write_tokens\":0,\"cached_tokens\":0,\"cached_tokens_available\":true,\"effective_model_name\":\"deepseek-chat\",\"input_tokens\":5000,\"is_subagent\":false,\"model_config_id\":\"model-primary\",\"output_tokens\":500,\"session_id\":\"3b1f0001-002f-402f-8001-0c2f590e5e97\",\"timestamp\":\"2026-11-21T14:40:00.000000000Z\",\"token_details\":{\"cachedContentTokenCount\":0,\"openbitfunModelRequest\":{\"attemptId\":\"3b1f0003-0033-4033-8003-850d3ff45bc1:attempt:1\",\"attemptIndex\":1,\"authentication\":\"api_key\",\"channel\":{\"bindingFingerprint\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"modelConfigId\":\"model-primary\",\"name\":\"Primary\",\"protocol\":\"openai\"},\"outcome\":\"completed\",\"requestedModel\":\"deepseek-chat\",\"roundId\":\"3b1f0003-0033-4033-8003-850d3ff45bc1\",\"startedAt\":\"2026-11-21T14:40:00.000000000Z\",\"usageKnown\":true,\"version\":1}},\"total_tokens\":5500,\"turn_id\":\"3b1f0002-002f-402f-8002-0c2f590e5e98\"}],\"version\":1}",
+    "mtime": 1795272003060
+   },
+   {
+    "read": "cycle",
+    "nowMs": 1795272060000,
+    "emitted": [
+     {
+      "key": "openbitfun:3b1f0003-0033-4033-8003-850d3ff45bc1:attempt:1",
+      "agentId": "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002f-402f-8001-0c2f590e5e97",
+      "startMs": 1795272000000,
+      "endMs": 1795272003050,
+      "firstMs": 1795272000700,
+      "model": "deepseek-chat",
+      "provider": null,
+      "final": true,
+      "fast": false,
+      "input": 5000,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 500,
+      "reasoning": 0
+     }
+    ],
+    "agents": {
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-0029-4029-8001-56e27eb562db": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002a-402a-8001-f519f86ee225": {},
+     "home/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002b-402b-8001-93517228616f": {},
+     "user/data/token_usage/records#3b1f0001-002d-402d-8001-cfc0659b6003": {},
+     "late/projects/e3b0c44298fc1c149afbf4c8/sessions/3b1f0001-002f-402f-8001-0c2f590e5e97": {
+      "phase": "idle",
+      "phaseSinceMs": 1795272005000,
+      "lastLineMs": 1795272005000
+     }
+    }
+   }
+  ]
+ }
+}
