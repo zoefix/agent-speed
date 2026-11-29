@@ -27,7 +27,8 @@ struct SessionTests {
             hermesRoot: directory.file("missing-hermes"),
             droidRoot: directory.file("missing-droid"),
             qoderRoot: directory.file("missing-qoder"),
-            qoderCliRoot: directory.file("missing-qoder-cli")
+            qoderCliRoot: directory.file("missing-qoder-cli"),
+            openbitfunRoot: directory.file("missing-openbitfun")
         )
         return (directory, configuration)
     }

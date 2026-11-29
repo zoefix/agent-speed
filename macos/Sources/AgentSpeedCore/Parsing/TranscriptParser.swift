@@ -28,7 +28,8 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
 
     /// Nil for sources that are not read from transcript files: OpenCode, ZCode and OpenClaw keep databases
     /// (`OpencodeSource`, `ZcodeSource`, `OpenClawSource`); Hermes Agent's log sets share one state per folder
-    /// (`HermesSource`); Devin and Qoder IDE read databases (`DevinSource`, `QoderSource`).
+    /// (`HermesSource`); Devin and Qoder IDE read databases (`DevinSource`, `QoderSource`); OpenBitFun reads its ledger
+    /// and session folders (`OpenBitFunSource`).
     init?(_ source: SourceKind) {
         switch source {
         case .codex: self = .codex
@@ -45,7 +46,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .droid: self = .droid
         case .qoderCli: self = .qoderCli
         case .codebuddyCode: self = .codebuddyCode
-        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder: return nil
+        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun: return nil
         }
     }
 

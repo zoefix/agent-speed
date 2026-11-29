@@ -140,6 +140,21 @@ public final class LiveMonitor {
         QoderPaths.database(ofLocation: TranscriptDiscovery.normalizedRoot(url.path)) != nil
     }
 
+    /// OpenBitFun's ledger (`<user data folder>/data/token_usage/records`) and its home (`~/.openbitfun`): the
+    /// automatic entry of its location list (METRICS 4.21).
+    public nonisolated static var defaultOpenbitfunRoots: [URL] {
+        TranscriptLocations.defaultOpenbitfunRoots.map { URL(fileURLWithPath: $0.displayFolder, isDirectory: true) }
+    }
+
+    /// Whether a folder names an OpenBitFun ledger or home now: a user data folder, its `data/token_usage` folder, a
+    /// home, or the automatic entry's ledger or home (METRICS 4.21).
+    public nonisolated static func openbitfunLocationExists(_ url: URL) -> Bool {
+        let folder = TranscriptDiscovery.normalizedRoot(url.path)
+        let (ledger, home) = OpenBitFunPaths.resolve(location: folder)
+        if ledger != nil || home != nil { return true }
+        return TranscriptLocations.defaultOpenbitfunRoots.contains { $0.path == folder && OpenBitFunPaths.isDirectory(folder) }
+    }
+
     /// Qoder CLI's `projects` folders: `$QODER_CONFIG_DIR` or `~/.qoder`, then `$QODERCN_CONFIG_DIR` or `~/.qoder-cn`
     /// (the automatic entry of its location list).
     public nonisolated static var defaultQoderCliRoots: [URL] { TranscriptLocations.defaultQoderCliRoots }

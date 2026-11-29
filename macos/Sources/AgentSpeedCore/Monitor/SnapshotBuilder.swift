@@ -50,6 +50,9 @@ struct SnapshotContext: Sendable {
             } else if kind == .qoder {
                 let location = session.qoderLocation
                 sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)
+            } else if kind == .openbitfun {
+                let location = session.openbitfunLocation
+                sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)
             } else if kind == .hermes {
                 let location = session.hermesLocation
                 sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)
