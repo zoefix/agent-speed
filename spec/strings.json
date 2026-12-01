@@ -5784,6 +5784,12 @@
     "en": "CodeBuddy Code",
     "ja": "CodeBuddy Code"
   },
+  "source.codely": {
+    "zh-Hant": "Codely CLI",
+    "zh-Hans": "Codely CLI",
+    "en": "Codely CLI",
+    "ja": "Codely CLI"
+  },
   "source.openbitfun": {
     "zh-Hant": "OpenBitFun",
     "zh-Hans": "OpenBitFun",
@@ -5855,6 +5861,12 @@
     "zh-Hans": "CodeBuddy Code 命令行工具的会话文件夹，通常是 ~/.codebuddy/projects，也可以选择 .codebuddy 文件夹。对话记录只会读取、不会更改；CodeBuddy IDE 和 IDE 插件的对话不计入。CodeBuddy Code 默认会删除 30 天未使用的会话，已计入的用量会保留在用量历史中。",
     "en": "The session folder of the CodeBuddy Code command-line tool, usually ~/.codebuddy/projects. You can also choose the .codebuddy folder. Conversations are only read, never changed; the CodeBuddy IDE and its plugins are not counted. CodeBuddy Code deletes sessions unused for 30 days by default; usage already counted stays in Usage History.",
     "ja": "CodeBuddy Code（コマンドラインツール）のセッションフォルダです。通常は ~/.codebuddy/projects にあり、.codebuddy フォルダも選べます。会話は読み取るだけで、変更しません。CodeBuddy IDE と IDE プラグインの会話は集計されません。CodeBuddy Code は 30 日間使われていないセッションを既定で削除しますが、集計済みの使用量は使用履歴に残ります。"
+  },
+  "settings.sources.codelyHint": {
+    "zh-Hant": "通常使用 ~/.codely-cli/tmp，或 CODELY_CLI_HOME 下的 tmp 資料夾。",
+    "zh-Hans": "通常使用 ~/.codely-cli/tmp，或 CODELY_CLI_HOME 下的 tmp 文件夹。",
+    "en": "Use ~/.codely-cli/tmp or the tmp folder under CODELY_CLI_HOME.",
+    "ja": "通常は ~/.codely-cli/tmp、または CODELY_CLI_HOME 内の tmp フォルダを使用します。"
   },
   "settings.sources.openbitfunHint": {
     "zh-Hant": "OpenBitFun 的用量紀錄在使用者資料夾的 data/token_usage/records（macOS 為 ~/Library/Application Support/openbitfun，Windows 為 %APPDATA%\\openbitfun，Linux 為 ~/.config/openbitfun），工作階段在 ~/.openbitfun；兩個資料夾都可以選。只讀取用量數字和時間，不讀對話內容，也不會變更任何檔案。",

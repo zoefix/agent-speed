@@ -44,6 +44,7 @@ const char* familyName(RootFamily family) {
         case RootFamily::Claude: return "Claude";
         case RootFamily::DeepSeek: return "DeepSeek";
         case RootFamily::Gemini: return "Gemini";
+        case RootFamily::Codely: return "Codely";
         case RootFamily::Omp: return "Omp";
         case RootFamily::Antigravity: return "Antigravity";
         case RootFamily::WorkBuddy: return "WorkBuddy";

@@ -53,6 +53,7 @@ internal sealed partial record SourceLocations
 
     /// <summary>OpenBitFun's roots in list order (METRICS 4.21): the automatic ledger and home, then the user locations, each once.</summary>
     public IReadOnlyList<OpenBitFun.OpenBitFunRoot> OpenBitFunRoots { get; init; } = [];
+    public IReadOnlyList<string> CodelyRoots { get; init; } = [];
 
     /// <summary>Gemini CLI's <c>settings.json</c> for each of its roots (EXECUTION-MODES); a root missing here takes the default rule.</summary>
     public IReadOnlyDictionary<string, string> GeminiSettings { get; init; } = NoSettings;
@@ -92,6 +93,7 @@ internal sealed partial record SourceLocations
         Add("devin", DevinRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("qoder", QoderRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("openbitfun", OpenBitFunRoots.Select(root => (int)root.Kind + root.Path));
+        Add("codely", CodelyRoots);
         text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic);
         return text.ToString();
     }

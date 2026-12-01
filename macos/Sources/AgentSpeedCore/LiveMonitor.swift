@@ -140,6 +140,8 @@ public final class LiveMonitor {
         QoderPaths.database(ofLocation: TranscriptDiscovery.normalizedRoot(url.path)) != nil
     }
 
+    public nonisolated static var defaultCodelyRoot: URL { TranscriptLocations.defaultCodelyRoot }
+
     /// OpenBitFun's ledger (`<user data folder>/data/token_usage/records`) and its home (`~/.openbitfun`): the
     /// automatic entry of its location list (METRICS 4.21).
     public nonisolated static var defaultOpenbitfunRoots: [URL] {

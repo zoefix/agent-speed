@@ -15,7 +15,7 @@ struct PerfScoreCaseTests {
         #expect(PerfFixture.group("pooled").count == 4)
         #expect(PerfFixture.group("baseline").count == 3)
         #expect(PerfFixture.group("range").count == 2)
-        #expect(PerfFixture.group("readouts").count == 3)
+        #expect(PerfFixture.group("readouts").count == 5)
     }
 
     @Test func theEdgesAreTheFixtures() {

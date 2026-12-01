@@ -40,6 +40,7 @@ internal static class LocationRoots
         LocationFolder.QoderCli => Qoder.QoderCliPaths.AutomaticRoots(),
         LocationFolder.CodeBuddyCode => [WorkBuddy.CodeBuddyCodePaths.AutomaticRoot()],
         LocationFolder.OpenBitFun => [LiveMonitor.DefaultOpenBitFunLedger, LiveMonitor.DefaultOpenBitFunHome],
+        LocationFolder.Codely => [LiveMonitor.DefaultCodelyRoot],
         _ => [],
     };
 

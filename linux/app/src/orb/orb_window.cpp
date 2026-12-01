@@ -423,14 +423,14 @@ double ramp(double value, double target, double dt, double seconds) {
 
 }  // namespace
 
-// DESIGN 10 Intelligence readout: visible while 智力 has a value or an agent generates, fading out 10 s after neither;
+// DESIGN 10 Intelligence readout: visible for a score, a generating agent, or shown thinking throughput;
 // 思考 hides 3 s after it reads 0 and the 智力 line glides to the single-line position.
 void OrbWindow::stepIntel(double time, double dt) {
     const bool enabled = intelEnabled();
-    if (enabled && (intelForm_ != 0 || intelGenerating_)) intelLastActive_ = time;
+    const bool zero = thinkingText_.isEmpty() || thinkingText_ == QLatin1String("0");
+    if (enabled && (intelForm_ != 0 || intelGenerating_ || !zero)) intelLastActive_ = time;
     const double target = enabled && time - intelLastActive_ < 10 ? 1 : 0;
     intelOpacity_ = ramp(intelOpacity_, target, dt, target > intelOpacity_ ? 0.25 : 0.6);
-    const bool zero = thinkingText_.isEmpty() || thinkingText_ == QLatin1String("0");
     if (!zero) thinkingZeroSince_ = -1;
     else if (thinkingZeroSince_ < 0) thinkingZeroSince_ = time;
     const double shown = zero && time - thinkingZeroSince_ >= 3 ? 0 : 1;

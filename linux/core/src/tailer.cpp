@@ -274,6 +274,7 @@ std::unique_ptr<TranscriptParser> makeParser(RootFamily family, const std::strin
         case RootFamily::Codex: return std::make_unique<CodexParser>(path, deduper);
         case RootFamily::DeepSeek: return std::make_unique<DshParser>(path, deduper);
         case RootFamily::Gemini: return std::make_unique<GeminiParser>(path, deduper);
+        case RootFamily::Codely: return std::make_unique<GeminiParser>(path, deduper, true);
         case RootFamily::Omp: return std::make_unique<OmpParser>(path, deduper, root);
         case RootFamily::Antigravity: return std::make_unique<antigravity::Parser>(path, deduper);
         case RootFamily::WorkBuddy: return std::make_unique<WorkBuddyParser>(path, deduper, SourceKind::WorkBuddy, root);

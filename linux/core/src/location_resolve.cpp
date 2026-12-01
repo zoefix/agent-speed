@@ -22,6 +22,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::Claude: return SourceKind::ClaudeCode;
         case RootFamily::DeepSeek: return SourceKind::Deepseek;
         case RootFamily::Gemini: return SourceKind::Gemini;
+        case RootFamily::Codely: return SourceKind::Codely;
         case RootFamily::Omp: return SourceKind::Omp;
         case RootFamily::Antigravity: return SourceKind::Antigravity;
         case RootFamily::WorkBuddy: return SourceKind::WorkBuddy;
@@ -184,6 +185,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.claudeRoots = rootsOf(RootFamily::Claude, itself);
     l.dshRoots = rootsOf(RootFamily::DeepSeek, itself);
     l.geminiRoots = rootsOf(RootFamily::Gemini, itself);
+    l.codelyRoots = rootsOf(RootFamily::Codely, itself);
     l.ompRoots = rootsOf(RootFamily::Omp, itself);
     l.workBuddyRoots = rootsOf(RootFamily::WorkBuddy, paths::workBuddyProjectsOf);
     l.workBuddyAiRoots = rootsOf(RootFamily::WorkBuddyAi, paths::workBuddyProjectsOf);
@@ -301,6 +303,7 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     add(RootFamily::Droid, droidRoots);
     add(RootFamily::QoderCli, qoderCliRoots);
     add(RootFamily::CodeBuddyCode, codeBuddyCodeRoots);
+    add(RootFamily::Codely, codelyRoots);
     return roots;
 }
 

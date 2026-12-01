@@ -296,6 +296,24 @@ struct CharacterReadoutsTests {
         #expect(rule.rows.isEmpty)
     }
 
+    @Test func aCodelyRowKeepsItsOwnQuietPeriodWhileAnotherSourceWorks() {
+        var rule = OrbModelsQuietRule()
+        let codex = OrbModelReading(model: "gpt-6.2-sol", speed: 90, vendor: "openai")
+        let codely = OrbModelReading(model: "codely-glm-5.4", speed: 16, vendor: nil, holdsAfterCommit: true)
+        rule.apply([codex, codely], at: 0)
+        rule.apply([codex], at: 3)
+        #expect(rule.rows == [codex, codely])
+        rule.apply([codex], at: 9.9)
+        #expect(rule.rows == [codex, codely])
+        rule.apply([codex], at: 10)
+        #expect(rule.rows == [codex])
+
+        var only = OrbModelsQuietRule()
+        only.apply([codely], at: 0)
+        only.apply([], at: 9.9)
+        #expect(only.rows == [codely] && only.isLoud(at: 9.9))
+    }
+
     @Test func rowsNameTheirVendor() {
         func agent(_ id: String, _ source: SourceKind, _ model: String, _ speed: Double?) -> AgentStatus {
             AgentStatus(id: id, source: source, project: "p", model: model, phase: .generating, isSubagent: false,

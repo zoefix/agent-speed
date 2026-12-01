@@ -134,7 +134,7 @@ public partial class OrbLinesTests
         Assert.Equal("性能：尚無分數", content.SpokenAlone);
         Assert.Equal("1000 為參考水準，沒有上限", content.Detail);
 
-        var quiet = Scored(PerfSetReading.None, generating: false);
+        var quiet = Scored(PerfSetReading.None, generating: false, IntelligenceSums.Zero);
         Assert.False(quiet.Loud);
         Assert.Null(quiet.Content);
     }
@@ -151,7 +151,7 @@ public partial class OrbLinesTests
         }
 
         // A set with nothing to show and no agent generating never brings a readout up.
-        Assert.False(new OrbLinesQuietRule().Apply(Scored(PerfSetReading.None, generating: false), 0));
+        Assert.False(new OrbLinesQuietRule().Apply(Scored(PerfSetReading.None, generating: false, IntelligenceSums.Zero), 0));
     }
 
     [Fact]
@@ -163,13 +163,13 @@ public partial class OrbLinesTests
 
         // The agents leave the list: the set has no score and nobody generates. The pale 720 stays, unchanged, for the 10 s
         // and the 0.6 s fade; then the readout is gone and further quiet samples change nothing.
-        Assert.False(rule.Apply(Scored(PerfSetReading.None, generating: false), 1));
+        Assert.False(rule.Apply(Scored(PerfSetReading.None, generating: false, IntelligenceSums.Zero), 1));
         Assert.Equal(last, rule.Reading!.Value);
         Assert.Equal("720", rule.Reading!.Value.Content.First.Number);
         Assert.Equal(new OrbLineScore(720, true, false), rule.Reading!.Value.Content.Score);
         Assert.Equal(0.5, rule.Reading!.Value.Alpha(10.3, false), 6);
         Assert.True(rule.Reading!.Value.IsGone(10.6));
-        Assert.False(rule.Apply(Scored(PerfSetReading.None, generating: false), 11));
+        Assert.False(rule.Apply(Scored(PerfSetReading.None, generating: false, IntelligenceSums.Zero), 11));
     }
 
     [Fact]

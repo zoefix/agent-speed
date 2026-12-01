@@ -428,7 +428,7 @@ TEST_F(PerfScore, LiveThinking) {
 // recentSpeed and its phase after the staleness rule, then the set's 首字 and its running models.
 TEST_F(PerfScore, Readouts) {
     const auto cases = section("readouts").elements();
-    EXPECT_EQ(cases.size(), 3u);
+    EXPECT_EQ(cases.size(), 5u);
     for (const auto& c : cases) {
         SCOPED_TRACE(*c["name"].string());
         const auto now = *c["nowMs"].truncated();
@@ -438,12 +438,17 @@ TEST_F(PerfScore, Readouts) {
         for (const auto& a : c["agents"].elements()) {
             const auto agent = agentOf(a);
             std::vector<const engine::Response*> own;
+            std::vector<engine::Response> liveResponses;
             for (const auto& r : responses) {
-                if (r.agentId == agent.id) own.push_back(&r);
+                if (r.agentId == agent.id) {
+                    own.push_back(&r);
+                    liveResponses.push_back(r);
+                }
             }
             const auto evaluation = perf::evaluate(agent.source, agent.phase, agent.lastLineMs, own, std::deque<work::Action>{}, now);
             agents.push_back({evaluation.latencies, agent.model, perf::effectivePhase(agent.phase, agent.lastLineMs, now),
-                              perf::recentSpeed(own, now), agent.source});
+                              perf::recentSpeed(own, now), agent.source, engine::liveRate(liveResponses, {agent}, now).output,
+                              agent.parentId.has_value()});
         }
         const auto got = perf::readoutsOf(agents);
         const auto want = c["expect"];

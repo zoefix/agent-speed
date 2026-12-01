@@ -108,6 +108,7 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | ZCode | `~/.zcode/cli/db/db.sqlite` (or `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`) |
 | Kimi Code CLI (TypeScript v2) | `~/.kimi-code/sessions` (or `$KIMI_CODE_HOME/sessions`) |
 | Grok Build | `~/.grok/sessions` (or `$GROK_HOME/sessions`) |
+| Codely CLI | `~/.codely-cli/tmp` (or `$CODELY_CLI_HOME/tmp`) |
 
 Grok Build supplies native per-turn model batches: token counts, API duration and the actual number of model calls enter the same speed engine. Child usage is already included in its parent and is counted once; child activity remains visible. Its individual-call timeline is not stored, so intra-batch concurrency cannot be reconstructed.
 

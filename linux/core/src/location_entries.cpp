@@ -34,6 +34,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::DeepSeek: return SourceLocations::defaultRoot(SourceKind::Deepseek, environment, home);
         case RootFamily::OpenCode: return SourceLocations::defaultRoot(SourceKind::OpenCode, environment, home);
         case RootFamily::Gemini: return SourceLocations::defaultRoot(SourceKind::Gemini, environment, home);
+        case RootFamily::Codely: return SourceLocations::defaultRoot(SourceKind::Codely, environment, home);
         case RootFamily::WorkBuddy: return SourceLocations::defaultRoot(SourceKind::WorkBuddy, environment, home);
         case RootFamily::WorkBuddyAi: return SourceLocations::defaultRoot(SourceKind::WorkBuddyAi, environment, home);
         case RootFamily::ZCode: return SourceLocations::defaultRoot(SourceKind::ZCode, environment, home);

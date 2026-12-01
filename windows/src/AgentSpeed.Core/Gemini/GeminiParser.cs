@@ -12,6 +12,8 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
     public const int MaxDocumentBytes = 64 * 1024 * 1024;
 
     private readonly bool _pathIsSubagent;
+    private readonly bool _codely;
+    private string? _codelyWriter;
     private readonly string? _pathProject;
     private readonly Dictionary<string, ParsedResponse> _responses = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seenToolCalls = new(StringComparer.Ordinal);
@@ -20,14 +22,15 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
     /// <summary>Id of the record that set <see cref="_pendingStartMs"/>.</summary>
     private string? _marker;
 
-    public GeminiParser(string agentId, IDeduper deduper)
-        : base(agentId, deduper, SourceKind.Gemini)
+    public GeminiParser(string agentId, IDeduper deduper, bool codely = false)
+        : base(agentId, deduper, codely ? SourceKind.Codely : SourceKind.Gemini)
     {
+        _codely = codely;
         IsDocument = agentId.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
         IsMainSession = GeminiPaths.IsMainSessionPath(agentId);
-        ParentDirectory = GeminiPaths.ParentDirectoryOf(agentId);
+        ParentDirectory = codely ? null : GeminiPaths.ParentDirectoryOf(agentId);
         _pathIsSubagent = ParentDirectory is not null;
-        _pathProject = GeminiProjects.ProjectOf(agentId);
+        _pathProject = codely ? null : GeminiProjects.ProjectOf(agentId);
         RestorePathState();
     }
 
@@ -46,6 +49,8 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
     /// <summary>The first parseable header <c>startTime</c>.</summary>
     public long? StartTimeMs { get; private set; }
 
+    public string? CodelyParentSessionId { get; private set; }
+
     public override void Reset()
     {
         base.Reset();
@@ -55,6 +60,8 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
         _marker = null;
         SessionId = null;
         StartTimeMs = null;
+        CodelyParentSessionId = null;
+        _codelyWriter = null;
         RestorePathState();
     }
 
@@ -98,15 +105,40 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
                 Reset();
                 ApplyHeader(line.Header!, sink);
                 break;
+            case GeminiRecordKind.CodelyHeader when SessionId is null:
+                _codelyWriter = line.Writer;
+                ApplyHeader(line.Header!, sink);
+                break;
+            case GeminiRecordKind.CodelyMessage when AcceptsCodelyWriter(line.Writer):
+                ApplyMessage(in line.Message, sink);
+                break;
+            case GeminiRecordKind.CodelyCheckpoint when AcceptsCodelyWriter(line.Writer) && line.CheckpointMs is { } updated:
+                Touch(updated);
+                break;
+            case GeminiRecordKind.CodelyDelete when AcceptsCodelyWriter(line.Writer) && _marker == line.DeletedMessageId:
+                Idle(LastLineMs ?? 0);
+                break;
+            case GeminiRecordKind.CodelyHandoff when _codelyWriter is null || _codelyWriter == line.PreviousWriter:
+                _codelyWriter = line.Writer;
+                Idle(LastLineMs ?? 0);
+                break;
         }
     }
 
     protected override GeminiLine Extract(ReadOnlySpan<byte> line) =>
-        IsDocument ? GeminiLineReader.ReadDocument(line) : GeminiLineReader.Read(line);
+        IsDocument ? GeminiLineReader.ReadDocument(line, _codely)
+            : _codely ? GeminiLineReader.ReadCodely(line) : GeminiLineReader.Read(line);
+
+    private bool AcceptsCodelyWriter(string? writer)
+    {
+        _codelyWriter ??= writer;
+        return string.IsNullOrEmpty(writer) || string.IsNullOrEmpty(_codelyWriter) || _codelyWriter == writer;
+    }
 
     private void ApplyHeader(GeminiHeader header, IResponseSink sink)
     {
         SetSessionId(header.SessionId);
+        CodelyParentSessionId = header.ParentSessionId;
         if (header.IsSubagentKind)
         {
             SetSubagent(true);
@@ -192,6 +224,14 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
 
     private void ApplyMessage(in GeminiMessage message, IResponseSink sink)
     {
+        if (message.Kind == GeminiMessageKind.CodelySnapshot)
+        {
+            if (IsSubagent && Model is null)
+            {
+                SetModel(message.Model);
+            }
+            return;
+        }
         if (message.TimestampMs is not { } ts)
         {
             return;
@@ -217,7 +257,7 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
                 return;
         }
 
-        var key = message.Id;
+        var key = _codely ? "codely:" + message.Id : message.Id;
         if (!message.HasTokens)
         {
             if (Deduper.TryGetOwner(key, out var owner) && !string.Equals(owner, AgentId, StringComparison.Ordinal))
@@ -244,7 +284,9 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
                 Emit(key, start, ts, message.Tokens, message.Model, ownership == Ownership.New, sink);
                 _pendingStartMs = null;
                 _marker = null;
-                SetPhase(message.HasFunctionCall || !message.HasVisibleText ? AgentPhase.Tools : AgentPhase.Idle, ts, null);
+                var waitsForTools = message.HasFunctionCall
+                    || (_codely ? message.ToolCalls is { Length: > 0 } : !message.HasVisibleText);
+                SetPhase(waitsForTools ? AgentPhase.Tools : AgentPhase.Idle, ts, null);
             }
         }
 
@@ -300,7 +342,7 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
 
     private void Emit(string key, long? startMs, long endMs, TokenCounts tokens, string? model, bool isCompletion, IResponseSink sink)
     {
-        var response = new ParsedResponse(key, SourceKind.Gemini, AgentId, model, startMs, endMs, tokens, Final: true);
+        var response = new ParsedResponse(key, Source, AgentId, model, startMs, endMs, tokens, Final: true);
         _responses[key] = response;
         SetModel(model);
         sink.OnResponse(response, isCompletion);
@@ -359,7 +401,7 @@ internal sealed class GeminiParser : TranscriptParser<GeminiLine>
 
     private void RestorePathState()
     {
-        SetSource(SourceKind.Gemini);
+        SetSource(_codely ? SourceKind.Codely : SourceKind.Gemini);
         Project = _pathProject;
         SetSubagent(_pathIsSubagent);
     }

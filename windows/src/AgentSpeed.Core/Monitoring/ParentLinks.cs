@@ -56,6 +56,7 @@ internal enum LinkKind : byte
 
     /// <summary>OpenBitFun: a sub-agent session names the agent of its <c>relationship.parentSessionId</c>, a tracked session (METRICS 4.21).</summary>
     OpenBitFunSession,
+    CodelySession,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>
@@ -99,6 +100,14 @@ internal readonly record struct AgentLink(
     private static AgentLink OfGemini(GeminiParser gemini)
     {
         var path = gemini.AgentId;
+        if (gemini.Source == SourceKind.Codely)
+        {
+            var folder = FolderOf(path, 1);
+            var own = folder is not null && gemini.SessionId is { Length: > 0 } id ? folder + "\n" + id : null;
+            var caller = folder is not null && gemini.CodelyParentSessionId is { Length: > 0 } parentId ? folder + "\n" + parentId : null;
+            return new AgentLink(path, LinkKind.CodelySession, own, caller, gemini.StartTimeMs ?? 0, gemini.IsDocument ? 1 : 0);
+        }
+
         var thread = gemini.IsMainSession && gemini.SessionId is { Length: > 0 } session && FolderOf(path, 1) is { } chats
             ? chats + "\n" + GeminiPaths.Sanitize(session)
             : null;

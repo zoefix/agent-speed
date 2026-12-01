@@ -14,6 +14,8 @@ struct GeminiParser: Sendable {
     /// The sub-agent folder name (`chats/<dir>/<file>`), matched against sanitized session ids (METRICS 6.7).
     private let parentFolder: String?
     private var sessionId: String?
+    private var codelyParentId: String?
+    private var codelyWriter: String?
     private var startMs: Int64?
     private var pendingStartMs: Int64?
     /// FNV-1a hash of the id of the record that set `pendingStartMs`.
@@ -21,15 +23,15 @@ struct GeminiParser: Sendable {
     private var seenToolCalls: Set<String> = []
     private var responses: [String: ResponseRecord] = [:]
 
-    init(agentId: String, fileID: FileID) {
+    init(agentId: String, fileID: FileID, codely: Bool = false) {
         self.agentId = agentId
         self.fileID = fileID
         isDocument = agentId.hasSuffix(".json")
         let components = agentId.split(separator: "/", omittingEmptySubsequences: true)
-        let nested = components.count >= 3 && components[components.count - 3] == "chats"
+        let nested = !codely && components.count >= 3 && components[components.count - 3] == "chats"
         parentFolder = nested ? String(components[components.count - 2]) : nil
-        var state = AgentState(source: .gemini, isSubagent: nested)
-        let project = GeminiProjects.shared.project(forSessionAt: agentId)
+        var state = AgentState(source: codely ? .codely : .gemini, isSubagent: nested)
+        let project = codely ? nil : GeminiProjects.shared.project(forSessionAt: agentId)
         state.project = project?.name
         state.cwdPath = project?.root
         state.thread = SessionThread(id: nil, parentId: parentFolder, createdMs: 0)
@@ -72,14 +74,44 @@ struct GeminiParser: Sendable {
         case .document(let header):
             reset()
             consume(header, deduper: &deduper, emit: emit)
+        case .codely(let event):
+            consume(event, deduper: &deduper, emit: emit)
         case .ignored:
             break
         }
     }
 
+    private mutating func consume(_ event: CodelyEvent, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
+        switch event {
+        case .header(let header, let writer):
+            guard sessionId == nil else { return }
+            codelyWriter = writer
+            consume(header, deduper: &deduper, emit: emit)
+        case .message(let message, let writer):
+            guard acceptsCodelyWriter(writer) else { return }
+            consume(message, deduper: &deduper, emit: emit)
+        case .checkpoint(let updated, let writer):
+            if acceptsCodelyWriter(writer), let updated { state.noteLine(at: updated) }
+        case .delete(let removed, let writer):
+            if acceptsCodelyWriter(writer), markerHash == removed { idle() }
+        case .handoff(let previous, let next):
+            if codelyWriter == nil || codelyWriter == previous {
+                codelyWriter = next
+                idle()
+            }
+        }
+    }
+
+    private mutating func acceptsCodelyWriter(_ writer: String?) -> Bool {
+        // The live reader can start at the end of a session from a previous day.
+        if codelyWriter == nil { codelyWriter = writer }
+        return writer == nil || writer == codelyWriter
+    }
+
     private mutating func consume(_ header: GeminiHeader, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
         if header.isSubagentKind { state.isSubagent = true }
         if startMs == nil { startMs = header.startMs }
+        codelyParentId = header.parentSessionId
         setSession(header.sessionId)
         if let start = header.startMs { state.noteLine(at: start) }
         if let updated = header.lastUpdatedMs { state.noteLine(at: updated) }
@@ -87,6 +119,11 @@ struct GeminiParser: Sendable {
     }
 
     private mutating func consume(_ message: GeminiMessage, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
+        // The assistant snapshot supplies a subagent's model before its first request commits.
+        if message.kind == .codelySnapshot {
+            if state.isSubagent, state.model == nil { state.model = message.model }
+            return
+        }
         guard let timestamp = message.timestampMs else { return }
         state.noteLine(at: timestamp)
         if let detail = message.latestDetailMs { state.noteLine(at: detail) }
@@ -97,12 +134,12 @@ struct GeminiParser: Sendable {
         case .error, .cancelled:
             idle()
             return
-        case .other:
+        case .other, .codelySnapshot:
             return
         case .gemini:
             break
         }
-        let key = message.id
+        let key = state.source == .codely ? "codely:" + message.id : message.id
         guard !deduper.isOwnedByOtherFile(key, for: fileID) else { return }
         if let tokens = message.tokens {
             if let existing = responses[key] {
@@ -113,7 +150,11 @@ struct GeminiParser: Sendable {
                 let start = firstCall.map { timestamp >= $0 } == true ? nil : pendingStartMs
                 record(key: key, startMs: start, endMs: timestamp, tokens: tokens, model: message.model, deduper: &deduper, emit: emit)
                 let visibleAnswer = message.hasVisibleText && !message.hasFunctionCall
-                state.setPhase(visibleAnswer ? .idle : .tools, at: timestamp)
+                let hasTools = message.hasFunctionCall || !message.toolCalls.isEmpty
+                let phase: AgentPhase = state.source == .codely
+                    ? (hasTools ? .tools : .idle)
+                    : (visibleAnswer ? .idle : .tools)
+                state.setPhase(phase, at: timestamp)
                 pendingStartMs = nil
                 markerHash = nil
             }
@@ -124,7 +165,7 @@ struct GeminiParser: Sendable {
         if fresh.contains(where: \.completesTask) || fresh.allSatisfy(\.isCancelled) {
             idle()
         } else {
-            generating(from: fresh.compactMap(\.timestampMs).max() ?? timestamp, marker: key)
+            generating(from: fresh.compactMap(\.timestampMs).max() ?? timestamp, marker: message.id)
         }
     }
 
@@ -151,7 +192,7 @@ struct GeminiParser: Sendable {
         emit: (ResponseUpsert) -> Void
     ) {
         let claim = deduper.claim(key, for: fileID)
-        let record = ResponseRecord(key: key, source: .gemini, agentId: agentId, model: model, startMs: startMs,
+        let record = ResponseRecord(key: key, source: state.source, agentId: agentId, model: model, startMs: startMs,
                                     endMs: endMs, usage: tokens, isFinal: true)
         responses[key] = record
         if let model { state.model = model }
@@ -184,7 +225,7 @@ struct GeminiParser: Sendable {
 
     private mutating func setSession(_ id: String) {
         sessionId = id
-        state.thread = SessionThread(id: id, parentId: parentFolder, createdMs: startMs ?? 0)
+        state.thread = SessionThread(id: id, parentId: codelyParentId ?? parentFolder, createdMs: startMs ?? 0)
     }
 
     /// Before a document replay: everything restarts except the malformed count.
@@ -193,6 +234,8 @@ struct GeminiParser: Sendable {
         state = initialState
         state.malformedLines = malformed
         sessionId = nil
+        codelyParentId = nil
+        codelyWriter = nil
         startMs = nil
         pendingStartMs = nil
         markerHash = nil

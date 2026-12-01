@@ -404,8 +404,8 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     EXPECT_EQ(sources.size(), MonitorConfig::allSources().size());
     for (const auto& s : sources) {
         const auto id = *s["source"].string();
-        // The harness, Devin, Qoder IDE and OpenBitFun fixtures are not laid out in this fake home.
-        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun";
+        // The harness, Devin, Qoder IDE, OpenBitFun and Codely fixtures are not laid out in this fake home.
+        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun" && id != "codely";
         EXPECT_EQ(s["available"].isTrue(), fixtureSource) << id;
         if (id == "antigravity") {
             EXPECT_TRUE(s["unsupported"].isTrue());

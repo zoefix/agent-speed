@@ -47,6 +47,7 @@ std::vector<CharacterReadings::Model> CharacterReadings::modelsOf(const QVariant
         m.speed = row.value(QStringLiteral("speed"), -1).toLongLong();
         if (m.speed < 0) m.speed = -1;
         m.vendor = row.value(QStringLiteral("vendor")).toString();
+        m.holdsAfterCommit = row.value(QStringLiteral("holdsAfterCommit")).toBool();
         out.push_back(std::move(m));
     }
     return out;
@@ -57,8 +58,17 @@ void CharacterReadings::apply(const QVariantMap& set, double time, const Strings
     latencyLive_ = latency.has_value();
     if (latency) latency_ = latency;
     auto models = modelsOf(set.value(QStringLiteral("models")).toList());
+    std::erase_if(committedRows_, [time](const auto& item) { return item.second <= time; });
     if (!models.empty()) {
+        std::erase_if(committedRows_, [&](const auto& item) {
+            return std::any_of(models.begin(), models.end(), [&](const auto& model) { return model.model == item.first.model; });
+        });
         models_ = std::move(models);
+        const auto currentCount = models_.size();
+        for (const auto& item : committedRows_) models_.push_back(item.first);
+        for (std::size_t i = 0; i < currentCount; ++i) {
+            if (models_[i].holdsAfterCommit) committedRows_.emplace_back(models_[i], time + kQuiet);
+        }
         modelsLastActive_ = time;
     }
 }

@@ -105,6 +105,7 @@ internal sealed partial record SourceLocations(
             QoderCliRoots = Roots(LocationFolder.QoderCli),
             CodeBuddyCodeRoots = Roots(LocationFolder.CodeBuddyCode),
             OpenBitFunRoots = OpenBitFunRootsOf(configuration),
+            CodelyRoots = Roots(LocationFolder.Codely),
         };
     }
 
@@ -170,6 +171,7 @@ internal sealed partial record SourceLocations(
             (RootFamily.Droid, [DroidRoot, .. MoreDroidRoots]),
             (RootFamily.QoderCli, QoderCliRoots),
             (RootFamily.CodeBuddyCode, CodeBuddyCodeRoots),
+            (RootFamily.Codely, CodelyRoots),
         ];
         foreach (var (family, roots) in families)
         {

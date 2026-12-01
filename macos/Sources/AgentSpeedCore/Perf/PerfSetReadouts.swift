@@ -5,8 +5,8 @@ import Foundation
 public struct RunningModel: Equatable, Sendable {
     /// The model id as logged.
     public var model: String
-    /// The highest `recentSpeed` (6.2, the agents' own responses, no fallback) of its agents, in output tok/s; nil
-    /// while none of them has a timed response.
+    /// Live output across the model's agents when a Codely subagent contributes, otherwise the highest recent
+    /// speed (6.2) of its agents. Nil while none has a timed response.
     public var speed: Double?
     /// How many of the set's running agents use it.
     public var agents: Int
@@ -55,15 +55,23 @@ public enum PerfSetReadouts {
         return Latency(ms: median, n: values.count)
     }
 
-    /// The set's agents that are not idle (their phase after the staleness rule) and name a model, grouped by that exact
-    /// model id: fastest first, models without a speed last, ties by model id (UTF-16 code units).
+    /// Models of non-idle agents and Codely agents whose just-committed output is still in the live window.
+    /// Group by exact model id: fastest first, models without a speed last, ties by model id (UTF-16 code units).
     public static func runningModels(of agents: [AgentStatus]) -> [RunningModel] {
         var rows: [RunningModel] = []
         var index: [OrdinalKey: Int] = [:]
-        for agent in agents where agent.phase != .idle {
-            guard let model = agent.model, !model.isEmpty else { continue }
+        var liveByModel: [OrdinalKey: Double] = [:]
+        var codelyWorkers: Set<OrdinalKey> = []
+        for agent in agents {
+            // Codely can commit a whole turn at once, so a completed response can be its first live reading.
+            let codelyOutput = agent.source == .codely && agent.live.output > 0
+            guard (agent.phase != .idle || codelyOutput), let model = agent.model, !model.isEmpty else { continue }
             let speed = agent.recentSpeed.flatMap { $0.isFinite ? $0 : nil }
             let key = OrdinalKey(model)
+            if agent.live.output > 0, agent.live.output.isFinite {
+                liveByModel[key, default: 0] += agent.live.output
+                if agent.source == .codely && agent.isSubagent { codelyWorkers.insert(key) }
+            }
             guard let at = index[key] else {
                 index[key] = rows.count
                 rows.append(RunningModel(model: model, speed: speed, agents: 1, source: agent.source))
@@ -74,6 +82,11 @@ public enum PerfSetReadouts {
                 rows[at].speed = speed
                 rows[at].source = agent.source
             }
+        }
+        for key in codelyWorkers {
+            guard let at = index[key] else { continue }
+            rows[at].speed = liveByModel[key]
+            rows[at].source = .codely
         }
         return rows.sorted { lhs, rhs in
             switch (lhs.speed, rhs.speed) {

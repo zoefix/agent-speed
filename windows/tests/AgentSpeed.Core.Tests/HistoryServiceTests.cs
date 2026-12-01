@@ -137,7 +137,8 @@ public sealed class HistoryServiceTests : IDisposable
         QoderRoot: _temp.Combine("Qoder"),
         QoderCliRoot: _temp.Combine(".qoder"),
         CodeBuddyCodeRoot: _temp.Combine(".codebuddy"),
-        OpenBitFunRoot: _temp.Combine(".openbitfun"));
+        OpenBitFunRoot: _temp.Combine(".openbitfun"),
+        CodelyRoot: _temp.Combine(".codely-cli", "tmp"));
 
     private string WriteClaude(string relative, long ms, string id, long output) =>
         _temp.WriteFile("claude/projects/" + relative,

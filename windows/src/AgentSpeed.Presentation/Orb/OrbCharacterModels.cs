@@ -1,4 +1,5 @@
 using System.Globalization;
+using AgentSpeed.Core;
 using AgentSpeed.Core.Perf;
 using AgentSpeed.Presentation.Character;
 using AgentSpeed.Presentation.Colors;
@@ -10,7 +11,7 @@ namespace AgentSpeed.Presentation.Orb;
 /// <summary>One row of the models card (DESIGN 2a.6): the model id, its fastest agent's speed and its vendor's accent.</summary>
 /// <param name="Speed">Whole tok/s; null while the model has no timed response yet (<c>–</c>).</param>
 /// <param name="Accent">The vendor's accent dot; null when no character stands for the vendor (drawn in the secondary token).</param>
-public sealed record OrbModelRow(string Model, int? Speed, Rgba? Accent)
+public sealed record OrbModelRow(string Model, int? Speed, Rgba? Accent, bool HoldsAfterCommit = false)
 {
     public const string Dash = "–";
 
@@ -35,7 +36,9 @@ public static class OrbModelsText
         var rows = new OrbModelRow[models.Count];
         for (var i = 0; i < rows.Length; i++)
         {
-            rows[i] = new OrbModelRow(models[i].Model, models[i].Shown, accent(models[i]));
+            var model = models[i];
+            rows[i] = new OrbModelRow(model.Model, model.Shown, accent(model),
+                model.Source == SourceKind.Codely && model.Speed is not null);
         }
 
         return rows;
@@ -74,6 +77,8 @@ public static class OrbModelsText
 /// </summary>
 public sealed class OrbModelsQuietRule
 {
+    private readonly List<(OrbModelRow Row, double Until)> _committedRows = [];
+
     public IReadOnlyList<OrbModelRow> Rows { get; private set; } = [];
 
     /// <summary>10 s after the last tick with a running model; the card fades out from then.</summary>
@@ -86,11 +91,20 @@ public sealed class OrbModelsQuietRule
     public bool Apply(IReadOnlyList<OrbModelRow> rows, double time)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        _committedRows.RemoveAll(item => item.Until <= time);
         if (rows.Count > 0)
         {
+            var currentModels = rows.Select(row => row.Model).ToHashSet(StringComparer.Ordinal);
+            _committedRows.RemoveAll(item => currentModels.Contains(item.Row.Model));
+            IReadOnlyList<OrbModelRow> visible = _committedRows.Count == 0
+                ? rows : [.. rows, .. _committedRows.Select(item => item.Row)];
             var loudBefore = IsLoud(time);
             QuietAt = time + OrbLinesQuietRule.QuietAfter;
-            return Replace(rows) || !loudBefore;
+            foreach (var row in rows.Where(row => row.HoldsAfterCommit))
+            {
+                _committedRows.Add((row, QuietAt));
+            }
+            return Replace(visible) || !loudBefore;
         }
 
         return Rows.Count > 0 && time >= QuietAt + HudWings.FadeOut && Replace([]);

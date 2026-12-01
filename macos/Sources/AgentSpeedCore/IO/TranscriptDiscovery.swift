@@ -16,6 +16,7 @@ enum TranscriptNames: Sendable {
     case dshSession
     /// `*.jsonl` or legacy `*.json`, only at `<project>/chats/<file>` and `<project>/chats/<dir>/<file>` (Gemini CLI).
     case geminiSession
+    case codelySession
     /// `*.jsonl` at least one folder below the root; names starting with `.` are skipped, files and folders (omp).
     case ompSession
     /// `<uuid>.db` directly in a `conversations` folder (Antigravity).
@@ -41,6 +42,9 @@ enum TranscriptNames: Sendable {
             return name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst")
         case .geminiSession:
             return name.hasSuffix(".jsonl") || name.hasSuffix(".json")
+        case .codelySession:
+            return (name.hasSuffix(".jsonl") && !name.hasPrefix("."))
+                || (name.hasPrefix("session-") && name.hasSuffix(".json"))
         case .ompSession, .workbuddySession, .piSession, .droidSession:
             return name.hasSuffix(".jsonl") && !name.hasPrefix(".")
         case .antigravityDatabase:
@@ -60,6 +64,7 @@ enum TranscriptNames: Sendable {
     func acceptsFiles(inDirectoryAtDepth depth: Int) -> Bool {
         switch self {
         case .geminiSession: depth == 2 || depth == 3
+        case .codelySession: depth == 2
         case .ompSession: depth >= 1
         case .antigravityDatabase: depth == 0
         case .workbuddySession: depth == 1 || depth == 3
@@ -73,6 +78,8 @@ enum TranscriptNames: Sendable {
     /// Whether the walk descends into the directory `name` found at `depth`.
     func descends(into name: String, fromDepth depth: Int) -> Bool {
         switch self {
+        case .codelySession:
+            return depth == 0 && !name.hasPrefix(".") || depth == 1 && name == "chats"
         case .geminiSession:
             switch depth {
             case 0, 2: return true
@@ -105,6 +112,8 @@ enum TranscriptNames: Sendable {
     func accepts(relativeComponents components: [Substring]) -> Bool {
         guard let name = components.last, matches(String(name)) else { return false }
         switch self {
+        case .codelySession:
+            return components.count == 3 && !components[0].hasPrefix(".") && components[1] == "chats"
         case .geminiSession:
             return (components.count == 3 || components.count == 4) && components[1] == "chats"
         case .ompSession:

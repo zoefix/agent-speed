@@ -4,6 +4,7 @@
 #include <QVariant>
 #include <QVariantMap>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "format.hpp"
@@ -31,6 +32,7 @@ public:
         QString model;      // the full id
         qint64 speed = -1;  // whole tok/s; -1 while it has no timed response yet (–)
         QString vendor;     // for the accent dot; empty when unknown
+        bool holdsAfterCommit = false;
         bool operator==(const Model&) const = default;
     };
 
@@ -63,6 +65,7 @@ private:
     bool latencyLive_ = false;
     double latencyOpacity_ = 0;
     std::vector<Model> models_;
+    std::vector<std::pair<Model, double>> committedRows_;
     double modelsLastActive_ = -1e9;
     double modelsOpacity_ = 0;
 };

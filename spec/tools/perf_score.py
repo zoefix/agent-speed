@@ -28,7 +28,7 @@ FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtur
 
 SOURCE_ORDER = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity",
                 "workbuddy", "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin",
-                "qoder", "qoderCli", "codebuddyCode", "openbitfun")
+                "qoder", "qoderCli", "codebuddyCode", "openbitfun", "codely")
 LATENCY_SOURCES = ("codex", "claudeCode", "claudeDesktop", "devin", "workbuddy", "workbuddyAi",
                    "codebuddyCode", "openbitfun")  # 4.1, 4.2, 4.17, 4.9, 4.21: firstMs
 ACTION_SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid")  # 6.10
@@ -283,15 +283,29 @@ def running_models(agents, responses, now):
     """6.9 *Readouts of a set*: one row per model of the set's running agents, its fastest agent's recentSpeed,
     fastest first (no speed last), ties by model (ordinal)."""
     rows = {}
+    live_by_model = {}
+    codely_workers = set()
+    _, agent_windows = thinking.window_sums(responses, agents, now)
     for a in agents:
         model = a.get("model")
-        if effective_phase(a, now) == "idle" or not isinstance(model, str) or not model:
+        if not isinstance(model, str) or not model:
             continue
-        speed = recent_speed([r for r in responses if r["agentId"] == a["id"]], now)
+        own = [r for r in responses if r["agentId"] == a["id"]]
+        window = agent_windows.get(a["id"])
+        live_output = window.weight / 3 if window else 0
+        codely_output = a.get("source") == "codely" and live_output > 0
+        if effective_phase(a, now) == "idle" and not codely_output:
+            continue
+        live_by_model[model] = live_by_model.get(model, 0) + live_output
+        if codely_output and (a.get("isSubagent") or a.get("parentId")):
+            codely_workers.add(model)
+        speed = recent_speed(own, now)
         row = rows.setdefault(model, {"model": model, "speed": None, "agents": 0})
         row["agents"] += 1
         if speed is not None and (row["speed"] is None or speed > row["speed"]):
             row["speed"] = speed
+    for model in codely_workers:
+        rows[model]["speed"] = live_by_model[model]
     ordered = sorted(rows.values(), key=lambda row: _ordinal(row["model"]))
     ordered.sort(key=lambda row: (row["speed"] is None, -(row["speed"] or 0)))
     for row in ordered:

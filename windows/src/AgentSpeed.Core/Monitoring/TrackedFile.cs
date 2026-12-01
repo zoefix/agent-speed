@@ -56,6 +56,7 @@ internal enum RootFamily
 
     /// <summary>An OpenBitFun ledger or a home's <c>projects</c> folder read by <see cref="OpenBitFun.OpenBitFunSource"/>; watched only (METRICS 4.21).</summary>
     OpenBitFun,
+    Codely,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -64,7 +65,7 @@ internal static class Families
     /// <summary>Families read from transcript files, in a stable order.</summary>
     public static readonly RootFamily[] FileFamilies =
         [
-            RootFamily.Codex, RootFamily.Claude, RootFamily.DeepSeek, RootFamily.Gemini, RootFamily.Omp, RootFamily.Antigravity,
+            RootFamily.Codex, RootFamily.Claude, RootFamily.DeepSeek, RootFamily.Gemini, RootFamily.Codely, RootFamily.Omp, RootFamily.Antigravity,
             RootFamily.WorkBuddy, RootFamily.WorkBuddyAi, RootFamily.Kimi, RootFamily.GrokBuild, RootFamily.Pi, RootFamily.Droid,
             RootFamily.QoderCli, RootFamily.CodeBuddyCode,
         ];
@@ -74,6 +75,7 @@ internal static class Families
         RootFamily.Codex => TranscriptNaming.CodexRollout,
         RootFamily.DeepSeek => TranscriptNaming.DshSession,
         RootFamily.Gemini => TranscriptNaming.GeminiSession,
+        RootFamily.Codely => TranscriptNaming.CodelySession,
         RootFamily.Omp => TranscriptNaming.OmpSession,
         RootFamily.Antigravity => TranscriptNaming.AntigravityDatabase,
         RootFamily.WorkBuddy or RootFamily.WorkBuddyAi or RootFamily.CodeBuddyCode => TranscriptNaming.WorkBuddySession,
@@ -99,6 +101,7 @@ internal static class Families
         RootFamily.Codex => new CodexParser(path, deduper) { Quota = quota },
         RootFamily.DeepSeek => new DshParser(path, deduper),
         RootFamily.Gemini => new GeminiParser(path, deduper),
+        RootFamily.Codely => new GeminiParser(path, deduper, codely: true),
         RootFamily.Claude => new ClaudeParser(path, deduper),
         RootFamily.Omp => new OmpParser(path, deduper, root),
         RootFamily.Antigravity => new AntigravityParser(path, deduper),
@@ -126,6 +129,7 @@ internal static class Families
         RootFamily.Claude => enabled.Contains(SourceKind.ClaudeCode) || enabled.Contains(SourceKind.ClaudeDesktop),
         RootFamily.DeepSeek => enabled.Contains(SourceKind.DeepSeek),
         RootFamily.Gemini => enabled.Contains(SourceKind.Gemini),
+        RootFamily.Codely => enabled.Contains(SourceKind.Codely),
         RootFamily.Omp => enabled.Contains(SourceKind.Omp),
         RootFamily.Antigravity => enabled.Contains(SourceKind.Antigravity),
         RootFamily.WorkBuddy => enabled.Contains(SourceKind.WorkBuddy),
@@ -151,6 +155,7 @@ internal static class Families
         SourceKind.Codex => RootFamily.Codex,
         SourceKind.DeepSeek => RootFamily.DeepSeek,
         SourceKind.Gemini => RootFamily.Gemini,
+        SourceKind.Codely => RootFamily.Codely,
         SourceKind.OpenCode => RootFamily.OpenCode,
         SourceKind.Omp => RootFamily.Omp,
         SourceKind.Antigravity => RootFamily.Antigravity,

@@ -1,0 +1,5 @@
+{"t":"header","v":1,"seq":0,"durableSessionId":"child","parentSessionId":"root","projectHash":"project","startedAt":"2026-11-20T10:00:05.000Z","instanceId":"child-writer"}
+{"t":"put","instanceId":"child-writer","msg":{"id":"initial-model","type":"gemini","timestamp":"2026-11-20T10:00:05.000Z","model":"codely-core","committed":true,"attachmentMeta":{"type":"session_snapshot"}},"seq":1}
+{"t":"put","seq":2,"instanceId":"child-writer","msg":{"id":"child-prompt","type":"user","timestamp":"2026-11-20T10:00:05.000Z"}}
+{"t":"put","seq":3,"instanceId":"child-writer","msg":{"id":"call","type":"gemini","timestamp":"2026-11-20T10:00:03.000Z","model":"codely-core","tokens":{"input":110,"cached":25,"tool":5,"output":50,"thoughts":3}}}
+{"t":"put","seq":4,"instanceId":"child-writer","msg":{"id":"child-answer","type":"gemini","timestamp":"2026-11-20T10:00:07.000Z","model":"codely-core","tokens":{"input":5,"output":2}}}

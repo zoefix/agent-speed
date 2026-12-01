@@ -5,7 +5,7 @@ public readonly record struct PerfSetLatency(double? Ms, int N);
 
 /// <summary>One model of a set's running agents (METRICS 6.9 <i>Readouts of a set</i>).</summary>
 /// <param name="Model">The exact model string its agents report.</param>
-/// <param name="Speed">The highest <c>recentSpeed</c> (6.2, tok/s) of its agents; null when none of them has one.</param>
+/// <param name="Speed">Combined live output when a Codely subagent contributes, otherwise the highest recent speed.</param>
 /// <param name="Agents">How many of the set's running agents use it.</param>
 /// <param name="Source">The source of the agent that supplied the speed (else the group's first agent), for the vendor.</param>
 public sealed record PerfRunningModel(string Model, double? Speed, int Agents, SourceKind Source)
@@ -14,8 +14,8 @@ public sealed record PerfRunningModel(string Model, double? Speed, int Agents, S
     public int? Shown => Speed is { } speed ? PerfFormula.Round(speed) : null;
 }
 
-/// <summary>An agent as the running models see it: its model, its phase after the staleness rule, its own recent speed.</summary>
-public readonly record struct PerfRunner(string? Model, AgentPhase Phase, double? RecentSpeed, SourceKind Source);
+/// <summary>An agent as the models card sees it: its model, its phase after staleness, its recent speed, and its live output.</summary>
+public readonly record struct PerfRunner(string? Model, AgentPhase Phase, double? RecentSpeed, SourceKind Source, double LiveOutput = 0, bool IsSubagent = false);
 
 /// <summary>
 /// The readouts of an orb's set <c>A</c> (METRICS 6.9 <i>Readouts of a set</i>, DESIGN 2a.6): the first-content latency
@@ -53,18 +53,30 @@ public static class PerfSetReadouts
     }
 
     /// <summary>
-    /// The agents that are not idle and report a model, grouped by that exact string; each group's highest recent speed,
+    /// The non-idle agents and Codely agents with live output, grouped by exact model id; each group's highest recent speed,
     /// fastest first, groups without a speed last, ties by model (ordinal).
     /// </summary>
     public static IReadOnlyList<PerfRunningModel> RunningModels(IEnumerable<PerfRunner> agents)
     {
         ArgumentNullException.ThrowIfNull(agents);
         var rows = new Dictionary<string, PerfRunningModel>(StringComparer.Ordinal);
+        var liveByModel = new Dictionary<string, double>(StringComparer.Ordinal);
+        var codelyWorkers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var agent in agents)
         {
-            if (agent.Phase == AgentPhase.Idle || string.IsNullOrEmpty(agent.Model))
+            var codelyOutput = agent.Source == SourceKind.Codely && agent.LiveOutput > 0;
+            if ((agent.Phase == AgentPhase.Idle && !codelyOutput) || string.IsNullOrEmpty(agent.Model))
             {
                 continue;
+            }
+
+            if (agent.LiveOutput > 0 && double.IsFinite(agent.LiveOutput))
+            {
+                liveByModel[agent.Model] = liveByModel.GetValueOrDefault(agent.Model) + agent.LiveOutput;
+                if (agent.Source == SourceKind.Codely && agent.IsSubagent)
+                {
+                    codelyWorkers.Add(agent.Model);
+                }
             }
 
             var speed = agent.RecentSpeed is { } s && double.IsFinite(s) ? s : (double?)null;
@@ -80,6 +92,11 @@ public static class PerfSetReadouts
                 : row with { Agents = row.Agents + 1 };
         }
 
+        foreach (var model in codelyWorkers)
+        {
+            rows[model] = rows[model] with { Speed = liveByModel[model], Source = SourceKind.Codely };
+        }
+
         var ordered = rows.Values.ToList();
         ordered.Sort(Fastest);
         return ordered;
@@ -88,7 +105,7 @@ public static class PerfSetReadouts
     public static IReadOnlyList<PerfRunningModel> RunningModels(IEnumerable<AgentStatus> agents)
     {
         ArgumentNullException.ThrowIfNull(agents);
-        return RunningModels(agents.Select(a => new PerfRunner(a.Model, a.Phase, a.RecentSpeed, a.Source)));
+        return RunningModels(agents.Select(a => new PerfRunner(a.Model, a.Phase, a.RecentSpeed, a.Source, a.Live.Output, a.IsSubagent)));
     }
 
     private static int Fastest(PerfRunningModel a, PerfRunningModel b)

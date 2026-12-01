@@ -302,21 +302,39 @@ Fields readFields(const json::Value& o, bool full) {
     return f;
 }
 
-std::vector<Message> readMessages(const json::Value& v) {
+bool codelySnapshot(const json::Value& value) {
+    return value["type"].equals("gemini") && value["attachmentMeta"]["type"].equals("session_snapshot")
+        && value["model"].nonEmptyString().has_value();
+}
+
+bool codelyMessage(const json::Value& value) {
+    if (!value.isObject()) return false;
+    const auto committed = value["committed"];
+    return value["id"].nonEmptyString().has_value() && (!committed.isBool() || committed.isTrue())
+        && (!value["attachmentMeta"].isObject() || codelySnapshot(value));
+}
+
+Message readMessage(const json::Value& value, bool codely) {
+    auto message = readFields(value, true).toMessage();
+    if (codely && codelySnapshot(value)) message.kind = MessageKind::CodelySnapshot;
+    return message;
+}
+
+std::vector<Message> readMessages(const json::Value& v, bool codely) {
     std::vector<Message> out;
     if (!v.isArray()) return out;
     for (const auto& item : v.elements()) {
-        if (!item.isObject()) continue;
-        Fields f = readFields(item, true);
-        if (f.id) out.push_back(f.toMessage());
+        if (!item.isObject() || (codely && !codelyMessage(item))) continue;
+        if (!anyString(item["id"])) continue;
+        out.push_back(readMessage(item, codely));
     }
     return out;
 }
 
 }  // namespace
 
-GeminiParser::GeminiParser(std::string agentId, Deduper& deduper)
-    : TranscriptParser(std::move(agentId), deduper, SourceKind::Gemini) {
+GeminiParser::GeminiParser(std::string agentId, Deduper& deduper, bool codely)
+    : TranscriptParser(std::move(agentId), deduper, codely ? SourceKind::Codely : SourceKind::Gemini), codely_(codely) {
     const std::string& id = this->agentId();
     auto lowerEnds = [&](std::string_view suffix) {
         if (id.size() < suffix.size()) return false;
@@ -329,14 +347,14 @@ GeminiParser::GeminiParser(std::string agentId, Deduper& deduper)
     };
     isDocument_ = lowerEnds(".json");
     isMainSession_ = gemini::isMainSessionPath(id);
-    parentDirectory_ = gemini::parentDirectoryOf(id);
+    if (!codely_) parentDirectory_ = gemini::parentDirectoryOf(id);
     pathIsSubagent_ = parentDirectory_.has_value();
-    pathProject_ = gemini::projectOf(id);
+    if (!codely_) pathProject_ = gemini::projectOf(id);
     restorePathState();
 }
 
 void GeminiParser::restorePathState() {
-    setSource(SourceKind::Gemini);
+    setSource(codely_ ? SourceKind::Codely : SourceKind::Gemini);
     setProject(pathProject_);
     setSubagent(pathIsSubagent_);
 }
@@ -348,6 +366,8 @@ void GeminiParser::reset() {
     pendingStartMs_.reset();
     marker_.reset();
     sessionId_.reset();
+    codelyParentSessionId_.reset();
+    codelyWriter_.reset();
     startTimeMs_.reset();
     restorePathState();
 }
@@ -365,6 +385,13 @@ AgentLink GeminiParser::link() const {
         return path.substr(0, end);
     };
     std::optional<std::string> thread, parent;
+    if (codely_) {
+        if (auto folder = folderOf(1)) {
+            if (sessionId_) thread = *folder + "\n" + *sessionId_;
+            if (codelyParentSessionId_) parent = *folder + "\n" + *codelyParentSessionId_;
+        }
+        return {path, LinkKind::CodelySession, thread, parent, startTimeMs_.value_or(0), isDocument_ ? 1 : 0};
+    }
     if (isMainSession_ && sessionId_ && !sessionId_->empty()) {
         if (auto chats = folderOf(1)) thread = *chats + "\n" + gemini::sanitize(*sessionId_);
     }
@@ -390,7 +417,8 @@ void GeminiParser::feed(std::string_view text, ResponseSink& sink) {
         h.subagentKind = root["kind"].equals("subagent");
         h.startMs = timestamp(root["startTime"]);
         h.lastUpdatedMs = timestamp(root["lastUpdated"]);
-        h.messages = readMessages(root["messages"]);
+        h.messages = readMessages(root["messages"], codely_);
+        if (codely_) h.parentSessionId = root["parentSessionId"].nonEmptyString();
         return h;
     };
     if (isDocument_) {
@@ -400,6 +428,11 @@ void GeminiParser::feed(std::string_view text, ResponseSink& sink) {
         }
         reset();
         applyHeader(header(*sessionId), sink);
+        return;
+    }
+
+    if (codely_) {
+        feedCodely(root, sink);
         return;
     }
 
@@ -451,9 +484,46 @@ void GeminiParser::feed(std::string_view text, ResponseSink& sink) {
     if (sessionId && root["projectHash"].isString()) applyHeader(header(*sessionId), sink);
 }
 
+void GeminiParser::feedCodely(const json::Value& root, ResponseSink& sink) {
+    const auto kind = root["t"];
+    auto writer = root["instanceId"].nonEmptyString();
+    if (kind.equals("header")) {
+        const auto id = root["durableSessionId"].nonEmptyString();
+        const auto version = root["v"];
+        if (sessionId_ || !id || !version.isIntegerLiteral() || version.count() != 1) return;
+        codelyWriter_ = std::move(writer);
+        Header header;
+        header.sessionId = *id;
+        header.startMs = timestamp(root["startedAt"]);
+        header.parentSessionId = root["parentSessionId"].nonEmptyString();
+        applyHeader(header, sink);
+        return;
+    }
+    if (kind.equals("handoff")) {
+        const auto previous = root["prevInstanceId"].nonEmptyString();
+        if (previous && writer && (!codelyWriter_ || codelyWriter_ == previous)) {
+            codelyWriter_ = std::move(writer);
+            idle(lastLineMs().value_or(0));
+        }
+        return;
+    }
+    if (!kind.equals("put") && !kind.equals("ckpt") && !kind.equals("del")) return;
+    if (!codelyWriter_) codelyWriter_ = writer;
+    if (writer && codelyWriter_ != writer) return;
+    if (kind.equals("put")) {
+        const auto message = root["msg"];
+        if (codelyMessage(message)) applyMessage(readMessage(message, true), sink);
+    } else if (kind.equals("ckpt")) {
+        if (const auto updated = timestamp(root["lastUpdated"])) touch(*updated);
+    } else if (const auto deleted = root["msgId"].nonEmptyString(); deleted && marker_ == deleted) {
+        idle(lastLineMs().value_or(0));
+    }
+}
+
 void GeminiParser::applyHeader(const Header& h, ResponseSink& sink) {
     setSessionId(h.sessionId);
-    if (h.subagentKind) setSubagent(true);
+    codelyParentSessionId_ = h.parentSessionId;
+    if (h.subagentKind || codelyParentSessionId_) setSubagent(true);
     if (h.startMs) {
         if (!startTimeMs_) {
             startTimeMs_ = h.startMs;
@@ -482,6 +552,10 @@ void GeminiParser::applyCheckpoint(const std::vector<std::string>& ids, const st
 }
 
 void GeminiParser::applyMessage(const Message& m, ResponseSink& sink) {
+    if (m.kind == MessageKind::CodelySnapshot) {
+        if (isSubagent() && !model()) setModel(m.model);
+        return;
+    }
     if (!m.timestampMs) return;
     const std::int64_t ts = *m.timestampMs;
     touch(ts);
@@ -497,9 +571,10 @@ void GeminiParser::applyMessage(const Message& m, ResponseSink& sink) {
         case MessageKind::Gemini:
             break;
         case MessageKind::Other:
+        case MessageKind::CodelySnapshot:
             return;
     }
-    const std::string& key = m.id;
+    const auto key = codely_ ? "codely:" + m.id : m.id;
     if (!m.hasTokens) {
         if (auto owner = deduper().owner(key); owner && *owner != agentId()) return;
     } else {
@@ -513,7 +588,8 @@ void GeminiParser::applyMessage(const Message& m, ResponseSink& sink) {
             emitResponse(key, start, ts, m.tokens, m.model, ownership == Ownership::New, sink);
             pendingStartMs_.reset();
             marker_.reset();
-            setPhase(m.hasFunctionCall || !m.hasVisibleText ? Phase::Tools : Phase::Idle, ts, std::nullopt);
+            const bool waitsForTools = m.hasFunctionCall || (codely_ ? m.toolCalls.has_value() : !m.hasVisibleText);
+            setPhase(waitsForTools ? Phase::Tools : Phase::Idle, ts, std::nullopt);
         }
     }
     applyToolCalls(m, ts);
@@ -544,7 +620,7 @@ void GeminiParser::emitResponse(const std::string& key, std::optional<std::int64
                                 ResponseSink& sink) {
     ParsedResponse r;
     r.key = key;
-    r.source = SourceKind::Gemini;
+    r.source = codely_ ? SourceKind::Codely : SourceKind::Gemini;
     r.agentId = agentId();
     r.model = model;
     r.startMs = startMs;

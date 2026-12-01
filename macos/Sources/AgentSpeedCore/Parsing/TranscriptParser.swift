@@ -9,6 +9,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
     case dsh
     /// Gemini CLI.
     case gemini
+    case codely
     /// omp (oh-my-pi).
     case omp
     /// Antigravity: one SQLite database per conversation, read as a whole unit per change (METRICS 4.8, 5.4).
@@ -36,6 +37,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .claudeCode, .claudeDesktop: self = .claude
         case .deepseek: self = .dsh
         case .gemini: self = .gemini
+        case .codely: self = .codely
         case .omp: self = .omp
         case .antigravity: self = .antigravity
         case .workbuddy: self = .workbuddy
@@ -57,6 +59,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .claude: [.claudeCode, .claudeDesktop]
         case .dsh: [.deepseek]
         case .gemini: [.gemini]
+        case .codely: [.codely]
         case .omp: [.omp]
         case .antigravity: [.antigravity]
         case .workbuddy: [.workbuddy]
@@ -78,6 +81,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .claude, .qoderCli: .jsonl
         case .dsh: .dshSession
         case .gemini: .geminiSession
+        case .codely: .codelySession
         case .omp: .ompSession
         case .antigravity: .antigravityDatabase
         case .workbuddy, .workbuddyAi, .codebuddyCode: .workbuddySession
@@ -174,7 +178,7 @@ struct TranscriptParser: Sendable {
         case .claude: claude = ClaudeParser(agentId: agentId, fileID: fileID)
         case .qoderCli: claude = ClaudeParser(agentId: agentId, fileID: fileID, variant: .qoderCli)
         case .dsh: dsh = DshParser(agentId: agentId, fileID: fileID)
-        case .gemini: gemini = GeminiParser(agentId: agentId, fileID: fileID)
+        case .gemini, .codely: gemini = GeminiParser(agentId: agentId, fileID: fileID, codely: family == .codely)
         case .omp: omp = OmpParser(agentId: agentId, fileID: fileID, root: root)
         case .antigravity: antigravity = AntigravityParser(agentId: agentId, fileID: fileID)
         case .workbuddy, .workbuddyAi, .codebuddyCode:
@@ -187,7 +191,19 @@ struct TranscriptParser: Sendable {
     }
 
     var state: AgentState {
-        codex?.state ?? claude?.state ?? dsh?.state ?? gemini?.state ?? omp?.state ?? workbuddy?.state ?? kimi?.state ?? grokBuild?.state ?? pi?.state ?? droid?.state ?? antigravity!.state
+        switch family {
+        case .codex: codex!.state
+        case .claude, .qoderCli: claude!.state
+        case .dsh: dsh!.state
+        case .gemini, .codely: gemini!.state
+        case .omp: omp!.state
+        case .antigravity: antigravity!.state
+        case .workbuddy, .workbuddyAi, .codebuddyCode: workbuddy!.state
+        case .kimi: kimi!.state
+        case .grokBuild: grokBuild!.state
+        case .pi: pi!.state
+        case .droid: droid!.state
+        }
     }
 
     /// An Antigravity database without the expected tables (`unsupportedFormat`).
@@ -201,8 +217,8 @@ struct TranscriptParser: Sendable {
         case .codex: .codex(CodexLineExtractor.extract(bytes))
         case .claude, .qoderCli: .claude(ClaudeLineExtractor.extract(bytes))
         case .dsh: .dsh(DshLineExtractor.extract(bytes))
-        case .gemini:
-            .gemini(gemini?.isDocument == true ? GeminiLineExtractor.extractDocument(bytes) : GeminiLineExtractor.extract(bytes))
+        case .gemini, .codely:
+            .gemini(GeminiLineExtractor.extractSession(bytes, document: gemini?.isDocument == true, codely: family == .codely))
         case .omp: .omp(OmpLineExtractor.extract(bytes))
         case .workbuddy, .workbuddyAi, .codebuddyCode: .workbuddy(WorkBuddyLineExtractor.extract(bytes))
         case .antigravity: nil
@@ -418,9 +434,10 @@ enum TranscriptDecoder {
             return extract(ClaudeLineExtractor.extract, reader: &reader, family: family, tools: readsTools, wrap: DecodedLines.claude)
         case .dsh:
             return extract(DshLineExtractor.extract, reader: &reader, family: family, tools: false, wrap: DecodedLines.dsh)
-        case .gemini:
-            let extractor = reader.isDocument ? GeminiLineExtractor.extractDocument : GeminiLineExtractor.extract
-            return extract(extractor, reader: &reader, family: family, tools: false, wrap: DecodedLines.gemini)
+        case .gemini, .codely:
+            let document = reader.isDocument
+            return extract({ GeminiLineExtractor.extractSession($0, document: document, codely: family == .codely) },
+                           reader: &reader, family: family, tools: false, wrap: DecodedLines.gemini)
         case .omp:
             return extract(OmpLineExtractor.extract, reader: &reader, family: family, tools: readsTools, wrap: DecodedLines.omp)
         case .antigravity:

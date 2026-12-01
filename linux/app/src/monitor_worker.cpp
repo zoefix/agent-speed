@@ -139,7 +139,7 @@ QVariantMap MonitorWorker::trafficVariant(const agentspeed::Snapshot& snap) cons
     std::vector<Row> rows;
     double agentsRx = 0, agentsTx = 0;
     bool agentsKnown = false;
-    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::OpenBitFun); ++k) {
+    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::Codely); ++k) {
         const auto kind = static_cast<agentspeed::SourceKind>(k);
         if (!options_.config.enabled.contains(kind)) continue;
         Row row{QString::fromUtf8(agentspeed::sourceId(kind)), 0, 0, 0, 0};
@@ -313,6 +313,7 @@ QVariantMap MonitorWorker::toVariant(const agentspeed::Snapshot& snap) const {
             QVariantMap row;
             row.insert(QStringLiteral("model"), QString::fromStdString(m.model));
             row.insert(QStringLiteral("speed"), m.shown() ? static_cast<qlonglong>(*m.shown()) : -1);
+            row.insert(QStringLiteral("holdsAfterCommit"), m.source == agentspeed::SourceKind::Codely && m.speed.has_value());
             const auto vendor = agentspeed::character::vendors::resolve(m.model, m.source, setPrices.get()).vendor;
             row.insert(QStringLiteral("vendor"), vendor ? QString::fromStdString(*vendor) : QString());
             models.push_back(row);

@@ -128,6 +128,23 @@ TEST(CharacterModels, RowsComeFromTheSetInItsOrder) {
     EXPECT_EQ(rows[2].vendor, QStringLiteral("google"));
 }
 
+TEST(CharacterModels, ACommittedCodelyModelHasItsOwnQuietPeriodInTheMixedCard) {
+    Strings strings;
+    CharacterReadings r;
+    const auto codex = modelRow("gpt-6.2-sol", 90, "openai");
+    auto codely = modelRow("codely-glm-5.4", 16);
+    codely.insert(QStringLiteral("holdsAfterCommit"), true);
+    r.apply(setWith(QVariant(), {codex, codely}), 0, strings);
+    r.apply(setWith(QVariant(), {codex}), 3, strings);
+    ASSERT_EQ(r.models().size(), 2u);
+    EXPECT_EQ(r.models()[1].model, QStringLiteral("codely-glm-5.4"));
+    r.apply(setWith(QVariant(), {codex}), 9.9, strings);
+    EXPECT_EQ(r.models().size(), 2u);
+    r.apply(setWith(QVariant(), {codex}), 10, strings);
+    ASSERT_EQ(r.models().size(), 1u);
+    EXPECT_EQ(r.models()[0].model, QStringLiteral("gpt-6.2-sol"));
+}
+
 // Loud while a model runs; the card keeps its last rows for the 10 s after, then fades out and lets them go.
 TEST(CharacterModels, TheCardKeepsItsLastRowsForTenSeconds) {
     Strings strings;

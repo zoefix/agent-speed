@@ -31,6 +31,15 @@ enum TranscriptLocations {
         return home.appendingPathComponent(".local/share/opencode", isDirectory: true)
     }
 
+    /// Codely CLI stores project chats in the tmp folder of its configured home (METRICS 4.22).
+    static var defaultCodelyRoot: URL {
+        let override = environment("CODELY_CLI_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = override.flatMap { $0.isEmpty ? nil : $0 }.map {
+            URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true)
+        } ?? home.appendingPathComponent(".codely-cli", isDirectory: true)
+        return base.appendingPathComponent("tmp", isDirectory: true).standardizedFileURL
+    }
+
     /// Gemini CLI's `tmp` folders: `<home>/.gemini/tmp` and, for its macOS seatbelt sandbox (v0.63+),
     /// `<home>/.cache/.gemini/tmp`, where `<home>` is `$GEMINI_CLI_HOME`, else the user's home (METRICS 2).
     static var defaultGeminiRoots: [URL] {
@@ -210,6 +219,7 @@ enum TranscriptLocations {
         case .claude: [defaultClaudeRoot]
         case .dsh: [defaultDshRoot]
         case .gemini: defaultGeminiRoots
+        case .codely: [defaultCodelyRoot]
         case .omp: defaultOmpRoots
         case .antigravity: defaultAntigravityStores.map(antigravityConversations)
         case .workbuddy: [workbuddyProjects(defaultWorkBuddyDataFolder)]

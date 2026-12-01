@@ -38,6 +38,8 @@ struct OrbModelReading: Equatable {
     var model: String
     var speed: Int?
     var vendor: String?
+    // Codely may only have a reading after the whole turn is written.
+    var holdsAfterCommit = false
 }
 
 /// The quiet rule of the models card: loud while a model runs (an agent of the orb is not idle); when the last one
@@ -45,11 +47,19 @@ struct OrbModelReading: Equatable {
 struct OrbModelsQuietRule {
     private(set) var rows: [OrbModelReading] = []
     private(set) var quietAt = -TimeInterval.infinity
+    private var committedRows: [(row: OrbModelReading, until: TimeInterval)] = []
 
     mutating func apply(_ next: [OrbModelReading], at time: TimeInterval) {
+        committedRows.removeAll { $0.until <= time }
         if !next.isEmpty {
-            rows = next
+            let currentModels = Set(next.map(\.model))
+            committedRows.removeAll { currentModels.contains($0.row.model) }
+            let oldCommits = committedRows.map(\.row)
             quietAt = time + OrbLineQuietRule.quietAfter
+            for row in next where row.holdsAfterCommit {
+                committedRows.append((row, quietAt))
+            }
+            rows = next + oldCommits
         } else if time >= quietAt + OrbLineReading.fadeOut {
             rows = []
         }

@@ -21,6 +21,7 @@ add_executable(agentspeed_tests
     claude_api_error_test.cpp
     claude_replay_test.cpp
     codebuddy_test.cpp
+    codely_test.cpp
     current_values_test.cpp
     devin_fixture_test.cpp
     devin_source_test.cpp

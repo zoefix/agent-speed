@@ -164,14 +164,14 @@ public struct OrbLineQuietRule: Sendable {
         return apply(content, loud: (rate?.sum ?? 0) >= Self.trafficThreshold, at: time)
     }
 
-    /// One engine tick of the orb's set (DESIGN 10, Performance readout, revised quiet rule): loud while 性能 is live or
-    /// resting or one of its agents generates, so a resting score stays pale for as long as its agents are listed; a
-    /// generating set without a score shows `–`. Once neither holds, the last score holds until the readout has faded.
+    /// One engine tick of the orb's set (DESIGN 10, Performance readout): loud for a score, a generating agent,
+    /// or visible thinking throughput. A set without a score shows `–` while the readout is loud.
     @discardableResult
     public mutating func apply(score: PerfSetReading, thinking: Double, generating: Bool, at time: TimeInterval) -> Bool {
-        let loud = score.form != .none || generating
+        let thinkingText = SpeedFormat.speed(thinking)
+        let loud = score.form != .none || generating || !OrbThinkingLine.readsZero(thinkingText)
         let shown = loud ? score : heldScore(at: time) ?? score
-        return apply(.intelligence(score: shown, thinking: SpeedFormat.speed(thinking)), loud: loud, at: time)
+        return apply(.intelligence(score: shown, thinking: thinkingText), loud: loud, at: time)
     }
 
     private func heldScore(at time: TimeInterval) -> PerfSetReading? {

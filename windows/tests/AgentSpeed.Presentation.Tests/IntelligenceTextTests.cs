@@ -25,13 +25,15 @@ public class IntelligenceTextTests
     }
 
     [Fact]
-    public void ASetWithoutAScoreShowsADashOnlyWhileItsAgentsGenerate()
+    public void ASetWithoutAScoreShowsADashWhileItGeneratesOrMeasuresThinking()
     {
         var sums = new IntelligenceSums(Output: 1200, Thinking: 528, ThinkingBasis: 1200);
         var generating = OrbLinesText.Intelligence(PerfSetReading.None, sums, generating: true, En).Content!;
         Assert.Equal(("–", "176"), (generating.First.Number, generating.Second.Number));
         Assert.Equal("performance: no score yet, thinking 176 tokens per second", generating.Spoken);
-        Assert.Null(OrbLinesText.Intelligence(PerfSetReading.None, sums, generating: false, En).Content);
+        var thinkingOnly = OrbLinesText.Intelligence(PerfSetReading.None, sums, generating: false, En).Content!;
+        Assert.Equal(("–", "176"), (thinkingOnly.First.Number, thinkingOnly.Second.Number));
+        Assert.Null(OrbLinesText.Intelligence(PerfSetReading.None, IntelligenceSums.Zero, generating: false, En).Content);
     }
 
     [Theory]

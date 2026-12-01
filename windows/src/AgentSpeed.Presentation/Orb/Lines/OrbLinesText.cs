@@ -28,15 +28,16 @@ public static class OrbLinesText
 
     /// <summary>
     /// The intelligence line — the orb's 性能 (DESIGN 12): the highest score of its agents in compact form, live before resting, <c>–</c>
-    /// while none — over the thinking line (<c>liveThinking</c> tok/s, hidden after 3 s at 0). Loud while the score has a value
-    /// or an agent of the orb generates (DESIGN 10, revised quiet rule); otherwise the sample carries nothing, so the readout
+    /// while none — over the thinking line (<c>liveThinking</c> tok/s, hidden after 3 s at 0). Loud for a score,
+    /// a generating agent, or a nonzero displayed thinking rate (DESIGN 10). A quiet sample carries no value, so the readout
     /// keeps its last score while it fades — also after its agents have left the agents list.
     /// </summary>
     public static OrbLinesSample Intelligence(PerfSetReading score, IntelligenceSums sums, bool generating, Localizer localizer)
     {
         ArgumentNullException.ThrowIfNull(score);
         ArgumentNullException.ThrowIfNull(localizer);
-        if (!score.HasScore && !generating)
+        var thinkingZero = ThinkingZeroHold.ReadsZero(sums.LiveThinking);
+        if (!score.HasScore && !generating && thinkingZero)
         {
             return new OrbLinesSample(OrbLinesKind.Intelligence, null, false);
         }
@@ -50,7 +51,7 @@ public static class OrbLinesText
             score.Sentence(thinking, localizer),
             Tooltip(score, localizer))
         {
-            ThinkingZero = ThinkingZeroHold.ReadsZero(sums.LiveThinking),
+            ThinkingZero = thinkingZero,
             SpokenAlone = score.Sentence(null, localizer),
             Score = OrbLineScore.Of(score),
         };

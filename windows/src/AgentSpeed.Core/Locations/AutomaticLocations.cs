@@ -15,6 +15,7 @@ public static class AutomaticLocations
         LocationFolder.Devin => [LiveMonitor.DefaultDevinRoot],
         LocationFolder.Qoder => LiveMonitor.DefaultQoderRoots,
         LocationFolder.OpenBitFun => LiveMonitor.DefaultOpenBitFunRoots,
+        LocationFolder.Codely => [LiveMonitor.DefaultCodelyRoot],
         _ => LocationRoots.Automatic(folder),
     };
 

@@ -99,6 +99,7 @@ RootFamily familyOf(SourceKind source) {
         case SourceKind::Codex: return RootFamily::Codex;
         case SourceKind::Deepseek: return RootFamily::DeepSeek;
         case SourceKind::Gemini: return RootFamily::Gemini;
+        case SourceKind::Codely: return RootFamily::Codely;
         case SourceKind::OpenCode: return RootFamily::OpenCode;
         case SourceKind::Omp: return RootFamily::Omp;
         case SourceKind::Antigravity: return RootFamily::Antigravity;
@@ -329,6 +330,11 @@ std::string SourceLocations::defaultRoot(SourceKind source, const Environment& e
         case RootFamily::DeepSeek: return fsx::join(env("DSH_HOME").value_or(home + "/.dsh"), "sessions");
         case RootFamily::OpenCode: return fsx::join(env("XDG_DATA_HOME").value_or(home + "/.local/share"), "opencode");
         case RootFamily::Gemini: return fsx::join(env("GEMINI_CLI_HOME").value_or(home), ".gemini/tmp");
+        case RootFamily::Codely: {
+            const auto configured = trimSpaces(env("CODELY_CLI_HOME").value_or(""));
+            const auto base = configured == "~" ? home : paths::expandHome(configured, home);
+            return paths::normalizeRoot(fsx::join(base.empty() ? fsx::join(home, ".codely-cli") : base, "tmp"));
+        }
         case RootFamily::Omp: return paths::ompDefaultRoot(environment, home);
         case RootFamily::Antigravity: return home + "/.gemini/antigravity-cli";
         case RootFamily::WorkBuddy: return home + "/.workbuddy";

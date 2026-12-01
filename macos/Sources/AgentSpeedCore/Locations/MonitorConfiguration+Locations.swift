@@ -8,6 +8,7 @@ extension TranscriptFamily {
         case .claude: .claude
         case .dsh: .dsh
         case .gemini: .gemini
+        case .codely: .codely
         case .omp: .omp
         case .antigravity: .antigravity
         case .workbuddy: .workbuddy
@@ -47,7 +48,7 @@ extension MonitorConfiguration {
         case .kimi, .grokBuild: return TranscriptLocations.sessionsFolder(url)
         case .droid: return DroidPaths.sessionsFolder(url)
         case .qoderCli: return QoderPaths.cliProjectsFolder(url)
-        case .codex, .claude, .dsh, .gemini, .omp, .pi: return url
+        case .codex, .claude, .dsh, .gemini, .omp, .pi, .codely: return url
         }
     }
 

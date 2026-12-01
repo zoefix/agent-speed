@@ -208,6 +208,21 @@ public class CharacterReadoutRowsTests
     }
 
     [Fact]
+    public void ACommittedCodelyModelHasItsOwnQuietPeriodInTheMixedCard()
+    {
+        var rule = new OrbModelsQuietRule();
+        var codex = Row("gpt-6.2-sol", 90);
+        var codely = Row("codely-glm-5.4", 16) with { HoldsAfterCommit = true };
+        rule.Apply([codex, codely], 0);
+        rule.Apply([codex], 3);
+        Assert.Equal([codex, codely], rule.Rows);
+        rule.Apply([codex], 9.9);
+        Assert.Equal([codex, codely], rule.Rows);
+        rule.Apply([codex], 10);
+        Assert.Equal([codex], rule.Rows);
+    }
+
+    [Fact]
     public void AtMostFourRowsThenTheMoreLineAndTwoBelowNinetySix()
     {
         var rows = new[] { Row("a", 90), Row("b", 80), Row("c", 70), Row("d", 60), Row("e", 50), Row("f") };

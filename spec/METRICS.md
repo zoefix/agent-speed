@@ -8,7 +8,7 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun). This is the append-only *source order*. |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `codely` (Codely CLI). This is the append-only *source order*. |
 | Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
@@ -43,6 +43,7 @@ from cumulative session counters (4.16).
 | Qoder CLI (`qodercli`, `qoderclicn`: interactive, `-p`) | `$QODER_CONFIG_DIR/projects`, else `~/.qoder/projects`; `$QODERCN_CONFIG_DIR/projects`, else `~/.qoder-cn/projects` (4.19) | a config folder or its `projects` folder: that `projects` folder |
 | CodeBuddy Code (`codebuddy`, `cbc`: interactive, `-p`, ACP, Web UI) | `$CODEBUDDY_CONFIG_DIR/projects` when the variable is not blank, else `~/.codebuddy/projects` (4.20) | a config folder or its `projects` folder: that `projects` folder |
 | OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
+| Codely CLI | `$CODELY_CLI_HOME/tmp`, else `~/.codely-cli/tmp` (4.22) | the `tmp` folder that holds project folders |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -72,7 +73,7 @@ response today, sub-agents not counted (4.21).
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
 one, every other source has its own. The twenty-one lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`.
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `codely`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
@@ -2559,6 +2560,50 @@ needs no analysis version.
   was run (`spec/research/openbitfun.md`). The Windows desktop executable is assumed to keep the macOS name.
   Verification target (by hand): the output tokens of a session's records against OpenBitFun's own usage view.
 
+### 4.22 Codely CLI
+
+Codely CLI (`codely`) stores its default conversation journal under
+`<home>/tmp/<projectHash>/chats/<sessionId>.jsonl`. The home is `CODELY_CLI_HOME`
+when set, else `~/.codely-cli`. Discover regular, non-hidden JSONL files and
+legacy `session-*.json` snapshots directly inside each project's `chats`
+folder. The file is the agent identity. A header's `parentSessionId`, in the
+same `chats` folder, links child and parent sessions.
+
+Read v1 `header`, `put.msg`, `ckpt`, `del` and `handoff` events. The header
+names `durableSessionId`, `startedAt` and the active `instanceId`. Records
+attributed to a different writer are skipped until an explicit handoff from
+the active instance. On a tail read without a header, the first observed
+writer supplies the instance. A checkpoint updates activity. A deletion of
+the pending input clears its estimate. Completed usage already observed
+survives transcript edits. A legacy JSON snapshot with `sessionId` provides
+these facts from the document and its `messages` array.
+
+Only committed conversational messages supply usage and timing. Ignore attachments
+and messages explicitly marked `committed: false` for those purposes. A subagent's
+committed assistant `session_snapshot` supplies its initial model, before the first
+response carries usage. A `user` message sets the next request's start. An assistant message
+(`type: "gemini"`) with `tokens` ends the request at its timestamp. For a
+tool continuation use the latest newly reported tool result time. When the
+start is missing or invalid, the response counts toward usage only. The
+usage follows Gemini's field meanings: `input = tokens.input + tokens.tool`,
+`cachedInput = tokens.cached`, `output = tokens.output + tokens.thoughts`,
+and `reasoning = tokens.thoughts`. When Codely writes zero thoughts alongside streamed reasoning, the output
+total does not give a separate thinking rate. The model is the recorded `model`.
+`codely:<message id>` is the response key across journal updates, copied
+sessions and rewritten snapshots.
+
+The journal has no reliable per-call first-token timing. It can publish model
+usage only when a round is committed, so an in-flight request can be invisible
+until that write. The experimental context-profile journal and separate DSH
+assembly stores do not provide the message format handled here. No
+authentication files or remote services are needed by the collector.
+
+With an authenticated Codely CLI installed, run
+`python3 spec/tools/codely_e2e.py /path/to/AgentSpeedProbe`.
+It runs a real turn in a temporary workspace, then compares tool round-trip usage,
+active speed, startup totals and history with the native probe. Add `--legacy` for
+the whole-document format.
+
 ## 5. Reading files
 
 - Startup reading order (it decides which file owns a duplicated key): files sorted by modification time ascending,
@@ -2883,10 +2928,12 @@ orb's set `A` (6.8) at `nowMs`, on every engine tick:
   of `A`'s agents, the responses that have both with `firstMs ≥ startMs` (an even count: the mean of the two middle
   values), in ms; **none** with fewer than 3 such values. Only Claude (both), Codex and Devin record `firstMs` (3.3), so
   a set of other sources has none.
-- **Running models**: the agents of `A` whose phase after the staleness rule (6.7 step 1) is not `idle` and whose
-  `model` is a string that is not empty, grouped by that exact string. A group's speed is the highest `recentSpeed`
-  (6.2, the agent's own responses; no fallback) of its agents, none when none of them has one; its `agents` is the
-  number of agents in it. The rows are ordered by speed, fastest first, groups without a speed last, ties by model
+- **Running models**: the non-idle agents of `A` after the staleness rule (6.7 step 1), plus Codely agents with
+  positive output in the live window (6.3). Codely can commit an entire turn at once, including its completed
+  response. Group agents that have a non-empty `model` by that exact string. A group's speed is the highest `recentSpeed`
+  (6.2, the agent's own responses; no fallback) of its agents, none when none of them has one. If a Codely subagent
+  contributes live output to the group, the row shows the sum of its members' live output over the same window
+  (6.3), so parallel calls appear in the model row. Its `agents` is the number of agents in it. The rows are ordered by speed, fastest first, groups without a speed last, ties by model
   (ordinal, UTF-16 code units); the shown speed is rounded half away from zero. Each model appears once, however
   many tasks run it.
 

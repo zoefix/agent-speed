@@ -28,6 +28,7 @@ enum class RootFamily {
     QoderCli,
     CodeBuddyCode,
     OpenBitFun,
+    Codely,
 };
 
 RootFamily familyOf(SourceKind source);

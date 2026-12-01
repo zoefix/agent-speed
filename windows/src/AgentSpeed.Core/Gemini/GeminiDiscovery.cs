@@ -26,20 +26,28 @@ internal static class GeminiDiscovery
         SessionFolder,
     }
 
-    public static bool IsSessionFileName(ReadOnlySpan<char> fileName) =>
-        fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)
-        || fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+    public static bool IsSessionFileName(ReadOnlySpan<char> fileName, bool codely = false) =>
+        codely
+            ? (fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) && fileName[0] != '.')
+                || (fileName.StartsWith("session-", StringComparison.Ordinal) && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            : fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)
+                || fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Session files under <paramref name="root"/>; when more than <paramref name="limit"/>, the newest ones.</summary>
     public static List<DiscoveredFile> Enumerate(
-        string root, int limit = TranscriptDiscovery.MaxFilesPerRoot, CancellationToken cancellationToken = default)
+        string root, int limit = TranscriptDiscovery.MaxFilesPerRoot, CancellationToken cancellationToken = default, bool codely = false)
     {
         var files = new List<DiscoveredFile>();
         foreach (var project in ListEntries(root, Level.Projects))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (codely && Path.GetFileName(project.Path).StartsWith('.'))
+            {
+                continue;
+            }
+
             var chats = Path.Combine(project.Path, GeminiPaths.ChatsFolder);
-            if (IsPlainDirectory(chats) && !CollectChats(chats, files, cancellationToken))
+            if (IsPlainDirectory(chats) && !CollectChats(chats, files, cancellationToken, codely))
             {
                 break;
             }
@@ -60,9 +68,9 @@ internal static class GeminiDiscovery
     /// <c>&lt;proj&gt;/chats/&lt;dir&gt;/&lt;file&gt;</c> below <paramref name="root"/>, a file, and no reparse point on it or on
     /// any directory between root and file.
     /// </summary>
-    public static bool IsSessionPath(string root, string path)
+    public static bool IsSessionPath(string root, string path, bool codely = false)
     {
-        if (!IsSessionFileName(Path.GetFileName(path.AsSpan())))
+        if (!IsSessionFileName(Path.GetFileName(path.AsSpan()), codely))
         {
             return false;
         }
@@ -76,7 +84,8 @@ internal static class GeminiDiscovery
             }
 
             var parts = relative.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length is not (3 or 4) || parts[0] == ".." || parts[1] != GeminiPaths.ChatsFolder)
+            if (parts.Length is not (3 or 4) || parts[0] == ".." || parts[1] != GeminiPaths.ChatsFolder
+                || (codely && (parts.Length != 3 || parts[0].StartsWith('.'))))
             {
                 return false;
             }
@@ -107,11 +116,11 @@ internal static class GeminiDiscovery
     }
 
     // False once the scan limit is reached.
-    private static bool CollectChats(string chats, List<DiscoveredFile> files, CancellationToken cancellationToken)
+    private static bool CollectChats(string chats, List<DiscoveredFile> files, CancellationToken cancellationToken, bool codely)
     {
         foreach (var entry in ListEntries(chats, Level.Chats))
         {
-            if (entry.IsDirectory)
+            if (entry.IsDirectory && !codely)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (var nested in ListEntries(entry.Path, Level.SessionFolder))
@@ -119,7 +128,7 @@ internal static class GeminiDiscovery
                     files.Add(nested.File);
                 }
             }
-            else
+            else if (!entry.IsDirectory && IsSessionFileName(Path.GetFileName(entry.Path.AsSpan()), codely))
             {
                 files.Add(entry.File);
             }

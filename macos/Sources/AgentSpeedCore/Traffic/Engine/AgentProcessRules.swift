@@ -153,6 +153,8 @@ struct AgentProcessRules: Sendable {
         }
         if script.contains("opencode-ai/bin/opencode") { return .opencode }
         if script.contains("/@google/gemini-cli/") || name == "gemini" { return .gemini }
+        if name == "codely" || name == "codely-cli" || script.hasSuffix("/codely")
+            || script.contains("/@unity-china/codely-cli/") || script.contains("/@codely/codely-cli/") { return .codely }
         if name == "omp" || script.contains("/@oh-my-pi/") || script.contains("/oh-my-pi/") { return .omp }
         if name == "agy" || name.hasPrefix("language_server_") { return .antigravity }
         if name == "language_server", isAntigravityServer(executable, arguments: arguments() ?? []) { return .antigravity }

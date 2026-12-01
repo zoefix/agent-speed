@@ -246,6 +246,13 @@ internal sealed class AgentProcessRules
             return SourceKind.Gemini;
         }
 
+        if (name is "codely" or "codely-cli" || script.EndsWith("/codely", StringComparison.Ordinal)
+            || script.Contains("/@unity-china/codely-cli/", StringComparison.Ordinal)
+            || script.Contains("/@codely/codely-cli/", StringComparison.Ordinal))
+        {
+            return SourceKind.Codely;
+        }
+
         if (name == "omp" || script.Contains("/@oh-my-pi/", StringComparison.Ordinal) || script.Contains("/oh-my-pi/", StringComparison.Ordinal))
         {
             return SourceKind.Omp;

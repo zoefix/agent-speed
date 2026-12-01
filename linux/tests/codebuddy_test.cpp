@@ -242,7 +242,7 @@ TEST(CodeBuddyRoots, AUserLocationIsReadAsItsProjectsFolder) {
     EXPECT_EQ(l.codeBuddyCodeRoots, (std::vector<std::string>{"/data/cb/projects", "/work/cb/projects"})) << "each root once";
     const auto roots = l.fileRoots();
     ASSERT_FALSE(roots.empty());
-    EXPECT_EQ(roots.back(), (std::pair<RootFamily, std::string>{RootFamily::CodeBuddyCode, "/work/cb/projects"}));
+    EXPECT_EQ(*std::prev(roots.end(), 2), (std::pair<RootFamily, std::string>{RootFamily::CodeBuddyCode, "/work/cb/projects"}));
     EXPECT_TRUE(SourceLocations::resolve(LocationLists(), environmentOf({}), "/h").codeBuddyCodeRoots ==
                 std::vector<std::string>{"/h/.codebuddy/projects"});
     EXPECT_TRUE(SourceLocations::resolve(LocationLists(), environmentOf({}), "/h").workBuddyRoots ==
@@ -277,15 +277,15 @@ TEST(CodeBuddyRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
 
 TEST(CodeBuddyRoots, TheSourceAndItsListComeAfterQoderCli) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 21u);
-    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::CodeBuddyCode);
+    EXPECT_EQ(order.size(), 22u);
+    EXPECT_EQ(*std::next(order.rbegin(), 2), RootFamily::CodeBuddyCode);
     EXPECT_EQ(listName(RootFamily::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(listNamed("codebuddyCode"), RootFamily::CodeBuddyCode);
     EXPECT_EQ(familyOf(SourceKind::CodeBuddyCode), RootFamily::CodeBuddyCode);
     EXPECT_EQ(sourceId(SourceKind::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(sourceFromId("codebuddyCode"), SourceKind::CodeBuddyCode);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 22u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 2), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 23u);
 }
 
 // MARK: - Discovery

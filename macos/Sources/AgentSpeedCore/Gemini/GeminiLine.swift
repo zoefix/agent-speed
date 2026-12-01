@@ -14,6 +14,7 @@ struct GeminiMessage: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case user
         case gemini
+        case codelySnapshot
         case error
         /// `info` whose content is exactly `Request cancelled.`
         case cancelled
@@ -53,6 +54,7 @@ struct GeminiHeader: Equatable, Sendable {
     var lastUpdatedMs: Int64?
     /// A legacy object (whole file, or written on one line) carries every message.
     var messages: [GeminiMessage]?
+    var parentSessionId: String? = nil
 }
 
 struct GeminiMetadata: Equatable, Sendable {
@@ -61,6 +63,15 @@ struct GeminiMetadata: Equatable, Sendable {
     var sessionId: String?
     var checkpoint: GeminiCheckpoint?
     var hasSummary = false
+}
+
+/// Codely's v1 journal wraps the shared message format in writer-owned events.
+enum CodelyEvent: Equatable, Sendable {
+    case header(GeminiHeader, writer: String?)
+    case message(GeminiMessage, writer: String?)
+    case checkpoint(Int64?, writer: String?)
+    case delete(UInt64, writer: String?)
+    case handoff(from: String, to: String)
 }
 
 /// One classified record of a Gemini CLI session (METRICS 4.6).
@@ -72,6 +83,7 @@ enum GeminiLine: Equatable, Sendable {
     case header(GeminiHeader)
     /// A whole legacy `.json` session file.
     case document(GeminiHeader)
+    case codely(CodelyEvent)
     case ignored
 }
 
@@ -95,17 +107,81 @@ enum GeminiLineExtractor {
     }
 
     /// A whole legacy `.json` file: an object with a string `sessionId`, else malformed.
-    static func extractDocument(_ bytes: UnsafeRawBufferPointer) -> LineExtraction<GeminiLine> {
+    private static func extractDocument(_ bytes: UnsafeRawBufferPointer, codely: Bool) -> LineExtraction<GeminiLine> {
         var scanner = JSONScanner(bytes)
         do {
             try scanner.beginObject()
-            let members = try scanTopLevel(&scanner)
+            let members = try scanTopLevel(&scanner, codely: codely)
             try scanner.finish()
             guard let sessionId = members.sessionId else { return .malformed }
             return .line(.document(members.header(sessionId: sessionId)))
         } catch {
             return .malformed
         }
+    }
+
+    private static func extractCodely(_ bytes: UnsafeRawBufferPointer) -> LineExtraction<GeminiLine> {
+        var scanner = JSONScanner(bytes)
+        if scanner.isBlank { return .blank }
+        do {
+            try scanner.beginObject()
+            var kind: Int?, session: String?, parent: String?, writer: String?, previousWriter: String?
+            var version: Int64?, started: Int64?, updated: Int64?, message: GeminiMessage?, removed: String?
+            while let key = try scanner.nextMember() {
+                if scanner.key(key, is: "t") {
+                    kind = try scanner.readStringMatch(["header", "put", "ckpt", "del", "handoff"])
+                } else if scanner.key(key, is: "v") {
+                    version = try scanner.readInteger()
+                } else if scanner.key(key, is: "durableSessionId") {
+                    session = try scanner.readNonEmptyString()
+                } else if scanner.key(key, is: "parentSessionId") {
+                    parent = try scanner.readNonEmptyString()
+                } else if scanner.key(key, is: "startedAt") {
+                    started = try scanner.readTimestamp()
+                } else if scanner.key(key, is: "lastUpdated") {
+                    updated = try scanner.readTimestamp()
+                } else if scanner.key(key, is: "instanceId") {
+                    writer = try scanner.readNonEmptyString()
+                } else if scanner.key(key, is: "prevInstanceId") {
+                    previousWriter = try scanner.readNonEmptyString()
+                } else if scanner.key(key, is: "msg") {
+                    message = try scanMessageObject(&scanner, codely: true)?.message(codely: true)
+                } else if scanner.key(key, is: "msgId") {
+                    removed = try scanner.readNonEmptyString()
+                } else {
+                    try scanner.skipValue()
+                }
+            }
+            try scanner.finish()
+            let event: CodelyEvent
+            switch kind {
+            case 0 where version == 1:
+                guard let session else { return .line(.ignored) }
+                event = .header(GeminiHeader(sessionId: session, isSubagentKind: parent != nil,
+                                             startMs: started, parentSessionId: parent), writer: writer)
+            case 1:
+                guard let message else { return .line(.ignored) }
+                event = .message(message, writer: writer)
+            case 2:
+                event = .checkpoint(updated, writer: writer)
+            case 3:
+                guard let removed else { return .line(.ignored) }
+                event = .delete(KeyHash.fnv1a(removed), writer: writer)
+            case 4:
+                guard let previousWriter, let writer else { return .line(.ignored) }
+                event = .handoff(from: previousWriter, to: writer)
+            default:
+                return .line(.ignored)
+            }
+            return .line(.codely(event))
+        } catch {
+            return .malformed
+        }
+    }
+
+    static func extractSession(_ bytes: UnsafeRawBufferPointer, document: Bool, codely: Bool) -> LineExtraction<GeminiLine> {
+        if document { return extractDocument(bytes, codely: codely) }
+        return codely ? extractCodely(bytes) : extract(bytes)
     }
 
     // MARK: - Top level
@@ -121,10 +197,11 @@ enum GeminiLineExtractor {
         var startMs: Int64?
         var lastUpdatedMs: Int64?
         var messages: [GeminiMessage]?
+        var parentSessionId: String?
 
         func header(sessionId: String) -> GeminiHeader {
-            GeminiHeader(sessionId: sessionId, isSubagentKind: isSubagentKind, startMs: startMs,
-                         lastUpdatedMs: lastUpdatedMs, messages: messages)
+            GeminiHeader(sessionId: sessionId, isSubagentKind: isSubagentKind || parentSessionId != nil, startMs: startMs,
+                         lastUpdatedMs: lastUpdatedMs, messages: messages, parentSessionId: parentSessionId)
         }
 
         /// Gemini's own loader order: `$rewindTo`, `$patch`, message, `$set`, header.
@@ -138,7 +215,7 @@ enum GeminiLineExtractor {
         }
     }
 
-    private static func scanTopLevel(_ scanner: inout JSONScanner) throws(JSONScanError) -> TopLevel {
+    private static func scanTopLevel(_ scanner: inout JSONScanner, codely: Bool = false) throws(JSONScanError) -> TopLevel {
         var top = TopLevel()
         while let key = try scanner.nextMember() {
             if scanner.key(key, is: "$rewindTo") {
@@ -149,6 +226,8 @@ enum GeminiLineExtractor {
                 top.metadata = try scanMetadata(&scanner)
             } else if scanner.key(key, is: "sessionId") {
                 top.sessionId = try scanner.readString()
+            } else if codely, scanner.key(key, is: "parentSessionId") {
+                top.parentSessionId = try scanner.readNonEmptyString()
             } else if scanner.key(key, is: "projectHash") {
                 top.hasProjectHash = try scanner.readStringIsNonEmpty() != nil
             } else if scanner.key(key, is: "kind") {
@@ -158,7 +237,7 @@ enum GeminiLineExtractor {
             } else if scanner.key(key, is: "lastUpdated") {
                 top.lastUpdatedMs = try scanner.readTimestamp()
             } else if scanner.key(key, is: "messages") {
-                top.messages = try scanMessages(&scanner)
+                top.messages = try scanMessages(&scanner, codely: codely)
             } else if try !scanMessageMember(key, &scanner, into: &top.message) {
                 try scanner.skipValue()
             }
@@ -220,9 +299,16 @@ enum GeminiLineExtractor {
         var hasFunctionCall = false
         var toolCalls: [GeminiToolCall] = []
         var latestDetailMs: Int64?
+        var isAttachment = false
+        var isSessionSnapshot = false
+        var isUncommitted = false
 
-        func message() -> GeminiMessage? {
-            guard let id else { return nil }
+        func message(codely: Bool = false) -> GeminiMessage? {
+            guard let id, !codely || (!id.isEmpty && !isUncommitted) else { return nil }
+            if codely, isAttachment {
+                guard isSessionSnapshot, type == 1, let model else { return nil }
+                return GeminiMessage(id: id, kind: .codelySnapshot, timestampMs: nil, tokens: nil, model: model)
+            }
             let kind: GeminiMessage.Kind = switch type {
             case 0: .user
             case 1: .gemini
@@ -265,23 +351,43 @@ enum GeminiLineExtractor {
         return true
     }
 
-    private static func scanMessageObject(_ scanner: inout JSONScanner) throws(JSONScanError) -> MessageMembers? {
-        guard try scanner.beginObjectIfPresent() else { return nil }
+    private static func scanMessageObject(_ scanner: inout JSONScanner, codely: Bool = false) throws(JSONScanError) -> MessageMembers? {
+        guard try scanner.beginObjectIfPresent() else {
+            try scanner.skipValue()
+            return nil
+        }
         var message = MessageMembers()
         while let key = try scanner.nextMember() {
-            if try !scanMessageMember(key, &scanner, into: &message) { try scanner.skipValue() }
+            if codely, scanner.key(key, is: "attachmentMeta") {
+                message.isAttachment = scanner.nextIsObject
+                if try scanner.beginObjectIfPresent() {
+                    while let field = try scanner.nextMember() {
+                        if scanner.key(field, is: "type") {
+                            message.isSessionSnapshot = try scanner.readStringMatch(["session_snapshot"]) == 0
+                        } else {
+                            try scanner.skipValue()
+                        }
+                    }
+                } else {
+                    try scanner.skipValue()
+                }
+            } else if codely, scanner.key(key, is: "committed") {
+                message.isUncommitted = try scanner.readBool() == false
+            } else if try !scanMessageMember(key, &scanner, into: &message) {
+                try scanner.skipValue()
+            }
         }
         return message
     }
 
-    private static func scanMessages(_ scanner: inout JSONScanner) throws(JSONScanError) -> [GeminiMessage]? {
+    private static func scanMessages(_ scanner: inout JSONScanner, codely: Bool) throws(JSONScanError) -> [GeminiMessage]? {
         guard try scanner.beginArrayIfPresent() else {
             try scanner.skipValue()
             return nil
         }
         var messages: [GeminiMessage] = []
         while try scanner.nextElement() {
-            if let message = try scanMessageObject(&scanner)?.message() { messages.append(message) }
+            if let message = try scanMessageObject(&scanner, codely: codely)?.message(codely: codely) { messages.append(message) }
         }
         return messages
     }

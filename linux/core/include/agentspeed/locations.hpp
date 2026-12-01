@@ -86,6 +86,7 @@ struct SourceLocations {
     std::vector<qoder::Root> qoderRoots;
     // OpenBitFun's roots (METRICS 4.21): the automatic entry's ledger and home, then the user locations, each once.
     std::vector<openbitfun::Root> openBitFunRoots;
+    std::vector<std::string> codelyRoots;
     // Gemini CLI's `settings.json` of each root (EXECUTION-MODES, Configured values).
     std::map<std::string, std::string> geminiSettings;
     // The list holds the automatic entry, so roots it finds later (omp profiles, Pi's custom session folder, OpenClaw's

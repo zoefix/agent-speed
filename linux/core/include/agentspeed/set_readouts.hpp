@@ -19,9 +19,8 @@ struct SetLatency {
     bool operator==(const SetLatency&) const = default;
 };
 
-// One model of the set's running agents: its exact id, the highest recentSpeed of its agents (nullopt when none has
-// one), how many agents run it, and the source of the agent that supplied the speed (else its first agent), for the
-// vendor.
+// One model of the set's running agents: its exact id, speed, agent count and supplying source. Speed is the
+// combined live output when a Codely subagent contributes, otherwise the highest recentSpeed.
 struct RunningModel {
     std::string model;
     std::optional<double> speed;
@@ -33,13 +32,15 @@ struct RunningModel {
 };
 
 // An agent of the set as its readouts see it: its sample's first-content latencies (Evaluation::latencies), its model,
-// its phase after the staleness rule (6.7 step 1) and its own recentSpeed (6.2, no fallback).
+// its phase after staleness (6.7 step 1), its own recentSpeed (6.2, no fallback), and live output (6.3).
 struct ReadoutAgent {
     std::vector<std::int64_t> latencies;
     std::optional<std::string> model;
     Phase phase = Phase::Idle;
     std::optional<double> recentSpeed;
     SourceKind source = SourceKind::Codex;
+    double liveOutput = 0;
+    bool isSubagent = false;
 };
 
 struct SetReadouts {
@@ -55,7 +56,7 @@ std::optional<double> recentSpeed(const std::vector<const engine::Response*>& ow
 // The median over the union of the agents' latencies (an even count: the mean of the middle two).
 SetLatency setFirstLatency(const std::vector<ReadoutAgent>& agents);
 
-// Agents that are not idle and report a non-empty model, grouped by that exact string; each group's highest speed,
+// Non-idle agents and Codely agents with live output, grouped by exact model id; each group's highest speed,
 // fastest first, groups without a speed last, ties by model (ordinal, UTF-16 code units).
 std::vector<RunningModel> runningModels(const std::vector<ReadoutAgent>& agents);
 

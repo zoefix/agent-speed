@@ -18,6 +18,7 @@ internal enum TranscriptNaming
 
     /// <summary><c>*.jsonl</c> or legacy <c>*.json</c> at fixed depths (Gemini CLI, METRICS 4.6).</summary>
     GeminiSession,
+    CodelySession,
 
     /// <summary><c>opencode.db</c> and its WAL in one folder (OpenCode, METRICS 5.2); not enumerated.</summary>
     OpenCodeDatabase,
@@ -73,6 +74,7 @@ internal static class TranscriptDiscovery
             TranscriptNaming.CodexRollout => fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)
                 || fileName.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase),
             TranscriptNaming.GeminiSession => Gemini.GeminiDiscovery.IsSessionFileName(fileName),
+            TranscriptNaming.CodelySession => Gemini.GeminiDiscovery.IsSessionFileName(fileName, codely: true),
             TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
                 or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
                 or TranscriptNaming.OpenBitFunFiles => false,
@@ -113,9 +115,9 @@ internal static class TranscriptDiscovery
         CancellationToken cancellationToken = default,
         int limit = MaxFilesPerRoot)
     {
-        if (naming == TranscriptNaming.GeminiSession)
+        if (naming is TranscriptNaming.GeminiSession or TranscriptNaming.CodelySession)
         {
-            return Gemini.GeminiDiscovery.Enumerate(root, limit, cancellationToken);
+            return Gemini.GeminiDiscovery.Enumerate(root, limit, cancellationToken, codely: naming == TranscriptNaming.CodelySession);
         }
 
         if (naming is TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
@@ -207,9 +209,9 @@ internal static class TranscriptDiscovery
     /// </summary>
     public static bool IsAcceptablePath(string root, string path, TranscriptNaming naming = TranscriptNaming.Jsonl)
     {
-        if (naming == TranscriptNaming.GeminiSession)
+        if (naming is TranscriptNaming.GeminiSession or TranscriptNaming.CodelySession)
         {
-            return Gemini.GeminiDiscovery.IsSessionPath(root, path);
+            return Gemini.GeminiDiscovery.IsSessionPath(root, path, codely: naming == TranscriptNaming.CodelySession);
         }
 
         if (naming is TranscriptNaming.OmpSession or TranscriptNaming.PiSession)

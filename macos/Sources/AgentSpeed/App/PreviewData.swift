@@ -211,7 +211,7 @@ enum PreviewData {
             case .deepseek: source.available = false
             case .claudeDesktop: source.enabled = false
             case .codex, .claudeCode, .opencode, .gemini, .omp, .antigravity, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .pi, .openclaw, .hermes, .droid, .devin, .qoder, .qoderCli,
-                 .codebuddyCode, .openbitfun: return source
+                 .codebuddyCode, .openbitfun, .codely: return source
             }
             source.sessionCount = 0
             source.live = .zero
@@ -282,6 +282,7 @@ enum PreviewData {
         case .qoderCli: 3
         case .codebuddyCode: 4
         case .openbitfun: 3
+        case .codely: 2
         }
     }
 }

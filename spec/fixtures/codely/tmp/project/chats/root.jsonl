@@ -1,0 +1,13 @@
+{"t":"header","v":1,"seq":0,"durableSessionId":"root","projectHash":"project","startedAt":"2026-11-20T10:00:00.000Z","instanceId":"writer-a"}
+{"t":"put","seq":1,"instanceId":"writer-a","msg":{"id":"prompt","type":"user","timestamp":"2026-11-20T10:00:01.000Z","committed":true}}
+{"t":"put","seq":2,"instanceId":"writer-a","msg":{"id":"attachment","type":"user","timestamp":"2026-11-20T10:00:02.000Z","attachmentMeta":{"type":"session_snapshot"}}}
+{"t":"put","seq":3,"instanceId":"writer-x","msg":{"id":"foreign","type":"gemini","timestamp":"2026-11-20T10:00:02.200Z","tokens":{"input":9000,"output":9000}}}
+{"t":"put","seq":4,"instanceId":"writer-a","msg":{"id":"draft","type":"gemini","timestamp":"2026-11-20T10:00:02.500Z","committed":false,"tokens":{"input":9000,"output":9000}}}
+{"t":"put","seq":5,"instanceId":"writer-a","msg":{"id":"call","type":"gemini","timestamp":"2026-11-20T10:00:03.000Z","model":"codely-core","tokens":{"input":100,"cached":25,"tool":5,"output":50,"thoughts":3},"content":[{"functionCall":{}}]}}
+{"t":"put","seq":6,"instanceId":"writer-a","msg":{"id":"call","type":"gemini","timestamp":"2026-11-20T10:00:03.000Z","model":"codely-core","tokens":{"input":110,"cached":25,"tool":5,"output":50,"thoughts":3},"toolCalls":[{"id":"read","name":"read_file","status":"success","timestamp":"2026-11-20T10:00:04.000Z"}]}}
+{"t":"put","seq":7,"instanceId":"writer-a","msg":{"id":"answer","type":"gemini","timestamp":"2026-11-20T10:00:06.000Z","model":"codely-core","tokens":{"input":120,"output":10},"content":[{"text":"test"}]}}
+{"t":"handoff","seq":8,"prevInstanceId":"writer-a","instanceId":"writer-b"}
+{"t":"put","seq":9,"instanceId":"writer-a","msg":{"id":"old-writer","type":"user","timestamp":"2026-11-20T10:00:07.000Z"}}
+{"t":"put","seq":10,"instanceId":"writer-b","msg":{"id":"removed","type":"user","timestamp":"2026-11-20T10:00:08.000Z"}}
+{"t":"del","seq":11,"instanceId":"writer-b","msgId":"removed"}
+{"t":"ckpt","seq":12,"instanceId":"writer-b","lastUpdated":"2026-11-20T10:00:08.500Z"}

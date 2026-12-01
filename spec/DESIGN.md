@@ -303,6 +303,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Qoder CLI | `#7E61B6` heather |
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
+| Codely CLI | `#006E64` deep teal |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -1078,11 +1079,12 @@ edge (white 10 % / 75 %) and a spine of her accent color along the edge facing h
 Numbers are the value token at 90 % (98 % with Increase Contrast), glyphs and units the secondary token.
 
 **Which cards show.** A card shows while it is switched on (`characterReadouts`, 2b; the speed always) and has
-something to say, by the quiet rule of section 10: network while `↓ + ↑ ≥ 1 KB/s`, 性能 while its score is live or
-resting or an agent generates, 費用 while money flows (or a generating set has no price) and, with no quiet rule,
-while its 今日 row has a value (user's choice 2026-11-11), models while a model runs (an agent of the orb is not idle),
-each until 10 s after its last loud moment (the models card keeps its last rows
-for those 10 s); today while there is a token today; 額度 while it has a source (QUOTAS 6), with no quiet rule: a
+something to say, by the quiet rule of section 10: network while `↓ + ↑ ≥ 1 KB/s`, 性能 for a live or resting score,
+a generating agent, or visible thinking throughput, 費用 while money flows (or a generating set has no price) and, with no quiet rule,
+while its 今日 row has a value (user's choice 2026-11-11), models while a model meets METRICS 6.9's running-model rule,
+each until 10 s after its last loud moment. The models card keeps its last rows for those 10 s. A Codely row with
+a timed response also keeps its own 10 s when other models continue, following their current rows.
+Today shows while there is a token today; 額度 while it has a source (QUOTAS 6), with no quiet rule: a
 quota does not change by the second, it is shown whenever it applies. Cards fade in over 0.35 s rising 0.02 D, and out over 0.5 s;
 their plates ease to a new size (3.2 Hz, critically damped) instead of jumping when their text changes. A
 `character` orb's network card follows `traffic` for its scope (`machine` = the whole computer, anything else = the
@@ -2432,6 +2434,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `qoderCli` | `qoder-cli` |
 | `codebuddyCode` | `codebuddy-code` |
 | `openbitfun` | `openbitfun` |
+| `codely` | `codely` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -3550,11 +3553,10 @@ unavailable.
     + 0.70 (p − t)), so it sits where the line next to the value would be and the gap to the value is unchanged.
     A value above 0 brings the thinking line back at once (fade in 0.25 s, the intelligence line glides back up).
     The stack shift (`led`, `liquid`, `minimal`) uses the single line's top (nearest baseline − 0.70 p) while the
-    thinking line is hidden and follows the glide. Fit is unchanged (both lines must fit), so the readout never
-    appears or disappears because of the thinking value. Accessibility then reads `a11y.orb.intel.only`.
-- **Quiet rule** (revised 2026-10-28; unchanged for 性能): visible while 性能 has a value — live or resting
-  (section 12) — or an agent of the orb is `generating`; 10 s after neither holds it fades out (0.6 s), and it fades
-  in (0.25 s) when either returns — the network readout's timings. So after work the pale resting score stays, on one
+    thinking line is hidden and follows the glide. Both lines must fit in the same space even when thinking is hidden.
+    Accessibility then reads `a11y.orb.intel.only`.
+- **Quiet rule**: visible for a live or resting score (section 12), an agent in `generating`, or a thinking rate
+  that rounds above zero. It fades out (0.6 s) after 10 s without any of those and fades in (0.25 s) when one returns. So after work the pale resting score stays, on one
   line once 思考 has hidden at zero, for as long as its agents are in the agents list (METRICS 6.7: 10 minutes after
   their last line) and its score lasts (30 minutes after its timed requests), then the readout leaves. Chosen over
   hiding with the last token (`Σ w = 0`, the earlier rule): a long tool run generates nothing while the agent works,

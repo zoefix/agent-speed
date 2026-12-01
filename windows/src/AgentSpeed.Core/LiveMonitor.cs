@@ -220,6 +220,31 @@ public sealed class LiveMonitor : IDisposable
     /// </summary>
     public static string DefaultCodeBuddyCodeRoot => WorkBuddy.CodeBuddyCodePaths.AutomaticRoot();
 
+    public static string DefaultCodelyRoot
+    {
+        get
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (string.IsNullOrEmpty(home))
+            {
+                home = Path.GetTempPath();
+            }
+
+            var configured = Environment.GetEnvironmentVariable("CODELY_CLI_HOME")?.Trim();
+            var basePath = string.IsNullOrEmpty(configured) ? Path.Combine(home, ".codely-cli") : configured;
+            if (basePath == "~")
+            {
+                basePath = home;
+            }
+            else if (basePath.StartsWith("~/", StringComparison.Ordinal) || basePath.StartsWith("~\\", StringComparison.Ordinal))
+            {
+                basePath = Path.Combine(home, basePath[2..]);
+            }
+
+            return Monitoring.SourceLocations.Normalize(Path.Combine(basePath, "tmp"));
+        }
+    }
+
     /// <summary>
     /// OpenBitFun's ledger: <c>%OPENBITFUN_USER_ROOT%\data\token_usage\records</c> when the variable is not blank, else below
     /// <c>%APPDATA%\openbitfun</c> (macOS <c>~/Library/Application Support</c>, Linux the XDG config folder), METRICS 2, 4.21.

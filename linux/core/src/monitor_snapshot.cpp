@@ -68,7 +68,7 @@ void Monitor::scoreAgents(Snapshot& snap, const std::vector<engine::Response>& r
         row.repeatFailureMs = work::repeatFailure(actions);
         values[row.id] = {row.id, info.lastLineMs, value.score.form, value.score.score};
         readers[row.id] = {value.score.latencies, info.model, perf::effectivePhase(info.phase, info.lastLineMs, nowMs),
-                           perf::recentSpeed(byAgent[row.id], nowMs), info.source};
+                           perf::recentSpeed(byAgent[row.id], nowMs), info.source, row.liveOutput, row.subagent};
         row.perf = std::move(value);
     }
 

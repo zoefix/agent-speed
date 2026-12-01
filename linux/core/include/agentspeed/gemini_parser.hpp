@@ -3,6 +3,7 @@
 #include <map>
 #include <set>
 
+#include "agentspeed/json.hpp"
 #include "agentspeed/transcript_parser.hpp"
 
 namespace agentspeed {
@@ -23,7 +24,7 @@ class GeminiParser : public TranscriptParser {
 public:
     static constexpr std::size_t kMaxDocumentBytes = 64u << 20;
 
-    GeminiParser(std::string agentId, Deduper& deduper);
+    GeminiParser(std::string agentId, Deduper& deduper, bool codely = false);
     // A `.json` parser takes the whole document as one line.
     void feed(std::string_view line, ResponseSink& sink) override;
     void reset() override;
@@ -41,7 +42,7 @@ public:
         bool completesTask = false;
         bool cancelled = false;
     };
-    enum class MessageKind { Other, User, Gemini, Error, Cancelled };
+    enum class MessageKind { Other, User, Gemini, CodelySnapshot, Error, Cancelled };
     struct Message {
         std::string id;
         MessageKind kind = MessageKind::Other;
@@ -63,10 +64,12 @@ public:
         bool subagentKind = false;
         std::optional<std::int64_t> startMs, lastUpdatedMs;
         std::vector<Message> messages;
+        std::optional<std::string> parentSessionId;
     };
 
 private:
     enum class Ownership { New, ThisFile, OtherFile };
+    void feedCodely(const json::Value& root, ResponseSink& sink);
     void applyHeader(const Header& header, ResponseSink& sink);
     void applyMessage(const Message& message, ResponseSink& sink);
     void applyToolCalls(const Message& message, std::int64_t ts);
@@ -83,6 +86,7 @@ private:
     void setSessionId(const std::string& id);
     void restorePathState();
 
+    bool codely_;
     bool isDocument_;
     bool isMainSession_;
     std::optional<std::string> parentDirectory_;
@@ -92,7 +96,7 @@ private:
     std::set<std::string> seenToolCalls_;
     std::optional<std::int64_t> pendingStartMs_;
     std::optional<std::string> marker_;
-    std::optional<std::string> sessionId_;
+    std::optional<std::string> sessionId_, codelyParentSessionId_, codelyWriter_;
     std::optional<std::int64_t> startTimeMs_;
 };
 

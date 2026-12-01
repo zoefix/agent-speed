@@ -32,7 +32,7 @@ public sealed class PerfScoreCaseTests
     public void EveryCaseIsRun()
     {
         var root = Root.Value;
-        Assert.Equal((16, 7, 3, 1, 4, 3, 2, 3), (root.GetProperty("latencyBins").GetArrayLength(), root.GetProperty("agents").GetArrayLength(),
+        Assert.Equal((16, 7, 3, 1, 4, 3, 2, 5), (root.GetProperty("latencyBins").GetArrayLength(), root.GetProperty("agents").GetArrayLength(),
             root.GetProperty("sets").GetArrayLength(), root.GetProperty("days").GetArrayLength(), root.GetProperty("pooled").GetArrayLength(),
             root.GetProperty("baseline").GetArrayLength(), root.GetProperty("range").GetArrayLength(), root.GetProperty("readouts").GetArrayLength()));
     }
@@ -201,7 +201,7 @@ public sealed class PerfScoreCaseTests
                 EngineCaseTests.ParseSource(agent.GetProperty("source").GetString()!),
                 null,
                 agent.GetProperty("model").ValueKind == JsonValueKind.String ? agent.GetProperty("model").GetString() : null,
-                false,
+                agent.GetProperty("parentId").ValueKind == JsonValueKind.String,
                 EngineCaseTests.ParsePhase(agent.GetProperty("phase").GetString()!),
                 null,
                 agent.GetProperty("lastLineMs").GetInt64(),
@@ -215,7 +215,7 @@ public sealed class PerfScoreCaseTests
 
         var frame = engine.Compute(nowMs, 0, observeLive: false);
         var latency = PerfSetReadouts.FirstLatency(frame.Agents.Select(a => a.Perf?.Latencies ?? []));
-        var models = PerfSetReadouts.RunningModels(frame.Agents.Select(a => new PerfRunner(a.Info.Model, a.Phase, a.RecentSpeed, a.Info.Source)));
+        var models = PerfSetReadouts.RunningModels(frame.Agents.Select(a => new PerfRunner(a.Info.Model, a.Phase, a.RecentSpeed, a.Info.Source, a.Live.Output, a.Info.IsSubagent)));
         var actual = new JsonObject
         {
             ["firstLatency"] = new JsonObject { ["ms"] = latency.Ms, ["n"] = latency.N },

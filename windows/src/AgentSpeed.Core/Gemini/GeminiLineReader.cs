@@ -23,9 +23,9 @@ internal static class GeminiLineReader
     }
 
     /// <summary>A whole legacy <c>.json</c> file: an object with a string <c>sessionId</c>, else malformed.</summary>
-    public static GeminiLine ReadDocument(ReadOnlySpan<byte> document)
+    public static GeminiLine ReadDocument(ReadOnlySpan<byte> document, bool codely = false)
     {
-        if (!TryReadTopLevel(document, out var top) || top.SessionId is not { } sessionId)
+        if (!TryReadTopLevel(document, out var top, codely) || top.SessionId is not { } sessionId)
         {
             return Malformed();
         }
@@ -33,9 +33,86 @@ internal static class GeminiLineReader
         return new GeminiLine { Status = LineStatus.Valid, Kind = GeminiRecordKind.Document, Header = top.ToHeader(sessionId) };
     }
 
+    public static GeminiLine ReadCodely(ReadOnlySpan<byte> json)
+    {
+        if (JsonScan.IsBlank(json))
+        {
+            return new GeminiLine { Status = LineStatus.Blank };
+        }
+
+        try
+        {
+            var reader = new Utf8JsonReader(json, JsonScan.Options);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return Malformed();
+            }
+
+            var line = new GeminiLine { Status = LineStatus.Valid };
+            string? kind = null, session = null, parent = null;
+            long? started = null;
+            var version = 0;
+            var message = default(MessageFields);
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var name = reader.GetString();
+                reader.Read();
+                switch (name)
+                {
+                    case "t": kind = ReadAnyString(ref reader); break;
+                    case "v":
+                        version = reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) ? number : 0;
+                        JsonScan.SkipValue(ref reader);
+                        break;
+                    case "durableSessionId": session = ReadAnyString(ref reader); break;
+                    case "parentSessionId": parent = ReadAnyString(ref reader); break;
+                    case "startedAt": started = ReadTimestamp(ref reader); break;
+                    case "lastUpdated": line.CheckpointMs = ReadTimestamp(ref reader); break;
+                    case "instanceId": line.Writer = ReadAnyString(ref reader); break;
+                    case "prevInstanceId": line.PreviousWriter = ReadAnyString(ref reader); break;
+                    case "msgId": line.DeletedMessageId = ReadAnyString(ref reader); break;
+                    case "msg" when reader.TokenType == JsonTokenType.StartObject:
+                        message = ReadMessageObject(ref reader, full: true, codely: true);
+                        break;
+                    default: JsonScan.SkipValue(ref reader); break;
+                }
+            }
+
+            if (reader.TokenType != JsonTokenType.EndObject || reader.Read())
+            {
+                return Malformed();
+            }
+
+            line.Kind = kind switch
+            {
+                "header" when version == 1 && !string.IsNullOrEmpty(session) => GeminiRecordKind.CodelyHeader,
+                "put" when message.IsCodelyMessage => GeminiRecordKind.CodelyMessage,
+                "ckpt" => GeminiRecordKind.CodelyCheckpoint,
+                "del" when !string.IsNullOrEmpty(line.DeletedMessageId) => GeminiRecordKind.CodelyDelete,
+                "handoff" when !string.IsNullOrEmpty(line.Writer) && !string.IsNullOrEmpty(line.PreviousWriter) => GeminiRecordKind.CodelyHandoff,
+                _ => GeminiRecordKind.Ignored,
+            };
+            if (line.Kind == GeminiRecordKind.CodelyHeader)
+            {
+                parent = string.IsNullOrEmpty(parent) ? null : parent;
+                line.Header = new GeminiHeader(session!, parent is not null, started, null, null, parent);
+            }
+            else if (line.Kind == GeminiRecordKind.CodelyMessage)
+            {
+                line.Message = message.ToMessage();
+            }
+
+            return line;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            return Malformed();
+        }
+    }
+
     private static GeminiLine Malformed() => new() { Status = LineStatus.Malformed };
 
-    private static bool TryReadTopLevel(ReadOnlySpan<byte> json, out TopLevel top)
+    private static bool TryReadTopLevel(ReadOnlySpan<byte> json, out TopLevel top, bool codely = false)
     {
         top = default;
         try
@@ -48,7 +125,7 @@ internal static class GeminiLineReader
 
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
-                ReadTopLevelProperty(ref reader, ref top);
+                ReadTopLevelProperty(ref reader, ref top, codely);
             }
 
             return !reader.Read();
@@ -59,7 +136,7 @@ internal static class GeminiLineReader
         }
     }
 
-    private static void ReadTopLevelProperty(ref Utf8JsonReader reader, ref TopLevel top)
+    private static void ReadTopLevelProperty(ref Utf8JsonReader reader, ref TopLevel top, bool codely)
     {
         if (reader.ValueTextEquals("$rewindTo"u8))
         {
@@ -83,6 +160,12 @@ internal static class GeminiLineReader
         {
             reader.Read();
             top.SessionId = ReadAnyString(ref reader);
+        }
+        else if (codely && reader.ValueTextEquals("parentSessionId"u8))
+        {
+            reader.Read();
+            var parent = ReadAnyString(ref reader);
+            top.ParentSessionId = string.IsNullOrEmpty(parent) ? null : parent;
         }
         else if (reader.ValueTextEquals("projectHash"u8))
         {
@@ -108,7 +191,7 @@ internal static class GeminiLineReader
         else if (reader.ValueTextEquals("messages"u8))
         {
             reader.Read();
-            top.Messages = ReadMessages(ref reader);
+            top.Messages = ReadMessages(ref reader, codely);
         }
         else if (!TryReadMessageProperty(ref reader, ref top.Message, full: true))
         {
@@ -238,7 +321,7 @@ internal static class GeminiLineReader
         return new GeminiCheckpoint([.. ids], [.. responses]);
     }
 
-    private static GeminiMessage[]? ReadMessages(ref Utf8JsonReader reader)
+    private static GeminiMessage[]? ReadMessages(ref Utf8JsonReader reader, bool codely)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
         {
@@ -255,8 +338,8 @@ internal static class GeminiLineReader
                 continue;
             }
 
-            var fields = ReadMessageObject(ref reader, full: true);
-            if (fields.Id is not null)
+            var fields = ReadMessageObject(ref reader, full: true, codely);
+            if (codely ? fields.IsCodelyMessage : fields.Id is not null)
             {
                 messages.Add(fields.ToMessage());
             }
@@ -266,12 +349,41 @@ internal static class GeminiLineReader
     }
 
     // The reader is on the message's StartObject; it ends on its EndObject.
-    private static MessageFields ReadMessageObject(ref Utf8JsonReader reader, bool full)
+    private static MessageFields ReadMessageObject(ref Utf8JsonReader reader, bool full, bool codely = false)
     {
         var fields = default(MessageFields);
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            if (!TryReadMessageProperty(ref reader, ref fields, full))
+            if (codely && reader.ValueTextEquals("attachmentMeta"u8))
+            {
+                reader.Read();
+                fields.IsAttachment = reader.TokenType == JsonTokenType.StartObject;
+                if (fields.IsAttachment)
+                {
+                    while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+                    {
+                        var isType = reader.ValueTextEquals("type"u8);
+                        reader.Read();
+                        if (isType)
+                        {
+                            fields.IsSessionSnapshot = reader.TokenType == JsonTokenType.String
+                                && reader.ValueTextEquals("session_snapshot"u8);
+                        }
+                        JsonScan.SkipValue(ref reader);
+                    }
+                }
+                else
+                {
+                    JsonScan.SkipValue(ref reader);
+                }
+            }
+            else if (codely && reader.ValueTextEquals("committed"u8))
+            {
+                reader.Read();
+                fields.IsUncommitted = reader.TokenType == JsonTokenType.False;
+                JsonScan.SkipValue(ref reader);
+            }
+            else if (!TryReadMessageProperty(ref reader, ref fields, full))
             {
                 reader.Read();
                 JsonScan.SkipValue(ref reader);
@@ -618,6 +730,15 @@ internal static class GeminiLineReader
         public bool HasFunctionCall;
         public GeminiToolCall[]? ToolCalls;
         public long? ThoughtsMs;
+        public bool IsAttachment;
+        public bool IsSessionSnapshot;
+        public bool IsUncommitted;
+
+        private readonly bool IsCodelyModelSnapshot =>
+            IsSessionSnapshot && Type == MessageType.Gemini && !string.IsNullOrEmpty(Model);
+
+        public readonly bool IsCodelyMessage => !string.IsNullOrEmpty(Id) && !IsUncommitted
+            && (!IsAttachment || IsCodelyModelSnapshot);
 
         public readonly GeminiMessage ToMessage()
         {
@@ -634,6 +755,7 @@ internal static class GeminiLineReader
                 Kind = Type switch
                 {
                     MessageType.User => GeminiMessageKind.User,
+                    MessageType.Gemini when IsCodelyModelSnapshot => GeminiMessageKind.CodelySnapshot,
                     MessageType.Gemini => GeminiMessageKind.Gemini,
                     MessageType.Error => GeminiMessageKind.Error,
                     MessageType.Info when IsCancelledText => GeminiMessageKind.Cancelled,
@@ -660,6 +782,7 @@ internal static class GeminiLineReader
         public MessageFields Message;
         public GeminiMetadata? Metadata;
         public string? SessionId;
+        public string? ParentSessionId;
         public bool HasProjectHash;
         public bool IsSubagentKind;
         public long? StartMs;
@@ -667,7 +790,7 @@ internal static class GeminiLineReader
         public GeminiMessage[]? Messages;
 
         public readonly GeminiHeader ToHeader(string sessionId) =>
-            new(sessionId, IsSubagentKind, StartMs, LastUpdatedMs, Messages);
+            new(sessionId, IsSubagentKind || ParentSessionId is not null, StartMs, LastUpdatedMs, Messages, ParentSessionId);
 
         public readonly GeminiLine Classify()
         {

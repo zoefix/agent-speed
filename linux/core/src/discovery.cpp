@@ -41,6 +41,10 @@ bool isWorkBuddyName(std::string_view name) {
     return name.size() >= 6 && name.substr(name.size() - 6) == ".jsonl" && name.front() != '.';
 }
 bool isGeminiName(std::string_view name) { return fsx::endsWithNoCase(name, ".jsonl") || fsx::endsWithNoCase(name, ".json"); }
+bool isCodelyName(std::string_view name) {
+    return (!name.empty() && name.front() != '.' && fsx::endsWithNoCase(name, ".jsonl"))
+        || (name.starts_with("session-") && fsx::endsWithNoCase(name, ".json"));
+}
 
 // Breadth-first listing to kMaxDepth folders below the root, links never followed.
 template <typename Include, typename Recurse>
@@ -63,18 +67,19 @@ std::vector<DiscoveredFile> walk(const std::string& root, std::size_t cap, Inclu
     return files;
 }
 
-std::vector<DiscoveredFile> gemini(const std::string& root, std::size_t limit) {
+std::vector<DiscoveredFile> gemini(const std::string& root, std::size_t limit, bool codely = false) {
     std::vector<DiscoveredFile> files;
     for (const auto& project : fsx::list(root)) {
-        if (!project.stat.directory) continue;
+        if (!project.stat.directory || project.stat.link || (codely && project.name.starts_with('.'))) continue;
         const auto chats = fsx::join(project.path, "chats");
         if (!fsx::isPlainDirectory(chats)) continue;
         for (const auto& e : fsx::list(chats)) {
-            if (e.stat.directory) {
+            if (e.stat.link) continue;
+            if (e.stat.directory && !codely) {
                 for (const auto& nested : fsx::list(e.path)) {
                     if (nested.stat.regular && isGeminiName(nested.name)) files.push_back(fileOf(nested));
                 }
-            } else if (e.stat.regular && isGeminiName(e.name)) {
+            } else if (e.stat.regular && (codely ? isCodelyName(e.name) : isGeminiName(e.name))) {
                 files.push_back(fileOf(e));
             }
             if (files.size() >= kMaxScanned) goto done;
@@ -205,6 +210,7 @@ bool isTranscriptName(std::string_view name, RootFamily family) {
         case RootFamily::DeepSeek: return isDshName(name);
         case RootFamily::Codex: return fsx::endsWithNoCase(name, ".jsonl") || fsx::endsWithNoCase(name, ".jsonl.zst");
         case RootFamily::Gemini: return isGeminiName(name);
+        case RootFamily::Codely: return isCodelyName(name);
         case RootFamily::OpenCode:
         case RootFamily::ZCode:
         case RootFamily::OpenClaw:
@@ -231,6 +237,7 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
     if (root.empty()) return {};
     switch (family) {
         case RootFamily::Gemini: return gemini(root, limit);
+        case RootFamily::Codely: return gemini(root, limit, true);
         case RootFamily::OpenCode:
         case RootFamily::ZCode:
         case RootFamily::OpenClaw:
@@ -266,10 +273,12 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
 bool isAcceptablePath(const std::string& root, const std::string& path, RootFamily family) {
     const auto name = path_text::basename(path);
     switch (family) {
-        case RootFamily::Gemini: {
-            if (!isGeminiName(name)) return false;
+        case RootFamily::Gemini:
+        case RootFamily::Codely: {
+            if (!isTranscriptName(name, family)) return false;
             const auto parts = fsx::partsBelow(root, path);
             if (!parts || (parts->size() != 3 && parts->size() != 4) || (*parts)[1] != "chats") return false;
+            if (family == RootFamily::Codely && (parts->size() != 3 || (*parts)[0].starts_with('.'))) return false;
             const auto s = fsx::statOf(path);
             return s && !s->link && !s->directory && fsx::noLinkBelow(root, path);
         }

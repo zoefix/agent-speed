@@ -9330,6 +9330,196 @@
      }
     ]
    }
+  },
+  {
+   "name": "an idle Codely agent remains on the card while its committed output overlaps the live window",
+   "nowMs": 1800000100000,
+   "agents": [
+    {
+     "id": "c1",
+     "source": "codely",
+     "phase": "idle",
+     "lastLineMs": 1800000099000,
+     "parentId": null,
+     "model": "codely-glm-5.4"
+    },
+    {
+     "id": "c2",
+     "source": "codely",
+     "phase": "idle",
+     "lastLineMs": 1800000097000,
+     "parentId": null,
+     "model": "codely-core"
+    },
+    {
+     "id": "c3",
+     "source": "codex",
+     "phase": "idle",
+     "lastLineMs": 1800000099000,
+     "parentId": null,
+     "model": "gpt-6.1-sol"
+    },
+    {
+     "id": "c4",
+     "source": "codex",
+     "phase": "generating",
+     "lastLineMs": 1800000100000,
+     "parentId": null,
+     "model": "gpt-working"
+    }
+   ],
+   "responses": [
+    {
+     "key": "cr1",
+     "agentId": "c1",
+     "source": "codely",
+     "model": "codely-glm-5.4",
+     "startMs": 1800000093600,
+     "endMs": 1800000099000,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 87,
+     "reasoning": 0,
+     "final": true
+    },
+    {
+     "key": "cr2",
+     "agentId": "c2",
+     "source": "codely",
+     "model": "codely-core",
+     "startMs": 1800000095000,
+     "endMs": 1800000097000,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 500,
+     "reasoning": 0,
+     "final": true
+    },
+    {
+     "key": "cr3",
+     "agentId": "c3",
+     "source": "codex",
+     "model": "gpt-6.1-sol",
+     "startMs": 1800000098000,
+     "endMs": 1800000099000,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 50,
+     "reasoning": 0,
+     "final": true
+    }
+   ],
+   "expect": {
+    "firstLatency": {
+     "ms": null,
+     "n": 0
+    },
+    "models": [
+     {
+      "model": "codely-glm-5.4",
+      "speed": 16.11111111111111,
+      "agents": 1,
+      "shown": 16
+     },
+     {
+      "model": "gpt-working",
+      "speed": null,
+      "agents": 1,
+      "shown": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a shared Codely model shows its parent's and subagents' combined live output",
+   "nowMs": 1800000100000,
+   "agents": [
+    {
+     "id": "main",
+     "source": "codely",
+     "phase": "idle",
+     "lastLineMs": 1800000099500,
+     "parentId": null,
+     "model": "codely-glm-5.4"
+    },
+    {
+     "id": "sub1",
+     "source": "codely",
+     "phase": "idle",
+     "lastLineMs": 1800000099000,
+     "parentId": "main",
+     "model": "codely-glm-5.4"
+    },
+    {
+     "id": "sub2",
+     "source": "codely",
+     "phase": "idle",
+     "lastLineMs": 1800000100000,
+     "parentId": "main",
+     "model": "codely-glm-5.4"
+    }
+   ],
+   "responses": [
+    {
+     "key": "main-use",
+     "agentId": "main",
+     "source": "codely",
+     "model": "codely-glm-5.4",
+     "startMs": 1800000097500,
+     "endMs": 1800000099500,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 300,
+     "reasoning": 0,
+     "final": true
+    },
+    {
+     "key": "sub1-use",
+     "agentId": "sub1",
+     "source": "codely",
+     "model": "codely-glm-5.4",
+     "startMs": 1800000097000,
+     "endMs": 1800000099000,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 240,
+     "reasoning": 0,
+     "final": true
+    },
+    {
+     "key": "sub2-use",
+     "agentId": "sub2",
+     "source": "codely",
+     "model": "codely-glm-5.4",
+     "startMs": 1800000098000,
+     "endMs": 1800000100000,
+     "firstMs": null,
+     "input": 1000,
+     "cachedInput": 900,
+     "output": 120,
+     "reasoning": 0,
+     "final": true
+    }
+   ],
+   "expect": {
+    "firstLatency": {
+     "ms": null,
+     "n": 0
+    },
+    "models": [
+     {
+      "model": "codely-glm-5.4",
+      "speed": 220.0,
+      "agents": 3,
+      "shown": 220
+     }
+    ]
+   }
   }
  ]
 }

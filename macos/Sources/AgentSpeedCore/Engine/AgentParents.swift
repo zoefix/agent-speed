@@ -33,7 +33,8 @@ enum AgentParents {
         var workbuddyIds: [TranscriptFamily: Set<String>] = [:]
         // Codex threads and DeepSeek sessions, each by family: the earliest created file names a thread.
         var threads: [TranscriptFamily: [String: (createdMs: Int64, id: String)]] = [:]
-        let geminiMains = geminiMainSessions(members)
+        let geminiMains = geminiMainSessions(members, family: .gemini)
+        let codelySessions = geminiMainSessions(members, family: .codely)
         let conversations = antigravityConversations(members)
         let grokSessions = Dictionary(grouping: members.filter { $0.family == .grokBuild && $0.thread?.id != nil }, by: { $0.thread!.id! })
         for member in members {
@@ -61,6 +62,9 @@ enum AgentParents {
                 parent = claudeParentPath(of: member.id).flatMap { ids.contains($0) ? $0 : nil }
             case .gemini:
                 parent = geminiSessionKey(ofSubagent: member).flatMap { geminiMains[$0] }
+            case .codely:
+                let chats = (member.id as NSString).deletingLastPathComponent
+                parent = member.thread?.parentId.flatMap { codelySessions[chats + "\u{0}" + $0] }
             case .omp:
                 // `thread.parentId` is the path `<dir>.jsonl` of a sub-agent's starter (METRICS 6.7).
                 parent = member.thread?.parentId.flatMap { ompIds.contains($0) ? $0 : nil }
@@ -98,13 +102,13 @@ enum AgentParents {
 
     /// Gemini CLI main sessions (files directly in `chats`) by `<chats path>` + sanitized session id; with several
     /// candidates `.jsonl` wins over `.json`, then the earliest `startTime`, then ordinal path.
-    private static func geminiMainSessions(_ members: [Member]) -> [String: String] {
+    private static func geminiMainSessions(_ members: [Member], family: TranscriptFamily) -> [String: String] {
         var best: [String: Member] = [:]
-        for member in members where member.family == .gemini {
+        for member in members where member.family == family {
             guard let id = member.thread?.id, !id.isEmpty else { continue }
             let folder = (member.id as NSString).deletingLastPathComponent
             guard (folder as NSString).lastPathComponent == "chats" else { continue }
-            let key = folder + "\u{0}" + sanitizedGeminiId(id)
+            let key = folder + "\u{0}" + (family == .gemini ? sanitizedGeminiId(id) : id)
             if let current = best[key], !geminiPrecedes(member, current) { continue }
             best[key] = member
         }

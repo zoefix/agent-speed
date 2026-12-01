@@ -55,7 +55,7 @@ internal sealed class RootWatcher : IDisposable
     {
         TranscriptNaming.DshSession => ["*.jsonl", "*.zstd"],
         TranscriptNaming.CodexRollout => ["*.jsonl", "*.zst"],
-        TranscriptNaming.GeminiSession => ["*.jsonl", "*.json"],
+        TranscriptNaming.GeminiSession or TranscriptNaming.CodelySession => ["*.jsonl", "*.json"],
         TranscriptNaming.OpenCodeDatabase => [OpenCode.OpenCodeDatabase.FileName, OpenCode.OpenCodeDatabase.FileName + "-wal"],
         TranscriptNaming.ZCodeDatabase => ["db.sqlite", "db.sqlite-wal"],
         TranscriptNaming.OpenClawDatabase => [OpenClaw.OpenClawPaths.DatabaseName, OpenClaw.OpenClawPaths.DatabaseName + "-wal"],

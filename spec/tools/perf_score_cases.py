@@ -515,7 +515,38 @@ def readouts_cases():
         "want": {"firstLatency": {"ms": None, "n": 0},
                  "models": [{"model": OPUS, "speed": 50, "agents": 1, "shown": 50}]},
     }
-    return [pooled_case, dedupe_case, window_case]
+    glm = "codely-glm-5.4"
+    committed_case = {
+        "name": "an idle Codely agent remains on the card while its committed output overlaps the live window",
+        "nowMs": now,
+        "agents": [running("c1", "codely", "idle", 99 * S, glm),
+                   running("c2", "codely", "idle", 97 * S, "codely-core"),
+                   running("c3", "codex", "idle", 99 * S, GPT),
+                   running("c4", "codex", "generating", 100 * S, "gpt-working")],
+        # c1 ended one second ago, so the last two seconds of the response overlap. c2 touches the window's
+        # boundary. c3 has live output but the normal idle rule still applies. c1's whole-call speed is 87 / 5.4.
+        "responses": [resp("cr1", "c1", 93_600, 99 * S, 87, source="codely", model=glm),
+                      resp("cr2", "c2", 95 * S, 97 * S, 500, source="codely", model="codely-core"),
+                      resp("cr3", "c3", 98 * S, 99 * S, 50, source="codex", model=GPT)],
+        "want": {"firstLatency": {"ms": None, "n": 0},
+                 "models": [{"model": glm, "speed": 87 / 5.4, "agents": 1, "shown": 16},
+                            {"model": "gpt-working", "speed": None, "agents": 1, "shown": None}]},
+    }
+    workers_case = {
+        "name": "a shared Codely model shows its parent's and subagents' combined live output",
+        "nowMs": now,
+        "agents": [running("main", "codely", "idle", 99_500, glm),
+                   dict(running("sub1", "codely", "idle", 99 * S, glm), parentId="main"),
+                   dict(running("sub2", "codely", "idle", 100 * S, glm), parentId="main")],
+        # All three calls lie within the window: (300 + 240 + 120) / 3 = 220 tok/s.
+        # The fastest agent's own average, 150 tok/s, would hide the two workers' contribution.
+        "responses": [resp("main-use", "main", 97_500, 99_500, 300, source="codely", model=glm),
+                      resp("sub1-use", "sub1", 97 * S, 99 * S, 240, source="codely", model=glm),
+                      resp("sub2-use", "sub2", 98 * S, 100 * S, 120, source="codely", model=glm)],
+        "want": {"firstLatency": {"ms": None, "n": 0},
+                 "models": [{"model": glm, "speed": 220, "agents": 3, "shown": 220}]},
+    }
+    return [pooled_case, dedupe_case, window_case, committed_case, workers_case]
 
 
 def cases():

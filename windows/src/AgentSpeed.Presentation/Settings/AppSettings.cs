@@ -209,6 +209,8 @@ public sealed record AppSettings
 
     public bool OpenBitFunEnabled { get; init; } = true;
 
+    public bool CodelyEnabled { get; init; } = true;
+
     /// <summary>
     /// The stored <c>sourceLocations</c> value (DESIGN 5, METRICS 2.1); null while it is absent, and then the lists come from
     /// <see cref="LegacyRoots"/>.
@@ -347,6 +349,7 @@ public sealed record AppSettings
         SourceKind.QoderCli => QoderCliEnabled,
         SourceKind.CodeBuddyCode => CodeBuddyCodeEnabled,
         SourceKind.OpenBitFun => OpenBitFunEnabled,
+        SourceKind.Codely => CodelyEnabled,
         _ => false,
     };
 
@@ -389,6 +392,7 @@ public sealed record AppSettings
         SourceKind.QoderCli => this with { QoderCliEnabled = enabled },
         SourceKind.CodeBuddyCode => this with { CodeBuddyCodeEnabled = enabled },
         SourceKind.OpenBitFun => this with { OpenBitFunEnabled = enabled },
+        SourceKind.Codely => this with { CodelyEnabled = enabled },
         _ => this,
     };
 

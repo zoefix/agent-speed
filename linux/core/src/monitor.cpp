@@ -49,7 +49,7 @@ std::int64_t nextEpoch() {
 
 std::set<SourceKind> MonitorConfig::allSources() {
     std::set<SourceKind> all;
-    for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) all.insert(static_cast<SourceKind>(k));
+    for (int k = 0; k <= static_cast<int>(SourceKind::Codely); ++k) all.insert(static_cast<SourceKind>(k));
     return all;
 }
 
@@ -87,6 +87,7 @@ bool Monitor::familyEnabled(RootFamily family) const {
         case RootFamily::Codex: return e.contains(SourceKind::Codex);
         case RootFamily::DeepSeek: return e.contains(SourceKind::Deepseek);
         case RootFamily::Gemini: return e.contains(SourceKind::Gemini);
+        case RootFamily::Codely: return e.contains(SourceKind::Codely);
         case RootFamily::Omp: return e.contains(SourceKind::Omp);
         case RootFamily::Antigravity: return e.contains(SourceKind::Antigravity);
         case RootFamily::WorkBuddy: return e.contains(SourceKind::WorkBuddy);

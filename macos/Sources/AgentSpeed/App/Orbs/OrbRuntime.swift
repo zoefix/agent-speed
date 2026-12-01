@@ -201,7 +201,8 @@ final class OrbRuntime {
     static func models(of agents: [AgentStatus], prices: PriceTable?) -> [OrbModelReading] {
         PerfSetReadouts.runningModels(of: agents).map { row in
             OrbModelReading(model: row.model, speed: row.shown,
-                            vendor: CharacterVendors.resolve(model: row.model, source: row.source, prices: prices).vendor)
+                            vendor: CharacterVendors.resolve(model: row.model, source: row.source, prices: prices).vendor,
+                            holdsAfterCommit: row.source == .codely && row.speed != nil)
         }
     }
 

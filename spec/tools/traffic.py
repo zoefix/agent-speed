@@ -31,7 +31,7 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun")
+           "codebuddyCode", "openbitfun", "codely")
 # OpenBitFun's agent runtime runs in its command-line edition and in the desktop app's own executable (METRICS 10.5).
 OPENBITFUN_NAMES = ("openbitfun", "openbitfun-desktop")
 
@@ -246,6 +246,9 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "qoderCli"
     if "/@tencent-ai/codebuddy-code/" in script:
         return "codebuddyCode"
+    if name in ("codely", "codely-cli") or script.endswith("/codely") \
+            or "/@unity-china/codely-cli/" in script or "/@codely/codely-cli/" in script:
+        return "codely"
     if name in OPENBITFUN_NAMES:
         return "openbitfun"
     edition = WORKBUDDY_APPS[env.platform].get(proc.get("bundle") if env.platform == "macos" else name)

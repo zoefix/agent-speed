@@ -16,6 +16,11 @@ internal enum GeminiRecordKind : byte
 
     /// <summary>A whole legacy <c>.json</c> session file.</summary>
     Document,
+    CodelyHeader,
+    CodelyMessage,
+    CodelyCheckpoint,
+    CodelyDelete,
+    CodelyHandoff,
 }
 
 internal enum GeminiMessageKind : byte
@@ -23,6 +28,7 @@ internal enum GeminiMessageKind : byte
     Other,
     User,
     Gemini,
+    CodelySnapshot,
     Error,
 
     /// <summary><c>info</c> whose content is exactly the string <c>Request cancelled.</c></summary>
@@ -61,7 +67,7 @@ internal sealed record GeminiCheckpoint(string[] Ids, GeminiCheckpointResponse[]
 
 /// <summary>A session header; a legacy object (a whole file, or written on one line) also carries its messages.</summary>
 internal sealed record GeminiHeader(
-    string SessionId, bool IsSubagentKind, long? StartMs, long? LastUpdatedMs, GeminiMessage[]? Messages);
+    string SessionId, bool IsSubagentKind, long? StartMs, long? LastUpdatedMs, GeminiMessage[]? Messages, string? ParentSessionId = null);
 
 /// <summary>The keys of a <c>$set</c> record that matter.</summary>
 /// <param name="HasSummary"><c>summary</c> is a non-empty string.</param>
@@ -85,4 +91,8 @@ internal struct GeminiLine
 
     /// <summary>The string elements of <c>$patch.removeIds</c>; null when it is not an array.</summary>
     public string[]? RemoveIds;
+    public string? Writer;
+    public string? PreviousWriter;
+    public long? CheckpointMs;
+    public string? DeletedMessageId;
 }

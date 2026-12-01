@@ -15,6 +15,7 @@ struct PerfReadoutCaseTests {
                 source: try PerfFixture.source(agent),
                 project: "fixture",
                 model: agent.string("model"),
+                isSubagent: agent.string("parentId") != nil,
                 phase: try #require(AgentPhase(rawValue: agent.string("phase") ?? "")),
                 inFlightStartMs: nil,
                 lastLineMs: agent.int64("lastLineMs"),

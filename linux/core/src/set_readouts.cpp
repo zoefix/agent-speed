@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 #include "agentspeed/perf.hpp"
 
@@ -54,8 +55,15 @@ SetLatency setFirstLatency(const std::vector<ReadoutAgent>& agents) {
 
 std::vector<RunningModel> runningModels(const std::vector<ReadoutAgent>& agents) {
     std::map<std::string, RunningModel> rows;
+    std::map<std::string, double> liveByModel;
+    std::set<std::string> codelyWorkers;
     for (const auto& a : agents) {
-        if (a.phase == Phase::Idle || !a.model || a.model->empty()) continue;
+        const bool codelyOutput = a.source == SourceKind::Codely && a.liveOutput > 0;
+        if ((a.phase == Phase::Idle && !codelyOutput) || !a.model || a.model->empty()) continue;
+        if (a.liveOutput > 0 && std::isfinite(a.liveOutput)) {
+            liveByModel[*a.model] += a.liveOutput;
+            if (a.source == SourceKind::Codely && a.isSubagent) codelyWorkers.insert(*a.model);
+        }
         const auto speed = a.recentSpeed && std::isfinite(*a.recentSpeed) ? a.recentSpeed : std::nullopt;
         auto [it, created] = rows.try_emplace(*a.model);
         auto& row = it->second;
@@ -68,6 +76,11 @@ std::vector<RunningModel> runningModels(const std::vector<ReadoutAgent>& agents)
             row.speed = speed;
             row.source = a.source;
         }
+    }
+    for (const auto& model : codelyWorkers) {
+        auto& row = rows.at(model);
+        row.speed = liveByModel.at(model);
+        row.source = SourceKind::Codely;
     }
     std::vector<RunningModel> ordered;
     ordered.reserve(rows.size());

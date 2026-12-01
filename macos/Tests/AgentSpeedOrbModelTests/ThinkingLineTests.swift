@@ -110,6 +110,15 @@ struct ThinkingLineTests {
 
     static func score(_ shown: Int) -> PerfSetReading { LineQuietTests.score(.live, shown) }
 
+    @Test func recordedThinkingCanShowBeforeTheSetHasAScore() {
+        var rule = OrbLineQuietRule()
+        rule.apply(score: .none, thinking: 0.04, generating: false, at: 0)
+        #expect(rule.reading == nil)
+        rule.apply(score: .none, thinking: 12, generating: false, at: 1)
+        #expect(rule.reading?.content == .intelligence(score: .none, thinking: "12"))
+        #expect(rule.reading?.quietAt == 11)
+    }
+
     @Test func theRuleStartsTheHoldWhenTheShownRateTurnsZero() throws {
         var rule = OrbLineQuietRule()
         rule.apply(score: Self.score(90), thinking: 41, generating: true, at: 0)
