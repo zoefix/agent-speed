@@ -447,16 +447,21 @@ void NetworkService::runUpdateCheck(bool manual) {
               r.page = o.value(QStringLiteral("html_url")).toString();
               const auto arch = QSysInfo::currentCpuArchitecture() == QLatin1String("arm64") ? QStringLiteral("aarch64") : QStringLiteral("x86_64");
               r.assetName = QStringLiteral("AgentSpeed-Linux-%1.AppImage").arg(arch);
+              const auto archSumsName = QStringLiteral("SHA256SUMS-Linux-%1.txt").arg(arch);
+              QString fallbackSumsUrl;
               for (const auto& a : o.value(QStringLiteral("assets")).toArray()) {
                   const auto asset = a.toObject();
                   const auto name = asset.value(QStringLiteral("name")).toString();
                   if (name == r.assetName) {
                       r.assetUrl = asset.value(QStringLiteral("browser_download_url")).toString();
                       r.assetSize = static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
-                  } else if (name == QLatin1String("SHA256SUMS.txt")) {
+                  } else if (name == archSumsName) {
                       r.sumsUrl = asset.value(QStringLiteral("browser_download_url")).toString();
+                  } else if (name == QLatin1String("SHA256SUMS.txt")) {
+                      fallbackSumsUrl = asset.value(QStringLiteral("browser_download_url")).toString();
                   }
               }
+              if (r.sumsUrl.isEmpty()) r.sumsUrl = fallbackSumsUrl;
               const auto current = parseVersion(QCoreApplication::applicationVersion());
               const auto offered = parseVersion(r.tag);
               const bool skipped = !manual && QSettings().value(QStringLiteral("update/skipped")).toString() == r.tag;
@@ -531,8 +536,9 @@ void NetworkService::failUpdate(const QString& reason) {
     emit updateChanged();
 }
 
-// UPDATES 5 on Linux: an AppImage replaces itself — download with SHA256SUMS.txt into a private folder, verify the
-// checksum and size, stage next to the running file, rename over it and start the new one.
+// UPDATES 5 on Linux: an AppImage replaces itself — download with SHA256SUMS-Linux-<arch>.txt (falling back to
+// SHA256SUMS.txt) into a private folder, verify the checksum and size, stage next to the running file, rename over it
+// and start the new one.
 void NetworkService::installUpdate() {
     if (!prefs_.networkEnabled()) return;
     if (!canInstall()) {
@@ -557,7 +563,10 @@ void NetworkService::installUpdate() {
             QString expected;
             for (const auto& line : QString::fromUtf8(sumsFile.readAll()).split(QLatin1Char('\n'))) {
                 const auto parts = line.simplified().split(QLatin1Char(' '));
-                if (parts.size() == 2 && parts[1] == release_.assetName) expected = parts[0].toLower();
+                if (parts.size() == 2) {
+                    const auto fileName = parts[1].startsWith(QLatin1Char('*')) ? parts[1].mid(1) : parts[1];
+                    if (fileName == release_.assetName) expected = parts[0].toLower();
+                }
             }
             QCryptographicHash hash(QCryptographicHash::Sha256);
             hash.addData(&assetFile);

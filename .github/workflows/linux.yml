@@ -1,7 +1,8 @@
 name: Linux
 
 # The Linux desktop version: core tests on every push and pull request; on a vX.Y.Z tag, the AppImage and the .deb of
-# both architectures are attached to that release with their own checksum files (UPDATES 1, SHA256SUMS-Linux-<arch>.txt).
+# both architectures are attached to that release with their per-arch checksum files (SHA256SUMS-Linux-<arch>.txt),
+# and the AppImage entries are merged into SHA256SUMS.txt so existing AppImage installs can self-update (UPDATES 1, 5).
 # Every package carries both static relay executables for remote hosts (REMOTE 3.1), built by the relay job.
 # Run it by hand with an existing release tag to build the packages again and attach them to that release.
 on:
@@ -128,17 +129,49 @@ jobs:
         with:
           name: agent-speed-linux-${{ matrix.host }}
           path: dist/*
-      - name: Attach to the release
-        if: steps.version.outputs.tag != ''
+
+  attach:
+    name: Attach to release
+    needs: [package]
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: agent-speed-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Upload Linux packages and update SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
+          RELEASE: ${{ github.event.inputs.release }}
         run: |
+          if [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            TAG="$RELEASE"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            echo "Not a release tag: ${RELEASE:-$GITHUB_REF}" >&2
+            exit 1
+          fi
           # release.yml creates the release once its macOS and Windows jobs pass (about half an hour); wait for it.
           for attempt in $(seq 1 120); do
             gh release view "$TAG" >/dev/null 2>&1 && break
             sleep 30
           done
-          gh release upload "$TAG" dist/* --clobber
-    permissions:
-      contents: write
+          gh release view "$TAG" >/dev/null 2>&1 || { echo "Release $TAG was not found." >&2; exit 1; }
+
+          # Merge Linux AppImage entries into the release's SHA256SUMS.txt so older AppImage updaters find them (#87).
+          mkdir -p release-sums
+          if gh release download "$TAG" -p SHA256SUMS.txt -D release-sums 2>/dev/null; then
+            grep -v -E '[[:space:]]\*?AgentSpeed-Linux-.*\.AppImage$' release-sums/SHA256SUMS.txt > release-sums/SHA256SUMS.merged || true
+          else
+            : > release-sums/SHA256SUMS.merged
+          fi
+          grep -h -E '[[:space:]]\*?AgentSpeed-Linux-.*\.AppImage$' dist/SHA256SUMS-Linux-*.txt | LC_ALL=C sort -k2,2 >> release-sums/SHA256SUMS.merged
+          mv release-sums/SHA256SUMS.merged release-sums/SHA256SUMS.txt
+          cat release-sums/SHA256SUMS.txt
+
+          gh release upload "$TAG" dist/* release-sums/SHA256SUMS.txt --clobber

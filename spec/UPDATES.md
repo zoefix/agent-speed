@@ -7,9 +7,11 @@ off are listed in `spec/NETWORK.md`; with that switch off, nothing in this docum
 
 ## 1. Source of truth
 
-- Releases are built and published by GitHub Actions (`.github/workflows/release.yml`) when a `vX.Y.Z` tag is pushed.
-  Every release contains `AgentSpeed-macOS.zip`, `AgentSpeed-Windows-x64.zip`, `AgentSpeed-Windows-arm64.zip` and
-  `SHA256SUMS.txt` (`<sha256>  <file name>` per line).
+- Releases are built and published by GitHub Actions (`.github/workflows/release.yml`, with Linux packages attached by
+  `.github/workflows/linux.yml`) when a `vX.Y.Z` tag is pushed. Every release contains `AgentSpeed-macOS.zip`,
+  `AgentSpeed-Windows-x64.zip`, `AgentSpeed-Windows-arm64.zip`, `AgentSpeed-Linux-x86_64.AppImage`,
+  `AgentSpeed-Linux-aarch64.AppImage`, `SHA256SUMS-Linux-<arch>.txt` and `SHA256SUMS.txt` (`<sha256>  <file name>` per
+  line, including the Linux AppImage entries).
 - Check: `GET https://api.github.com/repos/zoefix/agent-speed/releases/latest` with headers
   `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`,
   `User-Agent: AgentSpeed/<current version> (<macOS|Windows>)`. No cookies, no tokens, no other headers. Timeout 15 s.
