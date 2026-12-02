@@ -42,7 +42,7 @@ public sealed partial class CharacterDraw
     /// <summary>The value when it does not roll: <c>–</c> while unavailable, the money readout in the money unit.</summary>
     private static string? StaticValue(in OrbFrame frame, OrbScene scene) => frame.Unavailable ? "–" : scene.Money?.Number;
 
-    private string UnitText(OrbScene scene) => scene.UnitText ?? Strings?.Unit ?? "tok/s";
+    private static string UnitText(OrbScene scene) => scene.UnitText ?? "tok/s";
 
     private string TitleText(in OrbFrame frame, OrbScene scene) => Strings?.Title(frame.Unavailable ? SpeedTitle.Idle : scene.Title) ?? string.Empty;
 

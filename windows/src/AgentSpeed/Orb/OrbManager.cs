@@ -690,7 +690,7 @@ internal sealed partial class OrbManager : IDisposable
     /// </summary>
     public void ToggleUnit(string orbId)
     {
-        if (_disposed || Settings.Orbs.Find(orbId) is not { } orb)
+        if (_disposed || Settings.Orbs.Find(orbId) is not { } orb || orb.Style == OrbStyle.Character)
         {
             return;
         }
@@ -725,7 +725,7 @@ internal sealed partial class OrbManager : IDisposable
         var settings = Settings;
         var orb = entry.Definition;
         var effects = new EffectsPolicy(settings.Effects, _theme.ReduceMotion, _theme.HighContrast);
-        var texts = Texts(ThemeOf(orb), orb.Unit == OrbUnit.Cost && Cost is { } cost ? cost.UnitPerSecond : null);
+        var texts = Texts(ThemeOf(orb), orb.Unit == OrbUnit.Cost && orb.Style != OrbStyle.Character && Cost is { } cost ? cost.UnitPerSecond : null);
         var sources = orb.TrackedSources is { } set ? set.ToArray() : null;
         var unavailable = UnavailableOf(entry);
         var config = new OrbSurfaceConfig(orb.Style, orb.Footprint, _theme.IsDark ? OrbAppearance.Dark : OrbAppearance.Light, effects,

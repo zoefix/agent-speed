@@ -321,7 +321,7 @@ internal sealed class GpuOrbSurface : IOrbSurface, IOrbFrameClient, IDisposable
     /// </summary>
     public bool IsOnUnit(double x, double y)
     {
-        if (_orb.Style is not { } style || _orb.Context is not { } ctx)
+        if (_orb.Style is not { } style || _orb.Context is not { } ctx || InstrumentStyle == OrbStyle.Character)
         {
             return false;
         }

@@ -120,6 +120,29 @@ public class CharacterDrawTests(ITestOutputHelper output)
         Assert.Equal(FrameClass.None, orb.Demand);
     }
 
+    [Fact]
+    public void CharacterSpeedCardKeepsTokPerSecondEvenWhenStringsCarryAMoneyUnit()
+    {
+        var glyphs = new FakeGlyphs();
+        var orb = new OrbGpuOrb(7, glyphs);
+        var effects = new EffectsPolicy(EffectsIntensity.Standard, false);
+        var d = OrbStyles.FootprintDiameter(OrbStyle.Character, 148);
+        var context = new OrbGpuContext(d, 2, OrbTokens.For(OrbAppearance.Dark), effects);
+        var moneyStrings = Strings with { Unit = "$/s" };
+        orb.SetCharacter(new OrbCharacterContent
+        {
+            Pack = TinyPack(),
+            Readouts = Settings.Orbs.CharacterReadouts.Default,
+            CostGlyph = "Cost",
+        });
+        orb.Configure(new OrbGpuConfig(OrbStyle.Character, d, effects, true, true, Redline, moneyStrings, null, SourceSet.Empty), context);
+        orb.SetData(10, 600, HeatMath.RawTier(600, Redline), SpeedTitles.Raw(600, Redline), [SourceKind.ClaudeCode], "info", null);
+        orb.SnapNext();
+        orb.Render(10);
+        Assert.Contains("tok/s", glyphs.Texts);
+        Assert.DoesNotContain("$/s", glyphs.Texts);
+    }
+
     /// <summary><c>AGENT_SPEED_CHARACTER_PACK</c>: a real pack's frame (step, trace, cards, draw list) stays within the CPU budget.</summary>
     [Fact]
     public void ARealPackBuildsAFrameQuickly()
