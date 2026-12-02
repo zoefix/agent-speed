@@ -55,7 +55,7 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
     switch (list) {
         case RootFamily::Omp: return paths::ompRoots(environment, home);
         case RootFamily::Pi: return paths::piRoots(environment, home);
-        case RootFamily::Antigravity: return paths::antigravityStores(home + "/.gemini", std::nullopt);
+        case RootFamily::Antigravity: return paths::antigravityStores(home + "/.gemini", std::nullopt, environment);
         case RootFamily::OpenClaw: return paths::openClawStateFolders(environment, home);
         // Each edition's database folder, the international edition first.
         case RootFamily::Qoder: {

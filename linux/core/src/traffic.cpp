@@ -219,6 +219,9 @@ bool isAntigravityServer(const Env& env, const Process& p) {
     return flagged && std::any_of(p.args.begin(), p.args.end(), [](const std::string& a) { return contains(lower(a), "antigravity"); });
 }
 
+// `antigravity acp` (started by T3 Code); the plain executable name never counts alone.
+bool isAntigravityAcp(const Process& p) { return p.args.size() > 1 && p.args[1] == "acp"; }
+
 // Qoder IDE's agent core: `resources/bin/<platform>/<name>` inside the IDE, compared case-insensitively.
 bool isQoderCore(const std::string& normalized) {
     static const std::regex core("/resources/bin/[^/]+/[^/]+$", std::regex::icase);
@@ -304,7 +307,8 @@ std::optional<SourceKind> matchSource(const Env& env, const Process& p, const st
     if (contains(script, "opencode-ai/bin/opencode")) return SourceKind::OpenCode;
     if (contains(script, "/@google/gemini-cli/") || name == "gemini") return SourceKind::Gemini;
     if (name == "omp" || contains(script, "/@oh-my-pi/") || contains(script, "/oh-my-pi/")) return SourceKind::Omp;
-    if (name == "agy" || startsWith(name, "language_server_") || (name == "language_server" && isAntigravityServer(env, p))) {
+    if (name == "agy" || startsWith(name, "language_server_") || (name == "language_server" && isAntigravityServer(env, p))
+        || (name == "antigravity" && isAntigravityAcp(p))) {
         return SourceKind::Antigravity;
     }
     if (name == "zcode" || name == "zcode-cli" || contains(script, "/@zcode/cli/")) return SourceKind::ZCode;

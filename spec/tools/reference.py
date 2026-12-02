@@ -3448,13 +3448,33 @@ def ag_phase(latest, execs):
     return "idle", None
 
 
-def antigravity_stores(home=None, setting=None, gemini_dir=None):
+def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None):
     """The stores to read (METRICS 2, 4.8); a `-backup` store is never read."""
     if setting:
         candidates = [setting]
     else:
-        base = gemini_dir or os.path.join(home or os.path.expanduser("~"), ".gemini")
+        resolved_home = home or os.path.expanduser("~")
+        base = gemini_dir or os.path.join(resolved_home, ".gemini")
         candidates = [os.path.join(base, n) for n in ("antigravity-cli", "antigravity", "antigravity-ide")]
+        if env is not None:
+            t3_env = (env.get("T3CODE_HOME") or "").strip()
+        elif gemini_dir is None and home is None:
+            t3_env = (os.environ.get("T3CODE_HOME") or "").strip()
+        else:
+            t3_env = ""
+        t3_base = t3_env or os.path.join(home or os.path.dirname(os.path.abspath(base)), ".t3")
+        providers = os.path.join(t3_base, "userdata", "providers", "antigravity")
+        try:
+            names = sorted(os.listdir(providers))
+        except OSError:
+            names = []
+        for name in names:
+            instance = os.path.join(providers, name)
+            if os.path.islink(instance) or not os.path.isdir(instance):
+                continue
+            store = os.path.join(instance, "antigravity-acp")
+            if os.path.isdir(os.path.join(store, "conversations")):
+                candidates.append(store)
     stores = []
     for c in candidates:
         c = c.rstrip("/\\")

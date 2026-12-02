@@ -51,6 +51,8 @@ std::string workBuddyProjectsOf(const std::string& dataOrProjects);
 std::string workBuddyDataFolderOf(const std::string& dataOrProjects);
 
 std::vector<std::string> antigravityStores(const std::string& geminiFolder, const std::optional<std::string>& setting);
+std::vector<std::string> antigravityStores(const std::string& geminiFolder, const std::optional<std::string>& setting,
+                                           const Environment& environment);
 std::string antigravityConversationsOf(const std::string& storeOrFolder);
 bool isAntigravityBackupStore(const std::string& storeOrFolder);
 bool isAntigravityDatabaseName(std::string_view name);

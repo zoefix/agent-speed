@@ -87,11 +87,35 @@ enum TranscriptLocations {
         return roots.filter { seen.insert(TranscriptDiscovery.normalizedRoot($0.standardizedFileURL.path)).inserted }
     }
 
-    /// Antigravity's store folders (METRICS 2, 4.8): CLI, desktop app and IDE extensions, IDE 2.x. No environment
-    /// variable moves them.
+    /// Antigravity's store folders (METRICS 2, 4.8): native stores (CLI, desktop app and IDE extensions, IDE 2.x),
+    /// followed by valid T3 Code ACP stores under `<t3Home>/userdata/providers/antigravity/*/antigravity-acp`, where
+    /// `<t3Home>` is `$T3CODE_HOME` when not blank, else `~/.t3`.
     static var defaultAntigravityStores: [URL] {
+        antigravityStores(environment: ProcessInfo.processInfo.environment, home: home)
+    }
+
+    static func antigravityStores(environment: [String: String], home: URL) -> [URL] {
         let gemini = home.appendingPathComponent(".gemini", isDirectory: true)
-        return ["antigravity-cli", "antigravity", "antigravity-ide"].map { gemini.appendingPathComponent($0, isDirectory: true) }
+        var stores = ["antigravity-cli", "antigravity", "antigravity-ide"]
+            .map { gemini.appendingPathComponent($0, isDirectory: true) }
+        let t3Home: URL
+        if let value = environment["T3CODE_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+            t3Home = URL(fileURLWithPath: value, isDirectory: true)
+        } else {
+            t3Home = home.appendingPathComponent(".t3", isDirectory: true)
+        }
+        let providers = t3Home.appendingPathComponent("userdata/providers/antigravity", isDirectory: true)
+        let instances = subdirectories(of: providers)
+            .sorted { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
+        for instance in instances {
+            let store = providers
+                .appendingPathComponent(instance, isDirectory: true)
+                .appendingPathComponent("antigravity-acp", isDirectory: true)
+            if isDirectory(antigravityConversations(store).path) {
+                stores.append(store)
+            }
+        }
+        return stores
     }
 
     /// The `conversations` folder of a store; a folder that is itself called `conversations` is used directly.

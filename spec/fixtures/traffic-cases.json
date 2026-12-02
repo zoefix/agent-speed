@@ -2148,6 +2148,36 @@
        "ppid": 300,
        "start": 7000,
        "exe": "/usr/bin/nettop"
+      },
+      {
+       "pid": 204,
+       "ppid": 1,
+       "start": 4000,
+       "exe": "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/abc/antigravity",
+       "args": [
+        "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/abc/antigravity",
+        "acp",
+        "--gemini-dir",
+        "/Users/dev/.t3/userdata/providers/antigravity/hash-a",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 205,
+       "ppid": 204,
+       "start": 5000,
+       "exe": "/usr/bin/git"
+      },
+      {
+       "pid": 206,
+       "ppid": 1,
+       "start": 4000,
+       "exe": "/usr/local/bin/antigravity",
+       "args": [
+        "/usr/local/bin/antigravity",
+        "--version"
+       ]
       }
      ]
     }
@@ -2166,6 +2196,9 @@
      "201": null,
      "202": "antigravity/agent",
      "203": "antigravity/tool",
+     "204": "antigravity/agent",
+     "205": "antigravity/tool",
+     "206": null,
      "300": null,
      "301": null,
      "302": null,
@@ -2242,6 +2275,29 @@
         "--print-timeout",
         "90s"
        ]
+      },
+      {
+       "pid": 4204,
+       "ppid": 4,
+       "start": 4000,
+       "exe": "C:\\Users\\dev\\.t3\\tools\\antigravity-acp\\win32-x64\\versions\\abc\\antigravity.exe",
+       "args": [
+        "antigravity.exe",
+        "acp",
+        "--gemini-dir",
+        "C:\\Users\\dev\\.t3\\userdata\\providers\\antigravity\\hash-a",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 4205,
+       "ppid": 4,
+       "start": 4000,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe",
+       "args": [
+        "Antigravity.exe"
+       ]
       }
      ]
     }
@@ -2252,6 +2308,8 @@
      "4101": "antigravity/agent",
      "4110": null,
      "4202": "antigravity/agent",
+     "4204": "antigravity/agent",
+     "4205": null,
      "4300": null,
      "4301": null
     }

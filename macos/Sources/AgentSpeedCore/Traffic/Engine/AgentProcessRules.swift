@@ -54,11 +54,12 @@ struct AgentProcessRules: Sendable {
     private static let workbuddyCLI = "/app.asar.unpacked/cli/"
 
     /// The rules read a process's arguments only for script hosts, `claude` executables (the Chrome bridge check),
-    /// WorkBuddy's executables and a plain `language_server`; everything else is decided by the path.
+    /// WorkBuddy's executables, a plain `language_server` and `antigravity` (the `acp` subcommand check); everything
+    /// else is decided by the path.
     func needsArguments(executable: String, bundleIdentifier: () -> String?) -> Bool {
         let name = platform.name(executable)
         return Self.scriptHosts.contains(name.lowercased()) || isPythonHost(executable) || name == "claude"
-            || name == "language_server"
+            || name == "language_server" || name == "antigravity"
             || platform.isUnder(executable, ["~/.local/share/claude/versions"])
             || workbuddyEdition(executable: executable, bundleIdentifier: bundleIdentifier) != nil
     }
@@ -74,6 +75,11 @@ struct AgentProcessRules: Sendable {
         let path = platform.normalize(executable)
         let inApp = AntigravityRules.appBundles.contains { path.contains(platform.isWindows ? $0.lowercased() : $0) }
         return inApp || AntigravityRules.namesAppData(arguments)
+    }
+
+    /// `antigravity acp` (started by T3 Code); the plain executable name never counts alone.
+    func isAntigravityAcp(_ arguments: [String]) -> Bool {
+        arguments.dropFirst().first == "acp"
     }
 
     func isScriptHost(_ executable: String) -> Bool {
@@ -156,6 +162,7 @@ struct AgentProcessRules: Sendable {
         if name == "omp" || script.contains("/@oh-my-pi/") || script.contains("/oh-my-pi/") { return .omp }
         if name == "agy" || name.hasPrefix("language_server_") { return .antigravity }
         if name == "language_server", isAntigravityServer(executable, arguments: arguments() ?? []) { return .antigravity }
+        if name == "antigravity", isAntigravityAcp(arguments() ?? []) { return .antigravity }
         if name == "zcode" || name == "zcode-cli" || script.contains("/@zcode/cli/") { return .zcode }
         if name == "kimi" || name == "kimi-code" || script.contains("/@moonshot-ai/kimi-code/") { return .kimi }
         if name == "grok" || name == "grok-build" { return .grokBuild }

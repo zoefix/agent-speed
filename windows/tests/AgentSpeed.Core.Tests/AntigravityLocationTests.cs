@@ -55,7 +55,7 @@ public sealed class AntigravityLocationTests : IDisposable
     }
 
     [Fact]
-    public void AutomaticStoresIncludeT3InstancesWhenRootsAreResolvedAgainOnWindows()
+    public void AutomaticStoresIncludeT3InstancesWhenRootsAreResolvedAgain()
     {
         var native = Store("home/.gemini/antigravity-cli", "native", 10);
         var first = Store("home/.t3/userdata/providers/antigravity/hash-a/antigravity-acp", "t3-a", 20);
@@ -63,22 +63,27 @@ public sealed class AntigravityLocationTests : IDisposable
         Directory.CreateDirectory(_temp.Combine("home/.t3/userdata/providers/antigravity/not-a-store"));
         var gemini = _temp.Combine("home/.gemini");
         var roots = AntigravityPaths.Stores(gemini, null);
-        var expected = OperatingSystem.IsWindows() ? 3 : 1;
         using var core = new MonitorCore(new MonitorConfiguration(Enabled), Resolve([.. roots]), _now - 3_600_000);
-        Assert.Equal(expected, core.Seed(_now, _now - 3_600_000, CancellationToken.None).FilesDiscovered);
-        Assert.Equal(OperatingSystem.IsWindows() ? 60 : 10,
+        Assert.Equal(3, core.Seed(_now, _now - 3_600_000, CancellationToken.None).FilesDiscovered);
+        Assert.Equal(60,
             core.BuildSnapshot(_now, _now - 3_600_000, MonitorState.Running, false).Snapshot.Sources.Single(s => s.Kind == SourceKind.Antigravity).Today.Output);
         Assert.Equal([native], AntigravityPaths.Stores(gemini, native));
         Assert.Equal([Path.Combine(first, "conversations")], AntigravityPaths.Stores(gemini, Path.Combine(first, "conversations")));
 
         var third = Store("home/.t3/userdata/providers/antigravity/hash-c/antigravity-acp", "t3-c", 40);
         core.Rediscover(_now, _now - 3_600_000, CancellationToken.None);
-        Assert.Equal(expected, core.TrackedFileCount);
+        Assert.Equal(3, core.TrackedFileCount);
         var refreshed = AntigravityPaths.Stores(gemini, null);
-        Assert.Equal(OperatingSystem.IsWindows(), refreshed.Select(Path.GetFullPath).Contains(Path.GetFullPath(third)));
+        Assert.Contains(Path.GetFullPath(third), refreshed.Select(Path.GetFullPath));
         using var restarted = new MonitorCore(new MonitorConfiguration(Enabled), Resolve([.. refreshed]), _now - 3_600_000);
-        Assert.Equal(OperatingSystem.IsWindows() ? 4 : 1,
+        Assert.Equal(4,
             restarted.Seed(_now, _now - 3_600_000, CancellationToken.None).FilesDiscovered);
+
+        var customStore = Store("custom-t3/userdata/providers/antigravity/custom-hash/antigravity-acp", "t3-custom", 50);
+        var customHome = _temp.Combine("custom-t3");
+        Assert.Equal(refreshed, AntigravityPaths.Stores(gemini, null, name => name == "T3CODE_HOME" ? "   " : null));
+        var customRoots = AntigravityPaths.Stores(gemini, null, name => name == "T3CODE_HOME" ? customHome : null);
+        Assert.Equal([Path.GetFullPath(customStore)], customRoots.Skip(3).Select(Path.GetFullPath));
     }
 
     [Fact]

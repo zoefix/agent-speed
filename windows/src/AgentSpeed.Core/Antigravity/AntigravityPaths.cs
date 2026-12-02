@@ -15,16 +15,15 @@ internal static class AntigravityPaths
 
     private const string BackupSuffix = "-backup";
 
-    /// <summary>Native stores below <c>~/.gemini</c>, then valid T3 Code ACP stores on Windows.</summary>
-    public static IReadOnlyList<string> DefaultStores(string geminiFolder)
+    /// <summary>Native stores below <c>~/.gemini</c>, then valid T3 Code ACP stores (METRICS 2, 4.8).</summary>
+    public static IReadOnlyList<string> DefaultStores(string geminiFolder, Func<string, string?>? environment = null)
     {
         var stores = StoreNames.Select(name => Path.Combine(geminiFolder, name)).ToList();
-        if (!OperatingSystem.IsWindows())
-        {
-            return stores;
-        }
-
-        var providers = Path.GetFullPath(Path.Combine(geminiFolder, "..", ".t3", "userdata", "providers", "antigravity"));
+        var envHome = environment?.Invoke("T3CODE_HOME")?.Trim();
+        var t3Home = string.IsNullOrEmpty(envHome)
+            ? Path.GetFullPath(Path.Combine(geminiFolder, "..", ".t3"))
+            : envHome;
+        var providers = Path.Combine(t3Home, "userdata", "providers", "antigravity");
         try
         {
             foreach (var instance in Directory.EnumerateDirectories(providers, "*", new EnumerationOptions
@@ -51,8 +50,8 @@ internal static class AntigravityPaths
     /// The folders to read: the setting alone when given, else the default stores; a store named <c>*-backup</c> (or its
     /// <c>conversations</c> folder) is never read.
     /// </summary>
-    public static IReadOnlyList<string> Stores(string geminiFolder, string? setting) =>
-        [.. (setting is { Length: > 0 } ? [setting] : DefaultStores(geminiFolder)).Select(Trim).Where(c => !IsBackupStore(c))];
+    public static IReadOnlyList<string> Stores(string geminiFolder, string? setting, Func<string, string?>? environment = null) =>
+        [.. (setting is { Length: > 0 } ? [setting] : DefaultStores(geminiFolder, environment)).Select(Trim).Where(c => !IsBackupStore(c))];
 
     /// <summary>The <c>conversations</c> folder of a store; a path that already names it is used directly.</summary>
     public static string ConversationsOf(string storeOrFolder) =>

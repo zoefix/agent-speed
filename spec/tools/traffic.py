@@ -190,6 +190,11 @@ def _is_antigravity_server(env: Env, exe: str, args: list[str]) -> bool:
     return flagged and any("antigravity" in a.lower() for a in args)
 
 
+def _is_antigravity_acp(args: list[str]) -> bool:
+    """An `antigravity acp` process (e.g. started by T3 Code); excludes the desktop app executable."""
+    return len(args) > 1 and args[1] == "acp"
+
+
 def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
     """The source whose agent-process row (METRICS 10.5) matches, or None."""
     exe = proc.get("exe") or ""
@@ -222,7 +227,9 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "gemini"
     if name == "omp" or "/@oh-my-pi/" in script or "/oh-my-pi/" in script:
         return "omp"
-    if name == "agy" or name.startswith("language_server_") or (name == "language_server" and _is_antigravity_server(env, exe, args)):
+    if (name == "agy" or name.startswith("language_server_")
+            or (name == "language_server" and _is_antigravity_server(env, exe, args))
+            or (name == "antigravity" and _is_antigravity_acp(args))):
         return "antigravity"
     if name in ("zcode", "zcode-cli") or "/@zcode/cli/" in script:
         return "zcode"

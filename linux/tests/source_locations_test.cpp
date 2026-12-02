@@ -364,3 +364,39 @@ TEST(LocationLists, EntriesNameWhatTheyReadAndWhetherItExists) {
     EXPECT_EQ(automaticShown(RootFamily::OpenClaw, environment, home), std::vector<std::string>{"/nonexistent/claw"});
     EXPECT_EQ(automaticShown(RootFamily::Omp, environment, "/h"), std::vector<std::string>{"/h/.omp/agent/sessions"}) << "omp: its default only";
 }
+
+TEST(LocationLists, AntigravityDiscoversT3CodeInstancesAndHonoursT3CodeHome) {
+    TempDir directory;
+    const auto home = directory.path.string();
+    directory.folder(".gemini/antigravity-cli/conversations");
+    directory.folder(".t3/userdata/providers/antigravity/hash-b/antigravity-acp/conversations");
+    directory.folder(".t3/userdata/providers/antigravity/hash-a/antigravity-acp/conversations");
+    directory.folder(".t3/userdata/providers/antigravity/not-a-store/antigravity-acp");
+    directory.folder("elsewhere/linked-inst/antigravity-acp/conversations");
+    std::filesystem::create_directory_symlink(directory.path / "elsewhere/linked-inst",
+                                              directory.path / ".t3/userdata/providers/antigravity/hash-link");
+
+    LocationLists lists;
+    const auto resolved = SourceLocations::resolve(lists, kIsolated, home);
+    const std::vector<std::string> expected{
+        home + "/.gemini/antigravity-cli",
+        home + "/.gemini/antigravity",
+        home + "/.gemini/antigravity-ide",
+        home + "/.t3/userdata/providers/antigravity/hash-a/antigravity-acp",
+        home + "/.t3/userdata/providers/antigravity/hash-b/antigravity-acp",
+    };
+    EXPECT_EQ(resolved.antigravityStores, expected);
+
+    const auto blankEnv = environmentOf({{"T3CODE_HOME", "   "}});
+    EXPECT_EQ(SourceLocations::resolve(lists, blankEnv, home).antigravityStores, expected);
+
+    directory.folder("custom-t3/userdata/providers/antigravity/custom-hash/antigravity-acp/conversations");
+    const auto customEnv = environmentOf({{"T3CODE_HOME", home + "/custom-t3"}});
+    const std::vector<std::string> expectedCustom{
+        home + "/.gemini/antigravity-cli",
+        home + "/.gemini/antigravity",
+        home + "/.gemini/antigravity-ide",
+        home + "/custom-t3/userdata/providers/antigravity/custom-hash/antigravity-acp",
+    };
+    EXPECT_EQ(SourceLocations::resolve(lists, customEnv, home).antigravityStores, expectedCustom);
+}

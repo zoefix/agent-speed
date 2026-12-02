@@ -132,7 +132,7 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
         case RootFamily::OpenClaw: return paths::openClawStateFolders(environment, home);
         case RootFamily::Antigravity: {
             std::vector<std::string> roots;
-            for (const auto& store : paths::antigravityStores(home + "/.gemini", std::nullopt)) {
+            for (const auto& store : paths::antigravityStores(home + "/.gemini", std::nullopt, environment)) {
                 roots.push_back(paths::antigravityConversationsOf(store));
             }
             return roots;
@@ -197,7 +197,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     std::vector<std::string> stores;
     for (const auto& entry : lists[RootFamily::Antigravity]) {
         const auto setting = entry.automatic ? std::nullopt : std::optional<std::string>(entry.path);
-        for (auto& store : paths::antigravityStores(home + "/.gemini", setting)) stores.push_back(std::move(store));
+        for (auto& store : paths::antigravityStores(home + "/.gemini", setting, environment)) stores.push_back(std::move(store));
     }
     l.antigravityStores = unique(stores);
 
