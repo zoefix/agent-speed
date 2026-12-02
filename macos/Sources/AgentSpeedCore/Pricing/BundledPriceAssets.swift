@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py. Apps sync this file from main daily (spec/NETWORK.md).",
   "schema": 1,
-  "version": 11,
-  "updated": "2026-11-21",
+  "version": 12,
+  "updated": "2026-12-02",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -1858,13 +1858,15 @@ enum BundledPriceAssets {
         }
       ],
       "aliases": [
+        "gemini-pro-orchestrator",
+        "orchestrator (carbon)",
         "gemini 4 carbon (low)",
         "gemini 4 carbon (medium)",
         "gemini 4 carbon (high)",
         "gemini 4 carbon"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
+      "checked": "2026-12-02",
       "note": "Announced price change on 2026-12-01. Implicit caching only."
     },
     {
@@ -1888,13 +1890,16 @@ enum BundledPriceAssets {
         }
       ],
       "aliases": [
+        "gemini-pro-orchestrator-argon",
+        "gemini-pro-orchestrator-g1-pro",
+        "orchestrator (argon)",
         "gemini 4 argon (low)",
         "gemini 4 argon (medium)",
         "gemini 4 argon (high)",
         "gemini 4 argon"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
+      "checked": "2026-12-02",
       "note": "Announced price change on 2026-12-01."
     },
     {
@@ -1908,6 +1913,8 @@ enum BundledPriceAssets {
         "output": 15
       },
       "aliases": [
+        "gemini-pro-orchestrator-neon",
+        "orchestrator (neon)",
         "gemini 4 neon (low)",
         "gemini 4 neon (medium)",
         "gemini 4 neon (high)",
@@ -1915,7 +1922,7 @@ enum BundledPriceAssets {
         "gemini 4 neon"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
+      "checked": "2026-12-02",
       "note": "Implicit caching only."
     },
     {
@@ -1929,6 +1936,8 @@ enum BundledPriceAssets {
         "output": 7.5
       },
       "aliases": [
+        "gemini-flash-worker-agy",
+        "gemini 4 hydrogen (orchestrator)",
         "gemini 4 hydrogen (low)",
         "gemini 4 hydrogen (medium)",
         "gemini 4 hydrogen (high)",
@@ -1936,7 +1945,7 @@ enum BundledPriceAssets {
         "gemini 4 hydrogen"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
+      "checked": "2026-12-02",
       "note": "Implicit caching only."
     },
     {
@@ -5169,6 +5178,42 @@ enum BundledPriceAssets {
     {
       "model": "Gemini 4 Hydrogen (Extra)",
       "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "gemini-pro-orchestrator-neon",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "Orchestrator (Neon)",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "gemini-flash-worker-agy",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (Orchestrator)",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "gemini-pro-orchestrator",
+      "expect": "gemini-4-carbon"
+    },
+    {
+      "model": "Orchestrator (Carbon)",
+      "expect": "gemini-4-carbon"
+    },
+    {
+      "model": "gemini-pro-orchestrator-argon",
+      "expect": "gemini-4-argon"
+    },
+    {
+      "model": "gemini-pro-orchestrator-g1-pro",
+      "expect": "gemini-4-argon"
+    },
+    {
+      "model": "Orchestrator (Argon)",
+      "expect": "gemini-4-argon"
     },
     {
       "model": "mimo-v2.6-pro",
