@@ -44,7 +44,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET 1
 if (-not $RelayDir) { $RelayDir = $env:RELAY_DIR }
 if (-not $RelayDir) { $RelayDir = Join-Path $root 'linux\relay\dist' }
 $latin1 = [Text.Encoding]::GetEncoding(28591)
-$versionPattern = '(?<![\x20-\x7e])' + [regex]::Escape($Version) + '(?![\x20-\x7e])'
+$versionLine = "agent-speed-relay $Version protocol "
 foreach ($arch in @('x86_64', 'aarch64')) {
     $relay = Join-Path $RelayDir "agent-speed-relay-linux-$arch"
     if (-not (Test-Path -LiteralPath $relay -PathType Leaf)) {
@@ -54,7 +54,7 @@ foreach ($arch in @('x86_64', 'aarch64')) {
     if ($bytes.Length -lt 4 -or $bytes[0] -ne 0x7f -or $bytes[1] -ne 0x45 -or $bytes[2] -ne 0x4c -or $bytes[3] -ne 0x46) {
         throw "$relay is not a Linux executable."
     }
-    if ($latin1.GetString($bytes) -notmatch $versionPattern) {
+    if (-not $latin1.GetString($bytes).Contains($versionLine, [StringComparison]::Ordinal)) {
         throw "$relay was not built from version $Version. Rebuild it with linux/relay/build-static.sh $arch."
     }
 }

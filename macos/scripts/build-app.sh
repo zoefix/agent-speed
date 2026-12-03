@@ -104,10 +104,10 @@ for arch in "${RELAY_ARCHS[@]}"; do
         || die "Missing remote relay $relay." "Build it with linux/relay/build-static.sh $arch, or pass --relay-dir."
     [[ "$(head -c 4 "$relay" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]] \
         || die "$relay is not a Linux executable."
-    LC_ALL=C grep -a -q -x -F "$VERSION" <(strings -a "$relay") \
+    LC_ALL=C grep -a -q -F "agent-speed-relay $VERSION protocol " "$relay" \
         || die "$relay was not built from version $VERSION." "Rebuild it with linux/relay/build-static.sh $arch."
 done
-for tool in swift lipo vtool xcrun codesign plutil ditto xattr strings od; do
+for tool in swift lipo vtool xcrun codesign plutil ditto xattr od; do
     command -v "$tool" >/dev/null 2>&1 || die "Required tool \"$tool\" was not found." "Install Xcode or the Xcode Command Line Tools."
 done
 [[ -f "$PLIST_TEMPLATE" ]] || die "Info.plist template not found at $PLIST_TEMPLATE."

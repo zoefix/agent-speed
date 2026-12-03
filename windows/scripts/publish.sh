@@ -35,7 +35,7 @@ for ARCH in x86_64 aarch64; do
   RELAY="$RELAY_DIR/agent-speed-relay-linux-$ARCH"
   [[ -f "$RELAY" ]] || { echo "error: missing remote relay $RELAY; build it with linux/relay/build-static.sh $ARCH, or set RELAY_DIR" >&2; exit 1; }
   [[ "$(head -c 4 "$RELAY" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]] || { echo "error: $RELAY is not a Linux executable" >&2; exit 1; }
-  LC_ALL=C grep -q -x -F "$VERSION" <(LC_ALL=C tr -c '[:print:]' '\n' < "$RELAY") \
+  LC_ALL=C grep -a -q -F "agent-speed-relay $VERSION protocol " "$RELAY" \
     || { echo "error: $RELAY was not built from version $VERSION; rebuild it with linux/relay/build-static.sh $ARCH" >&2; exit 1; }
 done
 RELAY_DIR="$(cd "$RELAY_DIR" && pwd)"

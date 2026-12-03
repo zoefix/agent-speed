@@ -38,7 +38,9 @@ int main(int argc, char** argv) {
     if (argc > 0 && runsAsHelper(argv[0])) return agentspeed::quota::helper::main(argc, argv);
     const std::string_view first = argc > 1 ? argv[1] : "";
     if (argc == 2 && first == "--version") {
-        std::printf("agent-speed-relay %s protocol %d\n", AGENTSPEED_RELAY_VERSION, kProtocol);
+        // One literal, so the packaging scripts find "agent-speed-relay <version> protocol " in the binary; a bare
+        // version string can be merged into the tail of a longer one (1.9.1 into an mbedTLS OID name).
+        std::printf("agent-speed-relay " AGENTSPEED_RELAY_VERSION " protocol %d\n", kProtocol);
         return 0;
     }
     if (argc != 4 || first != "serve" || std::string_view(argv[2]) != "--folder" || argv[3][0] == '\0') return usage();
