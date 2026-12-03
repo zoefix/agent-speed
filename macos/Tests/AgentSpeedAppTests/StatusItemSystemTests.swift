@@ -128,20 +128,23 @@ struct StatusItemSystemTests {
         let controller = SystemUsageController(model: model)
         controller.start()
         defer { controller.stop() }
-        func settle() async throws { try await Task.sleep(for: .milliseconds(60)) }
+        // Waits for the change on a busy runner too; the baseline's missing CPU is the sampler tests' (an injected
+        // clock), since a slow runner can take the next read within any fixed wait here.
+        func settle(until done: () -> Bool) async throws {
+            for _ in 0..<250 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+        }
         #expect(model.systemUsage.snapshot == .empty)
         model.settings.barSystemUsage = true
-        try await settle()
+        try await settle { model.systemUsage.snapshot.memory != nil }
         #expect(model.systemUsage.snapshot.memory != nil, "reads at once")
-        #expect(model.systemUsage.snapshot.cpu == nil, "the first read is the CPU baseline")
         model.settings.barMode = .glyph
-        try await settle()
+        try await settle { model.systemUsage.snapshot == .empty }
         #expect(model.systemUsage.snapshot == .empty, "stopped, the history dropped")
         model.isDashboardShown = true
-        try await settle()
+        try await settle { model.systemUsage.snapshot.logicalProcessors != nil }
         #expect(model.systemUsage.snapshot.logicalProcessors ?? 0 >= 1)
         model.isDashboardShown = false
-        try await settle()
+        try await settle { model.systemUsage.snapshot == .empty }
         #expect(model.systemUsage.snapshot == .empty)
     }
 
