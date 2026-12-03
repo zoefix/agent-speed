@@ -26,8 +26,8 @@ struct StatusItemPalette: Equatable {
         Self.legible(HeatPalette.color(h, dark: isDark), dark: isDark, target: increasedContrast ? 4.5 : 3)
     }
 
-    /// An exhausted quota window's number (DESIGN 10): the system red, darkened on light bars until the 9 pt text keeps
-    /// 4.5:1.
+    /// An exhausted quota window's number (DESIGN 10) and a saturated CPU or memory (DESIGN 15): the system red,
+    /// darkened on light bars until the 9 pt text keeps 4.5:1.
     var critical: RGBColor { Self.legible(QuotaLevel.red(dark: isDark), dark: isDark, target: 4.5) }
 
     private static func legible(_ color: RGBColor, dark: Bool, target: Double) -> RGBColor {

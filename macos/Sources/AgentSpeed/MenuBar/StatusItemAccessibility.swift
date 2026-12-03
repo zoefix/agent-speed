@@ -22,6 +22,8 @@ final class StatusItemAccessibility {
             if self.model.settings.barSecondary { _ = self.model.snapshot.sources }
             _ = (self.model.settings.barTraffic, self.model.settings.barIntelligence)
             if self.model.settings.barTraffic.isNetwork { _ = self.model.traffic.snapshot.timestamp }
+            _ = self.model.settings.barSystemUsage
+            if StatusItemSystem.isShown(self.model.settings) { _ = self.model.systemUsage.snapshot }
             // The score, its supplying agent's state and N, and the end of the thinking hold (DESIGN 10, 12).
             if self.model.settings.barIntelligence {
                 _ = (self.model.snapshot.intelligence, self.model.snapshot.agents, self.model.barThinking.hidden)
@@ -68,7 +70,7 @@ final class StatusItemAccessibility {
         if button.accessibilityLabel() != name { button.setAccessibilityLabel(name) }
         // The readout block reads its rates as words (DESIGN 10); arrows are never read.
         let intelligence = StatusItemIntelligence(model: model)
-        // The network words first, then the intelligence words (DESIGN 10).
+        // The network words first, then the system usage words (DESIGN 15), then the intelligence words (DESIGN 10).
         let traffic = StatusItemTraffic(model: model).flatMap { block -> String? in
             guard let rx = block.rx, let tx = block.tx else { return nil }
             return l10n("a11y.orb.traffic", TrafficText.spoken(rx), TrafficText.spoken(tx))
@@ -84,8 +86,9 @@ final class StatusItemAccessibility {
         }
         let separator = l10n.language == .ja ? "、" : l10n.language.usesLatinCase ? ", " : "，"
         let secondary = StatusItemSecondary(model: model)?.spoken
+        let system = StatusItemSystem(model: model)?.spoken
         func withTraffic(_ text: String) -> String {
-            [text, secondary, traffic, intelligence?.spoken].compactMap { $0 }.joined(separator: separator)
+            [text, secondary, traffic, system, intelligence?.spoken].compactMap { $0 }.joined(separator: separator)
         }
         func spoken(_ text: String) -> String {
             [withTraffic(text), quota?.spoken].compactMap { $0 }.joined(separator: separator)

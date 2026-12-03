@@ -19,6 +19,7 @@ enum PreviewRenderer {
             updates: UpdateController(configuration: .current(environment: [:]), store: UpdateStore(defaults: defaults))
         )
         model.activate(live: false)
+        model.systemUsage.publish(SystemUsagePreviewData.busyMinute())
         let redline = model.settings.redline
         GaugeChecks.run(into: directory)
         if wants("nameplates") { NameplatePreviews.render(model: model, into: directory) }
@@ -50,6 +51,9 @@ enum PreviewRenderer {
         }
         if wants("quotabar") {
             QuotaBarPreviews.render(model: model, into: directory)
+        }
+        if wants("system") {
+            SystemUsagePreviews.render(model: model, into: directory)
         }
         if wants("cards") {
             TitleCardPreviews.render(model: model, into: directory)

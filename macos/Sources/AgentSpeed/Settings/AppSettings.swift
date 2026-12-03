@@ -45,7 +45,10 @@ final class AppSettings {
     var trafficUnit: TrafficUnit { didSet { store(trafficUnit.rawValue, .trafficUnit) } }
     /// The menu bar traffic block (DESIGN 10): off (default), this computer or the agents.
     var barTraffic: BarTraffic { didSet { store(barTraffic.rawValue, .barTraffic) } }
-    /// The menu bar intelligence block (DESIGN 10): 性能 and 思考 after the network block; off by default.
+    /// The menu bar system usage block (DESIGN 15): this computer's CPU and memory after the network block; off by
+    /// default. While it is shown the sampler runs (METRICS 12.1).
+    var barSystemUsage: Bool { didSet { store(barSystemUsage, .barSystemUsage) } }
+    /// The menu bar intelligence block (DESIGN 10): 性能 and 思考 after the system usage block; off by default.
     var barIntelligence: Bool { didSet { store(barIntelligence, .barIntelligence) } }
     /// The menu bar money block (DESIGN 3): the live money rate and today's total after a tok/s value.
     var barSecondary: Bool { didSet { store(barSecondary, .barSecondary) } }
@@ -175,6 +178,7 @@ final class AppSettings {
             defaults.set(BarTraffic.off.rawValue, forKey: Key.barTraffic.rawValue)
             defaults.set(true, forKey: Key.barIntelligence.rawValue)
         }
+        barSystemUsage = defaults.object(forKey: Key.barSystemUsage.rawValue) as? Bool ?? false
         barSecondary = defaults.object(forKey: Key.barSecondary.rawValue) as? Bool ?? false
         barQuota = Self.barQuotaSource(defaults.string(forKey: Key.barQuota.rawValue))
         barQuotaPercent = BarQuotaPercent(rawValue: defaults.string(forKey: Key.barQuotaPercent.rawValue) ?? "") ?? .used
@@ -354,7 +358,7 @@ final class AppSettings {
         case appearance, language, metric, redline, redlineTotal, redlineDefaultsMigrated
         case barMode, barColoredGlyph, barShowsUnit
         case orbVisible, orbsVisible, orbNames
-        case trafficEnabled, trafficIncludeTools, trafficUnit, barTraffic, barIntelligence, barSecondary
+        case trafficEnabled, trafficIncludeTools, trafficUnit, barTraffic, barSystemUsage, barIntelligence, barSecondary
         case barQuota, barQuotaPercent
         case agentsExpanded
         case effects, celebratePeaks, responsePulses, displaySync

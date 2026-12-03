@@ -23,6 +23,7 @@ enum ScreenshotHarness {
             model.settings.language = language
         }
         model.activate(live: false)
+        model.systemUsage.publish(SystemUsagePreviewData.busyMinute())
         let groups = ProcessInfo.processInfo.environment["AGENT_SPEED_SCREENS"]?.split(separator: ",").map(String.init)
             ?? (onlyHistory ? ["history"] : ["dashboard", "settings", "history", "update"])
         // A regular app is let to the front more readily, and screenshots need the active-window look.

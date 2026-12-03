@@ -50,6 +50,7 @@ enum StatusItemArtist {
         if layout.showsValue { drawText(state, palette: palette, layout: layout) }
         state.secondary?.draw(at: layout.secondaryX, height: layout.height, palette: palette)
         state.traffic?.draw(at: layout.readoutX, height: layout.height, palette: palette)
+        state.system?.draw(at: layout.systemX, height: layout.height, palette: palette)
         state.intelligence?.draw(at: layout.intelligenceX, height: layout.height, palette: palette)
         state.quota?.draw(at: layout.quotaX, height: layout.height, palette: palette)
     }
