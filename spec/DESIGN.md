@@ -4853,7 +4853,7 @@ only: its tray icon carries the number alone, with no room for text (section 3).
 - Display mode "glyph only" hides the block and, with the dashboard closed, stops the sampling.
 - **Accessibility**: the item's label adds, after the network words, `a11y.bar.system` (`CPU 使用率 14%，記憶體使用率
   52%`; an unknown value reads `system.unknown`). The Windows tooltip's first line and the macOS tooltip add the same
-  words after ` · `, where the network words go.
+  words right after the network words, joined as those are (Windows ` · `, macOS `，` / `, `).
 
 ### Dashboard
 
@@ -4869,13 +4869,21 @@ values are read only while the dashboard is open or the bar block is shown):
      sparkline (area fill in the label color at 16 %, 1 pt line at 55 %) above a hairline at 0 (label color 8 %), on a
      fixed 0–100 % scale: no rescaling, so a busy minute looks busy and the two columns compare at a glance. Samples
      sit at their times with now at the right edge, so a chart that has just started fills in from the right; an
-     unknown sample breaks the line. Redrawn once per second. Hover or drag: a crosshair with the time (`HH:mm:ss`)
-     and that second's percent, as on the Network chart. Accessibility: an image labelled `system.a11y.cpuChart` /
-     `system.a11y.memoryChart` with the window's peak and average (`過去一分鐘的 CPU 使用率：最高 46%，平均 18%`).
+     unknown sample breaks the line. The oldest 8 pt of the drawn samples (from the oldest known one; over the whole
+     span while it is shorter, so the newest sample always shows) always fade in from transparent (fill and line
+     together): a chart that has just started grows from the right with a soft leading edge instead of a cut-off
+     block, and a full one keeps the same steady edge as its oldest second drops off (a fade only while the samples
+     fall short of the edge would switch on and off each second). Redrawn once per second. Increase Contrast / high contrast: hairline 25 %, line 75 %.
+   - **Hover or drag** on either chart: a 1 pt crosshair at that second in both charts, and in each column a capsule
+     with the time (`HH:mm:ss`, 24-hour) and that column's percent at that second, which takes the place of the
+     column's line (the line fades out, 0.2 s; Reduce Motion: at once) so nothing is covered; leaving restores it.
+   - Accessibility: each chart is an image labelled `system.a11y.cpuChart` / `system.a11y.memoryChart` with the
+     window's peak and average (`過去一分鐘的 CPU 使用率：最高 46%，平均 18%`).
    - 6 pt, **caption**, 11 pt, secondary, tabular: CPU `system.cpu.logical` (`16 個邏輯處理器`); memory
      `system.memory.amount` (`16.6 / 31.9 GB`, METRICS 12.4) with the tooltip `system.memory.amount.hint`, `–` while
      unknown.
 3. **Motion**: numbers are replaced in place (no counting); the charts move one step per second. Reduce Motion
    changes nothing here.
 4. **Accessibility**: each column is one element, `a11y.system.cpu` (`CPU 使用率 14%，16 個邏輯處理器`) and
-   `a11y.system.memory` (`記憶體使用率 52%，已用 16.6 GB，共 31.9 GB`); its chart is a child image as above.
+   `a11y.system.memory` (`記憶體使用率 52%，已用 16.6 GB，共 31.9 GB`); its chart is a child image as above. A column
+   whose value is unknown reads its label and `system.unknown` (`記憶體 未知`).
