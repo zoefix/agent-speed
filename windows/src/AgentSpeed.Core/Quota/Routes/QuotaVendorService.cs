@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AgentSpeed.Core.Quota.Cookies;
 using AgentSpeed.Core.Quota.Local;
 using AgentSpeed.Core.Quota.Network;
+using AgentSpeed.Core.Quota.Vendors;
 
 namespace AgentSpeed.Core.Quota.Routes;
 
@@ -345,7 +346,10 @@ public sealed partial class QuotaVendorService
         {
             case QuotaCadence.Outcome.Success:
                 var observed = result.ObservedMs ?? round.NowMs;
-                state.Snapshot = new QuotaSnapshot(result.Route.Source(), observed, result.Windows);
+                var windows = result.Route == QuotaRoute.Antigravity
+                    ? AntigravitySummary.Keep(state.SignedIn ? state.Snapshot : null, result.Windows, observed)
+                    : result.Windows;
+                state.Snapshot = new QuotaSnapshot(result.Route.Source(), observed, windows);
                 state.Status = QuotaRouteStatus.Ok(observed);
                 if (result.Route == QuotaRoute.Antigravity)
                 {

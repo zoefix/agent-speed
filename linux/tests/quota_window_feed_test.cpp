@@ -117,6 +117,7 @@ TEST(QuotaWindowFeed, EachMachineAndSourceHasItsOwnWindows) {
     other.source = "codex";
     EXPECT_EQ(feed.take(other).size(), 1u);
     EXPECT_TRUE(est::feedsByWindow("claudeCode"));
+    EXPECT_TRUE(est::feedsByWindow("antigravity"));
     EXPECT_FALSE(est::feedsByWindow("codex"));
     EXPECT_FALSE(est::feedsByWindow("claudeDesktop"));
 }

@@ -65,7 +65,7 @@ struct QuotaRequestTests {
         #expect(Self.headers(summary) == ["Connect-Protocol-Version: 1", "Content-Type: application/json",
                                           "X-Codeium-Csrf-Token: csrf", "User-Agent: \(Self.ua)"])
         #expect(Self.body(summary) == #"{"forceRefresh":true}"#)
-        #expect(summary.timeout == 2)
+        #expect(summary.timeout == 10)
         let status = try #require(QuotaRequests.antigravity(.status, scheme: "http", port: 80, token: nil, userAgent: Self.ua))
         #expect(status.url.absoluteString == "http://127.0.0.1:80/exa.language_server_pb.LanguageServerService/GetUserStatus")
         #expect(status.header("X-Codeium-Csrf-Token") == nil)

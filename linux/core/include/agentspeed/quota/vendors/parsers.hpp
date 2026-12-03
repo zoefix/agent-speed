@@ -40,6 +40,13 @@ std::vector<Window> antigravityStatusWindows(const json::Value& body);
 // `agy -p /usage --output-format json`: `status == "SUCCESS"`, `command.name == "usage"` and the summary in snake case
 // as `command.data`; nullopt for anything else or a report without a window.
 std::optional<std::vector<Window>> antigravityCliWindows(std::string_view output);
+// 9.4 Missing windows: a kept window lasts at most this long after it was last seen.
+constexpr std::int64_t kAntigravityKeepMs = 24 * 3'600'000LL;
+// The windows of an answer observed at `observedMs`, with each window of `previous` (null when the sign-in state
+// changed) that it lacks by name and kind, kept with its own time until its reset passes or kAntigravityKeepMs after
+// that time. A kept window joins its group, else goes right after the nearest group before it in `previous` that the
+// result has, else first.
+std::vector<Window> antigravityKeep(const Snapshot* previous, std::vector<Window> windows, std::int64_t observedMs);
 
 // 9.5 Kimi Code: the current `usages` shape, else the legacy `limits` / `usage` one.
 std::vector<Window> kimiWindows(const json::Value& body);

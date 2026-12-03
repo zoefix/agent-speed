@@ -62,7 +62,8 @@ public:
 
 constexpr std::size_t kBodyCap = 256 * 1024;
 constexpr int kTimeoutMs = 10'000;
-constexpr int kLoopbackTimeoutMs = 2'000;
+// Antigravity's language server asks Google before it answers (QUOTAS 9.1, 9.4; 2 s until issue #86).
+constexpr int kLoopbackTimeoutMs = 10'000;
 
 // NETWORK 9's hosts: the only ones a non-loopback quota request may go to.
 bool allowedHost(std::string_view host);

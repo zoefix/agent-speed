@@ -216,12 +216,13 @@ public sealed partial class QuotaEstimator
     }
 
     /// <summary>
-    /// What a snapshot gives the estimate: a Claude Code one window by window at each window's own time, skipping a window
-    /// whose time did not move forward (QUOTAS 5.6 <i>Estimate</i>); any other source's whole. Under the input gate.
+    /// What a snapshot gives the estimate: a Claude Code or Antigravity one window by window at each window's own time,
+    /// skipping a window whose time did not move forward (QUOTAS 5.6 <i>Estimate</i>, 9.4 <i>Missing windows</i>); any other
+    /// source's whole. Under the input gate.
     /// </summary>
     private IReadOnlyList<QuotaSnapshot> Parts(string? host, QuotaSnapshot snapshot)
     {
-        if (snapshot.Source != SourceKind.ClaudeCode)
+        if (snapshot.Source is not (SourceKind.ClaudeCode or SourceKind.Antigravity))
         {
             return [snapshot];
         }

@@ -11,7 +11,8 @@
 #include "agentspeed/quota/estimate/engine.hpp"
 
 // QUOTAS 5.6 Estimate: a snapshot that joins two observations (Claude Code's bridge and usage cache, of this computer
-// or of a host) reaches the estimate window by window, each window an observation at its own time (QUOTAS 2).
+// or of a host; Antigravity's with a kept window, 9.4) reaches the estimate window by window, each window an
+// observation at its own time (QUOTAS 2).
 namespace agentspeed::quota::estimate {
 
 // The sources whose snapshots go through the feed.

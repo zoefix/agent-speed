@@ -11,7 +11,8 @@ public struct QuotaHTTPRequest: Equatable, Sendable, CustomStringConvertible, Cu
 
     public static let maxBytes = 256 << 10
     public static let timeout: TimeInterval = 10
-    public static let loopbackTimeout: TimeInterval = 2
+    /// Antigravity's language server asks Google before it answers (QUOTAS 9.1, 9.4; 2 s until issue #86).
+    public static let loopbackTimeout: TimeInterval = 10
 
     public var method: Method
     public var url: URL

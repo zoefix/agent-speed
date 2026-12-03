@@ -115,7 +115,7 @@ public sealed class QuotaTransportTests
         Assert.Equal("GET api.kimi.com", request.ToString());
         Assert.DoesNotContain("secret", request.ToString(), StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(10), request.Timeout);
-        Assert.Equal(TimeSpan.FromSeconds(2), QuotaRequests.Antigravity(AntigravityCall.Summary, "http", 1, null, "UA")!.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(10), QuotaRequests.Antigravity(AntigravityCall.Summary, "http", 1, null, "UA")!.Timeout);
     }
 
     private static QuotaHttpRequest Loopback(QuotaTestServer server) => new(HttpMethod.Get, server.Url("/x"), [new("User-Agent", "UA")]);

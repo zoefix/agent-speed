@@ -1922,6 +1922,26 @@
     "expected": null
    },
    {
+    "name": "rootBuckets",
+    "stdout": "{\"status\": \"SUCCESS\", \"command\": {\"name\": \"usage\", \"data\": {\"buckets\": [{\"id\": \"gemini-5h\", \"remaining_fraction\": 0.6, \"reset_time\": \"2026-11-10T22:00:00Z\"}, {\"id\": \"3p-weekly\", \"remaining_fraction\": 1, \"reset_time\": \"2026-11-16T00:00:00Z\"}, {\"id\": \"other-weekly\", \"remaining_fraction\": 0.5}]}}}",
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 40.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     }
+    ]
+   },
+   {
     "name": "notJson",
     "stdout": "Please sign in to Antigravity: https://accounts.google.com/...\n",
     "expected": null
@@ -1935,6 +1955,1257 @@
     "name": "array",
     "stdout": "[]",
     "expected": null
+   }
+  ],
+  "antigravityShapes": [
+   {
+    "name": "rootBucketsOnly",
+    "body": {
+     "buckets": [
+      {
+       "bucketId": "gemini-5h",
+       "remainingFraction": 0.25,
+       "resetTime": "2026-11-10T22:00:00Z"
+      },
+      {
+       "bucketId": "GEMINI_WEEKLY",
+       "remainingFraction": 0.77,
+       "resetTime": "2026-11-15T00:00:00Z"
+      },
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 1,
+       "resetTime": "2026-11-16T00:00:00Z"
+      },
+      {
+       "bucketId": "argon-5h",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": "gemini-daily",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": "3p-5h",
+       "remainingFraction": 0.5,
+       "disabled": true
+      },
+      {
+       "window": "5h",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": 7,
+       "remainingFraction": 0.5,
+       "window": "weekly"
+      },
+      "not a bucket",
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 0.5
+      }
+     ]
+    },
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 75.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     }
+    ]
+   },
+   {
+    "name": "rootBucketsBesideGroups",
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.75,
+          "resetTime": "2026-11-10T22:00:00Z"
+         }
+        ]
+       }
+      ],
+      "buckets": [
+       {
+        "bucketId": "gemini-5h",
+        "remainingFraction": 0.1,
+        "resetTime": "2026-11-10T22:00:00Z"
+       },
+       {
+        "bucketId": "gemini-weekly",
+        "remainingFraction": 0.77,
+        "resetTime": "2026-11-15T00:00:00Z"
+       },
+       {
+        "bucketId": "3p-5h",
+        "remainingFraction": 0.9,
+        "resetTime": "2026-11-11T00:00:00Z"
+       }
+      ]
+     }
+    },
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Claude/GPT",
+      "minutes": 300,
+      "usedPercent": 10.0,
+      "resetsAtMs": 1794355200000
+     }
+    ]
+   },
+   {
+    "name": "blankGroupNames",
+    "body": {
+     "groups": [
+      {
+       "displayName": "  ",
+       "buckets": [
+        {
+         "bucketId": "gemini-weekly",
+         "remainingFraction": 0.5,
+         "resetTime": "2026-11-15T00:00:00Z"
+        },
+        {
+         "bucketId": "3p-5h",
+         "remainingFraction": 0.9,
+         "resetTime": "2026-11-11T00:00:00Z"
+        },
+        {
+         "bucketId": "weekly",
+         "remainingFraction": 0.4
+        }
+       ]
+      },
+      {
+       "buckets": [
+        {
+         "bucketId": "gemini-5h",
+         "remainingFraction": 0.75,
+         "resetTime": "2026-11-10T22:00:00Z"
+        }
+       ]
+      },
+      {
+       "displayName": 5,
+       "buckets": [
+        {
+         "bucketId": "3p-weekly",
+         "remainingFraction": 1,
+         "resetTime": "2026-11-16T00:00:00Z"
+        }
+       ]
+      },
+      {
+       "displayName": "",
+       "buckets": [
+        {
+         "window": "5h",
+         "remainingFraction": 0.3
+        }
+       ]
+      }
+     ]
+    },
+    "expected": [
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 50.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Claude/GPT",
+      "minutes": 300,
+      "usedPercent": 10.0,
+      "resetsAtMs": 1794355200000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 60.0,
+      "resetsAtMs": null
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     },
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 70.0,
+      "resetsAtMs": null
+     }
+    ]
+   }
+  ],
+  "antigravityKeep": [
+   {
+    "name": "both",
+    "observedMs": 1794338773000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.75,
+          "resetTime": "2026-11-10T22:00:00Z"
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.77,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 1,
+          "resetTime": "2026-11-11T00:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 1,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794338773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 25.0,
+       "resetsAtMs": 1794348000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 0.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 0.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794338773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 25.0,
+        "resetsAtMs": 1794348000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 23.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 0.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 0.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "claudeOnlyKeepsGemini",
+    "observedMs": 1794342373000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T00:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794342373000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 25.0,
+       "resetsAtMs": 1794348000000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794342373000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "rootBucketsAfterGeminiFiveHourReset",
+    "observedMs": 1794349573000,
+    "continues": true,
+    "body": {
+     "buckets": [
+      {
+       "bucketId": "3p-5h",
+       "remainingFraction": 0.8,
+       "resetTime": "2026-11-11T00:00:00Z"
+      },
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 0.9,
+       "resetTime": "2026-11-16T00:00:00Z"
+      }
+     ]
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794349573000,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 20.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794349573000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 20.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "dayAfterGeminiWasSeen",
+    "observedMs": 1794425173000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794425173000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794425173000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "geminiBack",
+    "observedMs": 1794428773000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.5
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.7,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794428773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 50.0,
+       "resetsAtMs": null,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 30.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794428773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 50.0,
+        "resetsAtMs": null
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 30.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "unknownResetKeptInItsGroup",
+    "observedMs": 1794432373000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.6,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794432373000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 50.0,
+       "resetsAtMs": null,
+       "observedMs": 1794428773000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 40.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794432373000,
+      "windows": [
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 40.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "afterARoundThatFailed",
+    "observedMs": 1794435973000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794435973000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794435973000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "noWindowsKeepsNothing",
+    "observedMs": 1794439573000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": []
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794439573000,
+     "windows": []
+    },
+    "feed": []
+   },
+   {
+    "name": "claudeListedFirst",
+    "observedMs": 1794443173000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.4,
+          "resetTime": "2026-11-12T03:00:00Z"
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.5,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794443173000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 50.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794443173000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 60.0,
+        "resetsAtMs": 1794452400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 50.0,
+        "resetsAtMs": 1794700800000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "geminiKeptAfterClaude",
+    "observedMs": 1794443473000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794443473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": 1794443173000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 50.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794443173000
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794443473000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "threeGroups",
+    "observedMs": 1794446773000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.4,
+          "resetTime": "2026-11-12T03:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini 4 Argon",
+        "buckets": [
+         {
+          "bucketId": "argon-weekly",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-14T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794446773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini Argon",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794614400000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794446773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 60.0,
+        "resetsAtMs": 1794452400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini Argon",
+        "minutes": 10080,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794614400000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "orderChangedArgonAfterGemini",
+    "observedMs": 1794447073000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.85,
+          "resetTime": "2026-11-11T23:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.3,
+          "resetTime": "2026-11-12T03:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794447073000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 15.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 70.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini Argon",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794614400000,
+       "observedMs": 1794446773000
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794447073000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 15.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 70.0,
+        "resetsAtMs": 1794452400000
+       }
+      ]
+     }
+    ]
    }
   ],
   "agyVersions": [

@@ -32,7 +32,8 @@ struct Window {
     std::optional<std::int64_t> minutes;
     double usedPercent = 0;
     std::optional<std::int64_t> resetsAtMs;
-    // Set only in a snapshot that joins two observations (Claude Code, QUOTAS 5.6): the time of this window's value.
+    // Set only in a snapshot that joins two observations (Claude Code, QUOTAS 5.6; a window Antigravity keeps, 9.4): the
+    // time of this window's value.
     std::optional<std::int64_t> observedMs;
     bool operator==(const Window&) const = default;
 };

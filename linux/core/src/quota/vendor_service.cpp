@@ -275,6 +275,10 @@ void VendorService::apply(FetchResult result) {
     switch (result.outcome) {
         case Cadence::Outcome::Success: {
             const std::int64_t observed = result.observedMs.value_or(result.startedMs);
+            if (result.route == VendorRoute::Antigravity) {
+                const Snapshot* previous = st.reading.signedIn && st.reading.snapshot ? &*st.reading.snapshot : nullptr;
+                result.windows = vendors::antigravityKeep(previous, std::move(result.windows), observed);
+            }
             st.reading.snapshot = Snapshot{vendorRouteSource(result.route), observed, std::move(result.windows)};
             st.reading.status = VendorStatus{VendorStatusKind::Ok, observed, {}};
             if (result.route == VendorRoute::Antigravity || browserRoute) st.reading.signedIn = true;

@@ -53,9 +53,10 @@ values (section 3, 4, 5 say which time). A **window** is `{kind, name, minutes, 
   integer, clamped to 0…100 (`100%` once a window is exhausted, even when the vendor says 103).
 - `resetsAtMs` may be null (unknown).
 - `minutes` is 300 for `fiveHour`, 10080 for `sevenDay` and `modelWeek`, the vendor's value for `other`.
-- `observedMs` is null except in a snapshot that joins two observations (Claude Code, 5.6). There each window carries
-  the time of its own value, and the snapshot's `observedMs` is the newest of them. A window's **time** is its own
-  `observedMs`, else the snapshot's; every other source's windows all share the snapshot's.
+- `observedMs` is null except in a snapshot that joins two observations: Claude Code's (5.6), and Antigravity's when
+  it keeps a window an answer left out (9.4, *Missing windows*). There a window carries the time of its own value, and
+  the snapshot's `observedMs` is the newest of them. A window's **time** is its own `observedMs`, else the snapshot's;
+  every other source's windows all share the snapshot's.
 - **Order**: windows without a name first, by `minutes` (shortest first; equal lengths in kind order `fiveHour`,
   `other`, `sevenDay`, `modelWeek`, `month`, `credits`; `credits` and any window with null minutes last). Then the
   named windows, grouped by name in the order the vendor lists the names, each group by `minutes` the same way.
@@ -358,11 +359,11 @@ window. A window is identified by its `kind` and `name`.
   snapshot is that part unchanged.
 
 **Estimate.** The `claudeCode` snapshot (of this computer or of a host) reaches the estimate window by window
-(10.4): each window is an observation at its own time. A window gives one only when its time is later than that of the
-last observation of the same window (source, machine, `kind`, `name` and `minutes`) given to the estimate in this
-run. A value that does not move forward is skipped: the same values read again, or a cache value older than the
-bridge's newest one. So the observations of every window arrive in the order of their times, and an old cache value
-never lands after a newer bridge value.
+(10.4), and so does the `antigravity` one (9.4, *Missing windows*): each window is an observation at its own time. A
+window gives one only when its time is later than that of the last observation of the same window (source, machine,
+`kind`, `name` and `minutes`) given to the estimate in this run. A value that does not move forward is skipped: the
+same values read again, or a cache value older than the bridge's newest one. So the observations of every window
+arrive in the order of their times, and an old cache value never lands after a newer bridge value.
 
 **Known approximation.** The bridge and the cache take their values from different responses of the same counters;
 within a window the higher value is shown, so a difference in rounding between the two shows as the higher one.
@@ -475,7 +476,8 @@ Sources with no quota to show:
   quota switch is on. A disabled source reads no quota on any route, phase 1 included, and shows none.
 - HTTPS only, except the loopback route. A redirect is never followed and counts as a failure. The system proxy
   applies, except for loopback.
-- Timeout 10 s (loopback 2 s). Body cap 256 KiB. JSON only.
+- Timeout 10 s, the loopback route's too: Antigravity's server asks Google before it answers (9.4; 2 s until issue
+  #86). Body cap 256 KiB. JSON only.
 - Headers are only the ones each section lists, plus `User-Agent: AgentSpeed/<version> (<macOS|Windows|Linux>)`.
   WorkBuddy is the one exception: it sends the browser's user agent (9.9).
 
@@ -583,6 +585,8 @@ token file, the keychain) is never read.
   - `POST <scheme>://127.0.0.1:<port>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary` with
     `Connect-Protocol-Version: 1`, `Content-Type: application/json`, `X-Codeium-Csrf-Token: <token>` (left out
     without a token), and body `{"forceRefresh": true}`.
+  - Each request may take 10 s (9.1), as long as a vendor's: the server asks Google's `daily-cloudcode-pa` endpoint
+    before it answers. Until issue #86 (2026-12-02) loopback had 2 s, so a slow answer counted as a failure.
   - `401` or `403` forgets that process's token.
   - A `404` (the IDE's server) falls back to `.../GetUserStatus` with body
     `{"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}}`.
@@ -593,6 +597,14 @@ token file, the keychain) is never read.
     - `gemini` → `Gemini`;
     - `claude`, `gpt` or `third` → `Claude/GPT`;
     - otherwise the display name.
+  - **Names from ids.** A bucket's `bucketId`, a string lowercased, names a group when it starts with `gemini`
+    (`Gemini`) or `3p` (`Claude/GPT`); any other id, or none, names none. Observed ids: `gemini-weekly`, `3p-weekly`.
+    - A group whose `displayName` is missing, not a string or blank after trimming names each of its buckets from
+      the bucket's id instead; a bucket whose id names none stays without a name, as before.
+    - A `buckets[]` array at the root, beside `groups` or instead of it, is read too (Antigravity 2.36's embedded
+      schema allows it; issue #86). Each bucket is named from its id, and one whose id names none is skipped. A root
+      bucket whose window (name and kind) is already there, from a group or an earlier root bucket, is not read
+      again.
   - Each `buckets[]` entry is skipped when `disabled == true`. Its kind comes from `window`, `bucketId` and
     `displayName`, lowercased with `_` as `-`:
     - containing `weekly`, `week` or `7d` → `sevenDay`;
@@ -632,9 +644,10 @@ token file, the keychain) is never read.
     - Seen with agy 1.5.9 (2026-11-14): 6.3 s wall time, 0.3 s CPU, no turn and no token (no model call).
   - **Report**: standard output is a JSON object with `status == "SUCCESS"`, `command.name == "usage"` and an
     object `command.data`; anything else is a failure, whatever the exit code.
-    - `command.data` is a summary in snake case: a group's `name` stands for `displayName`, and a bucket's `id`,
-      `name`, `remaining_fraction` and `reset_time` for `bucketId`, `displayName`, `remainingFraction` and
-      `resetTime` (the camel-case member wins where both appear). Then the summary's rules apply.
+    - `command.data` is a summary in snake case: a group's `name` stands for `displayName`, and a bucket's (in a
+      group or at the root) `id`, `name`, `remaining_fraction` and `reset_time` for `bucketId`, `displayName`,
+      `remainingFraction` and `resetTime` (the camel-case member wins where both appear). Then the summary's rules
+      apply.
     - A report without a window is a failure. `observedMs` is when the process ended.
 
     ```json
@@ -649,6 +662,25 @@ token file, the keychain) is never read.
     gives `Gemini 7d` at 5 % and `Claude/GPT 7d` at 0 %.
   - **Agent Speed's own `agy`** never counts as a running `agy` (section 6 and METRICS 10.5) and is never asked as a
     server; it would otherwise keep the route running by itself.
+- **Missing windows** (issue #86, 2026-12-02). A user's Gemini windows vanished from one day to the next while
+  Antigravity's own Usage view still showed them. The endpoint behind the server sometimes leaves the Gemini group
+  out (T3 Code's notes, written from real answers); the reporter's raw answer is unknown. A successful answer (a
+  server's or the usage report's) replaces the snapshot, except that it keeps what it lacks for a while:
+  - A window of the previous snapshot whose name and kind the answer lacks is kept with its values, and with its time
+    (section 2) as its own `observedMs`: the time of the answer it was last seen in. So its age shows once it is over
+    an hour old (section 2, *Age*), and the estimate gets no new observation from it (10.4).
+  - It is kept until its reset passes or 24 hours after its time, whichever comes first: an answer observed at `t`
+    keeps it only while `t < resetsAtMs` (an unknown reset never passes) and `t − time < 24 h`.
+  - The answer's own windows replace the previous ones. An answer without any window keeps nothing.
+  - Kept windows keep their place: one whose group the answer has joins it; a group the answer lacks entirely goes
+    right after the nearest group before it in the previous snapshot (section 2's order) that the new snapshot has,
+    else first. The menu bar / taskbar block's first windows (DESIGN 10) then stay what they were.
+  - **One sign-in only.** Agent Speed never reads Antigravity's sign-in, so it has no account to compare. A window is
+    kept only while the answers come from the same sign-in state: the same servers (the fingerprint of their
+    process ids, ports and tokens that the route keeps; when it changes the snapshot is dropped, as before) and no
+    round between them that did not succeed (a failure, a refusal, or no server and no report: *Signed in* turns
+    false). A sign-out, which shows as one of these or as an answer without windows (unverified), and another
+    account's first answer therefore never get a window of the account before.
 - **Runs**: one of the servers above runs, or an `agy` process (Agent Speed's own excepted). **Signed in**: the last
   request or report succeeded.
 
@@ -964,8 +996,9 @@ R)`: `t` its `observedMs`, `R` its reset.
   observation with `t` outside `[S⁺ − 1 min, R + 1 min]` is skipped.
 - **Sources of observations.** Codex: every token count line with rate limits (3), so that history exists at the
   first launch. Claude CLI: each change of the quota file (5.5) or of the usage cache (5.6), each window at its own
-  time and in time order (5.6 *Estimate*). Desktop: each new cache entry (4.4). Phase 2: each response. Remote hosts:
-  each quota line.
+  time and in time order (5.6 *Estimate*). Desktop: each new cache entry (4.4). Phase 2: each response; Antigravity's
+  snapshot goes window by window as Claude Code's does (5.6 *Estimate*), so a window it keeps from an earlier answer
+  (9.4, *Missing windows*) is not observed again. Remote hosts: each quota line.
 - **Store.** `<data>/quota/estimate.json` (0600, a temporary file then a rename, written at most once a minute and at
   quit): `{"version": 2, "observations": [...], "instances": [...], "keys": [...]}` (version 1 keyed accounts with a
   random salt and is replaced) with the last 8 days of
@@ -1175,3 +1208,10 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
   Gemini buckets, Factory limits, z.ai limits, Qoder and WorkBuddy summaries), named-window labels and order, and
   Chrome cookie decryption vectors for macOS `v10`, Linux
   `v10`/`v11` (with and without the host hash) and Windows `v10` (AES-GCM, given key).
+- Antigravity's shapes and missing windows (9.4, `antigravityShapes` and `antigravityKeep`): root buckets alone and
+  beside groups (a window already given, an id naming no group, a disabled bucket), groups with a blank or missing
+  name, agy's report with root buckets; and a run of answers, each with the snapshot it gives and what the estimate
+  gets from it: both groups, then Claude/GPT alone keeping Gemini, then (root buckets) after Gemini's 5-hour reset
+  keeping only its weekly window, then 24 hours on keeping none; a window with an unknown reset kept inside its
+  group; a failed round between keeping nothing; an answer without windows; and a group the answer lacks put back
+  after the group before it when the vendor's order changed.

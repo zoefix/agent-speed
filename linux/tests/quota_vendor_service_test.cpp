@@ -355,6 +355,42 @@ TEST(QuotaVendorService, AntigravityFallsBackAndForgetsARefusedToken) {
     EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::NotRunning);
 }
 
+// QUOTAS 9.4 Missing windows: a window an answer leaves out stays with its own time, until a round fails.
+TEST(QuotaVendorService, AntigravityKeepsAWindowAnAnswerLeftOutOnlyWhileSignedIn) {
+    ServiceFixture f;
+    auto in = ServiceFixture::only(VendorRoute::Antigravity);
+    f.vendors.bodies["RetrieveUserQuotaSummary"] =
+        R"({"groups": [{"displayName": "Gemini Models", "buckets": [{"bucketId": "gemini-5h", "remainingFraction": 0.75, "resetTime": "2026-11-10T22:00:00Z"}]},)"
+        R"( {"displayName": "Claude and GPT models", "buckets": [{"bucketId": "3p-5h", "remainingFraction": 1, "resetTime": "2026-11-11T00:00:00Z"}]}]})";
+    auto readings = f.service->tick(in);
+    ASSERT_TRUE(readings.snapshot(SourceKind::Antigravity).has_value());
+    const auto first = readings.snapshot(SourceKind::Antigravity)->observedMs;
+
+    f.vendors.bodies["RetrieveUserQuotaSummary"] =
+        R"({"groups": [{"displayName": "Claude and GPT models", "buckets": [{"bucketId": "3p-5h", "remainingFraction": 0.9, "resetTime": "2026-11-11T00:00:00Z"}]}]})";
+    in.nowMs = f.vendors.now = kNow + 5 * kMinute;
+    readings = f.service->tick(in);
+    auto windows = readings.snapshot(SourceKind::Antigravity)->windows;
+    ASSERT_EQ(windows.size(), 2u);
+    EXPECT_EQ(windows[0].name, "Gemini");
+    EXPECT_EQ(windows[0].observedMs, first);
+    EXPECT_EQ(windows[1].name, "Claude/GPT");
+    EXPECT_FALSE(windows[1].observedMs.has_value());
+
+    f.vendors.statuses = {{"127.0.0.1", 500}};
+    in.nowMs = f.vendors.now = kNow + 10 * kMinute;
+    readings = f.service->tick(in);
+    EXPECT_FALSE(readings.signedIn(SourceKind::Antigravity));
+    EXPECT_EQ(readings.snapshot(SourceKind::Antigravity)->windows.size(), 2u);
+
+    f.vendors.statuses.clear();
+    in.nowMs = f.vendors.now = kNow + 26 * kMinute;
+    readings = f.service->tick(in);
+    windows = readings.snapshot(SourceKind::Antigravity)->windows;
+    ASSERT_EQ(windows.size(), 1u);
+    EXPECT_EQ(windows[0].name, "Claude/GPT");
+}
+
 TEST(QuotaVendorService, BrowserSessionsNoBrowserDenialAndANewCookie) {
     ServiceFixture f;
     f.sessions->sessions.clear();

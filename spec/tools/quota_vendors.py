@@ -169,21 +169,50 @@ def antigravity_remaining(bucket):
     return None
 
 
+ANTIGRAVITY_ID_GROUPS = (("gemini", "Gemini"), ("3p", "Claude/GPT"))
+
+
+def antigravity_id_name(bucket):
+    """9.4 *Names from ids*: `gemini…` → Gemini, `3p…` → Claude/GPT (the id lowercased), else None."""
+    bucket_id = bucket.get("bucketId")
+    if not isinstance(bucket_id, str):
+        return None
+    folded = bucket_id.lower()
+    return next((name for prefix, name in ANTIGRAVITY_ID_GROUPS if folded.startswith(prefix)), None)
+
+
+def antigravity_bucket(bucket, name):
+    if not isinstance(bucket, dict) or bucket.get("disabled") is True:
+        return None
+    kind = antigravity_kind(bucket)
+    remaining = antigravity_remaining(bucket)
+    if kind is None or remaining is None:
+        return None
+    return win(kind, (1 - remaining) * 100, time_ms(bucket.get("resetTime")), name=name)
+
+
 def antigravity_windows(body):
     root = body.get("response") if isinstance(body.get("response"), dict) else body
     out = []
     for group in root.get("groups") or []:
         if not isinstance(group, dict):
             continue
-        name = antigravity_group_name(group.get("displayName"))
+        display = group.get("displayName")
+        blank = not isinstance(display, str) or not display.strip()
+        name = None if blank else antigravity_group_name(display)
         for bucket in group.get("buckets") or []:
-            if not isinstance(bucket, dict) or bucket.get("disabled") is True:
-                continue
-            kind = antigravity_kind(bucket)
-            remaining = antigravity_remaining(bucket)
-            if kind is None or remaining is None:
-                continue
-            out.append(win(kind, (1 - remaining) * 100, time_ms(bucket.get("resetTime")), name=name))
+            named = antigravity_id_name(bucket) if blank and isinstance(bucket, dict) else name
+            window = antigravity_bucket(bucket, named)
+            if window is not None:
+                out.append(window)
+    seen = {(w["name"], w["kind"]) for w in out}
+    for bucket in root.get("buckets") or []:
+        if not isinstance(bucket, dict) or (name := antigravity_id_name(bucket)) is None:
+            continue
+        window = antigravity_bucket(bucket, name)
+        if window is not None and (name, window["kind"]) not in seen:
+            seen.add((name, window["kind"]))
+            out.append(window)
     return out
 
 
@@ -250,6 +279,8 @@ def antigravity_cli_windows(stdout):
         group["buckets"] = [_camel(b, CLI_SNAKE) if isinstance(b, dict) else b for b in group.get("buckets") or []]
         groups.append(group)
     data["groups"] = groups
+    if isinstance(data.get("buckets"), list):
+        data["buckets"] = [_camel(b, CLI_SNAKE) if isinstance(b, dict) else b for b in data["buckets"]]
     return antigravity_windows(data) or None
 
 

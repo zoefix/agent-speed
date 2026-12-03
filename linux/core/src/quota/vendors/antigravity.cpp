@@ -46,7 +46,30 @@ std::optional<double> remainingFraction(const json::Value& bucket, bool snake) {
     return std::nullopt;
 }
 
-// The summary's rules; `snake`: agy's report, whose own groups (not those under `response`) are in snake case.
+// QUOTAS 9.4 Names from ids: the id lowercased, `gemini…` → Gemini, `3p…` → Claude/GPT.
+std::optional<std::string> idName(const json::Value& bucket, bool snake) {
+    const auto id = member(bucket, "bucketId", "id", snake).string();
+    if (!id) return std::nullopt;
+    const auto folded = lower(*id);
+    if (folded.rfind("gemini", 0) == 0) return "Gemini";
+    if (folded.rfind("3p", 0) == 0) return "Claude/GPT";
+    return std::nullopt;
+}
+
+std::optional<Window> bucketWindow(const json::Value& bucket, bool snake, std::optional<std::string> name) {
+    if (!bucket.isObject() || bucket["disabled"].isTrue()) return std::nullopt;
+    const auto kind = bucketKind(bucket, snake);
+    const auto remaining = remainingFraction(bucket, snake);
+    if (!kind || !remaining) return std::nullopt;
+    return makeWindow(*kind, (1 - *remaining) * 100, timeMs(member(bucket, "resetTime", "reset_time", snake)), std::move(name));
+}
+
+bool blank(const std::optional<std::string>& text) {
+    return !text || std::all_of(text->begin(), text->end(), [](unsigned char c) { return std::isspace(c) != 0; });
+}
+
+// The summary's rules; `snake`: agy's report, whose own groups and buckets (not those under `response`) are in snake
+// case. A group with a blank name names each bucket from its id; the root's buckets follow, named from their ids.
 std::vector<Window> summaryWindows(const json::Value& body, bool snake) {
     const bool nested = body["response"].isObject();
     const auto root = nested ? body["response"] : body;
@@ -54,14 +77,23 @@ std::vector<Window> summaryWindows(const json::Value& body, bool snake) {
     std::vector<Window> out;
     for (const auto& group : root["groups"].elements()) {
         if (!group.isObject()) continue;
-        const auto name = antigravityGroupName(member(group, "displayName", "name", snake));
+        const auto display = member(group, "displayName", "name", snake);
+        const bool fromIds = blank(display.string());
+        const auto name = fromIds ? std::optional<std::string>() : antigravityGroupName(display);
         for (const auto& bucket : group["buckets"].elements()) {
-            if (!bucket.isObject() || bucket["disabled"].isTrue()) continue;
-            const auto kind = bucketKind(bucket, snake);
-            const auto remaining = remainingFraction(bucket, snake);
-            if (!kind || !remaining) continue;
-            out.push_back(makeWindow(*kind, (1 - *remaining) * 100, timeMs(member(bucket, "resetTime", "reset_time", snake)), name));
+            if (auto window = bucketWindow(bucket, snake, fromIds && bucket.isObject() ? idName(bucket, snake) : name)) {
+                out.push_back(std::move(*window));
+            }
         }
+    }
+    for (const auto& bucket : root["buckets"].elements()) {
+        if (!bucket.isObject()) continue;
+        auto name = idName(bucket, snake);
+        if (!name) continue;
+        auto window = bucketWindow(bucket, snake, name);
+        if (!window) continue;
+        const bool given = std::any_of(out.begin(), out.end(), [&](const Window& w) { return w.name == name && w.kind == window->kind; });
+        if (!given) out.push_back(std::move(*window));
     }
     return out;
 }
@@ -91,6 +123,30 @@ std::optional<std::vector<Window>> antigravityCliWindows(std::string_view output
     auto windows = summaryWindows(command["data"], true);
     if (windows.empty()) return std::nullopt;
     return windows;
+}
+
+std::vector<Window> antigravityKeep(const Snapshot* previous, std::vector<Window> windows, std::int64_t observedMs) {
+    if (!previous || windows.empty()) return windows;
+    auto out = ordered(windows);
+    const auto sameName = [](const Window& a) { return [&a](const Window& w) { return w.name == a.name; }; };
+    std::size_t after = 0;
+    for (const auto& window : ordered(previous->windows)) {
+        const bool present =
+            std::any_of(windows.begin(), windows.end(), [&](const Window& w) { return w.name == window.name && w.kind == window.kind; });
+        if (!present) {
+            const auto time = timeOf(window, *previous);
+            if (window.resetsAtMs && observedMs >= *window.resetsAtMs) continue;
+            if (observedMs - time >= kAntigravityKeepMs) continue;
+            auto kept = window;
+            kept.observedMs = time;
+            const auto last = std::find_if(out.rbegin(), out.rend(), sameName(window));
+            const auto at = last == out.rend() ? after : static_cast<std::size_t>(out.rend() - last);
+            out.insert(out.begin() + static_cast<std::ptrdiff_t>(at), std::move(kept));
+        }
+        const auto last = std::find_if(out.rbegin(), out.rend(), sameName(window));
+        after = static_cast<std::size_t>(out.rend() - last);
+    }
+    return ordered(out);
 }
 
 std::vector<Window> antigravityStatusWindows(const json::Value& body) {
