@@ -447,6 +447,10 @@ void NetworkService::runUpdateCheck(bool manual) {
               r.page = o.value(QStringLiteral("html_url")).toString();
               const auto arch = QSysInfo::currentCpuArchitecture() == QLatin1String("arm64") ? QStringLiteral("aarch64") : QStringLiteral("x86_64");
               r.assetName = QStringLiteral("AgentSpeed-Linux-%1.AppImage").arg(arch);
+              // The architecture's own checksum file, which linux.yml attaches with the package; SHA256SUMS.txt also
+              // lists the AppImages since 1.9.0 (UPDATES 1, issue #87).
+              const auto archSums = QStringLiteral("SHA256SUMS-Linux-%1.txt").arg(arch);
+              QString archSumsUrl;
               for (const auto& a : o.value(QStringLiteral("assets")).toArray()) {
                   const auto asset = a.toObject();
                   const auto name = asset.value(QStringLiteral("name")).toString();
@@ -455,8 +459,11 @@ void NetworkService::runUpdateCheck(bool manual) {
                       r.assetSize = static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
                   } else if (name == QLatin1String("SHA256SUMS.txt")) {
                       r.sumsUrl = asset.value(QStringLiteral("browser_download_url")).toString();
+                  } else if (name == archSums) {
+                      archSumsUrl = asset.value(QStringLiteral("browser_download_url")).toString();
                   }
               }
+              if (!archSumsUrl.isEmpty()) r.sumsUrl = archSumsUrl;
               const auto current = parseVersion(QCoreApplication::applicationVersion());
               const auto offered = parseVersion(r.tag);
               const bool skipped = !manual && QSettings().value(QStringLiteral("update/skipped")).toString() == r.tag;
@@ -557,7 +564,9 @@ void NetworkService::installUpdate() {
             QString expected;
             for (const auto& line : QString::fromUtf8(sumsFile.readAll()).split(QLatin1Char('\n'))) {
                 const auto parts = line.simplified().split(QLatin1Char(' '));
-                if (parts.size() == 2 && parts[1] == release_.assetName) expected = parts[0].toLower();
+                // `sha256sum -b` marks the name with `*`.
+                if (parts.size() == 2 && (parts[1] == release_.assetName || parts[1] == QLatin1Char('*') + release_.assetName))
+                    expected = parts[0].toLower();
             }
             QCryptographicHash hash(QCryptographicHash::Sha256);
             hash.addData(&assetFile);

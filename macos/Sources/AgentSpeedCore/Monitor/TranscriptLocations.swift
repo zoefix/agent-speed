@@ -87,11 +87,40 @@ enum TranscriptLocations {
         return roots.filter { seen.insert(TranscriptDiscovery.normalizedRoot($0.standardizedFileURL.path)).inserted }
     }
 
-    /// Antigravity's store folders (METRICS 2, 4.8): CLI, desktop app and IDE extensions, IDE 2.x. No environment
-    /// variable moves them.
+    /// Antigravity's automatic stores (METRICS 2, 4.8): the native ones (CLI, desktop app and IDE extensions, IDE 2.x),
+    /// which no environment variable moves, then T3 Code's.
     static var defaultAntigravityStores: [URL] {
+        antigravityStores(environment: ProcessInfo.processInfo.environment, home: home)
+    }
+
+    /// The native stores of `<home>/.gemini`, then `<t3>/userdata/providers/antigravity/<instance>/antigravity-acp` for
+    /// every real (not symlinked) instance folder whose store has a `conversations` folder, in ordinal order.
+    static func antigravityStores(environment: [String: String], home: URL) -> [URL] {
         let gemini = home.appendingPathComponent(".gemini", isDirectory: true)
-        return ["antigravity-cli", "antigravity", "antigravity-ide"].map { gemini.appendingPathComponent($0, isDirectory: true) }
+        let native = ["antigravity-cli", "antigravity", "antigravity-ide"].map { gemini.appendingPathComponent($0, isDirectory: true) }
+        guard let t3 = t3CodeHome(environment: environment, home: home.path) else { return native }
+        let providers = URL(fileURLWithPath: t3, isDirectory: true)
+            .appendingPathComponent("userdata/providers/antigravity", isDirectory: true)
+        let stores = subdirectories(of: providers)
+            .sorted { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
+            .map { providers.appendingPathComponent($0, isDirectory: true).appendingPathComponent("antigravity-acp", isDirectory: true) }
+            .filter { isDirectory($0.appendingPathComponent("conversations", isDirectory: true).path) }
+        return native + stores
+    }
+
+    /// T3 Code's base folder `<t3>` (METRICS 4.8): `$T3CODE_HOME` trimmed, `~` alone or a leading `~/` or `~\` meaning
+    /// the home folder, when that is an absolute path (nil otherwise: T3 Code resolves it against its working folder);
+    /// unset or blank, `~/.t3`.
+    static func t3CodeHome(environment: [String: String], home: String) -> String? {
+        let raw = (environment["T3CODE_HOME"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.isEmpty { return (home as NSString).appendingPathComponent(".t3") }
+        var value = raw
+        if raw == "~" {
+            value = home
+        } else if raw.hasPrefix("~/") || raw.hasPrefix("~\\") {
+            value = (home as NSString).appendingPathComponent(String(raw.dropFirst(2)))
+        }
+        return value.hasPrefix("/") ? value : nil
     }
 
     /// The `conversations` folder of a store; a folder that is itself called `conversations` is used directly.

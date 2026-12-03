@@ -31,20 +31,66 @@ public enum AntigravitySummary {
         return VendorValue.strictNumber(bucket["remaining"]?["remainingFraction"])
     }
 
+    /// A group's name from a bucket's `bucketId` (lowercased): `gemini…` → Gemini, `3p…` → Claude/GPT; else nil.
+    static func idName(_ bucket: [String: JSONValue]) -> String? {
+        guard let id = bucket["bucketId"]?.string?.lowercased() else { return nil }
+        if id.hasPrefix("gemini") { return "Gemini" }
+        return id.hasPrefix("3p") ? "Claude/GPT" : nil
+    }
+
+    /// `groups[].buckets`, a group with a blank name naming each bucket from its id; then the root's `buckets`, named
+    /// from their ids (others skipped), each unless its window (name and kind) is already there.
     static func summaryWindows(_ body: JSONValue) -> [QuotaWindow] {
         let root = body["response"]?.object ?? body.object ?? [:]
         var windows: [QuotaWindow] = []
         for group in root["groups"]?.array ?? [] {
             guard let group = group.object else { continue }
-            let name = groupName(group["displayName"]?.string)
+            let display = group["displayName"]?.string
+            let blank = display?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+            let name = blank ? nil : groupName(display)
             for bucket in group["buckets"]?.array ?? [] {
-                guard let bucket = bucket.object, bucket["disabled"]?.bool != true,
-                      let kind = kind(bucket), let remaining = remaining(bucket) else { continue }
-                windows.append(VendorValue.window(kind, (1 - remaining) * 100, VendorValue.timeMs(bucket["resetTime"]),
-                                                  name: name))
+                guard let bucket = bucket.object,
+                      let window = bucketWindow(bucket, name: blank ? idName(bucket) : name) else { continue }
+                windows.append(window)
             }
         }
+        for bucket in root["buckets"]?.array ?? [] {
+            guard let bucket = bucket.object, let name = idName(bucket), let window = bucketWindow(bucket, name: name),
+                  !windows.contains(where: { $0.name == name && $0.kind == window.kind }) else { continue }
+            windows.append(window)
+        }
         return windows
+    }
+
+    private static func bucketWindow(_ bucket: [String: JSONValue], name: String?) -> QuotaWindow? {
+        guard bucket["disabled"]?.bool != true, let kind = kind(bucket), let remaining = remaining(bucket) else { return nil }
+        return VendorValue.window(kind, (1 - remaining) * 100, VendorValue.timeMs(bucket["resetTime"]), name: name)
+    }
+
+    /// A kept window lasts at most this long after it was last seen (QUOTAS 9.4 *Missing windows*).
+    static let keepMs: Int64 = 24 * 3_600_000
+
+    /// QUOTAS 9.4 *Missing windows*: the windows of an answer observed at `observedMs`, with each window of `previous`
+    /// (nil when the sign-in state changed) that it lacks by name and kind, kept with its own time until its reset
+    /// passes or `keepMs` after that time. A kept window joins its group, else goes right after the nearest group
+    /// before it in `previous` that the result has, else first.
+    static func keep(_ previous: QuotaSnapshot?, _ windows: [QuotaWindow], observedMs: Int64) -> [QuotaWindow] {
+        guard let previous, !windows.isEmpty else { return windows }
+        var output = QuotaSnapshot.ordered(windows)
+        var after = 0
+        for window in QuotaSnapshot.ordered(previous.windows) {
+            if !windows.contains(where: { $0.name == window.name && $0.kind == window.kind }) {
+                let time = previous.time(of: window)
+                if let resets = window.resetsAtMs, observedMs >= resets { continue }
+                if observedMs - time >= keepMs { continue }
+                var kept = window
+                kept.observedMs = time
+                let last = output.lastIndex { $0.name == window.name }
+                output.insert(kept, at: last.map { $0 + 1 } ?? after)
+            }
+            after = (output.lastIndex { $0.name == window.name } ?? -1) + 1
+        }
+        return QuotaSnapshot.ordered(output)
     }
 
     /// agy's usage report (QUOTAS 9.4 *CLI usage report*): `status` SUCCESS, `command.name` usage and
@@ -64,6 +110,9 @@ public enum AntigravitySummary {
                 }
                 return .object(members)
             })
+        }
+        if let buckets = summary["buckets"]?.array {
+            summary["buckets"] = .array(buckets.map { bucket in bucket.object.map { .object(camelCase($0, cliBucketNames)) } ?? bucket })
         }
         let windows = summaryWindows(.object(summary))
         return windows.isEmpty ? nil : windows

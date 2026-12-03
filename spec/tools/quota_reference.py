@@ -490,6 +490,28 @@ def estimate_feed(last, snapshot):
     return [{"observedMs": t, "windows": ws} for t, ws in sorted(groups.items())]
 
 
+def antigravity_keep(previous, windows, observed_ms):
+    """9.4 *Missing windows*: the windows of an Antigravity answer observed at `observed_ms`, with those of `previous`
+    (the snapshot of the answer before, None when the sign-in state changed) that it lacks, by name and kind, kept with
+    their own time until their reset passes or 24 hours after that time. A kept window joins its group, else goes
+    right after the nearest group before it in `previous` that the result has, else first. Section 2's order."""
+    out = ordered(windows)
+    if previous is None or not windows:
+        return out
+    present = {(w["name"], w["kind"]) for w in windows}
+    after = 0
+    for w in ordered(previous["windows"]):
+        if (w["name"], w["kind"]) not in present:
+            time = window_time(w, previous)
+            resets = w["resetsAtMs"]
+            if (resets is not None and observed_ms >= resets) or observed_ms - time >= DAY_MS:
+                continue
+            same = [i for i, o in enumerate(out) if o["name"] == w["name"]]
+            out.insert(same[-1] + 1 if same else after, dict(w, observedMs=time))
+        after = max(i for i, o in enumerate(out) if o["name"] == w["name"]) + 1
+    return ordered(out)
+
+
 def window_ages(snapshot, now_ms):
     """Each window's time and age texts (section 2, DESIGN 4)."""
     return [{"label": label(w), "observedMs": window_time(w, snapshot),
@@ -1073,6 +1095,10 @@ def vendor_cases(now_ms):
         ("dataNotAnObject", json.dumps(report(command={"name": "usage", "data": []}))),
         ("noCommand", json.dumps({"status": "SUCCESS", "response": "Weekly 95%"})),
         ("noWindows", json.dumps(report(command={"name": "usage", "data": {"groups": []}}))),
+        ("rootBuckets", json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"buckets": [
+            {"id": "gemini-5h", "remaining_fraction": 0.6, "reset_time": "2026-11-10T22:00:00Z"},
+            {"id": "3p-weekly", "remaining_fraction": 1, "reset_time": "2026-11-16T00:00:00Z"},
+            {"id": "other-weekly", "remaining_fraction": 0.5}]}}})),
         ("notJson", "Please sign in to Antigravity: https://accounts.google.com/...\n"),
         ("empty", ""),
         ("array", "[]"),
@@ -1131,6 +1157,9 @@ def vendor_cases(now_ms):
                                 "expected": v.antigravity_server(exe, args, windows=plat == "windows")}
                                for plat, exe, args in servers],
         "antigravityCli": [{"name": n, "stdout": text, "expected": v.antigravity_cli_windows(text)} for n, text in cli_reports],
+        "antigravityShapes": [{"name": n, "body": body, "expected": v.antigravity_windows(body)}
+                              for n, body in antigravity_shapes()],
+        "antigravityKeep": antigravity_keep_steps(now_ms),
         "agyVersions": [{"text": t, "version": list(v.agy_version(t)) if v.agy_version(t) else None,
                          "supported": v.agy_supported(t)} for t in agy_versions],
         "kimiCurrent": {"body": kimi_new, "expected": v.kimi_windows(kimi_new)},
@@ -1164,6 +1193,83 @@ def vendor_cases(now_ms):
         "cookieHeader": {"rows": cookie_rows, "site": "qoder.com", "nowS": now_ms // 1000,
                          "expected": v.cookie_header(cookie_rows, "qoder.com", now_ms // 1000)},
     }
+
+
+def ag_bucket(bucket_id, remaining, reset=None, **extra):
+    out = {"bucketId": bucket_id, "remainingFraction": remaining}
+    if reset is not None:
+        out["resetTime"] = reset
+    return out | extra
+
+
+def ag_group(display, *buckets):
+    return {"displayName": display, "buckets": list(buckets)}
+
+
+G5, G7, C5, C7 = "2026-11-10T22:00:00Z", "2026-11-15T00:00:00Z", "2026-11-11T00:00:00Z", "2026-11-16T00:00:00Z"
+
+
+def antigravity_shapes():
+    """9.4 *Names from ids*: root buckets alone and beside groups, and groups with a blank or missing name."""
+    root_only = {"buckets": [
+        ag_bucket("gemini-5h", 0.25, G5), ag_bucket("GEMINI_WEEKLY", 0.77, G7), ag_bucket("3p-weekly", 1, C7),
+        ag_bucket("argon-5h", 0.5), ag_bucket("gemini-daily", 0.5), ag_bucket("3p-5h", 0.5, disabled=True),
+        {"window": "5h", "remainingFraction": 0.5}, ag_bucket(7, 0.5, window="weekly"), "not a bucket",
+        ag_bucket("3p-weekly", 0.5)]}
+    beside = {"response": {
+        "groups": [ag_group("Gemini Models", ag_bucket("gemini-5h", 0.75, G5))],
+        "buckets": [ag_bucket("gemini-5h", 0.1, G5), ag_bucket("gemini-weekly", 0.77, G7), ag_bucket("3p-5h", 0.9, C5)]}}
+    blank = {"groups": [
+        ag_group("  ", ag_bucket("gemini-weekly", 0.5, G7), ag_bucket("3p-5h", 0.9, C5), ag_bucket("weekly", 0.4)),
+        {"buckets": [ag_bucket("gemini-5h", 0.75, G5)]},
+        ag_group(5, ag_bucket("3p-weekly", 1, C7)),
+        ag_group("", {"window": "5h", "remainingFraction": 0.3})]}
+    return [("rootBucketsOnly", root_only), ("rootBucketsBesideGroups", beside), ("blankGroupNames", blank)]
+
+
+def antigravity_keep_steps(t1):
+    """9.4 *Missing windows*: a run of answers. `continues` false: the sign-in state changed before the answer (a
+    round that did not succeed, other servers), so nothing of the snapshot before is kept. Each step gives the
+    snapshot and what the estimate gets from it (5.6 *Estimate*, one feed over the whole run)."""
+    gemini = "Gemini Models"
+    claude = "Claude and GPT models"
+    c5_next, g5_next = "2026-11-11T23:00:00Z", "2026-11-12T03:00:00Z"
+    claude_pair = ag_group(claude, ag_bucket("3p-5h", 0.9, c5_next), ag_bucket("3p-weekly", 0.95, C7))
+    steps = [
+        ("both", 0, False, {"response": {"groups": [
+            ag_group(gemini, ag_bucket("gemini-5h", 0.75, G5), ag_bucket("gemini-weekly", 0.77, G7)),
+            ag_group(claude, ag_bucket("3p-5h", 1, C5), ag_bucket("3p-weekly", 1, C7))]}}),
+        ("claudeOnlyKeepsGemini", HOUR_MS, True, {"response": {"groups": [
+            ag_group(claude, ag_bucket("3p-5h", 0.9, C5), ag_bucket("3p-weekly", 0.95, C7))]}}),
+        ("rootBucketsAfterGeminiFiveHourReset", 3 * HOUR_MS, True, {"buckets": [
+            ag_bucket("3p-5h", 0.8, C5), ag_bucket("3p-weekly", 0.9, C7)]}),
+        ("dayAfterGeminiWasSeen", DAY_MS, True, {"response": {"groups": [claude_pair]}}),
+        ("geminiBack", DAY_MS + HOUR_MS, True, {"response": {"groups": [
+            ag_group(gemini, ag_bucket("gemini-5h", 0.5), ag_bucket("gemini-weekly", 0.7, G7)), claude_pair]}}),
+        ("unknownResetKeptInItsGroup", DAY_MS + 2 * HOUR_MS, True, {"response": {"groups": [
+            ag_group(gemini, ag_bucket("gemini-weekly", 0.6, G7)), claude_pair]}}),
+        ("afterARoundThatFailed", DAY_MS + 3 * HOUR_MS, False, {"response": {"groups": [claude_pair]}}),
+        ("noWindowsKeepsNothing", DAY_MS + 4 * HOUR_MS, True, {"response": {"groups": []}}),
+        ("claudeListedFirst", DAY_MS + 5 * HOUR_MS, True, {"response": {"groups": [
+            claude_pair, ag_group(gemini, ag_bucket("gemini-5h", 0.4, g5_next), ag_bucket("gemini-weekly", 0.5, G7))]}}),
+        ("geminiKeptAfterClaude", DAY_MS + 5 * HOUR_MS + 300_000, True, {"response": {"groups": [claude_pair]}}),
+        ("threeGroups", DAY_MS + 6 * HOUR_MS, False, {"response": {"groups": [
+            ag_group(gemini, ag_bucket("gemini-5h", 0.4, g5_next)),
+            ag_group("Gemini 4 Argon", ag_bucket("argon-weekly", 0.9, "2026-11-14T00:00:00Z")),
+            ag_group(claude, ag_bucket("3p-5h", 0.9, c5_next))]}}),
+        ("orderChangedArgonAfterGemini", DAY_MS + 6 * HOUR_MS + 300_000, True, {"response": {"groups": [
+            ag_group(claude, ag_bucket("3p-5h", 0.85, c5_next)), ag_group(gemini, ag_bucket("gemini-5h", 0.3, g5_next))]}}),
+    ]
+    out, previous, last = [], None, {}
+    for name, offset, continues, body in steps:
+        at = t1 + offset
+        kept = antigravity_keep(previous if continues else None, vendors.antigravity_windows(body), at)
+        snapshot = {"source": "antigravity", "observedMs": at,
+                    "windows": [dict(w, observedMs=w.get("observedMs")) for w in kept]}
+        out.append({"name": name, "observedMs": at, "continues": continues, "body": body, "expected": snapshot,
+                    "feed": estimate_feed(last, snapshot)})
+        previous = snapshot
+    return out
 
 
 NOW_MS = 1794338773000  # 2026-11-10 19:26:13 UTC = 2026-11-11 03:26:13 Asia/Taipei

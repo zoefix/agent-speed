@@ -54,11 +54,11 @@ struct AgentProcessRules: Sendable {
     private static let workbuddyCLI = "/app.asar.unpacked/cli/"
 
     /// The rules read a process's arguments only for script hosts, `claude` executables (the Chrome bridge check),
-    /// WorkBuddy's executables and a plain `language_server`; everything else is decided by the path.
+    /// WorkBuddy's executables, a plain `language_server` and `antigravity`; everything else is decided by the path.
     func needsArguments(executable: String, bundleIdentifier: () -> String?) -> Bool {
         let name = platform.name(executable)
         return Self.scriptHosts.contains(name.lowercased()) || isPythonHost(executable) || name == "claude"
-            || name == "language_server"
+            || name == "language_server" || name == "antigravity"
             || platform.isUnder(executable, ["~/.local/share/claude/versions"])
             || workbuddyEdition(executable: executable, bundleIdentifier: bundleIdentifier) != nil
     }
@@ -156,6 +156,8 @@ struct AgentProcessRules: Sendable {
         if name == "omp" || script.contains("/@oh-my-pi/") || script.contains("/oh-my-pi/") { return .omp }
         if name == "agy" || name.hasPrefix("language_server_") { return .antigravity }
         if name == "language_server", isAntigravityServer(executable, arguments: arguments() ?? []) { return .antigravity }
+        // `antigravity acp`, the agent T3 Code starts; without `acp` the name is the desktop app's (Linux, Windows).
+        if name == "antigravity", (arguments() ?? []).dropFirst().first == "acp" { return .antigravity }
         if name == "zcode" || name == "zcode-cli" || script.contains("/@zcode/cli/") { return .zcode }
         if name == "kimi" || name == "kimi-code" || script.contains("/@moonshot-ai/kimi-code/") { return .kimi }
         if name == "grok" || name == "grok-build" { return .grokBuild }

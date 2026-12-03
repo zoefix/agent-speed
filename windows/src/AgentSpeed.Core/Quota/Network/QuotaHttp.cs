@@ -9,7 +9,9 @@ public sealed class QuotaHttpRequest
 {
     public const int MaxBytes = 256 * 1024;
     public static readonly TimeSpan VendorTimeout = TimeSpan.FromSeconds(10);
-    public static readonly TimeSpan LoopbackTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>Antigravity's language server asks Google before it answers (QUOTAS 9.1, 9.4; 2 s until issue #86).</summary>
+    public static readonly TimeSpan LoopbackTimeout = TimeSpan.FromSeconds(10);
 
     public QuotaHttpRequest(HttpMethod method, Uri url, IReadOnlyList<KeyValuePair<string, string>> headers, byte[]? body = null)
     {

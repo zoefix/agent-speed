@@ -77,6 +77,10 @@ public static class AntigravityCliReport
 
                     writer.WriteEndArray();
                 }
+                else if (member.NameEquals("buckets") && member.Value.ValueKind == JsonValueKind.Array)
+                {
+                    WriteBuckets(writer, member.Value);
+                }
                 else
                 {
                     member.WriteTo(writer);
@@ -102,22 +106,7 @@ public static class AntigravityCliReport
         {
             if (member.NameEquals("buckets") && member.Value.ValueKind == JsonValueKind.Array)
             {
-                writer.WriteStartArray("buckets");
-                foreach (var bucket in member.Value.EnumerateArray())
-                {
-                    if (bucket.ValueKind == JsonValueKind.Object)
-                    {
-                        writer.WriteStartObject();
-                        WriteMembers(writer, bucket, BucketNames);
-                        writer.WriteEndObject();
-                    }
-                    else
-                    {
-                        bucket.WriteTo(writer);
-                    }
-                }
-
-                writer.WriteEndArray();
+                WriteBuckets(writer, member.Value);
             }
             else
             {
@@ -127,6 +116,27 @@ public static class AntigravityCliReport
 
         WriteAliases(writer, group, GroupNames);
         writer.WriteEndObject();
+    }
+
+    /// <summary>A group's buckets or the root's (QUOTAS 9.4 <i>Names from ids</i>).</summary>
+    private static void WriteBuckets(Utf8JsonWriter writer, JsonElement buckets)
+    {
+        writer.WriteStartArray("buckets");
+        foreach (var bucket in buckets.EnumerateArray())
+        {
+            if (bucket.ValueKind == JsonValueKind.Object)
+            {
+                writer.WriteStartObject();
+                WriteMembers(writer, bucket, BucketNames);
+                writer.WriteEndObject();
+            }
+            else
+            {
+                bucket.WriteTo(writer);
+            }
+        }
+
+        writer.WriteEndArray();
     }
 
     private static void WriteMembers(Utf8JsonWriter writer, JsonElement item, (string Camel, string Snake)[] names)

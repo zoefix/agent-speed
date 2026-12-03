@@ -1,8 +1,8 @@
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py. Apps sync this file from main daily (spec/NETWORK.md).",
   "schema": 1,
-  "version": 11,
-  "updated": "2026-11-21",
+  "version": 12,
+  "updated": "2026-12-02",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -1906,11 +1906,13 @@
         "gemini 4 neon (medium)",
         "gemini 4 neon (high)",
         "gemini 4 neon (extra)",
-        "gemini 4 neon"
+        "gemini 4 neon",
+        "gemini-pro-orchestrator-neon",
+        "orchestrator (neon)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
-      "note": "Implicit caching only."
+      "checked": "2026-12-02",
+      "note": "Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -1927,11 +1929,13 @@
         "gemini 4 hydrogen (medium)",
         "gemini 4 hydrogen (high)",
         "gemini 4 hydrogen (extra)",
-        "gemini 4 hydrogen"
+        "gemini 4 hydrogen",
+        "gemini-flash-worker-agy",
+        "gemini 4 hydrogen (orchestrator)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
-      "note": "Implicit caching only."
+      "checked": "2026-12-02",
+      "note": "Implicit caching only. Antigravity's Orchestrator executor records gemini-flash-worker-agy, display name Gemini 4 Hydrogen (Orchestrator); Antigravity 2.36 lists Hydrogen as the Gemini executor (issue #89)."
     },
     {
       "id": "gemini-3.8-flash",
@@ -5142,6 +5146,22 @@
     },
     {
       "model": "gemini-4-hydrogen",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "gemini-pro-orchestrator-neon",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "Orchestrator (Neon)",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "gemini-flash-worker-agy",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (Orchestrator)",
       "expect": "gemini-4-hydrogen"
     },
     {

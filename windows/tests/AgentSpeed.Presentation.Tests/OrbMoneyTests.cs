@@ -33,6 +33,19 @@ public class OrbMoneyTests
     };
 
     [Fact]
+    public void ACharacterOrbKeepsTokensWhateverItsStoredUnit()
+    {
+        // Issue #84: a character orb stored with the money unit drew US$/s under its tok/s speed (DESIGN 2a.6).
+        var character = new OrbDefinition("c") { Style = OrbStyle.Character, Unit = OrbUnit.Cost };
+        Assert.False(character.ShowsMoney());
+        Assert.False(character.SwitchesUnit());
+        var led = new OrbDefinition("l") { Style = OrbStyle.Led, Unit = OrbUnit.Cost };
+        Assert.True(led.ShowsMoney());
+        Assert.True(led.SwitchesUnit());
+        Assert.False((led with { Unit = OrbUnit.Tokens }).ShowsMoney());
+    }
+
+    [Fact]
     public void AnOrbInMoneyModeKeepsItsTokenValueForHeat()
     {
         var feed = new OrbFeed("a") { Unit = OrbUnit.Cost, Cost = new CostDisplay(En) };

@@ -475,7 +475,8 @@ Not on hosts:
   - `usedPercent` finite, 0–1000.
   - `resetsAtMs` a time or null.
   - `observedMs` a time or null (absent counts as null): the window's own time in a joined Claude Code snapshot
-    (QUOTAS 5.6), whose line `observedMs` is then the newest window's. The relay sends it only there. The app converts
+    (QUOTAS 5.6) or a window an Antigravity snapshot keeps (QUOTAS 9.4), whose line `observedMs` is then the
+    newest window's. The relay sends it only there. The app converts
     it like every other time (6). An older app ignores it and shows every window at the line's time.
 - `status` is one of `ok`, `noCredential`, `expired`, `denied`, `failed`, `networkOff`, `noCertificates`,
   `notRunning`.

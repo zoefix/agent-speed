@@ -43,7 +43,7 @@ public sealed class AntigravityEndToEndTests : IDisposable
         """;
 
     // The stand-in's first answer can take seconds on a busy runner (PowerShell compiles the loop), longer than the
-    // 2 s loopback timeout under test, so one request primes it.
+    // loopback timeout under test, so one request primes it.
     private static async Task WarmUp(int port)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };

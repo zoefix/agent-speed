@@ -236,12 +236,15 @@ public sealed class LiveMonitor : IDisposable
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 
-    /// <summary>Native Antigravity stores and, on Windows, valid T3 Code ACP stores (METRICS 2, 4.8).</summary>
-    public static IReadOnlyList<string> DefaultAntigravityStores => AntigravityPaths.DefaultStores(Path.Combine(UserHome, ".gemini"));
+    /// <summary>Native Antigravity stores, then T3 Code's (METRICS 2, 4.8).</summary>
+    public static IReadOnlyList<string> DefaultAntigravityStores =>
+        AntigravityPaths.DefaultStores(Path.Combine(UserHome, ".gemini"), T3CodeHome);
 
     /// <summary>The Antigravity folders read for a setting (null: the default stores); a <c>*-backup</c> store is never read.</summary>
     public static IReadOnlyList<string> AntigravityStores(string? setting) =>
-        AntigravityPaths.Stores(Path.Combine(UserHome, ".gemini"), setting);
+        AntigravityPaths.Stores(Path.Combine(UserHome, ".gemini"), setting, T3CodeHome);
+
+    private static string? T3CodeHome => AntigravityPaths.T3CodeHome(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), UserHome);
 
     /// <summary>The WorkBuddy (China edition) data folder, <c>~/.workbuddy</c>; transcripts are in its <c>projects</c> folder (METRICS 4.9).</summary>
     public static string DefaultWorkBuddyFolder => WorkBuddyPaths.DefaultDataFolder(SourceKind.WorkBuddy, UserHome);

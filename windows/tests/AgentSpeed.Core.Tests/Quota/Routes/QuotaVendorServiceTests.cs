@@ -1,3 +1,4 @@
+using AgentSpeed.Core.Quota;
 using AgentSpeed.Core.Quota.Cookies;
 using AgentSpeed.Core.Quota.Local;
 using AgentSpeed.Core.Quota.Network;
@@ -298,6 +299,36 @@ public sealed class QuotaVendorServiceTests
         readings = await h.RoundAsync(route);
         Assert.Null(h.Scripted.Requests[^1].Header("X-Codeium-Csrf-Token"));
         Assert.Equal(QuotaStatusKind.Ok, readings.Status(QuotaRoute.Antigravity)?.Kind);
+    }
+
+    /// <summary>QUOTAS 9.4 <i>Missing windows</i>: a window an answer leaves out stays with its own time, until a round fails.</summary>
+    [Fact]
+    public async Task AntigravityKeepsAWindowAnAnswerLeftOutOnlyWhileSignedIn()
+    {
+        using var h = Harness();
+        var steps = Vendor("antigravityKeep");
+        var body = steps[0].GetProperty("body").GetRawText();
+        h.Scripted.Answer = _ => ScriptedQuotaTransport.Json(body);
+        var route = On(QuotaRoute.Antigravity);
+        var first = h.Now;
+        await h.RoundAsync(route);
+        body = steps[1].GetProperty("body").GetRawText();
+        h.Now += 5 * Minute;
+        var readings = await h.RoundAsync(route);
+        var snapshot = readings.Snapshot(SourceKind.Antigravity)!;
+        Assert.Equal(["Gemini", "Gemini", "Claude/GPT", "Claude/GPT"], QuotaWindows.Ordered(snapshot.Windows).Select(w => w.Name));
+        Assert.All(snapshot.Windows, w => Assert.Equal(w.Name == "Gemini" ? first : (long?)null, w.ObservedMs));
+
+        h.Scripted.Answer = _ => QuotaHttpResponse.Of(500);
+        h.Now += 5 * Minute;
+        readings = await h.RoundAsync(route);
+        Assert.False(readings.SignedIn(SourceKind.Antigravity));
+        Assert.Equal(4, readings.Snapshot(SourceKind.Antigravity)!.Windows.Count);
+
+        h.Scripted.Answer = _ => ScriptedQuotaTransport.Json(body);
+        h.Now += 16 * Minute;
+        readings = await h.RoundAsync(route);
+        Assert.Equal(["Claude/GPT", "Claude/GPT"], readings.Snapshot(SourceKind.Antigravity)!.Windows.Select(w => w.Name));
     }
 
     [Fact]

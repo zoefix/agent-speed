@@ -2,6 +2,7 @@
 
 #include "agentspeed/quota/cookies/crypto.hpp"
 #include "agentspeed/quota/cookies/header.hpp"
+#include "agentspeed/quota/estimate/window_feed.hpp"
 #include "agentspeed/quota/routes/agy_report.hpp"
 #include "agentspeed/quota/routes/antigravity.hpp"
 #include "agentspeed/quota/vendors/parsers.hpp"
@@ -78,6 +79,58 @@ TEST(QuotaVendorFixtures, AntigravitySummaryAndStatus) {
     quota2_test::expectWindows(vendors::antigravityStatusWindows(status.root()), vendorCase("antigravityStatus")["expected"]);
 }
 
+// QUOTAS 9.4 Names from ids: root buckets and groups with a blank name.
+TEST(QuotaVendorFixtures, AntigravityShapes) {
+    const auto list = vendorCase("antigravityShapes");
+    ASSERT_EQ(list.size(), 3u);
+    for (const auto& c : list.elements()) {
+        SCOPED_TRACE(*c["name"].string());
+        const Body body(c["body"]);
+        quota2_test::expectWindows(vendors::antigravitySummaryWindows(body.root()), c["expected"]);
+    }
+}
+
+// QUOTAS 9.4 Missing windows: each answer of the run with the snapshot before it (none where the sign-in state
+// changed), and what the estimate gets from each snapshot (5.6 Estimate).
+TEST(QuotaVendorFixtures, AntigravityKeepsWhatAnAnswerLeftOut) {
+    namespace est = agentspeed::quota::estimate;
+    const auto steps = vendorCase("antigravityKeep");
+    ASSERT_EQ(steps.size(), 12u);
+    std::optional<agentspeed::quota::Snapshot> previous;
+    est::WindowFeed feed;
+    const auto expectTimes = [](const std::vector<agentspeed::quota::Window>& got, const Value& want) {
+        ASSERT_EQ(got.size(), want.size());
+        for (std::uint32_t i = 0; i < want.size(); ++i) {
+            const auto time = want.at(i)["observedMs"];
+            EXPECT_EQ(got[i].observedMs, time.isNull() ? std::optional<std::int64_t>() : time.truncated()) << "window " << i;
+        }
+    };
+    for (const auto& step : steps.elements()) {
+        SCOPED_TRACE(*step["name"].string());
+        const Body body(step["body"]);
+        const auto observed = *step["observedMs"].truncated();
+        const auto* before = step["continues"].isTrue() && previous ? &*previous : nullptr;
+        const auto kept = vendors::antigravityKeep(before, vendors::antigravitySummaryWindows(body.root()), observed);
+        const agentspeed::quota::Snapshot snapshot{agentspeed::SourceKind::Antigravity, observed, agentspeed::quota::ordered(kept)};
+        quota2_test::expectWindows(snapshot.windows, step["expected"]["windows"]);
+        expectTimes(snapshot.windows, step["expected"]["windows"]);
+
+        est::SnapshotEvent event;
+        event.source = "antigravity";
+        event.observedMs = snapshot.observedMs;
+        event.windows = snapshot.windows;
+        const auto given = feed.take(event);
+        const auto groups = step["feed"];
+        ASSERT_EQ(given.size(), groups.size());
+        for (std::uint32_t g = 0; g < groups.size(); ++g) {
+            EXPECT_EQ(given[g].observedMs, *groups.at(g)["observedMs"].truncated());
+            quota2_test::expectWindows(given[g].windows, groups.at(g)["windows"]);
+            expectTimes(given[g].windows, groups.at(g)["windows"]);
+        }
+        previous = snapshot;
+    }
+}
+
 // QUOTAS 9.4 Servers: each executable with its platform's rules.
 TEST(QuotaVendorFixtures, AntigravityServers) {
     const auto list = vendorCase("antigravityServers");
@@ -95,7 +148,7 @@ TEST(QuotaVendorFixtures, AntigravityServers) {
 // QUOTAS 9.4 CLI usage report: agy's standard output to windows, or a failure.
 TEST(QuotaVendorFixtures, AntigravityCliReports) {
     const auto list = vendorCase("antigravityCli");
-    ASSERT_EQ(list.size(), 10u);
+    ASSERT_EQ(list.size(), 11u);
     for (const auto& c : list.elements()) {
         SCOPED_TRACE(*c["name"].string());
         const auto windows = vendors::antigravityCliWindows(*c["stdout"].string());

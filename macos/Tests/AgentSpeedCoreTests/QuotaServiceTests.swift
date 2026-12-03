@@ -240,7 +240,7 @@ struct QuotaServiceTests {
         #expect(readings.routes[.antigravity]?.snapshot?.windows.map { $0.label() } == ["Gemini 3 Pro 5h"])
         #expect(readings.routes[.antigravity]?.signedIn == true)
         #expect(transport.requests.allSatisfy { $0.header("X-Codeium-Csrf-Token") == "t" })
-        #expect(transport.requests.allSatisfy { $0.timeout == 2 })
+        #expect(transport.requests.allSatisfy { $0.timeout == 10 })
         transport.reset()
         readings = await service.refresh(Self.round([.antigravity], at: Self.now + 5 * Self.minute, running: [.antigravity]))
         #expect(readings.routes[.antigravity]?.status == .denied(host: "127.0.0.1"))
@@ -252,6 +252,40 @@ struct QuotaServiceTests {
         readings = await idle.refresh(Self.round([.antigravity], dashboard: true))
         #expect(readings.routes[.antigravity]?.status == .notRunning)
         #expect(!readings.antigravityRuns)
+    }
+
+    /// QUOTAS 9.4 *Missing windows*: a window an answer leaves out stays with its own time, until a round fails.
+    @Test func antigravityKeepsAWindowAnAnswerLeftOutOnlyWhileSignedIn() async throws {
+        let home = try TempDirectory()
+        let transport = ScriptedQuotaTransport()
+        let both = """
+            {"response":{"groups":[{"displayName":"Gemini Models","buckets":[
+            {"bucketId":"gemini-5h","remainingFraction":0.75,"resetTime":"2026-11-10T22:00:00Z"},
+            {"bucketId":"gemini-weekly","remainingFraction":0.77,"resetTime":"2026-11-15T00:00:00Z"}]},
+            {"displayName":"Claude and GPT models","buckets":[
+            {"bucketId":"3p-5h","remainingFraction":1,"resetTime":"2026-11-11T00:00:00Z"},
+            {"bucketId":"3p-weekly","remainingFraction":1,"resetTime":"2026-11-16T00:00:00Z"}]}]}}
+            """
+        let claude = """
+            {"response":{"groups":[{"displayName":"Claude and GPT models","buckets":[
+            {"bucketId":"3p-5h","remainingFraction":0.9,"resetTime":"2026-11-11T00:00:00Z"},
+            {"bucketId":"3p-weekly","remainingFraction":0.95,"resetTime":"2026-11-16T00:00:00Z"}]}]}}
+            """
+        transport.script("http://127.0.0.1:5000/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
+                         .status(200, both, dateMs: Self.now), .status(200, claude, dateMs: Self.now + 5 * Self.minute),
+                         .status(500, ""), .status(200, claude, dateMs: Self.now + 26 * Self.minute))
+        let server = AntigravityServer(pid: 77, endpoints: [.init(scheme: "http", port: 5000, token: "t")])
+        let service = QuotaVendorService(environment: .test(home: home.url, transport: transport, antigravity: [server]))
+        _ = await service.refresh(Self.round([.antigravity], running: [.antigravity]))
+        var readings = await service.refresh(Self.round([.antigravity], at: Self.now + 5 * Self.minute, running: [.antigravity]))
+        let kept = try #require(readings.routes[.antigravity]?.snapshot)
+        #expect(kept.windows.map { $0.label() } == ["Gemini 5h", "Gemini 7d", "Claude/GPT 5h", "Claude/GPT 7d"])
+        #expect(kept.windows.map(\.observedMs) == [Self.now, Self.now, nil, nil])
+        readings = await service.refresh(Self.round([.antigravity], at: Self.now + 10 * Self.minute, running: [.antigravity]))
+        #expect(readings.routes[.antigravity]?.signedIn == false)
+        #expect(readings.routes[.antigravity]?.snapshot?.windows.count == 4)
+        readings = await service.refresh(Self.round([.antigravity], at: Self.now + 26 * Self.minute, running: [.antigravity]))
+        #expect(readings.routes[.antigravity]?.snapshot?.windows.map { $0.label() } == ["Claude/GPT 5h", "Claude/GPT 7d"])
     }
 
     @Test func browserSessionsAreReadOnlyWhenARequestIsDue() async throws {

@@ -255,15 +255,16 @@ TEST(QuotaTransport, CapsTheBody) {
     EXPECT_EQ(send(transport, loopback(stub.url("http"))).failure, http::Failure::None);
 }
 
-TEST(QuotaTransport, LoopbackGivesUpAfterTwoSeconds) {
+// QUOTAS 9.1, 9.4: the language server asks Google before it answers, so loopback waits as long as a vendor (issue #86).
+TEST(QuotaTransport, LoopbackGivesUpAfterTenSeconds) {
     Stub stub;
     stub.silent = true;
     QuotaTransport transport;
     QElapsedTimer timer;
     timer.start();
-    EXPECT_EQ(send(transport, loopback(stub.url("http")), 6000).failure, http::Failure::Timeout);
-    EXPECT_GE(timer.elapsed(), 1800);
-    EXPECT_LT(timer.elapsed(), 4000);
+    EXPECT_EQ(send(transport, loopback(stub.url("http")), 15000).failure, http::Failure::Timeout);
+    EXPECT_GE(timer.elapsed(), 9800);
+    EXPECT_LT(timer.elapsed(), 12000);
 }
 
 TEST(QuotaTransport, StoresNoCookie) {

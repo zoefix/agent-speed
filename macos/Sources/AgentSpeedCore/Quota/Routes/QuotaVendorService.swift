@@ -179,7 +179,10 @@ public actor QuotaVendorService {
         switch result.outcome {
         case .success:
             let observed = result.observedMs ?? round.nowMs
-            state.reading.snapshot = QuotaSnapshot(source: result.route.source, observedMs: observed, windows: result.windows)
+            let windows = result.route == .antigravity
+                ? AntigravitySummary.keep(state.reading.signedIn ? state.reading.snapshot : nil, result.windows, observedMs: observed)
+                : result.windows
+            state.reading.snapshot = QuotaSnapshot(source: result.route.source, observedMs: observed, windows: windows)
             state.reading.status = .ok(observed)
             if result.route == .antigravity { state.reading.signedIn = true }
         case .denied:

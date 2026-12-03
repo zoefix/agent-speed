@@ -83,6 +83,48 @@ struct QuotaVendorFixtureTests {
         Self.expectWindows(AntigravitySummary.statusWindows(try #require(status["body"])), status["expected"], "antigravityStatus")
     }
 
+    /// QUOTAS 9.4 *Names from ids*: root buckets and groups with a blank name.
+    @Test func antigravityShapes() throws {
+        let cases = try Self.item("antigravityShapes").array ?? []
+        #expect(cases.count == 3)
+        for item in cases {
+            let name = item["name"]?.string ?? "?"
+            Self.expectWindows(AntigravitySummary.summaryWindows(try #require(item["body"])), item["expected"], name)
+        }
+    }
+
+    /// QUOTAS 9.4 *Missing windows*: each answer of the run with the snapshot before it (none where the sign-in state
+    /// changed), and what the estimate gets from each snapshot (5.6 *Estimate*).
+    @Test func antigravityKeepsWhatAnAnswerLeftOut() throws {
+        let steps = try Self.item("antigravityKeep").array ?? []
+        #expect(steps.count == 12)
+        var previous: QuotaSnapshot?
+        var feed = QuotaWindowFeed()
+        for step in steps {
+            let name = step["name"]?.string ?? "?"
+            let observed = try #require(step["observedMs"]?.int64)
+            let answer = AntigravitySummary.summaryWindows(try #require(step["body"]))
+            let kept = AntigravitySummary.keep(step["continues"]?.bool == true ? previous : nil, answer, observedMs: observed)
+            let snapshot = QuotaSnapshot(source: .antigravity, observedMs: observed, windows: kept)
+            Self.expectTimedWindows(snapshot.windows, step["expected"]?["windows"], name)
+            let groups = feed.take(snapshot)
+            let expected = step["feed"]?.array ?? []
+            #expect(groups.count == expected.count, "\(name) feed")
+            for (group, want) in zip(groups, expected) {
+                #expect(group.observedMs == want["observedMs"]?.int64, "\(name) feed time")
+                Self.expectTimedWindows(group.windows, want["windows"], name)
+            }
+            previous = snapshot
+        }
+    }
+
+    static func expectTimedWindows(_ actual: [QuotaWindow], _ expected: JSONValue?, _ name: String,
+                                   sourceLocation: SourceLocation = #_sourceLocation) {
+        expectWindows(actual, expected, name, sourceLocation: sourceLocation)
+        let times = (expected?.array ?? []).map { $0["observedMs"]?.int64 }
+        #expect(actual.map(\.observedMs) == times, "\(name) times", sourceLocation: sourceLocation)
+    }
+
     // MARK: Kimi, Gemini, Droid, z.ai (9.5–9.8)
 
     @Test func kimiShapes() throws {

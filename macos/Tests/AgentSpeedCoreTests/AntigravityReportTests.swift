@@ -28,7 +28,7 @@ struct AntigravityReportTests {
 
     @Test func reportsOfTheFixtures() throws {
         let cases = try QuotaVendorFixtureTests.item("antigravityCli").array ?? []
-        #expect(cases.count == 10)
+        #expect(cases.count == 11)
         for item in cases {
             let name = item["name"]?.string ?? "?"
             let windows = AntigravitySummary.cliWindows(Data((item["stdout"]?.string ?? "").utf8))

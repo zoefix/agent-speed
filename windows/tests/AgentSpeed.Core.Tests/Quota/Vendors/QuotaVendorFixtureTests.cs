@@ -55,6 +55,61 @@ public sealed class QuotaVendorFixtureTests
         AssertWindows(c.GetProperty("expected"), name == "antigravity" ? AntigravitySummary.SummaryWindows(body) : AntigravitySummary.StatusWindows(body));
     }
 
+    public static TheoryData<int> AntigravityShapeCases() => Indices("antigravityShapes");
+
+    /// <summary>QUOTAS 9.4 <i>Names from ids</i>: root buckets and groups with a blank name.</summary>
+    [Theory]
+    [MemberData(nameof(AntigravityShapeCases))]
+    public void AntigravityShapesMatchTheReference(int index)
+    {
+        var c = Case("antigravityShapes")[index];
+        AssertWindows(c.GetProperty("expected"), AntigravitySummary.SummaryWindows(c.GetProperty("body")));
+    }
+
+    /// <summary>
+    /// QUOTAS 9.4 <i>Missing windows</i>: each answer of the run with the snapshot before it (none where the sign-in state
+    /// changed), and what the estimate gets from each snapshot (5.6 <i>Estimate</i>).
+    /// </summary>
+    [Fact]
+    public void AntigravityKeepsWhatAnAnswerLeftOut()
+    {
+        QuotaSnapshot? previous = null;
+        var feed = new AgentSpeed.Core.Quota.Estimate.QuotaWindowFeed();
+        var steps = 0;
+        foreach (var step in Case("antigravityKeep").EnumerateArray())
+        {
+            var name = step.GetProperty("name").GetString();
+            var observed = step.GetProperty("observedMs").GetInt64();
+            var answer = AntigravitySummary.SummaryWindows(step.GetProperty("body"));
+            var kept = AntigravitySummary.Keep(step.GetProperty("continues").GetBoolean() ? previous : null, answer, observed);
+            var snapshot = new QuotaSnapshot(SourceKind.Antigravity, observed, kept);
+            var expected = step.GetProperty("expected");
+            Assert.Equal(expected.GetProperty("observedMs").GetInt64(), snapshot.ObservedMs);
+            AssertTimedWindows(expected.GetProperty("windows"), QuotaWindows.Ordered(kept), name);
+
+            var given = feed.Next(snapshot);
+            var groups = step.GetProperty("feed").EnumerateArray().ToList();
+            Assert.True(groups.Count == given.Count, $"{name}: {groups.Count} feed groups expected, {given.Count} given");
+            for (var i = 0; i < groups.Count; i++)
+            {
+                Assert.Equal(groups[i].GetProperty("observedMs").GetInt64(), given[i].ObservedMs);
+                AssertTimedWindows(groups[i].GetProperty("windows"), given[i].Windows, name);
+            }
+
+            previous = snapshot;
+            steps++;
+        }
+
+        Assert.Equal(12, steps);
+    }
+
+    private static void AssertTimedWindows(JsonElement expected, IReadOnlyList<QuotaWindow> actual, string? name)
+    {
+        AssertWindows(expected, actual);
+        var times = expected.EnumerateArray().Select(w => w.TryGetProperty("observedMs", out var t) && t.ValueKind != JsonValueKind.Null ? t.GetInt64() : (long?)null);
+        Assert.True(times.SequenceEqual(actual.Select(w => w.ObservedMs)), $"{name}: window times differ");
+    }
+
     public static TheoryData<int> AntigravityServerCases() => Indices("antigravityServers");
 
     public static TheoryData<int> AntigravityCliCases() => Indices("antigravityCli");
@@ -183,7 +238,7 @@ public sealed class QuotaVendorFixtureTests
     public void EveryVendorCaseIsCovered()
     {
         string[] covered = ["grokLog", "grokApi", "grokUnknown", "devin", "antigravity", "antigravityStatus", "antigravityServers", "antigravityCli",
-            "agyVersions", "kimiCurrent", "kimiLegacy",
+            "antigravityShapes", "antigravityKeep", "agyVersions", "kimiCurrent", "kimiLegacy",
             "geminiProject", "gemini", "droidEnv", "droid", "zcode", "zcodeFailure", "qoder", "qoderPercent", "workbuddy",
             "userAgent", "cookies", "cookieHeader"];
         Assert.Equal(covered.Order(StringComparer.Ordinal), Vendors.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));

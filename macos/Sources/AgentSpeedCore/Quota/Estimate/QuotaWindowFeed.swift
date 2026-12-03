@@ -1,8 +1,9 @@
 import Foundation
 
-/// How a Claude Code snapshot reaches the estimate (QUOTAS 5.6, *Estimate*): window by window at each window's own
-/// time, only when that time is later than the window's last one, so an older cache value never lands after a newer
-/// bridge value. Each returned group is one snapshot for the estimate, oldest first.
+/// How a Claude Code or Antigravity snapshot reaches the estimate (QUOTAS 5.6, *Estimate*; 9.4 *Missing windows*):
+/// window by window at each window's own time, only when that time is later than the window's last one, so an older
+/// cache value never lands after a newer bridge value and a kept window is not observed again. Each returned group is
+/// one snapshot for the estimate, oldest first.
 struct QuotaWindowFeed: Sendable {
     private var last: [String: Int64] = [:]
 

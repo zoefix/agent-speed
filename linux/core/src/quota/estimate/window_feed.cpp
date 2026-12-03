@@ -2,7 +2,9 @@
 
 namespace agentspeed::quota::estimate {
 
-bool feedsByWindow(std::string_view source) { return source == sourceId(SourceKind::ClaudeCode); }
+bool feedsByWindow(std::string_view source) {
+    return source == sourceId(SourceKind::ClaudeCode) || source == sourceId(SourceKind::Antigravity);
+}
 
 std::vector<SnapshotEvent> WindowFeed::take(const SnapshotEvent& snapshot) {
     std::map<std::int64_t, std::vector<Window>> groups;
