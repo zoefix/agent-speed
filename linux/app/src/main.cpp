@@ -45,6 +45,8 @@
 #include "source_locations_view.hpp"
 #include "report/report_controller.hpp"
 #include "strings.hpp"
+#include "system/system_usage_preview.hpp"
+#include "system/system_usage_service.hpp"
 #include "title_themes.hpp"
 #include "tray_icon.hpp"
 
@@ -295,6 +297,9 @@ int main(int argc, char* argv[]) {
     // DESIGN 14: the local network feed, fed by every engine tick (demo mode included), under the master switch; it
     // outlives the QML engine that reads it.
     LanController lan(prefs, strings);
+    // METRICS 12, DESIGN 15: this computer's CPU and memory, read only while the dashboard is open.
+    SystemUsageService systemUsage(strings);
+    system_usage_preview::applyFromEnvironment(systemUsage);
     QQmlApplicationEngine engine;
     const bool popup = tray.available() || !snapshotPath.isEmpty();
     engine.setInitialProperties({{QStringLiteral("flyout"), popup}});
@@ -313,6 +318,7 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("hostsView"), &hostsView);
     engine.rootContext()->setContextProperty(QStringLiteral("locations"), &locations);
     engine.rootContext()->setContextProperty(QStringLiteral("quotas"), &quotas);
+    engine.rootContext()->setContextProperty(QStringLiteral("systemUsage"), &systemUsage);
     orbs.setHostsView(&hostsView);
     installRemoteTrace(state, historyModel);
     // NETWORK 1–4 and UPDATES: price sync, exchange rates and the update check, under the master switch.
@@ -435,6 +441,7 @@ int main(int argc, char* argv[]) {
     Flyout flyout(window, popup);
     // QUOTAS 9.1: while the dashboard is open, the vendors may be asked for agents that are not running.
     QObject::connect(window, &QWindow::visibleChanged, &quotaService, [&](bool visible) { quotaService.setDashboardOpen(visible); });
+    QObject::connect(window, &QWindow::visibleChanged, &systemUsage, &SystemUsageService::setActive);
     // DESIGN 4: the invitation's link opens 資料來源, where the confirmation asks.
     QObject::connect(&quotas, &QuotaView::cliSettingsRequested, &app, [&] { openSettings(kSourcesPage); });
     QObject::connect(&state, &AppState::snapshotChanged, &tray, [&] {

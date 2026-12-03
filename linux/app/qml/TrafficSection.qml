@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Sparkline.js" as Sparkline
 
 // DESIGN 10 dashboard section: this computer's live rates and last minute, the sources' traffic today and now.
 ColumnLayout {
@@ -45,27 +46,13 @@ ColumnLayout {
             var n = series.length
             if (n < 2) return
             var mid = height / 2, w = width, step = w / (n - 1)
-            var ink = Theme.ink
-            function area(index, sign, fill, line) {
-                ctx.beginPath()
-                ctx.moveTo(0, mid)
-                for (var i = 0; i < n; ++i) ctx.lineTo(i * step, mid - sign * Math.min(1, series[i][index] / spark.scale) * (mid - 1))
-                ctx.lineTo(w, mid)
-                ctx.closePath()
-                ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, fill)
-                ctx.fill()
-                ctx.beginPath()
-                for (var j = 0; j < n; ++j) {
-                    var y = mid - sign * Math.min(1, series[j][index] / spark.scale) * (mid - 1)
-                    if (j === 0) ctx.moveTo(0, y)
-                    else ctx.lineTo(j * step, y)
-                }
-                ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, line)
-                ctx.lineWidth = 1
-                ctx.stroke()
+            function points(index, sign) {
+                var out = []
+                for (var i = 0; i < n; ++i) out.push({ x: i * step, y: mid - sign * Math.min(1, series[i][index] / spark.scale) * (mid - 1) })
+                return out
             }
-            area(0, 1, 0.16, 0.55)
-            area(1, -1, 0.10, 0.40)
+            Sparkline.area(ctx, points(0, 1), mid, Theme.ink, Sparkline.fill, Sparkline.line)
+            Sparkline.area(ctx, points(1, -1), mid, Theme.ink, 0.10, 0.40)
             ctx.fillStyle = Theme.hairline
             ctx.fillRect(0, mid, w, 1)
         }

@@ -316,6 +316,9 @@ if(AGENTSPEED_BUILD_TESTS OR AGENTSPEED_BUILD_APP)
         src/report/body.cpp
         src/report/mode_rows.cpp
         src/report/usernames.cpp
+        # System usage (METRICS 12): the dashboard's CPU and memory.
+        src/system_usage.cpp
+        src/system_usage_sampler.cpp
     )
     target_link_libraries(agentspeed_core PUBLIC agentspeed_base agentspeed_quota agentspeed_estimate agentspeed_character PkgConfig::ICU)
 endif()

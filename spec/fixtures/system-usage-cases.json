@@ -1,0 +1,312 @@
+{
+  "_comment": "METRICS 12 system usage. spec/tools/system_usage.py checks every case (--write fills in `expected`); the three apps run the same cases. cpu: a percent or null (unknown); memory: {usedBytes, totalBytes, percent} or null; format: the displayed text.",
+  "cpu": [
+    {
+      "name": "linux busy share",
+      "platform": "linux",
+      "previous": "cpu  100 0 50 800 50 0 0 0 0 0",
+      "current": "cpu  160 0 70 860 60 0 0 0 0 0",
+      "expected": 53
+    },
+    {
+      "name": "linux iowait counts as idle",
+      "platform": "linux",
+      "previous": "cpu  0 0 0 0 0 0 0 0 0 0",
+      "current": "cpu  10 0 10 40 40 0 0 0 0 0",
+      "expected": 20
+    },
+    {
+      "name": "linux irq softirq steal count as busy",
+      "platform": "linux",
+      "previous": "cpu  0 0 0 0 0 0 0 0 0 0",
+      "current": "cpu  10 0 0 70 0 5 5 10 0 0",
+      "expected": 30
+    },
+    {
+      "name": "linux guest is inside user, not added again",
+      "platform": "linux",
+      "previous": "cpu  0 0 0 0 0 0 0 0 0 0",
+      "current": "cpu  50 0 0 50 0 0 0 0 40 0",
+      "expected": 50
+    },
+    {
+      "name": "linux missing trailing fields count 0",
+      "platform": "linux",
+      "previous": "cpu  10 0 10 80",
+      "current": "cpu  40 0 20 110",
+      "expected": 57
+    },
+    {
+      "name": "linux half rounds up",
+      "platform": "linux",
+      "previous": "cpu  0 0 0 0 0 0 0 0 0 0",
+      "current": "cpu  1 0 0 7 0 0 0 0 0 0",
+      "expected": 13
+    },
+    {
+      "name": "linux all busy",
+      "platform": "linux",
+      "previous": "cpu  0 0 0 100 0 0 0 0 0 0",
+      "current": "cpu  50 0 50 100 0 0 0 0 0 0",
+      "expected": 100
+    },
+    {
+      "name": "linux no time passed",
+      "platform": "linux",
+      "previous": "cpu  10 0 10 80 0 0 0 0 0 0",
+      "current": "cpu  10 0 10 80 0 0 0 0 0 0",
+      "expected": null
+    },
+    {
+      "name": "linux counter went backwards",
+      "platform": "linux",
+      "previous": "cpu  100 0 10 80 0 0 0 0 0 0",
+      "current": "cpu  90 0 20 100 0 0 0 0 0 0",
+      "expected": null
+    },
+    {
+      "name": "linux not a cpu line",
+      "platform": "linux",
+      "previous": "cpu0 1 0 1 8",
+      "current": "cpu0 2 0 2 16",
+      "expected": null
+    },
+    {
+      "name": "macos busy share",
+      "platform": "macos",
+      "previous": {
+        "user": 1000,
+        "system": 500,
+        "idle": 8000,
+        "nice": 0
+      },
+      "current": {
+        "user": 1300,
+        "system": 600,
+        "idle": 8500,
+        "nice": 100
+      },
+      "expected": 50
+    },
+    {
+      "name": "macos 32-bit wrap",
+      "platform": "macos",
+      "previous": {
+        "user": 4294967000,
+        "system": 100,
+        "idle": 4294966000,
+        "nice": 0
+      },
+      "current": {
+        "user": 200,
+        "system": 196,
+        "idle": 704,
+        "nice": 0
+      },
+      "expected": 23
+    },
+    {
+      "name": "macos no time passed",
+      "platform": "macos",
+      "previous": {
+        "user": 5,
+        "system": 5,
+        "idle": 5,
+        "nice": 5
+      },
+      "current": {
+        "user": 5,
+        "system": 5,
+        "idle": 5,
+        "nice": 5
+      },
+      "expected": null
+    },
+    {
+      "name": "windows rounds",
+      "platform": "windows",
+      "status": 0,
+      "value": 13.9,
+      "expected": 14
+    },
+    {
+      "name": "windows half rounds up",
+      "platform": "windows",
+      "status": 0,
+      "value": 12.5,
+      "expected": 13
+    },
+    {
+      "name": "windows new data status",
+      "platform": "windows",
+      "status": 1,
+      "value": 99.5,
+      "expected": 100
+    },
+    {
+      "name": "windows clamps above 100",
+      "platform": "windows",
+      "status": 0,
+      "value": 120.0,
+      "expected": 100
+    },
+    {
+      "name": "windows clamps below 0",
+      "platform": "windows",
+      "status": 0,
+      "value": -1.0,
+      "expected": 0
+    },
+    {
+      "name": "windows bad status",
+      "platform": "windows",
+      "status": 3221228474,
+      "value": 50.0,
+      "expected": null
+    }
+  ],
+  "memory": [
+    {
+      "name": "linux total minus available",
+      "platform": "linux",
+      "meminfo": "MemTotal:       32768000 kB\nMemFree:         1000000 kB\nMemAvailable:   15000000 kB\nBuffers:          200000 kB\n",
+      "expected": {
+        "usedBytes": 18194432000,
+        "totalBytes": 33554432000,
+        "percent": 54
+      }
+    },
+    {
+      "name": "linux without MemAvailable",
+      "platform": "linux",
+      "meminfo": "MemTotal:       32768000 kB\nMemFree:         1000000 kB\n",
+      "expected": null
+    },
+    {
+      "name": "macos activity monitor memory used",
+      "platform": "macos",
+      "memsize": 17179869184,
+      "pageSize": 16384,
+      "internal": 600000,
+      "purgeable": 20000,
+      "wire": 150000,
+      "compressor": 100000,
+      "expected": {
+        "usedBytes": 13598720000,
+        "totalBytes": 17179869184,
+        "percent": 79
+      }
+    },
+    {
+      "name": "macos used above total",
+      "platform": "macos",
+      "memsize": 1073741824,
+      "pageSize": 16384,
+      "internal": 70000,
+      "purgeable": 0,
+      "wire": 0,
+      "compressor": 0,
+      "expected": null
+    },
+    {
+      "name": "windows total minus available",
+      "platform": "windows",
+      "totalPhys": 34359738368,
+      "availPhys": 15032385536,
+      "expected": {
+        "usedBytes": 19327352832,
+        "totalBytes": 34359738368,
+        "percent": 56
+      }
+    },
+    {
+      "name": "windows available above total",
+      "platform": "windows",
+      "totalPhys": 1000,
+      "availPhys": 2000,
+      "expected": null
+    },
+    {
+      "name": "windows total zero",
+      "platform": "windows",
+      "totalPhys": 0,
+      "availPhys": 0,
+      "expected": null
+    }
+  ],
+  "format": [
+    {
+      "name": "percent",
+      "kind": "percent",
+      "percent": 14,
+      "expected": "14%"
+    },
+    {
+      "name": "percent zero",
+      "kind": "percent",
+      "percent": 0,
+      "expected": "0%"
+    },
+    {
+      "name": "percent full",
+      "kind": "percent",
+      "percent": 100,
+      "expected": "100%"
+    },
+    {
+      "name": "percent unknown",
+      "kind": "percent",
+      "percent": null,
+      "expected": "–"
+    },
+    {
+      "name": "memory typical",
+      "kind": "memory",
+      "usedBytes": 17824114278,
+      "totalBytes": 34253180928,
+      "expected": "16.6 / 31.9 GB"
+    },
+    {
+      "name": "memory small computer, half rounds up",
+      "kind": "memory",
+      "usedBytes": 805306368,
+      "totalBytes": 4080218931,
+      "expected": "0.8 / 3.8 GB"
+    },
+    {
+      "name": "memory half rounds up, not to even",
+      "kind": "memory",
+      "usedBytes": 2415919104,
+      "totalBytes": 8589934592,
+      "expected": "2.3 / 8.0 GB"
+    },
+    {
+      "name": "memory just below 100",
+      "kind": "memory",
+      "usedBytes": 107309757890,
+      "totalBytes": 137438953472,
+      "expected": "99.9 / 128 GB"
+    },
+    {
+      "name": "memory rounds to 100",
+      "kind": "memory",
+      "usedBytes": 107321569050,
+      "totalBytes": 137438953472,
+      "expected": "100 / 128 GB"
+    },
+    {
+      "name": "memory above 100",
+      "kind": "memory",
+      "usedBytes": 126701535232,
+      "totalBytes": 137438953472,
+      "expected": "118 / 128 GB"
+    },
+    {
+      "name": "memory a terabyte",
+      "kind": "memory",
+      "usedBytes": 549755813888,
+      "totalBytes": 1099511627776,
+      "expected": "512 / 1024 GB"
+    }
+  ]
+}

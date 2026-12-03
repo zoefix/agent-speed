@@ -1,7 +1,8 @@
 import AgentSpeedCore
 import SwiftUI
 
-/// The menu bar dashboard (DESIGN section 4): hero, live chart, sources, hosts (DESIGN 13), agents, today and footer.
+/// The menu bar dashboard (DESIGN section 4): hero, live chart, sources, hosts (DESIGN 13), agents, today, network,
+/// system usage (DESIGN 15) and footer.
 struct DashboardView: View {
     let model: AppModel
     /// Tallest the popover may be on its screen; beyond it the sections under the hero scroll.
@@ -145,6 +146,8 @@ private struct DashboardDetails: View {
                 TrafficSection(model: model)
                     .transition(.opacity)
             }
+            SectionDivider()
+            SystemUsageSection(model: model)
             if !warnings.isEmpty {
                 WarningsFootnote(model: model, warnings: warnings)
                     .padding(.top, DashboardLayout.sectionSpacing)

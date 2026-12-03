@@ -45,6 +45,7 @@ public static class SettingsSerializer
             w.WriteString("mode", s.BarMode.ToString());
             w.WriteBoolean("coloredGlyph", s.BarColoredGlyph);
             w.WriteBoolean("showUnit", s.BarShowUnit);
+            w.WriteBoolean("systemUsage", s.BarSystemUsage);
             w.WriteBoolean("secondary", s.BarSecondary);
             w.WriteBoolean("intelligence", s.BarIntelligence);
             w.WriteString("quota", BarQuotaSettings.Key(s.BarQuota));
@@ -286,6 +287,7 @@ public static class SettingsSerializer
             BarMode = ReadEnum(taskbar, "mode", d.BarMode),
             BarColoredGlyph = ReadBool(taskbar, "coloredGlyph", d.BarColoredGlyph),
             BarShowUnit = ReadBool(taskbar, "showUnit", d.BarShowUnit),
+            BarSystemUsage = ReadBool(taskbar, "systemUsage", d.BarSystemUsage),
             BarSecondary = ReadBool(taskbar, "secondary", d.BarSecondary),
             BarIntelligence = legacyIntelligence || ReadBool(taskbar, "intelligence", d.BarIntelligence),
             BarQuota = BarQuotaSettings.Parse(ReadString(taskbar, "quota")),

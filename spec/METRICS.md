@@ -4508,3 +4508,70 @@ values were written by hand; both apps run `capability`, `assembly` and `ledger`
 bodies are `report-examples/report-perfscore.json` (HTTP) and `report-perfscore-websocket.json`; the legacy bodies are
 `report-taskscore.json` and `report-taskscore-websocket.json`; the model sums are checked by the `modelWindows` cases of
 `perf-score-cases.json`.
+
+## 12. System usage
+
+The whole computer's CPU load and physical memory in use, shown beside the network rates (DESIGN 15; issue #95,
+PR #96). Only the kernel's machine-wide counters are read — nothing per process — and nothing leaves the computer.
+`spec/tools/system_usage.py` implements 12.2–12.4 and checks `spec/fixtures/system-usage-cases.json`; the three apps
+run the same cases through their own code.
+
+### 12.1 Sampling
+
+- The sampler runs only while something shows its values: the bar block is shown (DESIGN 15: its switch on, the
+  display mode not glyph only, on Windows also `settings.bar.show` on) or the dashboard is open. Otherwise no timer
+  runs and nothing is read.
+- On start it reads at once — the CPU baseline (no CPU value yet) and memory, which shows at once — then once per
+  second. The CPU percent of a read is over the interval since the previous read.
+- **History**: the samples of the last 60 s (time, CPU percent, memory percent), in memory only, never stored. It is
+  dropped when the sampler stops, so a later start begins empty instead of drawing a line across the time nobody was
+  sampling (the systems' own monitors start their graphs the same way).
+- **Gaps**: a read more than 3 s after the previous one (the computer slept, the process was suspended) starts over:
+  the history is dropped and the read is a new CPU baseline.
+- **Failures**: a read that fails, or a counter that went backwards, gives an unknown value for that second (`–`, a
+  break in the chart line, never a 0); the next read tries again. A failed CPU read leaves the previous good read as
+  the baseline.
+
+### 12.2 CPU
+
+The share of time the logical processors were busy during the interval, averaged over all of them: 0 when all were
+idle, 100 when every one was busy for the whole interval. Clamped to 0–100 and rounded half-up to an integer.
+
+- **Windows**: PDH, `\Processor Information(_Total)\% Processor Time`, added with `PdhAddEnglishCounterW` (counter
+  names are localized with the display language), collected with `PdhCollectQueryData` and read with
+  `PdhGetFormattedCounterValue(PDH_FMT_DOUBLE)`. Status `PDH_CSTATUS_VALID_DATA` (0) or `PDH_CSTATUS_NEW_DATA` (1)
+  with a finite value is a value; anything else is unknown. Not `% Processor Utility`, which follows the clock
+  frequency and passes 100 under turbo; Task Manager moved to `% Processor Time` in Windows 11 24H2 (KB5053656).
+- **macOS**: `host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO)`, cumulative ticks summed over all processors.
+  busy = `user` + `system` + `nice`, total = busy + `idle`. The counters are 32-bit and wrap: each difference is taken
+  modulo 2³².
+- **Linux**: the first line of `/proc/stat`, `cpu  user nice system idle iowait irq softirq steal guest guest_nice`
+  (ticks summed over all processors). idle = `idle` + `iowait`; total = `user` + `nice` + `system` + `idle` +
+  `iowait` + `irq` + `softirq` + `steal` (`guest` and `guest_nice` are already inside `user` and `nice` and are not
+  added again); busy = total − idle. A missing trailing field counts 0. A field that went backwards is unknown.
+- percent = Δbusy ÷ Δtotal × 100; Δtotal = 0 is unknown.
+
+### 12.3 Memory
+
+Physical memory in use and in total; percent = used ÷ total × 100, rounded half-up. A total of 0 or used above total is
+unknown.
+
+- **Windows**: `GlobalMemoryStatusEx`: total = `ullTotalPhys`, used = `ullTotalPhys` − `ullAvailPhys` (Task Manager's
+  in-use share; `dwMemoryLoad`, Windows' own rounding of it, is not used, so the percent follows the same rounding on
+  every platform).
+- **macOS**: total = `sysctl hw.memsize`; `host_statistics64(HOST_VM_INFO64)`: used = (`internal_page_count` −
+  `purgeable_count` + `wire_count` + `compressor_page_count`) × the page size (`host_page_size`) — Activity Monitor's
+  Memory Used (App Memory + Wired Memory + Compressed).
+- **Linux**: `/proc/meminfo`, `MemTotal` and `MemAvailable` (kB = 1024 B); used = `MemTotal` − `MemAvailable`. Without
+  `MemAvailable` (kernels before 3.14) memory is unknown.
+- **Logical processors** (the dashboard's caption): Windows `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`, macOS
+  `sysctl hw.logicalcpu`, Linux `sysconf(_SC_NPROCESSORS_ONLN)`.
+
+### 12.4 Formatting
+
+- **Percent**: the integer and `%`, no space: `14%`, `100%`; unknown `–`.
+- **Memory amounts**: binary units, as the systems' memory tools show them (1 GB = 1024³ B; traffic's decimal units,
+  10.11, are for network speeds): `16.6 / 31.9 GB`, used then total, each with one decimal, or an integer once its
+  one-decimal value reaches 100 (`118 / 128 GB`, `99.9 / 128 GB`); always GB, so a small computer reads
+  `0.8 / 3.8 GB`. Rounding is half-up; the decimal point is `.` in every language and the unit is not translated.
+- Cases: `system-usage-cases.json` `cpu`, `memory` and `format`.

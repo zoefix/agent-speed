@@ -38,6 +38,9 @@ final class StatusItemRenderer {
             }
             _ = settings.liveUnit
             _ = (settings.trafficEnabled, settings.barTraffic, settings.trafficUnit, settings.barIntelligence)
+            // The system usage block follows each second's read (DESIGN 15).
+            _ = settings.barSystemUsage
+            if StatusItemSystem.isShown(settings) { _ = self.model.systemUsage.snapshot }
             if settings.trafficEnabled, settings.barTraffic.isNetwork {
                 let traffic = self.model.visibleTraffic
                 _ = (traffic.machineLive, traffic.sources, settings.trafficIncludeTools)

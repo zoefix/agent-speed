@@ -4110,6 +4110,102 @@
     "en": "%@ downloaded and %@ uploaded",
     "ja": "ダウンロード %@、アップロード %@"
   },
+  "system.title": {
+    "zh-Hant": "系統使用率",
+    "zh-Hans": "系统使用率",
+    "en": "System Usage",
+    "ja": "システム使用率"
+  },
+  "system.hint": {
+    "zh-Hant": "整台電腦的 CPU 與記憶體使用率，每秒更新；只在顯示時讀取。",
+    "zh-Hans": "整台电脑的 CPU 与内存使用率，每秒更新；仅在显示时读取。",
+    "en": "This computer's CPU and memory usage, updated every second and read only while shown.",
+    "ja": "このコンピューター全体の CPU とメモリの使用率です。毎秒更新し、表示している間だけ読み取ります。"
+  },
+  "system.cpu": {
+    "zh-Hant": "CPU",
+    "zh-Hans": "CPU",
+    "en": "CPU",
+    "ja": "CPU"
+  },
+  "system.memory": {
+    "zh-Hant": "記憶體",
+    "zh-Hans": "内存",
+    "en": "Memory",
+    "ja": "メモリ"
+  },
+  "system.memory.glyph": {
+    "zh-Hant": "記憶體",
+    "zh-Hans": "内存",
+    "en": "RAM",
+    "ja": "メモリ"
+  },
+  "system.cpu.logical": {
+    "zh-Hant": "%d 個邏輯處理器",
+    "zh-Hans": "%d 个逻辑处理器",
+    "en": "%d logical processors",
+    "ja": "論理プロセッサ %d 個"
+  },
+  "system.memory.amount": {
+    "zh-Hant": "%@ / %@ GB",
+    "zh-Hans": "%@ / %@ GB",
+    "en": "%@ / %@ GB",
+    "ja": "%@ / %@ GB"
+  },
+  "system.memory.amount.hint": {
+    "zh-Hant": "已用／實體記憶體總量",
+    "zh-Hans": "已用／物理内存总量",
+    "en": "In use / total physical memory",
+    "ja": "使用中／物理メモリの合計"
+  },
+  "system.unknown": {
+    "zh-Hant": "未知",
+    "zh-Hans": "未知",
+    "en": "unknown",
+    "ja": "不明"
+  },
+  "system.a11y.cpuChart": {
+    "zh-Hant": "過去一分鐘的 CPU 使用率：最高 %@，平均 %@",
+    "zh-Hans": "过去一分钟的 CPU 使用率：最高 %@，平均 %@",
+    "en": "CPU usage over the last minute: peak %@, average %@",
+    "ja": "過去 1 分間の CPU 使用率：最大 %@、平均 %@"
+  },
+  "system.a11y.memoryChart": {
+    "zh-Hant": "過去一分鐘的記憶體使用率：最高 %@，平均 %@",
+    "zh-Hans": "过去一分钟的内存使用率：最高 %@，平均 %@",
+    "en": "Memory usage over the last minute: peak %@, average %@",
+    "ja": "過去 1 分間のメモリ使用率：最大 %@、平均 %@"
+  },
+  "a11y.system.cpu": {
+    "zh-Hant": "CPU 使用率 %@，%d 個邏輯處理器",
+    "zh-Hans": "CPU 使用率 %@，%d 个逻辑处理器",
+    "en": "CPU %@, %d logical processors",
+    "ja": "CPU 使用率 %@、論理プロセッサ %d 個"
+  },
+  "a11y.system.memory": {
+    "zh-Hant": "記憶體使用率 %@，已用 %@ GB，共 %@ GB",
+    "zh-Hans": "内存使用率 %@，已用 %@ GB，共 %@ GB",
+    "en": "memory %@, %@ GB of %@ GB in use",
+    "ja": "メモリ使用率 %@、使用中 %@ GB／合計 %@ GB"
+  },
+  "a11y.bar.system": {
+    "zh-Hant": "CPU 使用率 %@，記憶體使用率 %@",
+    "zh-Hans": "CPU 使用率 %@，内存使用率 %@",
+    "en": "CPU %@, memory %@",
+    "ja": "CPU 使用率 %@、メモリ使用率 %@"
+  },
+  "settings.bar.system": {
+    "zh-Hant": "顯示 CPU 與記憶體",
+    "zh-Hans": "显示 CPU 与内存",
+    "en": "Show CPU and Memory",
+    "ja": "CPU とメモリを表示"
+  },
+  "settings.bar.system.hint": {
+    "zh-Hant": "在數值旁顯示整台電腦的 CPU 與記憶體使用率，每秒更新；使用率達 90% 時數字轉紅。",
+    "zh-Hans": "在数值旁显示整台电脑的 CPU 与内存使用率，每秒更新；使用率达到 90% 时数字变红。",
+    "en": "Shows this computer's CPU and memory usage next to the value, updated every second; a number turns red at 90%.",
+    "ja": "数値の横に、このコンピューター全体の CPU とメモリの使用率を毎秒表示します。90% 以上で数字が赤くなります。"
+  },
   "a11y.orb.traffic": {
     "zh-Hant": "下載每秒 %@，上傳每秒 %@",
     "zh-Hans": "下载每秒 %@，上传每秒 %@",

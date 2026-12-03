@@ -28,6 +28,8 @@ struct MenuBarPane: View {
                 BarTrafficPicker(model: model)
                     .disabled(settings.barMode == .glyph)
 
+                BarSystemUsageToggle(model: model)
+
                 BarIntelligenceToggle(model: model)
 
                 BarQuotaControls(model: model)

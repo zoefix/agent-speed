@@ -32,9 +32,8 @@ internal sealed class TrafficSparkline : FrameworkElement
         nameof(BubbleBrush), typeof(Brush), typeof(TrafficSparkline),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static readonly Typeface BubbleFace = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Medium, FontStretches.Normal);
-
     private IReadOnlyList<TrafficPoint> _points = [];
+    private Point[] _plot = new Point[WindowSeconds];
     private bool _bits;
     private double _scale = 10_000;
     private double _scaleFrom = 10_000;
@@ -155,38 +154,20 @@ internal sealed class TrafficSparkline : FrameworkElement
         double fillAlpha, double lineAlpha)
     {
         var end = _points[^1].Time;
-        var line = new StreamGeometry();
-        var fill = new StreamGeometry();
-        using (var l = line.Open())
-        using (var f = fill.Open())
+        if (_plot.Length < _points.Count)
         {
-            for (var i = 0; i < _points.Count; i++)
-            {
-                var point = _points[i];
-                var v = Math.Clamp(value(point) / Math.Max(_scale, 1), 0, 1);
-                var p = new Point(X(point.Time, end, width), up ? mid - v * half : mid + v * half);
-                if (i == 0)
-                {
-                    l.BeginFigure(p, false, false);
-                    f.BeginFigure(new Point(p.X, mid), true, true);
-                }
-                else
-                {
-                    l.LineTo(p, true, true);
-                }
-
-                f.LineTo(p, false, true);
-            }
-
-            f.LineTo(new Point(X(end, end, width), mid), false, false);
+            _plot = new Point[_points.Count];
         }
 
-        line.Freeze();
-        fill.Freeze();
-        dc.DrawGeometry(MediaColors.Frozen(Color.FromArgb((byte)(color.A * fillAlpha), color.R, color.G, color.B)), null, fill);
-        var pen = new Pen(MediaColors.Frozen(Color.FromArgb((byte)(color.A * lineAlpha), color.R, color.G, color.B)), 1) { LineJoin = PenLineJoin.Round };
-        pen.Freeze();
-        dc.DrawGeometry(null, pen, line);
+        for (var i = 0; i < _points.Count; i++)
+        {
+            var point = _points[i];
+            var v = Math.Clamp(value(point) / Math.Max(_scale, 1), 0, 1);
+            _plot[i] = new Point(X(point.Time, end, width), up ? mid - v * half : mid + v * half);
+        }
+
+        Sparkline.Run(dc, _plot.AsSpan(0, _points.Count), mid, MediaColors.Frozen(Sparkline.Alpha(color, fillAlpha)),
+            Sparkline.LinePen(Sparkline.Alpha(color, lineAlpha)));
     }
 
     private void Crosshair(DrawingContext dc, Point hover, double width, double height, double ppd)
@@ -194,18 +175,10 @@ internal sealed class TrafficSparkline : FrameworkElement
         var end = _points[^1].Time;
         var time = end.AddSeconds(-WindowSeconds * (1 - Math.Clamp(hover.X / width, 0, 1)));
         var nearest = _points.MinBy(p => Math.Abs((p.Time - time).TotalSeconds));
-        var x = Math.Round(X(nearest.Time, end, width) * ppd) / ppd;
-        dc.DrawLine(MediaColors.FrozenPen(Foreground, 1), new Point(x, 0), new Point(x, height));
         var rx = TrafficFormat.RateParts(nearest.Rate.Rx, _bits).Text;
         var tx = TrafficFormat.RateParts(nearest.Rate.Tx, _bits).Text;
         var stamp = nearest.Time.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        var text = new FormattedText($"{stamp}   ↓ {rx}   ↑ {tx}", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, BubbleFace, 10,
-            Foreground, ppd);
-        var bubbleWidth = text.WidthIncludingTrailingWhitespace + 14;
-        var bubbleX = Math.Clamp(x - bubbleWidth / 2, 0, Math.Max(0, width - bubbleWidth));
-        var rect = new Rect(bubbleX, -text.Height - 8, bubbleWidth, text.Height + 4);
-        dc.DrawRoundedRectangle(BubbleBrush, MediaColors.FrozenPen(GridBrush, 1), rect, rect.Height / 2, rect.Height / 2);
-        dc.DrawText(text, new Point(bubbleX + 7, rect.Y + 2));
+        Sparkline.Crosshair(dc, X(nearest.Time, end, width), width, height, ppd, $"{stamp}   ↓ {rx}   ↑ {tx}", Foreground, BubbleBrush, GridBrush);
     }
 
     private static double X(DateTimeOffset time, DateTimeOffset end, double width) =>

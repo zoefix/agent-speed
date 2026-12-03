@@ -28,7 +28,8 @@ internal sealed record TaskbarState(
     BarTrafficBlock? Traffic = null,
     BarIntelligenceBlock? Intelligence = null,
     BarQuotaBlock? Quota = null,
-    double Offset = 0)
+    double Offset = 0,
+    BarSystemBlock? SystemUsage = null)
 {
     public static TaskbarState Initial { get; } = new(
         false, 0, SpeedTier.Idle, HeatMath.DefaultRedline, BarDisplayMode.GlyphAndValue, true, true, true, false, false,
@@ -41,6 +42,7 @@ internal sealed record TaskbarState(
         || Secondary?.Today.Unit != other.Secondary?.Today.Unit || Secondary?.Live.Label != other.Secondary?.Live.Label
         || (Traffic is null) != (other.Traffic is null) || Traffic?.Bits != other.Traffic?.Bits
         || (Intelligence is null) != (other.Intelligence is null) || Intelligence?.LanguageCode != other.Intelligence?.LanguageCode
+        || (SystemUsage is null) != (other.SystemUsage is null) || SystemUsage?.LanguageCode != other.SystemUsage?.LanguageCode
         || (Quota is null) != (other.Quota is null) || Quota?.LanguageCode != other.Quota?.LanguageCode;
 }
 

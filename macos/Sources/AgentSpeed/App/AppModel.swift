@@ -62,6 +62,8 @@ final class AppModel {
     let cost: CostDisplay
     /// Network traffic (METRICS 10, DESIGN 10): the live snapshot and the stored days.
     let traffic: TrafficStore
+    /// This computer's CPU and memory (METRICS 12, DESIGN 15), read only while the bar block or the dashboard shows it.
+    let systemUsage = SystemUsageStore()
     /// Live reporting (DESIGN 11): off until the user confirms a service.
     let report: ReportController
     /// The local network feed (DESIGN 14): off until the user turns on the server or adds a target.
@@ -76,9 +78,13 @@ final class AppModel {
     /// True while the 20 s effects preview (or the `--demo` loop) drives the store.
     private(set) var isPreviewing = false
     /// The dashboard popover is open (traffic samples every second while it shows per-source traffic; quota vendors
-    /// may be asked while it shows, QUOTAS 9.1).
+    /// may be asked while it shows, QUOTAS 9.1; system usage is read, METRICS 12.1).
     var isDashboardShown = false {
-        didSet { if quota.dashboardOpen != isDashboardShown { quota.dashboardOpen = isDashboardShown } }
+        didSet {
+            if quota.dashboardOpen != isDashboardShown { quota.dashboardOpen = isDashboardShown }
+            // Read before the dashboard's first frame, so it opens with its values (METRICS 12.1).
+            systemUsageController?.updateDemand()
+        }
     }
 
     @ObservationIgnored weak var commands: AppCommands?
@@ -91,6 +97,8 @@ final class AppModel {
     @ObservationIgnored let remoteHistory = RemoteHistorySync()
     /// Network traffic measuring (METRICS 10); live runs only.
     @ObservationIgnored private var trafficController: TrafficController?
+    /// The system usage sampler (METRICS 12.1); live runs only.
+    @ObservationIgnored private var systemUsageController: SystemUsageController?
     /// The quota estimate (QUOTAS 10); live runs only.
     @ObservationIgnored private(set) var estimator: QuotaEstimator?
     @ObservationIgnored private var historyStartTimer: Timer?
@@ -216,6 +224,9 @@ final class AppModel {
         trafficController = traffic
         trafficRetryHandler = { [weak traffic] in traffic?.retry() }
         traffic.start()
+        let systemUsage = SystemUsageController(model: self)
+        systemUsageController = systemUsage
+        systemUsage.start()
         let monitor = LiveMonitor(store: store, configuration: settings.monitorConfiguration, pricing: priceBook)
         self.monitor = monitor
         let estimator = QuotaEstimator(data: Self.appDataDirectory, pricing: priceBook)
@@ -352,6 +363,8 @@ final class AppModel {
         lan.shutdown()
         trafficController?.stop()
         trafficController = nil
+        systemUsageController?.stop()
+        systemUsageController = nil
         orbs.shutdown()
         boards.shutdown()
         demo?.stop()

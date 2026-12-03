@@ -26,12 +26,14 @@ struct StatusItemLayout: Equatable {
     var secondaryWidth: CGFloat = 0
     /// The network block's width (gap included); 0 without it.
     var trafficWidth: CGFloat = 0
-    /// The intelligence block's width (gap included), after the network block; 0 without it.
+    /// The system usage block's width (gap included), after the network block; 0 without it.
+    var systemWidth: CGFloat = 0
+    /// The intelligence block's width (gap included), after the system usage block; 0 without it.
     var intelligenceWidth: CGFloat = 0
     /// The quota block's width (gap included), after the intelligence block; 0 without it.
     var quotaWidth: CGFloat = 0
     /// The readout blocks (DESIGN 10): fixed widths, so the item never changes width with their values.
-    var readoutWidth: CGFloat { trafficWidth + intelligenceWidth + quotaWidth }
+    var readoutWidth: CGFloat { trafficWidth + systemWidth + intelligenceWidth + quotaWidth }
 
     init(mode: BarDisplayMode, showsUnit: Bool, unit: String, valueWidth: CGFloat, height: CGFloat) {
         showsGlyph = mode.showsGlyph
@@ -81,7 +83,10 @@ struct StatusItemLayout: Equatable {
     /// Left edge of the readout blocks (the network block's gap starts here).
     var readoutX: CGFloat { length - Self.padding - readoutWidth }
 
-    /// Left edge of the intelligence block (its gap starts here), after the network block.
+    /// Left edge of the system usage block (its gap starts here), right after the network block.
+    var systemX: CGFloat { length - Self.padding - systemWidth - intelligenceWidth - quotaWidth }
+
+    /// Left edge of the intelligence block (its gap starts here), after the system usage block.
     var intelligenceX: CGFloat { length - Self.padding - intelligenceWidth - quotaWidth }
 
     /// Left edge of the quota block (its gap starts here), the last block.

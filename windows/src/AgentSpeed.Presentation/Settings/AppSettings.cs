@@ -105,6 +105,12 @@ public sealed record AppSettings
     public bool BarShowUnit { get; init; } = true;
 
     /// <summary>
+    /// <c>settings.bar.system</c> (DESIGN 15): this computer's CPU and memory in a block right after the network block, stored as
+    /// <c>taskbar.systemUsage</c>. Off by default; hidden in glyph-only mode.
+    /// </summary>
+    public bool BarSystemUsage { get; init; }
+
+    /// <summary>
     /// Where the Windows taskbar widget sits (DESIGN 3, Position on the taskbar): DIPs from its default spot next to the
     /// notification area toward the taskbar's start; 0 is the default spot. Set by dragging the widget.
     /// </summary>

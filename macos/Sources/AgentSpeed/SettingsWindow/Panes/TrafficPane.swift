@@ -68,8 +68,23 @@ struct BarTrafficPicker: View {
     }
 }
 
+/// `settings.bar.system` (DESIGN 15): this computer's CPU and memory, a switch in 選單列 right after the network control,
+/// always enabled; its caption says what the block shows while it is on.
+struct BarSystemUsageToggle: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let l10n = model.l10n
+        SettingToggle(title: l10n("settings.bar.system"),
+                      subtitle: settings.barSystemUsage ? l10n("settings.bar.system.hint") : nil,
+                      isOn: $settings.barSystemUsage)
+            .animation(Motion.fade, value: settings.barSystemUsage)
+    }
+}
+
 /// `settings.bar.intelligence` (DESIGN 10): the intelligence block, a switch of its own in 選單列 right after the
-/// network control, independent of traffic measuring; its caption says what the score is while it is on.
+/// system usage switch, independent of traffic measuring; its caption says what the score is while it is on.
 struct BarIntelligenceToggle: View {
     let model: AppModel
 

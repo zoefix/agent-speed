@@ -2076,8 +2076,9 @@ Glanceable and calm; it must never jitter in width.
   it; tok/s alone stays the default) — so showing both is one visible choice rather than a separate switch.
 - Readout blocks (optional, all default off): network speed (`↓` / `↑`, `settings.bar.traffic`), 性能, the
   highest performance score (section 12), with 思考 (`性能` / `思考`, `settings.bar.intelligence`), and 額度, one
-  source's subscription quota (`5h` / `7d`, `settings.bar.quota`; QUOTAS). They are fixed-width two-line blocks after
-  the value and the money block, shown alone or together (section 10, *Menu bar and taskbar*).
+  source's subscription quota (`5h` / `7d`, `settings.bar.quota`; QUOTAS), and this computer's CPU and memory
+  (`settings.bar.system`, section 15). They are fixed-width two-line blocks after the value and the money block, shown
+  alone or together (section 10, *Menu bar and taskbar*).
 - Click: open/close the dashboard. Right-click (Windows) / ⌥-click (macOS): quick menu.
 - The widget follows the system/taskbar light or dark theme for text; the glyph keeps heat colors.
 
@@ -2324,7 +2325,9 @@ Sections (top to bottom, 16 pt spacing, hairline separators):
    carries a small "歷史" text button (clock glyph) that opens the Usage History window for all sources.
 6. **Network** (`traffic.title`, while traffic measuring is on) — this computer's live speed, a 60 s sparkline and
    today's traffic per source; agents' rows gain their traffic (section 10).
-7. **Footer** — floating orb toggle, metric info button (ⓘ explaining the measurement in one paragraph), settings,
+7. **System usage** (`system.title`) — this computer's CPU and memory in two columns, each with its percent, a 60 s
+   chart and a caption (section 15).
+8. **Footer** — floating orb toggle, metric info button (ⓘ explaining the measurement in one paragraph), settings,
    quit.
 
 Metric explanation text (localized):
@@ -2833,7 +2836,7 @@ with Mica). Sections:
   shows that metric's values (compact `k`/`M`). Below the redline: the title theme picker and the custom set editor
   (Title themes, below).
 - **選單列 / 工作列 Menu bar / Taskbar** — Display mode, Colored glyph, Show unit, `settings.bar.traffic` (network
-  speed, section 10), `settings.bar.intelligence` (性能, section 10; the persisted key is unchanged),
+  speed, section 10), `settings.bar.system` (CPU and memory, section 15), `settings.bar.intelligence` (性能, section 10; the persisted key is unchanged),
   `settings.bar.quota` and `settings.bar.quota.percent` (額度, section 10), `settings.liveUnit` (section 9). Windows adds, right after
   `settings.bar.show`, the card `settings.taskbar.position` with the hint `settings.taskbar.position.hint` and the
   button `settings.taskbar.position.reset`: it puts the widget back at its default spot (`taskbar.offset` 0, section
@@ -3586,8 +3589,8 @@ block, issue #81, user's choice 2026-11-27: on both platforms):
 - `settings.bar.quota` picks the quota block's source, and `settings.bar.quota.percent` whether its percents are used
   or remaining (*Quota*, below).
 
-Order, left to right: the value, the money block (section 3) when shown, the network block, the intelligence block,
-the quota block, each after an 8 pt (8 px) gap. With several on, the item is the sum of their widths, and still never
+Order, left to right: the value, the money block (section 3) when shown, the network block, the system usage block
+(section 15), the intelligence block, the quota block, each after an 8 pt (8 px) gap. With several on, the item is the sum of their widths, and still never
 changes width with the values.
 
 - **Block**: after the value and after the money block when section 3 shows one, 8 pt gap; two lines centred on the
@@ -3713,7 +3716,7 @@ changes width with the values.
     network choices are disabled (shown, not selectable), and a stored network choice stays selected and draws
     nothing, as before. In 網路流量 the control follows that pane's state like its other controls.
   - **Intelligence switch.** `settings.bar.intelligence` appears only in 選單列 / 工作列, as the row right after
-    `settings.bar.traffic`, a switch that is always enabled. While it is on, its caption is
+    `settings.bar.system` (section 15), a switch that is always enabled. While it is on, its caption is
     `settings.bar.intelligence.hint`.
   - **Quota control.** `settings.bar.quota` appears only in 選單列 / 工作列, as the row right after the intelligence
     switch: a popup with `settings.bar.quota.off` and every quota source in source order by its name (`source.*`). A
@@ -4813,3 +4816,74 @@ While the server is on or any target exists, `privacy.lan` follows `privacy.remo
 
 The segmented control is one group with two options. Status dots are decorative; their status is in the text. The
 copy buttons have the labels `lan.key.copy` and `lan.copy`. The access key is read as the groups it shows.
+
+## 15. System usage (系統使用率)
+
+This computer's CPU load and physical memory in use (METRICS 12): a readout block in the menu bar and on the taskbar,
+and a dashboard section (issue #95, PR #96; user's choices 2026-12-03: the bar block in plain text like its
+neighbours, the dashboard section in two columns with 60 s charts, always shown). Linux shows the dashboard section
+only: its tray icon carries the number alone, with no room for text (section 3).
+
+### Menu bar and taskbar
+
+- **Switch** `settings.bar.system` (default off) in 選單列 / 工作列, the row right after `settings.bar.traffic`, always
+  enabled; while on, its caption is `settings.bar.system.hint`. Storage: macOS `barSystemUsage` (Bool) in the app's
+  defaults; Windows `taskbar.systemUsage` (`true` / `false`) in the settings file.
+- **Place**: right after the network block — both are this computer's meters, and the issue asked for them side by
+  side — so the order is the value, the money block, network, system, intelligence, quota (section 10), each after an
+  8 pt (8 px) gap.
+- **Block**: section 10's block — two lines centred on the bar, 9 pt (menu bar) / 10 px (taskbar), weight 500,
+  tabular digits, the other blocks' pitch:
+
+  | Line | Label cell (left-aligned) | Number cell (right-aligned) |
+  | --- | --- | --- |
+  | 1 | `system.cpu` (CPU) | the CPU percent, `14%` |
+  | 2 | `system.memory.glyph` (記憶體 / 内存 / RAM / メモリ) | the memory percent, `52%` |
+
+  The label cell is as wide as the wider label in the current language, then 3 pt / 3 px, then the number cell as
+  wide as `100%`. The width depends on the language only, never on the values, so the block needs no width governor
+  (`–` is narrower than `100%`).
+- **Colors**: labels in the secondary color; numbers in the label color at 85 %; a percent of 90 or more in the quota
+  block's red (section 10: the system red, on a light menu bar darkened until it keeps 4.5:1; Windows `#C42B1C` light,
+  `#FF99A4` dark), so a saturated computer reads at a glance; an unknown value `–` in the secondary color. Increase
+  Contrast: numbers in the full label color, red stays. Windows high contrast: numbers in the theme's text color (no
+  red), labels in its gray-text color.
+- **Updates**: each sample, once per second (METRICS 12.1); characters are replaced in their cells, no animation. CPU
+  shows `–` for the first second after the block appears.
+- Display mode "glyph only" hides the block and, with the dashboard closed, stops the sampling.
+- **Accessibility**: the item's label adds, after the network words, `a11y.bar.system` (`CPU 使用率 14%，記憶體使用率
+  52%`; an unknown value reads `system.unknown`). The Windows tooltip's first line and the macOS tooltip add the same
+  words right after the network words, joined as those are (Windows ` · `, macOS `，` / `, `).
+
+### Dashboard
+
+A section **System usage** (`system.title`) right after Network and before the footer, always shown (section 4; the
+values are read only while the dashboard is open or the bar block is shown):
+
+1. **Header**: the title in the section-header style; tooltip `system.hint`.
+2. **Two columns**, 16 pt gutter, each half the row (156 pt of 328); in each, top to bottom:
+   - **Line**: the label (`system.cpu`, `system.memory`), 11 pt medium, secondary, leading; the percent trailing,
+     15 pt semibold tabular in the label color — from 90 % in the bar's red — and the tertiary `–` while unknown. The
+     two share a baseline.
+   - 6 pt, **chart**: the last 60 s (METRICS 12.1), the column's full width, 28 pt tall, drawn as the Network
+     sparkline (area fill in the label color at 16 %, 1 pt line at 55 %) above a hairline at 0 (label color 8 %), on a
+     fixed 0–100 % scale: no rescaling, so a busy minute looks busy and the two columns compare at a glance. Samples
+     sit at their times with now at the right edge, so a chart that has just started fills in from the right; an
+     unknown sample breaks the line. The oldest 8 pt of the drawn samples (from the oldest known one; over the whole
+     span while it is shorter, so the newest sample always shows) always fade in from transparent (fill and line
+     together): a chart that has just started grows from the right with a soft leading edge instead of a cut-off
+     block, and a full one keeps the same steady edge as its oldest second drops off (a fade only while the samples
+     fall short of the edge would switch on and off each second). Redrawn once per second. Increase Contrast / high contrast: hairline 25 %, line 75 %.
+   - **Hover or drag** on either chart: a 1 pt crosshair at that second in both charts, and in each column a capsule
+     with the time (`HH:mm:ss`, 24-hour) and that column's percent at that second, which takes the place of the
+     column's line (the line fades out, 0.2 s; Reduce Motion: at once) so nothing is covered; leaving restores it.
+   - Accessibility: each chart is an image labelled `system.a11y.cpuChart` / `system.a11y.memoryChart` with the
+     window's peak and average (`過去一分鐘的 CPU 使用率：最高 46%，平均 18%`).
+   - 6 pt, **caption**, 11 pt, secondary, tabular: CPU `system.cpu.logical` (`16 個邏輯處理器`); memory
+     `system.memory.amount` (`16.6 / 31.9 GB`, METRICS 12.4) with the tooltip `system.memory.amount.hint`, `–` while
+     unknown.
+3. **Motion**: numbers are replaced in place (no counting); the charts move one step per second. Reduce Motion
+   changes nothing here.
+4. **Accessibility**: each column is one element, `a11y.system.cpu` (`CPU 使用率 14%，16 個邏輯處理器`) and
+   `a11y.system.memory` (`記憶體使用率 52%，已用 16.6 GB，共 31.9 GB`); its chart is a child image as above. A column
+   whose value is unknown reads its label and `system.unknown` (`記憶體 未知`).

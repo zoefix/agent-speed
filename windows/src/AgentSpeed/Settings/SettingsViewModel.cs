@@ -437,6 +437,16 @@ internal sealed class SettingsViewModel : ObservableObject
         set => Apply(s => s with { BarShowUnit = value });
     }
 
+    /// <summary><c>settings.bar.system</c>: this computer's CPU and memory after the network block (DESIGN 15).</summary>
+    public bool BarSystemUsage
+    {
+        get => S.BarSystemUsage;
+        set => Apply(s => s with { BarSystemUsage = value });
+    }
+
+    /// <summary>The switch's caption while it is on: <c>settings.bar.system.hint</c>; none while off.</summary>
+    public string BarSystemHint => S.BarSystemUsage ? _loc["settings.bar.system.hint"] : string.Empty;
+
     /// <summary><c>settings.bar.intelligence</c>: the 性能 block after the network block (DESIGN 10).</summary>
     public bool BarIntelligence
     {

@@ -33,6 +33,7 @@ internal sealed class TaskbarRenderer
     private readonly TaskbarTrafficText _traffic = new();
     private readonly TaskbarIntelligenceText _intelligence = new();
     private readonly TaskbarQuotaText _quota = new();
+    private readonly TaskbarSystemUsageText _systemUsage = new();
     private RenderTargetBitmap? _bitmap;
     private double _cacheScale = -1;
     private Color _cachePrimary;
@@ -89,6 +90,8 @@ internal sealed class TaskbarRenderer
 
     private static bool ShowsIntelligence(TaskbarState state) => state.Intelligence is not null && state.Mode != BarDisplayMode.GlyphOnly;
 
+    private static bool ShowsSystemUsage(TaskbarState state) => state.SystemUsage is not null && state.Mode != BarDisplayMode.GlyphOnly;
+
     private static bool ShowsQuota(TaskbarState state) => state.Quota is not null && state.Mode != BarDisplayMode.GlyphOnly;
 
     /// <summary>Widget length along the taskbar in physical pixels: the content width.</summary>
@@ -101,7 +104,8 @@ internal sealed class TaskbarRenderer
             var lines = state.Mode == BarDisplayMode.GlyphAndValue ? 2 : 1;
             var height = Padding + lines * 20 + (state.ShowUnit && state.Mode != BarDisplayMode.GlyphOnly ? 14 : 0)
                 + (ShowsSecondary(state) ? TaskbarSecondaryText.Height : 0) + (ShowsTraffic(state) ? TaskbarTrafficText.Height : 0)
-                + (ShowsIntelligence(state) ? TaskbarIntelligenceText.Height : 0) + (ShowsQuota(state) ? TaskbarQuotaText.Height : 0) + Padding;
+                + (ShowsSystemUsage(state) ? TaskbarSystemUsageText.Height : 0) + (ShowsIntelligence(state) ? TaskbarIntelligenceText.Height : 0)
+                + (ShowsQuota(state) ? TaskbarQuotaText.Height : 0) + Padding;
             return (int)Math.Ceiling(height * scale);
         }
 
@@ -143,6 +147,12 @@ internal sealed class TaskbarRenderer
             {
                 var colors = Palette(state);
                 width += _traffic.Width(state.Traffic!, _cacheScale, colors.Primary, colors.Secondary);
+            }
+
+            if (ShowsSystemUsage(state))
+            {
+                var colors = Palette(state);
+                width += _systemUsage.Width(state.SystemUsage!, _cacheScale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
             }
 
             if (ShowsIntelligence(state))
@@ -250,11 +260,18 @@ internal sealed class TaskbarRenderer
             x += _secondary.Width(state.Secondary!, SecondaryCell, scale, colors.Primary, colors.Secondary);
         }
 
-        // DESIGN 10: the network block, the intelligence block, then the quota block, each with its own 8 px gap and width.
+        // DESIGN 10, 15: the network block, the system usage block, the intelligence block, then the quota block, each with its
+        // own 8 px gap and width.
         if (ShowsTraffic(state))
         {
             _traffic.Draw(dc, state.Traffic!, x, centerY, scale, colors.Primary, colors.Secondary);
             x += _traffic.Width(state.Traffic!, scale, colors.Primary, colors.Secondary);
+        }
+
+        if (ShowsSystemUsage(state))
+        {
+            _systemUsage.Draw(dc, state.SystemUsage!, x, centerY, scale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
+            x += _systemUsage.Width(state.SystemUsage!, scale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
         }
 
         if (ShowsIntelligence(state))
@@ -312,6 +329,15 @@ internal sealed class TaskbarRenderer
             _traffic.Draw(dc, state.Traffic!, (width - blockWidth) / 2 - TaskbarTrafficText.Gap, y + TaskbarTrafficText.Height / 2, 1,
                 colors.Primary, colors.Secondary);
             y += TaskbarTrafficText.Height;
+        }
+
+        if (ShowsSystemUsage(state))
+        {
+            var blockWidth = _systemUsage.Width(state.SystemUsage!, 1, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark)
+                - TaskbarSystemUsageText.Gap;
+            _systemUsage.Draw(dc, state.SystemUsage!, (width - blockWidth) / 2 - TaskbarSystemUsageText.Gap, y + TaskbarSystemUsageText.Height / 2,
+                1, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
+            y += TaskbarSystemUsageText.Height;
         }
 
         if (ShowsIntelligence(state))

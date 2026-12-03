@@ -96,6 +96,7 @@ add_executable(agentspeed_tests
     rfc3339_test.cpp
     set_readouts_test.cpp
     source_locations_test.cpp
+    system_usage_test.cpp
     traffic_test.cpp
     unpriced_test.cpp
     work_signals_test.cpp
@@ -149,6 +150,7 @@ if(AGENTSPEED_BUILD_APP)
         app/quota_worker_test.cpp
         app/secret_service_test.cpp
         app/source_location_settings_test.cpp
+        app/system_usage_service_test.cpp
         ../app/src/board/board_store.cpp
         ../app/src/characters/character_library.cpp
         ../app/src/characters/character_transport.cpp
@@ -176,6 +178,8 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/quota/secret_service.cpp
         ../app/src/source_locations_view.cpp
         ../app/src/strings.cpp
+        ../app/src/system/system_usage_preview.cpp
+        ../app/src/system/system_usage_service.cpp
     )
     set_target_properties(agentspeed_app_tests PROPERTIES AUTOMOC ON)
     # The app's string tables, as the app embeds them, for the texts in every language.

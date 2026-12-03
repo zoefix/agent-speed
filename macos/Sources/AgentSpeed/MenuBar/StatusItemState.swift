@@ -11,8 +11,10 @@ struct StatusItemState: Equatable {
     var increasedContrast: Bool
     /// The money block (DESIGN 3), when shown.
     var secondary: StatusItemSecondary?
-    /// The readout blocks (DESIGN 10), each when shown: the network speed, the intelligence block, the quota block.
+    /// The readout blocks (DESIGN 10), each when shown: the network speed, the system usage block (DESIGN 15), the
+    /// intelligence block, the quota block.
     var traffic: StatusItemTraffic?
+    var system: StatusItemSystem?
     var intelligence: StatusItemIntelligence?
     var quota: StatusItemQuota?
 
@@ -35,6 +37,7 @@ struct StatusItemState: Equatable {
         if let secondaryWidth, let width = secondary?.numberWidth { secondary?.cell = max(secondaryWidth, width) }
         layout.secondaryWidth = secondary?.width ?? 0
         traffic = StatusItemTraffic(model: model)
+        system = StatusItemSystem(model: model)
         intelligence = StatusItemIntelligence(model: model)
         if let intelligenceWidth, let cell = intelligence?.cell { intelligence?.cell = max(intelligenceWidth, cell) }
         quota = StatusItemQuota(model: model)
@@ -43,6 +46,7 @@ struct StatusItemState: Equatable {
             quota?.numberCell = max(quotaCells.number, number)
         }
         layout.trafficWidth = traffic?.width ?? 0
+        layout.systemWidth = system?.width ?? 0
         layout.intelligenceWidth = intelligence?.width ?? 0
         layout.quotaWidth = quota?.width ?? 0
     }
