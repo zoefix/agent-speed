@@ -752,6 +752,24 @@
                     </Popup>
                 </StackPanel>
 
+                    <StackPanel>
+                        <Rectangle Style="{StaticResource Hairline}" Margin="0,16,0,12" />
+                        <TextBlock Text="{loc:Loc win.systemUsage.title}" Style="{StaticResource BodyStrongText}" Margin="0,0,0,10" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding SystemUsage.Snapshot.CpuText}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{loc:Loc win.systemUsage.memory}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding SystemUsage.Snapshot.MemoryText}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock Text="{Binding SystemUsage.Snapshot.MemoryDetail}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           ToolTip="{loc:Loc win.systemUsage.memoryDetail}" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
                     <!-- Network (DESIGN 10): this computer's live rates, its last minute, and the sources with traffic today. -->
                     <StackPanel Visibility="{Binding TrafficShown, Converter={StaticResource Visible}}">
                         <Rectangle Style="{StaticResource Hairline}" Margin="0,16,0,12" />

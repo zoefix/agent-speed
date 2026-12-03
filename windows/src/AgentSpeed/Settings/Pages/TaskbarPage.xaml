@@ -38,6 +38,9 @@
         <controls:SettingsCard Header="{loc:Loc settings.bar.unit}" Icon="&#xE8D2;">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarShowUnit, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.bar.unit}" />
         </controls:SettingsCard>
+        <controls:SettingsCard Header="{loc:Loc win.settings.bar.systemUsage}" Icon="&#xE950;" Description="{loc:Loc win.systemUsage.hint}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarSystemUsage, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc win.settings.bar.systemUsage}" />
+        </controls:SettingsCard>
         <!-- DESIGN 10: the same control as in Settings → 網路流量. Always enabled here: only the network choices need measuring;
              a stored network choice stays selected and draws nothing while measuring is off. -->
         <controls:SettingsCard Header="{loc:Loc settings.bar.traffic}" Icon="&#xE839;">

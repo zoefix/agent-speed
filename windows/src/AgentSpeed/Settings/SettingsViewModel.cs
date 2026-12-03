@@ -437,6 +437,12 @@ internal sealed class SettingsViewModel : ObservableObject
         set => Apply(s => s with { BarShowUnit = value });
     }
 
+    public bool BarSystemUsage
+    {
+        get => S.BarSystemUsage;
+        set => Apply(s => s with { BarSystemUsage = value });
+    }
+
     /// <summary><c>settings.bar.intelligence</c>: the 性能 block after the network block (DESIGN 10).</summary>
     public bool BarIntelligence
     {
