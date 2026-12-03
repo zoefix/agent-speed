@@ -329,6 +329,61 @@ TEST(LocationLists, OpenClawAndHermesReadEveryEntry) {
     EXPECT_EQ(l.hermesRoots, (std::vector<HermesRoot>{{"/u/.hermes", false}, {"/w/hermes/logs", true}}));
 }
 
+// METRICS 4.8: the automatic entry adds T3 Code's stores after the native ones: every instance folder that is not a link,
+// in ordinal order, whose store has `conversations`; $T3CODE_HOME moves them, a relative value finds none.
+TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
+    TempDir directory;
+    const auto home = directory.path.string();
+    const std::string providers = ".t3/userdata/providers/antigravity/";
+    for (const char* name : {"b", "a", "C"}) directory.folder(providers + name + "/antigravity-acp/conversations");
+    directory.folder(providers + "c-without-conversations/antigravity-acp");
+    directory.folder(providers + "d-without-store");
+    directory.write(providers + "e-file");
+    directory.folder("elsewhere/linked/antigravity-acp/conversations");
+    fs::create_directory_symlink(directory.path / "elsewhere/linked", directory.path / (providers + "a-link"));
+    directory.folder("custom-t3/userdata/providers/antigravity/x/antigravity-acp/conversations");
+
+    const auto store = [&](const std::string& t3, const std::string& instance) {
+        return home + "/" + t3 + "/userdata/providers/antigravity/" + instance + "/antigravity-acp";
+    };
+    const auto with = [&](const std::vector<std::string>& t3Stores) {
+        std::vector<std::string> all{home + "/.gemini/antigravity-cli", home + "/.gemini/antigravity", home + "/.gemini/antigravity-ide"};
+        all.insert(all.end(), t3Stores.begin(), t3Stores.end());
+        return all;
+    };
+    const auto defaults = with({store(".t3", "C"), store(".t3", "a"), store(".t3", "b")});
+    EXPECT_EQ(SourceLocations::resolve({}, kIsolated, home).antigravityStores, defaults);
+    LocationLists lists;
+    std::vector<std::string> conversations;
+    for (const auto& s : defaults) conversations.push_back(s + "/conversations");
+    EXPECT_EQ(automaticRoots(RootFamily::Antigravity, lists, kIsolated, home), conversations);
+
+    const auto storesFor = [&](const std::string& value) {
+        return paths::antigravityAutomaticStores(environmentOf({{"T3CODE_HOME", value}}), home);
+    };
+    EXPECT_EQ(storesFor(" \t "), defaults) << "blank: ~/.t3";
+    EXPECT_EQ(storesFor("~/custom-t3"), with({store("custom-t3", "x")}));
+    EXPECT_EQ(storesFor(home + "/custom-t3/"), with({store("custom-t3", "x")}));
+    EXPECT_EQ(storesFor("custom-t3"), with({})) << "relative: no T3 Code store";
+    EXPECT_EQ(storesFor(home + "/missing"), with({}));
+
+    lists.set(RootFamily::Antigravity, {at(home + "/.gemini/antigravity-cli")});
+    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityStores, std::vector<std::string>{home + "/.gemini/antigravity-cli"})
+        << "a user location alone";
+}
+
+TEST(LocationLists, T3CodeHomeFollowsTheVariable) {
+    const std::vector<std::pair<std::optional<std::string>, std::optional<std::string>>> cases{
+        {std::nullopt, "/home/dev/.t3"}, {" \t\n", "/home/dev/.t3"},   {"~", "/home/dev"},
+        {" ~/t3-work ", "/home/dev/t3-work"}, {"~\\t3", "/home/dev/t3"}, {"/srv/t3", "/srv/t3"},
+        {"t3-data", std::nullopt},  {"./t3", std::nullopt},  {"~t3", std::nullopt},
+    };
+    for (const auto& [value, expected] : cases) {
+        const auto environment = value ? environmentOf({{"T3CODE_HOME", *value}}) : environmentOf({});
+        EXPECT_EQ(paths::t3CodeHome(environment, "/home/dev"), expected) << value.value_or("(unset)");
+    }
+}
+
 // MARK: - Settings entries (DESIGN 5)
 
 TEST(LocationLists, EntriesNameWhatTheyReadAndWhetherItExists) {

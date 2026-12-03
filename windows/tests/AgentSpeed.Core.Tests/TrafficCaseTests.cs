@@ -48,9 +48,12 @@ public sealed class TrafficCaseTests
         Assert.Contains("classify-antigravity-windows", names);
     }
 
-    /// <summary>A plain <c>language_server</c> is judged by its arguments, so the table reads them (METRICS 10.5).</summary>
+    /// <summary>
+    /// A plain <c>language_server</c> and <c>antigravity</c> are judged by their arguments, so the table reads them
+    /// (METRICS 10.5); <c>agy</c> is decided by its name.
+    /// </summary>
     [Fact]
-    public void APlainLanguageServerHasItsArgumentsRead()
+    public void APlainLanguageServerAndAntigravityHaveTheirArgumentsRead()
     {
         var testCase = Document.Value["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == "classify-antigravity-windows")!.AsObject();
         var runner = new TrafficCaseRunner(testCase);
@@ -58,7 +61,10 @@ public sealed class TrafficCaseTests
         var read = runner.Inspector.ArgumentReads.Select(i => i.Pid).ToHashSet();
         Assert.Contains(4101, read);
         Assert.Contains(4110, read);
+        Assert.Contains(4205, read);
+        Assert.Contains(4207, read);
         Assert.DoesNotContain(4202, read);
+        Assert.DoesNotContain(4204, read);
     }
 
     [Theory]

@@ -664,6 +664,77 @@ TEST(RelayEndToEnd, ReadsOpenBitFunFromItsAutomaticFolders) {
     fs::remove_all(temp);
 }
 
+// METRICS 4.8 on a remote host: the automatic Antigravity entry reads T3 Code's stores below `~/.t3`, here one instance
+// holding the CLI store's fixtures (and their config file), and skips an instance without `conversations` and a linked
+// instance folder.
+TEST(RelayEndToEnd, ReadsT3CodesAntigravityStores) {
+    const auto temp = makeTempDir("agentspeed-relay-t3");
+    const std::string providers = ".t3/userdata/providers/antigravity/";
+    const auto instance = providers + std::string(64, 'f');
+    const FakeHome home(temp / "home",
+                        {{"antigravity/antigravity-cli", instance + "/antigravity-acp"}, {"antigravity/config", instance + "/config"}},
+                        "parser-expected.json");
+    fs::create_directories(fs::path(home.path()) / providers / "0-without-conversations" / "antigravity-acp");
+    fs::create_directory_symlink(fs::path(home.path()) / instance, fs::path(home.path()) / providers / "1-link");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile parsers(fixtures::fixtureDir() / "parser-expected.json");
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(parsers.ok && history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()}, {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(kDayStart) +
+                           R"(,"sources":["antigravity"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    const auto status = next(relay, std::chrono::seconds(10));
+    ASSERT_TRUE(status);
+    ASSERT_EQ(status->type(), "status");
+    const auto sources = status->root()["sources"].elements();
+    ASSERT_EQ(sources.size(), 1u);
+    EXPECT_TRUE(sources[0]["source"].equals("antigravity"));
+    EXPECT_TRUE(sources[0]["available"].isTrue());
+
+    std::size_t agents = 0;
+    std::set<std::string> expectedKeys;
+    for (const auto& [relative, want] : parsers.root()["antigravity"]["databases"].members()) {
+        if (relative.rfind("antigravity/antigravity-cli/", 0) != 0) continue;
+        const auto id = *home.toHome(relative);
+        EXPECT_NE(id.find("/antigravity-acp/conversations/"), std::string::npos) << id;
+        if (want["unsupported"].isTrue()) {
+            EXPECT_FALSE(received.agents.contains(id)) << relative;
+            continue;
+        }
+        ++agents;
+        expectAgent({id, want}, received, home);
+        for (const auto& r : want["responses"].elements()) {
+            if (inRange(r["endMs"])) expectedKeys.insert(*r["key"].string());
+        }
+    }
+    EXPECT_GT(agents, 2u);
+    EXPECT_EQ(received.agents.size(), agents) << "neither the linked instance nor the one without conversations";
+    std::set<std::string> sentKeys;
+    for (const auto& [key, line] : received.responses) sentKeys.insert(key);
+    EXPECT_EQ(sentKeys, expectedKeys);
+
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    fs::remove_all(temp);
+}
+
 TEST(RelayEndToEnd, PrintsItsVersionAndRefusesAnythingElse) {
     const auto [code, out] = runToEnd(AGENTSPEED_RELAY_BINARY, {"--version"});
     EXPECT_EQ(code, 0);

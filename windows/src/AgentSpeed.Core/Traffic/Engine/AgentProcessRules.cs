@@ -38,6 +38,9 @@ internal sealed class AgentProcessRules
     /// <summary>Antigravity desktop app 2.32.1's server; the name is generic, so it counts only with Antigravity's marks.</summary>
     private const string PlainLanguageServer = "language_server";
 
+    /// <summary>The agent T3 Code starts runs <c>antigravity acp</c>; without <c>acp</c> the name is the desktop app's.</summary>
+    private const string AntigravityCli = "antigravity";
+
     private static readonly string[] AntigravityApps = ["/Antigravity.app/", "/Antigravity IDE.app/", "/Gemini.app/"];
 
     private readonly TrafficPlatform _platform;
@@ -78,13 +81,13 @@ internal sealed class AgentProcessRules
 
     /// <summary>
     /// The rules read a process's arguments only for script hosts, <c>claude</c> executables (the Chrome bridge check),
-    /// WorkBuddy's executables and a plain <c>language_server</c>; everything else is decided by the path.
+    /// WorkBuddy's executables, a plain <c>language_server</c> and <c>antigravity</c>; everything else is decided by the path.
     /// </summary>
     public bool NeedsArguments(string executable, Func<string?> bundle)
     {
         var name = _platform.Name(executable);
         return IsScriptHostName(name) || IsPythonHostName(name) || name == "claude" || _platform.IsUnder(executable, _claudeVersions)
-            || name == PlainLanguageServer || WorkBuddyEdition(name, bundle) is not null;
+            || name == PlainLanguageServer || name == AntigravityCli || WorkBuddyEdition(name, bundle) is not null;
     }
 
     private static Dictionary<string, SourceKind> Editions(Func<string, SourceKind?> sources, params (string Key, string Source)[] pairs)
@@ -252,7 +255,8 @@ internal sealed class AgentProcessRules
         }
 
         if (name == "agy" || name.StartsWith("language_server_", StringComparison.Ordinal)
-            || (name == PlainLanguageServer && IsAntigravityServer(executable, arguments())))
+            || (name == PlainLanguageServer && IsAntigravityServer(executable, arguments()))
+            || (name == AntigravityCli && IsAcp(arguments())))
         {
             return SourceKind.Antigravity;
         }
@@ -336,6 +340,9 @@ internal sealed class AgentProcessRules
         return arguments is not null && arguments.Any(a => a == "--app_data_dir" || a.StartsWith("--app_data_dir=", StringComparison.Ordinal))
             && arguments.Any(a => a.Contains("antigravity", StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>The first argument after the executable is <c>acp</c>.</summary>
+    private static bool IsAcp(IReadOnlyList<string>? arguments) => arguments is { Count: > 1 } && arguments[1] == "acp";
 
     private static bool IsChromeBridge(IReadOnlyList<string>? arguments) => arguments?.Contains("--chrome-native-host") ?? false;
 

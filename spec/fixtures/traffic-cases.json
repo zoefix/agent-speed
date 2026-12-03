@@ -2001,7 +2001,7 @@
    "home": "/Users/dev",
    "name": "classify-antigravity-macos",
    "appPid": 300,
-   "_comment": "METRICS 10.5: the desktop app 2.32.1's plain language_server counts only inside the app or with --app_data_dir and antigravity; Agent Speed's own agy (the usage report of QUOTAS 9.4) and its descendants never count.",
+   "_comment": "METRICS 10.5: the desktop app 2.32.1's plain language_server counts only inside the app or with --app_data_dir and antigravity; Agent Speed's own agy (the usage report of QUOTAS 9.4) and its descendants never count. T3 Code's agent is `antigravity acp …` (its own download, or a CLI the user chose); without `acp` as the first argument `antigravity` never counts, and the capitalized desktop executable never does on macOS.",
    "samples": [
     {
      "t": 1000000,
@@ -2148,6 +2148,85 @@
        "ppid": 300,
        "start": 7000,
        "exe": "/usr/bin/nettop"
+      },
+      {
+       "pid": 120,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/Applications/T3 Code.app/Contents/MacOS/T3 Code"
+      },
+      {
+       "pid": 121,
+       "ppid": 120,
+       "start": 2000,
+       "exe": "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+       "args": [
+        "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+        "acp",
+        "--gemini-dir",
+        "/Users/dev/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 122,
+       "ppid": 121,
+       "start": 3000,
+       "exe": "/bin/zsh"
+      },
+      {
+       "pid": 123,
+       "ppid": 120,
+       "start": 2500,
+       "exe": "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+       "args": [
+        "/Users/dev/.t3/tools/antigravity-acp/darwin-arm64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+        "acp",
+        "--login",
+        "--gemini-dir",
+        "/Users/dev/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 124,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/opt/homebrew/bin/antigravity",
+       "args": [
+        "/opt/homebrew/bin/antigravity",
+        "--version"
+       ]
+      },
+      {
+       "pid": 125,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/usr/local/bin/antigravity",
+       "args": [
+        "/usr/local/bin/antigravity",
+        "--gemini-dir",
+        "/tmp/gemini",
+        "acp"
+       ]
+      },
+      {
+       "pid": 126,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/Users/dev/Applications/Antigravity",
+       "args": [
+        "/Users/dev/Applications/Antigravity",
+        "acp"
+       ]
+      },
+      {
+       "pid": 127,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/usr/local/bin/antigravity"
       }
      ]
     }
@@ -2169,7 +2248,15 @@
      "300": null,
      "301": null,
      "302": null,
-     "303": null
+     "303": null,
+     "120": null,
+     "121": "antigravity/agent",
+     "122": "antigravity/tool",
+     "123": "antigravity/agent",
+     "124": null,
+     "125": null,
+     "126": null,
+     "127": null
     }
    }
   },
@@ -2182,7 +2269,7 @@
    },
    "name": "classify-antigravity-windows",
    "appPid": 4300,
-   "_comment": "METRICS 10.5 on Windows: language_server.exe compared without case and .exe; Agent Speed's own agy.exe never counts (paths unverified).",
+   "_comment": "METRICS 10.5 on Windows: language_server.exe compared without case and .exe; Agent Speed's own agy.exe never counts (paths unverified). T3 Code's own download is agy.exe; a CLI the user chose may be antigravity.exe, compared without case, which counts only with `acp` as its first argument, so the desktop app's Antigravity.exe never does.",
    "samples": [
     {
      "t": 1000000,
@@ -2242,6 +2329,60 @@
         "--print-timeout",
         "90s"
        ]
+      },
+      {
+       "pid": 4204,
+       "ppid": 4,
+       "start": 3000,
+       "exe": "C:\\Users\\dev\\.t3\\tools\\antigravity-acp\\win32-x64\\versions\\d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5\\agy.exe",
+       "args": [
+        "C:\\Users\\dev\\.t3\\tools\\antigravity-acp\\win32-x64\\versions\\d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5\\agy.exe",
+        "acp",
+        "--gemini-dir",
+        "C:\\Users\\dev\\.t3\\userdata\\providers\\antigravity\\ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 4205,
+       "ppid": 4,
+       "start": 3000,
+       "exe": "C:\\Tools\\Antigravity\\Antigravity.exe",
+       "args": [
+        "C:\\Tools\\Antigravity\\Antigravity.exe",
+        "acp",
+        "--gemini-dir",
+        "C:\\Users\\dev\\.t3\\userdata\\providers\\antigravity\\ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 4206,
+       "ppid": 4205,
+       "start": 4000,
+       "exe": "C:\\Windows\\System32\\cmd.exe"
+      },
+      {
+       "pid": 4207,
+       "ppid": 4,
+       "start": 2000,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe",
+       "args": [
+        "C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe"
+       ]
+      },
+      {
+       "pid": 4208,
+       "ppid": 4207,
+       "start": 2500,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe",
+       "args": [
+        "C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe",
+        "--type=renderer",
+        "--lang=en-US"
+       ]
       }
      ]
     }
@@ -2253,7 +2394,119 @@
      "4110": null,
      "4202": "antigravity/agent",
      "4300": null,
-     "4301": null
+     "4301": null,
+     "4204": "antigravity/agent",
+     "4205": "antigravity/agent",
+     "4206": "antigravity/tool",
+     "4207": null,
+     "4208": null
+    }
+   }
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "name": "classify-antigravity-linux",
+   "_comment": "METRICS 10.5 on Linux: the `antigravity acp …` T3 Code starts (its own download, or a CLI the user chose named agy) is an agent; the desktop app's antigravity executable and an antigravity whose first argument is not `acp` are not (app paths assumed).",
+   "samples": [
+    {
+     "t": 1792490400000,
+     "processes": [
+      {
+       "pid": 1,
+       "ppid": 0,
+       "start": 0,
+       "exe": "/usr/lib/systemd/systemd"
+      },
+      {
+       "pid": 100,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/opt/T3 Code/t3-code"
+      },
+      {
+       "pid": 101,
+       "ppid": 100,
+       "start": 2000,
+       "exe": "/home/dev/.t3/tools/antigravity-acp/linux-x64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+       "args": [
+        "/home/dev/.t3/tools/antigravity-acp/linux-x64/versions/d96bcd13e0237da4518f6add2d61150ec8513b5a3c6a22db94ab913cef4bf5a5/antigravity",
+        "acp",
+        "--gemini-dir",
+        "/home/dev/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 102,
+       "ppid": 101,
+       "start": 3000,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "bash",
+        "-c",
+        "git status"
+       ]
+      },
+      {
+       "pid": 103,
+       "ppid": 100,
+       "start": 2000,
+       "exe": "/home/dev/.local/bin/agy",
+       "args": [
+        "agy",
+        "acp",
+        "--gemini-dir",
+        "/home/dev/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+        "--app-data-dir",
+        "antigravity-acp"
+       ]
+      },
+      {
+       "pid": 110,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/usr/share/antigravity/antigravity",
+       "args": [
+        "/usr/share/antigravity/antigravity"
+       ]
+      },
+      {
+       "pid": 111,
+       "ppid": 110,
+       "start": 1500,
+       "exe": "/usr/share/antigravity/antigravity",
+       "args": [
+        "/usr/share/antigravity/antigravity",
+        "--type=zygote"
+       ]
+      },
+      {
+       "pid": 120,
+       "ppid": 1,
+       "start": 1000,
+       "exe": "/usr/bin/antigravity",
+       "args": [
+        "/usr/bin/antigravity",
+        "--gemini-dir",
+        "/home/dev/gemini",
+        "acp"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "classes": {
+     "1": null,
+     "100": null,
+     "101": "antigravity/agent",
+     "102": "antigravity/tool",
+     "103": "antigravity/agent",
+     "110": null,
+     "111": null,
+     "120": null
     }
    }
   },

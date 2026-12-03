@@ -3448,13 +3448,57 @@ def ag_phase(latest, execs):
     return "idle", None
 
 
-def antigravity_stores(home=None, setting=None, gemini_dir=None):
-    """The stores to read (METRICS 2, 4.8); a `-backup` store is never read."""
+def t3_home(env=None, home=None, platform=None):
+    """T3 Code's base folder `<t3>` (METRICS 4.8): `$T3CODE_HOME` trimmed, `~` expanded, when absolute (else None);
+    unset or blank: `~/.t3`."""
+    env = os.environ if env is None else env
+    platform = platform or sys.platform
+    home = home or os.path.expanduser("~")
+    paths = ntpath if platform == "win32" else posixpath
+    raw = (env.get("T3CODE_HOME") or "").strip()
+    if not raw:
+        return paths.join(home, ".t3")
+    if raw == "~":
+        raw = home
+    elif raw.startswith(("~/", "~\\")):
+        raw = paths.join(home, raw[2:])
+    if platform == "win32":
+        p = raw.replace("/", "\\")
+        absolute = p.startswith("\\\\") or (len(p) >= 3 and p[0].isascii() and p[0].isalpha() and p[1:3] == ":\\")
+    else:
+        absolute = raw.startswith("/")
+    return raw if absolute else None
+
+
+def t3_antigravity_stores(t3):
+    """`<t3>/userdata/providers/antigravity/<instance>/antigravity-acp` of every direct instance folder that is not a
+    symlink and whose store has a `conversations` folder, in ordinal order; nothing when `<t3>` is None."""
+    if t3 is None:
+        return []
+    providers = os.path.join(t3, "userdata", "providers", "antigravity")
+    try:
+        names = sorted(os.listdir(providers))
+    except OSError:
+        return []
+    stores = []
+    for name in names:
+        instance = os.path.join(providers, name)
+        store = os.path.join(instance, "antigravity-acp")
+        if not os.path.islink(instance) and os.path.isdir(instance) and os.path.isdir(os.path.join(store, "conversations")):
+            stores.append(store)
+    return stores
+
+
+def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None):
+    """The stores to read (METRICS 2, 4.8); a `-backup` store is never read. The automatic entry (no setting) is the
+    native stores of `<home>/.gemini`, then T3 Code's; a `gemini_dir` (the fixture tree) reads its native stores only."""
     if setting:
         candidates = [setting]
     else:
         base = gemini_dir or os.path.join(home or os.path.expanduser("~"), ".gemini")
         candidates = [os.path.join(base, n) for n in ("antigravity-cli", "antigravity", "antigravity-ide")]
+        if gemini_dir is None:
+            candidates += t3_antigravity_stores(t3_home(env, home))
     stores = []
     for c in candidates:
         c = c.rstrip("/\\")
@@ -3881,6 +3925,7 @@ def check_fixtures():
     ag = expected.get("antigravity")
     if ag:
         failures += check_antigravity(root, ag, dedupe)
+        failures += check_t3_stores()
     ocl = expected.get("openclaw")
     if ocl:
         failures += check_openclaw(root, ocl, dedupe)
@@ -4309,6 +4354,79 @@ def check_hermes_rotation(rotation):
                     got = dict(phase=st.phase, inFlightStartMs=st.in_flight, lastLineMs=st.last_line) if st else None
                     if got != want:
                         failures.append("hermes rotation step %d %s: expected %r got %r" % (number, sid, want, got))
+    return failures
+
+
+def check_t3_stores():
+    """T3 Code's base folder and stores (METRICS 4.8): `$T3CODE_HOME` trimmed with `~` expanded, ignored when it is
+    not absolute; direct instance folders that are not symlinks and whose store has `conversations`, in ordinal order."""
+    failures = []
+    homes = [
+        ("darwin", {}, "/Users/dev", "/Users/dev/.t3"),
+        ("linux", {"T3CODE_HOME": " \t\n"}, "/home/dev", "/home/dev/.t3"),
+        ("linux", {"T3CODE_HOME": "~"}, "/home/dev", "/home/dev"),
+        ("darwin", {"T3CODE_HOME": " ~/t3-work "}, "/Users/dev", "/Users/dev/t3-work"),
+        ("linux", {"T3CODE_HOME": "~\\t3"}, "/home/dev", "/home/dev/t3"),
+        ("linux", {"T3CODE_HOME": "/srv/t3"}, "/home/dev", "/srv/t3"),
+        ("linux", {"T3CODE_HOME": "t3-data"}, "/home/dev", None),
+        ("darwin", {"T3CODE_HOME": "./t3"}, "/Users/dev", None),
+        ("darwin", {"T3CODE_HOME": "~t3"}, "/Users/dev", None),
+        ("win32", {}, "C:\\Users\\dev", "C:\\Users\\dev\\.t3"),
+        ("win32", {"T3CODE_HOME": "~\\t3"}, "C:\\Users\\dev", "C:\\Users\\dev\\t3"),
+        ("win32", {"T3CODE_HOME": "~/t3"}, "C:\\Users\\dev", "C:\\Users\\dev\\t3"),
+        ("win32", {"T3CODE_HOME": "D:/t3"}, "C:\\Users\\dev", "D:/t3"),
+        ("win32", {"T3CODE_HOME": "\\\\server\\share\\t3"}, "C:\\Users\\dev", "\\\\server\\share\\t3"),
+        ("win32", {"T3CODE_HOME": "\\t3"}, "C:\\Users\\dev", None),
+        ("win32", {"T3CODE_HOME": "D:t3"}, "C:\\Users\\dev", None),
+    ]
+    for platform, env, home, want in homes:
+        got = t3_home(env, home, platform)
+        if got != want:
+            failures.append("t3 home %r %s: expected %r got %r" % (env, platform, want, got))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.realpath(tmp)
+        providers = os.path.join(home, ".t3", "userdata", "providers", "antigravity")
+        database = "11111111-2222-4333-8444-555555555555.db"
+        for folder in (os.path.join(home, ".gemini", "antigravity-cli", "conversations"),
+                       os.path.join(providers, "bb", "antigravity-acp", "conversations"),
+                       os.path.join(providers, "aa", "antigravity-acp", "conversations"),
+                       os.path.join(providers, "cc", "antigravity-acp"),
+                       os.path.join(providers, "dd"),
+                       os.path.join(home, "elsewhere", "linked", "antigravity-acp", "conversations"),
+                       os.path.join(home, "custom", "userdata", "providers", "antigravity", "ff", "antigravity-acp",
+                                    "conversations")):
+            os.makedirs(folder)
+        open(os.path.join(providers, "aa", "antigravity-acp", "conversations", database), "w").close()
+        open(os.path.join(providers, "a-file"), "w").close()
+        os.symlink(os.path.join(home, "elsewhere", "linked"), os.path.join(providers, "ab-link"))
+        native = [os.path.join(home, ".gemini", n) for n in ("antigravity-cli", "antigravity", "antigravity-ide")]
+        default = native + [os.path.join(providers, n, "antigravity-acp") for n in ("aa", "bb")]
+        custom = native + [os.path.join(home, "custom", "userdata", "providers", "antigravity", "ff", "antigravity-acp")]
+        cases = [
+            ({}, default),
+            ({"T3CODE_HOME": "  "}, default),
+            ({"T3CODE_HOME": "~/custom"}, custom),
+            ({"T3CODE_HOME": os.path.join(home, "custom") + "/"}, custom),
+            ({"T3CODE_HOME": "custom"}, native),
+            ({"T3CODE_HOME": os.path.join(home, "missing")}, native),
+        ]
+        for env, want in cases:
+            got = antigravity_stores(home=home, env=env)
+            if [os.path.normpath(p) for p in got] != [os.path.normpath(p) for p in want]:
+                failures.append("t3 stores %r: expected %r got %r" % (env, want, got))
+        found = [p for s in antigravity_stores(home=home, env={}) for p in discover_antigravity(s)]
+        if found != [os.path.join(providers, "aa", "antigravity-acp", "conversations", database)]:
+            failures.append("t3 stores: discovery expected the database of instance aa, got %r" % found)
+        if antigravity_stores(home=home, setting=native[0], env={}) != [native[0]]:
+            failures.append("t3 stores: a user location must not add T3 Code's stores")
+        if antigravity_stores(gemini_dir=os.path.join(home, ".gemini"), env={}) != native:
+            failures.append("t3 stores: the fixture tree reads its native stores only")
+        shutil.rmtree(os.path.join(home, ".t3", "userdata", "providers"))
+        os.makedirs(os.path.dirname(providers))
+        open(providers, "w").close()
+        if antigravity_stores(home=home, env={}) != native:
+            failures.append("t3 stores: a providers path that is a file must leave the native stores")
     return failures
 
 

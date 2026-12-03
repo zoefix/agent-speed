@@ -28,7 +28,7 @@ from cumulative session counters (4.16).
 | OpenCode (CLI and desktop app) | `$XDG_DATA_HOME/opencode/opencode.db`, else `~/.local/share/opencode/opencode.db` (same form on Windows under `%USERPROFILE%`) | the folder that contains `opencode.db`, or that file: one database |
 | Gemini CLI (interactive, `-p`, ACP/IDE sessions) | `<home>/.gemini/tmp`; on macOS also `<home>/.cache/.gemini/tmp` (seatbelt sandbox, v0.63+). `<home>` = `$GEMINI_CLI_HOME`, else `~` | one `tmp` folder (its `settings.json`: 2.1) |
 | omp (oh-my-pi: TUI, `-p`, RPC, ACP) | The default root plus one root per named profile (4.7). Default: `$PI_CODING_AGENT_DIR/sessions`, else on macOS `$XDG_DATA_HOME/omp/sessions` when `$XDG_DATA_HOME/omp` exists, else `~/<cfg>/agent/sessions`, where `<cfg>` = `$PI_CONFIG_DIR`, else `.omp`. Profiles: `~/<cfg>/profiles/<name>/agent/sessions` for every folder `<name>` | one `sessions` folder, without profiles |
-| Antigravity (CLI `agy`, desktop app, IDE, IDE extensions) | native stores: `~/.gemini/antigravity-cli`, `~/.gemini/antigravity`, `~/.gemini/antigravity-ide`; Windows also discovers `~/.t3/userdata/providers/antigravity/*/antigravity-acp` with an existing `conversations` folder | one store folder, or its `conversations` folder |
+| Antigravity (CLI `agy`, desktop app, IDE, IDE extensions; T3 Code's Antigravity) | native stores: `~/.gemini/antigravity-cli`, `~/.gemini/antigravity`, `~/.gemini/antigravity-ide`; then T3 Code's stores `<t3>/userdata/providers/antigravity/*/antigravity-acp` with an existing `conversations` folder, with `<t3>` from `$T3CODE_HOME`, else `~/.t3` (4.8) | one store folder, or its `conversations` folder |
 | WorkBuddy (desktop app `WorkBuddy`, China edition) | `~/.workbuddy/projects` (4.9) | the data folder or its `projects` folder: that `projects` folder |
 | WorkBuddy AI (desktop app `WorkBuddy AI`, international edition) | `~/.workbuddy-ai/projects` (4.9) | the data folder or its `projects` folder: that `projects` folder |
 | ZCode | `~/.zcode/cli/db/db.sqlite`; `$ZCODE_DATA_BASE_DIR` replaces the home base, with `.zcode/cli/db` underneath | a data directory, database folder, or `db.sqlite`: one database |
@@ -77,7 +77,7 @@ one, every other source has its own. The twenty-one lists are named `codex`, `cl
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
   of every OpenClaw agent database; Gemini CLI: both `tmp` folders; omp: the default root and every profile;
-  Antigravity: the native stores and, on Windows, valid T3 Code ACP stores; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
+  Antigravity: the native stores and T3 Code's stores; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
   folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home) — or a *user location*: one absolute path, read as the table's
   last column says.
@@ -797,13 +797,6 @@ to 0.
 
 ### 4.8 Antigravity
 
-On Windows, the automatic location also enumerates each direct, non-symlink instance folder below
-`~/.t3/userdata/providers/antigravity` in ordinal order and adds its `antigravity-acp` store when `conversations` exists.
-Missing or inaccessible provider folders are ignored. Explicit user locations keep their existing meaning. Roots are
-resolved at monitor startup and on history analysis (including Refresh). A new instance needs a monitor restart for live
-tracking; new conversations inside an already resolved store use the existing watcher. No instance hash needs to be saved
-in settings when the automatic location is present.
-
 Google Antigravity (the `agy` CLI, which replaced Gemini CLI for personal accounts on 2026-06-18; the 2.x desktop app;
 the Antigravity IDE; IDE extensions) runs a local language server that keeps one SQLite database per conversation.
 Every model call is a `PLANNER_RESPONSE` step row that carries its own usage and timestamps. Evidence:
@@ -828,6 +821,20 @@ The database schema (`PRAGMA user_version = 1`, 7 tables) and the protobuf field
   variable moves it. A store folder whose name ends in `-backup` (`antigravity-backup` holds a copy of `antigravity`)
   is never read, not even when a user location (2.1) names it. A user location that names a folder called `conversations`
   is used as that folder directly.
+- T3 Code's stores (section 2): T3 Code (desktop app and `t3` server, macOS, Linux and Windows) runs Antigravity over
+  ACP (10.5) with one store per provider instance, `<t3>/userdata/providers/antigravity/<instance>/antigravity-acp`
+  (`<instance>` is the SHA-256 of the instance id; T3 Code starts the CLI with `--gemini-dir <instance folder>
+  --app-data-dir antigravity-acp`). `<t3>` is `$T3CODE_HOME` trimmed when that is not empty, `~` alone meaning the home
+  folder and a leading `~/` or `~\` the home folder joined with the rest; when the result is not an absolute path
+  (macOS and Linux: starting with `/`; Windows: a drive letter, `:` and a separator, or `\\`) no T3 Code store is looked
+  for, since T3 Code resolves it against its own working folder. Unset or blank: `~/.t3`. A `--base-dir` on T3 Code's
+  command line is not known and not followed, and development builds' `<t3>/dev` is not read. The automatic entry adds,
+  after the native stores, the `antigravity-acp` store of each direct folder of `<t3>/userdata/providers/antigravity`
+  that is not a symlink and whose store has a `conversations` folder, in ordinal order of the folder names; folders of
+  deleted instances count like the others, and missing or unreadable folders are ignored. Roots are resolved at
+  monitor startup and on history analysis (including Refresh): a new instance needs a monitor restart for live
+  tracking, while new conversations in a resolved store use the existing watcher. No instance is saved in settings.
+  User locations keep their meaning: a providers or instance folder named as one reads nothing.
 - Discovery: regular files (never symlinks) directly inside `<store>/conversations/` whose name is a UUID (8-4-4-4-12
   hexadecimal digits, any case) followed by `.db`. Not sessions: `*.db-wal`, `*.db-shm`, `*.pb`, `implicit/`,
   `*.trajectory.json` (sidecars of third-party exporters), `conversation_summaries.db` (in the store folder), `brain/`,
@@ -3718,8 +3725,8 @@ The app keeps a **process table** of the current user's processes (on Windows: o
 ticks 10.10 gives: pid, parent pid, start time,
 executable path and, only for script hosts (`node`, `bun`, `deno`, with or without `.exe`), Python hosts (`python`,
 `pythonw`, or `python` followed by digits and dots such as `python3` and `python3.14`, compared case-insensitively on
-both platforms because macOS framework builds run `Python`; with or without `.exe`), WorkBuddy's executables and a
-plain `language_server` (below), the argument list; on macOS, for WorkBuddy, also the bundle id of the app whose `Contents/MacOS`
+both platforms because macOS framework builds run `Python`; with or without `.exe`), WorkBuddy's executables, a
+plain `language_server` and `antigravity` (below), the argument list; on macOS, for WorkBuddy, also the bundle id of the app whose `Contents/MacOS`
 holds the executable (`CFBundleIdentifier` of its `Contents/Info.plist`, read once per app path).
 macOS: `proc_listallpids`, `proc_pidinfo(PROC_PIDTBSDINFO)`, `proc_pidpath`, `sysctl(KERN_PROCARGS2)`. Windows: one
 `NtQuerySystemInformation(SystemSessionProcessInformation)` listing of the session (pid, parent pid, create time; no
@@ -3747,7 +3754,7 @@ desktop app that runs its agent on its own executable, so its row needs the argu
 | `opencode` | `name` in `opencode`, `opencode-cli` (desktop sidecar `opencode-cli serve`), or starting with `opencode-` followed by an OS and architecture (npm-vendored); or a script host running `opencode-ai/bin/opencode`. |
 | `gemini` | A script host whose arguments contain `/@google/gemini-cli/` (npm, Homebrew `…/libexec/lib/node_modules/@google/gemini-cli/…`), or `name == gemini` for a native build. Gemini CLI relaunches itself as a child; the child is a descendant either way. |
 | `omp` | `name == omp`, or a script host whose arguments contain `/@oh-my-pi/` or `/oh-my-pi/`. |
-| `antigravity` | `name == agy`, or `name` starts with `language_server_` (the Antigravity language server, started by the CLI, the desktop app and the IDE with `--app_data_dir`), or `name == language_server` (the desktop app 2.32.1's server, `Antigravity.app/Contents/Resources/bin/language_server`, observed 2026-11-14) whose arguments contain `--app_data_dir` (or `--app_data_dir=…`) and an argument containing `antigravity` (case-insensitive), or whose path is inside `Antigravity.app`, `Antigravity IDE.app` or `Gemini.app` (QUOTAS 9.4). The plain name is generic, so it never counts alone. |
+| `antigravity` | `name == agy`, or `name` starts with `language_server_` (the Antigravity language server, started by the CLI, the desktop app and the IDE with `--app_data_dir`), or `name == language_server` (the desktop app 2.32.1's server, `Antigravity.app/Contents/Resources/bin/language_server`, observed 2026-11-14) whose arguments contain `--app_data_dir` (or `--app_data_dir=…`) and an argument containing `antigravity` (case-insensitive), or whose path is inside `Antigravity.app`, `Antigravity IDE.app` or `Gemini.app` (QUOTAS 9.4), or `name == antigravity` whose first argument after the executable is `acp`: the agent T3 Code starts (4.8: `<exe> acp --gemini-dir <instance folder> --app-data-dir antigravity-acp`, or `acp --login` to sign in) from its own download `<t3>/tools/antigravity-acp/<platform>-<arch>/versions/<hash>/antigravity` on macOS and Linux (`agy.exe` on Windows, which `agy` covers) or from a CLI the user chose, named `agy` or `antigravity`. The plain `language_server` name is generic, so it never counts alone, and `antigravity` never counts without `acp`: the macOS desktop app's executable is `Antigravity` (names compare case-sensitively there) and no desktop app passes `acp`. |
 | `workbuddy`, `workbuddyAi` | The embedded CodeBuddy Code CLI, which makes the model calls itself: an executable of the edition — macOS: in the app with bundle id `com.tencent.workbuddy.mac` (WorkBuddy) or `com.workbuddy.workbuddy-ai` (WorkBuddy AI), whose main executable is named `Electron`; Windows: `name` `WorkBuddy` or `WorkBuddyAI` — whose arguments after the first contain a path with `/app.asar.unpacked/cli/` (the CLI entry `…/app.asar.unpacked/cli/bin/codebuddy`, run with `ELECTRON_RUN_AS_NODE`). Observed in the 5.8 code: pooled `--prewarm` processes that later serve one conversation each (`--serve --session-id <id>`; the command line does not change when one is taken from the pool), cold `--serve` starts, and the fallback `--acp` with first argument `wb-acp:<id>`. Not verified with a running app; the Windows install folder is unknown, so only the name is used. |
 | `pi` | `name == pi` (release binaries), or a script host whose arguments contain `/@earendil-works/pi-coding-agent/` or `/@mariozechner/pi-coding-agent/` (npm, and the installers' `<agent dir>/install/releases/<version>/node_modules/…`, started by the `<agent dir>/bin/pi` launcher). |
 | `openclaw` | `name == openclaw` (standalone builds), or a script host whose arguments after the first contain `/openclaw.mjs` (the npm package's `bin`, which may respawn itself with the same script; git checkouts) or `/openclaw/dist/` (services started on `dist/entry.js` or `dist/entry.mjs` of the npm or pnpm package). The Gateway process sends OpenClaw's own model requests. The agents it starts for delegated turns match their own rows and count for their sources: Claude Code and Codex app servers, like their turns (4.14); Gemini CLI too, although its turns count under `openclaw`. The Windows Hub's Gateway runs inside WSL, outside the process table. Not verified with a running OpenClaw; the macOS app's bundled runtime is assumed to run the same `openclaw.mjs`. |
