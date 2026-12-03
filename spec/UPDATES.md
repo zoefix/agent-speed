@@ -9,7 +9,11 @@ off are listed in `spec/NETWORK.md`; with that switch off, nothing in this docum
 
 - Releases are built and published by GitHub Actions (`.github/workflows/release.yml`) when a `vX.Y.Z` tag is pushed.
   Every release contains `AgentSpeed-macOS.zip`, `AgentSpeed-Windows-x64.zip`, `AgentSpeed-Windows-arm64.zip` and
-  `SHA256SUMS.txt` (`<sha256>  <file name>` per line).
+  `SHA256SUMS.txt` (`<sha256>  <file name>` per line). `.github/workflows/linux.yml` then attaches, per architecture
+  (`x86_64`, `aarch64`), `AgentSpeed-Linux-<arch>.AppImage`, the `.deb` and `SHA256SUMS-Linux-<arch>.txt`, and merges
+  those lines into `SHA256SUMS.txt` (issue #87: 1.8.0's AppImage looks only there). The Linux AppImage verifies
+  against `SHA256SUMS-Linux-<arch>.txt` when the release has it, else `SHA256SUMS.txt`; a name written `*<file name>`
+  (`sha256sum -b`) is the same file.
 - Check: `GET https://api.github.com/repos/zoefix/agent-speed/releases/latest` with headers
   `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`,
   `User-Agent: AgentSpeed/<current version> (<macOS|Windows>)`. No cookies, no tokens, no other headers. Timeout 15 s.

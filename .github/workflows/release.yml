@@ -123,7 +123,15 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum AgentSpeed-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum AgentSpeed-* > SHA256SUMS.txt
+          # A rerun after the Linux packages were attached keeps their lines (linux.yml merges them otherwise, issue #87).
+          if gh release download "$GITHUB_REF_NAME" -p 'SHA256SUMS-Linux-*.txt' -D ../linux-sums 2>/dev/null; then
+            sort -u -k2,2 ../linux-sums/*.txt >> SHA256SUMS.txt
+          fi
+          cat SHA256SUMS.txt
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}

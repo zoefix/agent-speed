@@ -1,7 +1,8 @@
 name: Linux
 
 # The Linux desktop version: core tests on every push and pull request; on a vX.Y.Z tag, the AppImage and the .deb of
-# both architectures are attached to that release with their own checksum files (UPDATES 1, SHA256SUMS-Linux-<arch>.txt).
+# both architectures are attached to that release with their own checksum files (UPDATES 1, SHA256SUMS-Linux-<arch>.txt),
+# and their lines are merged into the release's SHA256SUMS.txt.
 # Every package carries both static relay executables for remote hosts (REMOTE 3.1), built by the relay job.
 # Run it by hand with an existing release tag to build the packages again and attach them to that release.
 on:
@@ -142,3 +143,30 @@ jobs:
           gh release upload "$TAG" dist/* --clobber
     permissions:
       contents: write
+
+  checksums:
+    # Every updater verifies against the release's SHA256SUMS.txt (UPDATES 1, 5), which release.yml writes for macOS and
+    # Windows: add both architectures' Linux lines to it (issue #87). One job after both packages, so merges never race.
+    needs: [package]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Merge the Linux checksums into SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ github.event.inputs.release }}
+        run: |
+          tag="${RELEASE:-$GITHUB_REF_NAME}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a release tag: $tag" >&2; exit 1; }
+          mkdir sums && cd sums
+          gh release download "$tag" -p 'SHA256SUMS.txt' -p 'SHA256SUMS-Linux-*.txt'
+          sort -u -k2,2 SHA256SUMS-Linux-*.txt > linux.txt
+          # Every other file keeps its line; the Linux packages' lines are replaced or added, after them.
+          awk 'NR == FNR { if (NF == 2) linux[$2] = 1; next } NF == 2 && !($2 in linux)' linux.txt SHA256SUMS.txt > merged.txt
+          cat linux.txt >> merged.txt
+          mv merged.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$tag" SHA256SUMS.txt --clobber
