@@ -1082,6 +1082,8 @@ void OrbWindow::setHovered(bool hovered) {
 // The unit line (the value without one: `minimal`, orbs below 96 pt), grown to at least 44 × 20 pt: a single click
 // toggles tok/s and money.
 bool OrbWindow::onUnit(QPointF local) const {
+    // A `character` orb keeps tok/s: clicking it does not switch units (DESIGN 2a.6).
+    if (isCharacter()) return false;
     const double s = diameter_;
     const auto layout = style_->readoutLayout().at(s);
     const QPointF c = center();
@@ -1485,8 +1487,10 @@ QAccessibleInterface* OrbWindow::accessibleRoot() const { return QAccessible::qu
 void OrbWindow::performAction(const QString& key) {
     if (key == QLatin1String("menu.dashboard")) emit dashboardRequested();
     else if (key == QLatin1String("a11y.orb.showMenu")) emit menuRequested(id_, discCenter().toPoint());
-    else if (key == QLatin1String("a11y.orb.toggleUnit"))
-        emit editRequested(id_, QStringLiteral("unit"), unit_ == QLatin1String("cost") ? QStringLiteral("tokens") : QStringLiteral("cost"));
+    else if (key == QLatin1String("a11y.orb.toggleUnit")) {
+        if (!isCharacter())
+            emit editRequested(id_, QStringLiteral("unit"), unit_ == QLatin1String("cost") ? QStringLiteral("tokens") : QStringLiteral("cost"));
+    }
     else if (key == QLatin1String("a11y.orb.moveCorner")) emit cornerRequested(id_);
     else if (key == QLatin1String("menu.orb.settings")) emit settingsRequested(id_);
 }

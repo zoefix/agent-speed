@@ -321,7 +321,8 @@ internal sealed class GpuOrbSurface : IOrbSurface, IOrbFrameClient, IDisposable
     /// </summary>
     public bool IsOnUnit(double x, double y)
     {
-        if (_orb.Style is not { } style || _orb.Context is not { } ctx)
+        // A character orb keeps tok/s; clicking it does not switch units (DESIGN 2a.6).
+        if (InstrumentStyle == OrbStyle.Character || _orb.Style is not { } style || _orb.Context is not { } ctx)
         {
             return false;
         }
