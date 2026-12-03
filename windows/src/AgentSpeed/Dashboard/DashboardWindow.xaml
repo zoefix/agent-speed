@@ -215,6 +215,117 @@
             </quota:QuotaLinePanel>
         </DataTemplate>
 
+        <!-- A System usage column (DESIGN 15, Dashboard): the label and the percent on one baseline (the same face and one block line
+             height put it at the same share of the line), 6, the minute's chart, 6, the caption. Hovering either chart fades the line
+             out (0.2 s; Reduce Motion: at once) for a capsule with that second's time and percent. The column reads as one element. -->
+        <DataTemplate x:Key="SystemUsageColumn" DataType="{x:Type dash:SystemUsageColumn}">
+            <dash:SystemUsageColumnPanel AutomationProperties.Name="{Binding Spoken}">
+                <Grid>
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Hovering}" Value="True" />
+                                            <Condition Binding="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <MultiDataTrigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.EnterActions>
+                                        <MultiDataTrigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard FillBehavior="Stop">
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.ExitActions>
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Hovering}" Value="True" />
+                                            <Condition Binding="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Opacity" Value="0" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Medium" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                                   TextTrimming="CharacterEllipsis" Margin="0,0,44,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding Text}" FontSize="15" FontWeight="SemiBold" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                                   HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Critical}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Unknown}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <dash:SystemUsageReadout Time="{Binding HoverTime}" Text="{Binding HoverText}" Place="{Binding HoverPlace}"
+                                             Critical="{Binding HoverCritical}" Unknown="{Binding HoverUnknown}" IsHitTestVisible="False"
+                                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                             SecondaryBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                             TertiaryBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                             CriticalBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                             Fill="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        <dash:SystemUsageReadout.Style>
+                            <Style TargetType="dash:SystemUsageReadout">
+                                <Setter Property="Opacity" Value="0" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Hovering}" Value="True" />
+                                            <Condition Binding="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <MultiDataTrigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.EnterActions>
+                                        <MultiDataTrigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard FillBehavior="Stop">
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.ExitActions>
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Hovering}" Value="True" />
+                                            <Condition Binding="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Opacity" Value="1" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </dash:SystemUsageReadout.Style>
+                    </dash:SystemUsageReadout>
+                </Grid>
+                <dash:SystemUsageChart Height="28" Margin="0,6,0,0" Points="{Binding Points}" Summary="{Binding ChartSummary}"
+                                       Hover="{Binding DataContext.SystemHover, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding Caption}" ToolTip="{Binding CaptionHint}" FontSize="11" Margin="0,6,0,0" HorizontalAlignment="Left"
+                           Background="Transparent" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </dash:SystemUsageColumnPanel>
+        </DataTemplate>
+
         <!-- The Claude Code invitation's link (DESIGN 4): 11 pt in the accent color, its text on the quota labels' line. -->
         <Style x:Key="QuotaInviteLink" TargetType="Button" BasedOn="{StaticResource LinkButton}">
             <Setter Property="FontSize" Value="11" />
@@ -752,24 +863,6 @@
                     </Popup>
                 </StackPanel>
 
-                    <StackPanel>
-                        <Rectangle Style="{StaticResource Hairline}" Margin="0,16,0,12" />
-                        <TextBlock Text="{loc:Loc win.systemUsage.title}" Style="{StaticResource BodyStrongText}" Margin="0,0,0,10" />
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding SystemUsage.Snapshot.CpuText}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="{loc:Loc win.systemUsage.memory}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding SystemUsage.Snapshot.MemoryText}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
-                                <TextBlock Text="{Binding SystemUsage.Snapshot.MemoryDetail}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           ToolTip="{loc:Loc win.systemUsage.memoryDetail}" Typography.NumeralAlignment="Tabular" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-
                     <!-- Network (DESIGN 10): this computer's live rates, its last minute, and the sources with traffic today. -->
                     <StackPanel Visibility="{Binding TrafficShown, Converter={StaticResource Visible}}">
                         <Rectangle Style="{StaticResource Hairline}" Margin="0,16,0,12" />
@@ -844,6 +937,22 @@
                         <TextBlock Text="{Binding TrafficCaption}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                    Visibility="{Binding TrafficCaption, Converter={StaticResource HasText}}" />
+                    </StackPanel>
+
+                    <!-- System usage (DESIGN 15): this computer's CPU and memory in two columns, always shown. -->
+                    <StackPanel>
+                        <Rectangle Style="{StaticResource Hairline}" Margin="0,16,0,12" />
+                        <TextBlock Text="{loc:Loc system.title}" Style="{StaticResource BodyStrongText}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                   Background="Transparent" ToolTip="{loc:Loc system.hint}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter Grid.Column="0" Content="{Binding SystemCpu}" ContentTemplate="{StaticResource SystemUsageColumn}" />
+                            <ContentPresenter Grid.Column="2" Content="{Binding SystemMemory}" ContentTemplate="{StaticResource SystemUsageColumn}" />
+                        </Grid>
                     </StackPanel>
 
                 <!-- Warnings: informational, never alarming -->

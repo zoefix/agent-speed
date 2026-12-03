@@ -1,35 +1,5 @@
 {
   "_comment": "Windows-only UI strings. Same format as spec/strings.json; every key needs zh-Hant, zh-Hans, en and ja.",
-  "win.settings.bar.systemUsage": {
-    "zh-Hant": "顯示 CPU 與記憶體",
-    "zh-Hans": "显示 CPU 与内存",
-    "en": "Show CPU and memory",
-    "ja": "CPU とメモリを表示"
-  },
-  "win.systemUsage.hint": {
-    "zh-Hant": "整台電腦的使用率，每秒更新。僅圖示模式不顯示。",
-    "zh-Hans": "整台电脑的使用率，每秒更新。仅图标模式不显示。",
-    "en": "Whole-computer usage, updated every second. Hidden in glyph-only mode.",
-    "ja": "PC 全体の使用率を毎秒更新。アイコンのみのモードでは非表示。"
-  },
-  "win.systemUsage.title": {
-    "zh-Hant": "系統使用率",
-    "zh-Hans": "系统使用率",
-    "en": "System usage",
-    "ja": "システム使用率"
-  },
-  "win.systemUsage.memory": {
-    "zh-Hant": "記憶體",
-    "zh-Hans": "内存",
-    "en": "RAM",
-    "ja": "メモリ"
-  },
-  "win.systemUsage.memoryDetail": {
-    "zh-Hant": "已用／總實體記憶體",
-    "zh-Hans": "已用／总物理内存",
-    "en": "Used / total physical memory",
-    "ja": "使用中 / 合計の物理メモリ"
-  },
   "win.chart.peak": {
     "zh-Hant": "峰值 %@",
     "zh-Hans": "峰值 %@",

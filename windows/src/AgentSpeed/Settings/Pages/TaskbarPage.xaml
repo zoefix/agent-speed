@@ -38,9 +38,6 @@
         <controls:SettingsCard Header="{loc:Loc settings.bar.unit}" Icon="&#xE8D2;">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarShowUnit, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.bar.unit}" />
         </controls:SettingsCard>
-        <controls:SettingsCard Header="{loc:Loc win.settings.bar.systemUsage}" Icon="&#xE950;" Description="{loc:Loc win.systemUsage.hint}">
-            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarSystemUsage, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc win.settings.bar.systemUsage}" />
-        </controls:SettingsCard>
         <!-- DESIGN 10: the same control as in Settings → 網路流量. Always enabled here: only the network choices need measuring;
              a stored network choice stays selected and draws nothing while measuring is off. -->
         <controls:SettingsCard Header="{loc:Loc settings.bar.traffic}" Icon="&#xE839;">
@@ -50,7 +47,13 @@
                 <ComboBoxItem Content="{loc:Loc settings.bar.traffic.agents}" IsEnabled="{Binding Traffic.Enabled}" />
             </ComboBox>
         </controls:SettingsCard>
-        <!-- DESIGN 10: 性能 has a switch of its own, right after the network control, always enabled; it shows beside the
+        <!-- DESIGN 15: CPU and memory right after the network control, always enabled; its caption while it is on. -->
+        <controls:SettingsCard Header="{loc:Loc settings.bar.system}" Icon="&#xE950;" Description="{Binding BarSystemHint}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarSystemUsage, Mode=TwoWay}"
+                      AutomationProperties.Name="{loc:Loc settings.bar.system}"
+                      AutomationProperties.HelpText="{loc:Loc settings.bar.system.hint}" />
+        </controls:SettingsCard>
+        <!-- DESIGN 10: 性能 has a switch of its own, right after the system usage switch, always enabled; it shows beside the
              network block. Its caption says what the score is while it is on. -->
         <controls:SettingsCard Header="{loc:Loc settings.bar.intelligence}" Icon="&#xE82F;" Description="{Binding BarIntelligenceHint}">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarIntelligence, Mode=TwoWay}"

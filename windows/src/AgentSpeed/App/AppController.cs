@@ -58,7 +58,6 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
                 characters.Library.InstalledPack(p.Id)?.Manifest.Name.For(_loc.LanguageCode) ?? p.Id)).ToArray()
             : [];
     private Traffic.TrafficService _traffic = null!;
-    private SystemUsageService _systemUsage = null!;
     private TaskbarState? _lastTaskbarState;
     private readonly ThinkingZeroHold _barThinking = new();
     private SpeedHub _hub = null!;
@@ -134,8 +133,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         _traffic = new Traffic.TrafficService(_ui, _settings) { Helper = new Traffic.WindowsTrafficHelperHost() };
         _traffic.Hub.SnapshotChanged += (_, _) => OnTrafficChanged();
         _systemUsage = new SystemUsageService(_ui);
-        _systemUsage.Changed += (_, _) => UpdateTaskbar();
-        _dashboardModel.SystemUsage = _systemUsage;
+        _systemUsage.Changed += (_, _) => OnSystemUsageChanged();
         phases.Mark("settings+strings");
 
         _theme = new ThemeService(_ui, Settings.Appearance, _launch.ReduceMotion);
@@ -256,7 +254,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             StartUpdates();
             _cost.Start();
             _traffic.Start();
-            _systemUsage.Start();
+            UpdateSystemUsageDemand();
             StartReporting();
             StartLan();
             if (_launch.DemoSpeedValues is { Count: > 0 } speeds)
@@ -833,17 +831,12 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             accessible = $"{accessible}{SpokenSeparator}{secondary.Spoken}";
         }
 
-        // DESIGN 10: the network block's words first, then the intelligence block's, then the quota block's.
+        // DESIGN 10, 15: the network block's words first, then the system usage block's, the intelligence block's and the quota block's.
         var traffic = BarTrafficBlock.From(s, _traffic.Snapshot, _loc);
+        var systemUsage = BarSystem();
         var intelligence = BarIntelligence();
         var quota = BarQuota();
-        accessible = BarReadouts.Append(accessible, SpokenSeparator, traffic, intelligence, quota);
-
-        var systemUsage = SystemUsageBlock();
-        if (systemUsage is not null)
-        {
-            accessible = $"{accessible}{SpokenSeparator}{systemUsage.Spoken}";
-        }
+        accessible = BarReadouts.Append(accessible, SpokenSeparator, traffic, intelligence, quota, systemUsage);
 
         _lastTaskbarState = new TaskbarState(
             s.ShowOnTaskbar,
@@ -914,7 +907,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
 
     /// <summary>
     /// The taskbar and tray tooltip line: tok/s or money, the second value when shown (DESIGN 3), the title, then the
-    /// readout blocks' words (DESIGN 10): network speed, then 性能.
+    /// readout blocks' words (DESIGN 10, 15): network speed, CPU and memory, then 性能.
     /// </summary>
     private string LiveLine()
     {
@@ -923,12 +916,8 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             ? $"{money.NumberText} {money.Unit}"
             : $"{SpeedFormat.Speed(_speed.Value)} {_loc["unit.tokS"]}";
         var line = BarSecondaryValue() is { } secondary ? $"{main} · {secondary.Spoken} · {title}" : $"{main} · {title}";
-        return BarReadouts.Append(line, " · ", BarTrafficBlock.From(Settings, _traffic.Snapshot, _loc), BarIntelligence());
+        return BarReadouts.Append(line, " · ", BarTrafficBlock.From(Settings, _traffic.Snapshot, _loc), BarIntelligence(), system: BarSystem());
     }
-
-    private BarSystemUsage? SystemUsageBlock() => Settings.BarSystemUsage && Settings.BarMode != BarDisplayMode.GlyphOnly
-        ? new(_systemUsage.Snapshot.CpuText, _systemUsage.Snapshot.MemoryText, _loc["win.systemUsage.memory"])
-        : null;
 
     // ---- Traffic ----
 
@@ -1057,9 +1046,11 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             _dashboard.IsVisibleChanged += (_, _) =>
             {
                 _quota?.SetDashboardOpen(_dashboard?.IsVisible == true);
+                UpdateSystemUsageDemand();
                 if (_dashboard?.IsVisible != true)
                 {
                     _dashboardTimer?.Stop();
+                    _dashboardModel.SystemHover = null;
                     if (_updateDoneShown)
                     {
                         _updateDoneText = null;
@@ -1080,10 +1071,12 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         RefreshReportSurfaces();
         _dashboard.ApplyBackground();
         RefreshDashboard();
+        OpenDashboardSystem();
         _dashboard.ShowNear(anchor, _theme.ReduceMotion);
         OnSpeedChanged();
         RefreshDashboardTraffic();
         UpdateTrafficDemand();
+        UpdateSystemUsageDemand();
     }
 
     private void OnTaskbarHover(bool isOver, RECT bounds)
@@ -1276,6 +1269,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         _orbs?.UpdateTraffic(_traffic.Snapshot);
         UpdateTaskbar();
         UpdateTrafficDemand();
+        UpdateSystemUsageDemand();
         _tray?.Update(TrayState());
         _dashboard?.SetOrbVisible(current.ShowOrbs);
         if (previous.ChartSeconds != current.ChartSeconds)
@@ -1293,10 +1287,10 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     /// <summary>
     /// Developer capture operations for the title themes (only with <c>--capture-dir</c>): <c>page-&lt;key&gt;</c>,
     /// <c>theme-&lt;preset id in lowercase&gt;</c>, <c>theme-custom</c> (a sample custom set), <c>lang-&lt;code&gt;</c>,
-    /// <c>appearance-&lt;auto|light|dark&gt;</c>, <c>dashboard</c>, live reporting's <c>report-enable</c>, <c>report-start</c>,
-    /// <c>report-preview</c>, <c>report-preview-quotas</c> (the preview scrolled to its <c>quotas</c>), <c>report-cancel</c>,
-    /// and <c>demo-reasoning-off</c> / <c>demo-reasoning-on</c> (with <c>--demo-speed</c>: the pinned agents stop or resume
-    /// reporting reasoning, so the thinking rate reads 0).
+    /// <c>appearance-&lt;auto|light|dark&gt;</c>, <c>dashboard</c>, <c>dashboard-end</c> (scrolled to its end), live reporting's
+    /// <c>report-enable</c>, <c>report-start</c>, <c>report-preview</c>, <c>report-preview-quotas</c> (the preview scrolled to its
+    /// <c>quotas</c>), <c>report-cancel</c>, and <c>demo-reasoning-off</c> / <c>demo-reasoning-on</c> (with <c>--demo-speed</c>:
+    /// the pinned agents stop or resume reporting reasoning, so the thinking rate reads 0).
     /// </summary>
     private void RunTitleCaptureOperation(string op)
     {
@@ -1311,6 +1305,11 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         }
 
         if (RunQuotaCaptureOperation(op))
+        {
+            return;
+        }
+
+        if (RunSystemCaptureOperation(op))
         {
             return;
         }
@@ -1357,6 +1356,10 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         else if (op == "dashboard")
         {
             ShowDashboard(CursorAnchor());
+        }
+        else if (op == "dashboard-end")
+        {
+            _dashboard?.ScrollToEnd();
         }
         else if (op is "demo-reasoning-off" or "demo-reasoning-on" && _pinnedSpeeds is { } pinned)
         {

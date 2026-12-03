@@ -266,8 +266,6 @@ internal sealed partial class DashboardViewModel : ObservableObject
 
     public ObservableCollection<AgentRow> Agents { get; } = new();
 
-    public Services.SystemUsageService? SystemUsage { get; set; }
-
     public string ValueText { get => _valueText; private set => Set(ref _valueText, value); }
 
     public string UnitText { get => _unitText; private set => Set(ref _unitText, value); }

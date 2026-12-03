@@ -26,8 +26,11 @@ internal sealed class TaskbarQuotaText
     /// <summary>The estimate's mark, in the labels' color.</summary>
     private const char Approx = '≈';
 
-    private static readonly Color CriticalLight = Color.FromRgb(0xC4, 0x2B, 0x1C);
-    private static readonly Color CriticalDark = Color.FromRgb(0xFF, 0x99, 0xA4);
+    /// <summary>The Fluent critical color on a light taskbar; the system usage block's red too (DESIGN 15).</summary>
+    internal static readonly Color CriticalLight = Color.FromRgb(0xC4, 0x2B, 0x1C);
+
+    /// <summary>The Fluent critical color on a dark taskbar.</summary>
+    internal static readonly Color CriticalDark = Color.FromRgb(0xFF, 0x99, 0xA4);
 
     private readonly Dictionary<(char, BarQuotaInk), FormattedText> _glyphs = new();
     private readonly Dictionary<string, FormattedText> _texts = new(StringComparer.Ordinal);

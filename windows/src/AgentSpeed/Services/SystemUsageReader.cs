@@ -1,64 +1,73 @@
 using System.Runtime.InteropServices;
 using AgentSpeed.App;
+using AgentSpeed.Presentation.SystemUsage;
 
 namespace AgentSpeed.Services;
 
-internal sealed record SystemUsageSnapshot(int? CpuPercent = null, uint? MemoryPercent = null,
-    ulong? TotalMemoryBytes = null, ulong? AvailableMemoryBytes = null)
-{
-    public string CpuText => CpuPercent is { } cpu ? $"{cpu}%" : "–";
-    public string MemoryText => MemoryPercent is { } memory ? $"{memory}%" : "–";
-    public string MemoryDetail => TotalMemoryBytes is { } total && AvailableMemoryBytes is { } available
-        ? FormattableString.Invariant($"{(total - available) / 1073741824.0:F1} / {total / 1073741824.0:F1} GiB") : "–";
-}
-
-/// <summary>Whole-computer CPU busy time and physical memory.</summary>
+/// <summary>
+/// This computer's CPU load and physical memory (METRICS 12.2–12.3): PDH's <c>\Processor Information(_Total)\% Processor
+/// Time</c>, added by its English name (counter names follow the display language), and <c>GlobalMemoryStatusEx</c>. The
+/// first read is the CPU baseline; each later read gives the CPU percent over the interval since the previous one.
+/// </summary>
 internal sealed partial class SystemUsageReader : IDisposable
 {
-    // Average busy time across all logical processors, independent of CPU frequency.
+    // Busy time averaged over every logical processor; not % Processor Utility, which follows the clock and passes 100.
     internal const string CpuCounterPath = @"\Processor Information(_Total)\% Processor Time";
+
+    private const uint PdhFmtDouble = 0x00000200;
+    private const ushort AllProcessorGroups = 0xFFFF;
+
     private nint _query;
     private nint _cpu;
 
     public SystemUsageReader()
     {
-        var status = PdhOpenQuery(null, 0, out _query);
-        if (status == 0)
+        try
         {
-            status = PdhAddEnglishCounter(_query, CpuCounterPath, 0, out _cpu);
-        }
+            var status = PdhOpenQuery(null, 0, out _query);
+            if (status == 0)
+            {
+                status = PdhAddEnglishCounter(_query, CpuCounterPath, 0, out _cpu);
+            }
 
-        if (status != 0)
+            if (status != 0)
+            {
+                AppLog.Warn($"The CPU counter is unavailable (PDH 0x{status:X8}); CPU reads as unknown.");
+                Dispose();
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
-            AppLog.Warn($"System CPU counter unavailable (PDH 0x{status:X8}).");
+            AppLog.Warn("The CPU counter is unavailable; CPU reads as unknown.", ex);
             Dispose();
         }
-        else
-        {
-            // Rate counters require a baseline and a second sample one second later.
-            PdhCollectQueryData(_query);
-        }
     }
 
-    public SystemUsageSnapshot Read()
+    /// <summary>The logical processors in every group (the dashboard's caption).</summary>
+    public static int LogicalProcessors()
+    {
+        var count = GetActiveProcessorCount(AllProcessorGroups);
+        return count > 0 ? (int)count : Environment.ProcessorCount;
+    }
+
+    /// <summary>One read; a part that fails is unknown (null) and the next read tries again.</summary>
+    public (int? Cpu, SystemMemory? Memory) Read()
     {
         int? cpu = null;
-        if (_query != 0 && PdhCollectQueryData(_query) == 0
-            && PdhGetFormattedCounterValue(_cpu, 0x200, out _, out var value) == 0)
+        if (_query != 0 && PdhCollectQueryData(_query) == 0 && PdhGetFormattedCounterValue(_cpu, PdhFmtDouble, out _, out var value) == 0)
         {
-            cpu = CpuPercent(value.Status, value.Value);
+            cpu = SystemUsageMath.Cpu(value.Status, value.Value);
         }
 
-        var memory = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
-        return GlobalMemoryStatusEx(ref memory) && memory.Load <= 100 && memory.Available <= memory.Total
-            ? new(cpu, memory.Load, memory.Total, memory.Available)
-            : new(cpu);
+        return (cpu, ReadMemory());
     }
 
-    internal static int? CpuPercent(uint status, double value) =>
-        status is 0 or 1 && double.IsFinite(value)
-            ? (int)Math.Round(Math.Clamp(value, 0, 100), MidpointRounding.AwayFromZero)
-            : null;
+    /// <summary>Physical memory now; null when it cannot be read.</summary>
+    public static SystemMemory? ReadMemory()
+    {
+        var memory = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        return GlobalMemoryStatusEx(ref memory) ? SystemUsageMath.Memory(memory.Total, memory.Available) : null;
+    }
 
     public void Dispose()
     {
@@ -70,6 +79,7 @@ internal sealed partial class SystemUsageReader : IDisposable
         }
     }
 
+    /// <summary><c>PDH_FMT_COUNTERVALUE</c>: the status, then the value's union at offset 8.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 16)]
     private struct CounterValue
     {
@@ -93,15 +103,23 @@ internal sealed partial class SystemUsageReader : IDisposable
 
     [LibraryImport("pdh.dll", EntryPoint = "PdhOpenQueryW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint PdhOpenQuery(string? dataSource, nuint userData, out nint query);
+
     [LibraryImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint PdhAddEnglishCounter(nint query, string path, nuint userData, out nint counter);
+
     [LibraryImport("pdh.dll")]
     private static partial uint PdhCollectQueryData(nint query);
+
     [LibraryImport("pdh.dll")]
     private static partial uint PdhGetFormattedCounterValue(nint counter, uint format, out uint type, out CounterValue value);
+
     [LibraryImport("pdh.dll")]
     private static partial uint PdhCloseQuery(nint query);
+
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GlobalMemoryStatusEx(ref MemoryStatus memory);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetActiveProcessorCount(ushort groupNumber);
 }

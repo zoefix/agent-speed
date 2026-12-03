@@ -104,6 +104,10 @@ public sealed record AppSettings
 
     public bool BarShowUnit { get; init; } = true;
 
+    /// <summary>
+    /// <c>settings.bar.system</c> (DESIGN 15): this computer's CPU and memory in a block right after the network block, stored as
+    /// <c>taskbar.systemUsage</c>. Off by default; hidden in glyph-only mode.
+    /// </summary>
     public bool BarSystemUsage { get; init; }
 
     /// <summary>

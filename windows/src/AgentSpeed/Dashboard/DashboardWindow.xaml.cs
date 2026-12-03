@@ -140,6 +140,9 @@ internal sealed partial class DashboardWindow : Window
         TrafficChart.SetData(history, bits, summary);
     }
 
+    /// <summary>Developer capture (<c>op dashboard-end</c>): the content scrolled to its end, where Network and System usage sit.</summary>
+    public void ScrollToEnd() => Scroller.ScrollToEnd();
+
     public OrbView Hero { get; }
 
     public long LastHiddenTick { get; private set; }
