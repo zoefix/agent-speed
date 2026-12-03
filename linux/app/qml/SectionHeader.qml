@@ -9,11 +9,17 @@ RowLayout {
     property alias trailing: caption.text
     property alias secondary: second.text
     property string secondaryTip: ""
+    // The header's own tooltip, over the whole row.
+    property string tip: ""
     // Distance from the right edge to the secondary caption's right edge.
     property real secondaryEdge: 0
     Layout.fillWidth: true
     Layout.bottomMargin: 6
     spacing: 0
+    HoverHandler { id: rowHover; enabled: header.tip.length > 0 }
+    ToolTip.visible: rowHover.hovered && header.tip.length > 0
+    ToolTip.delay: 450
+    ToolTip.text: header.tip
 
     Text {
         id: title

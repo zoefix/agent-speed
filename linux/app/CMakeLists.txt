@@ -98,6 +98,8 @@ qt_add_executable(agent-speed
     src/orbs/orbs_store.cpp
     src/orbs/size_slider_action.cpp
     src/strings.cpp
+    src/system/system_usage_preview.cpp
+    src/system/system_usage_service.cpp
     src/perf_card.cpp
     src/title_themes.cpp
     src/tray_icon.cpp
@@ -201,6 +203,10 @@ set(agent_speed_qml
     qml/quota/QuotaLines.qml
     qml/quota/QuotaToggle.qml
     qml/quota/QuotaTooltip.qml
+    qml/system/SystemUsageChart.qml
+    qml/system/SystemUsageColumn.qml
+    qml/system/SystemUsageSection.qml
+    qml/Sparkline.js
 )
 # Serve every file from the module root, so the implicit directory import sees the qmldir (and the Theme singleton).
 foreach(file IN LISTS agent_speed_qml)

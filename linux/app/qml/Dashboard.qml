@@ -957,6 +957,14 @@ Window {
                         traffic: root.snap.traffic || ({})
                     }
 
+                    Hairline {}
+
+                    // System usage (DESIGN 15)
+                    SystemUsageSection {
+                        Layout.fillWidth: true
+                        usage: systemUsage
+                    }
+
                 }
 
                 // DESIGN 4: notes about history that could not be read fully.
