@@ -7,6 +7,7 @@ struct CodexParser: Sendable {
 
     let agentId: String
     let fileID: FileID
+    private let magpiePricing: MagpieFastPricing
     private(set) var state = AgentState(source: .codex)
 
     private var myAgentPath = CodexParser.defaultAgentPath
@@ -26,9 +27,10 @@ struct CodexParser: Sendable {
     /// while nobody collects them.
     private var quotaLines: [QuotaCodexLine]?
 
-    init(agentId: String, fileID: FileID) {
+    init(agentId: String, fileID: FileID, magpiePricing: MagpieFastPricing = .local) {
         self.agentId = agentId
         self.fileID = fileID
+        self.magpiePricing = magpiePricing
     }
 
     mutating func noteMalformedLine() {
@@ -140,7 +142,9 @@ struct CodexParser: Sendable {
             sawModernUsage = true
             let key = responseId ?? "codex:\(threadId ?? state.thread?.id ?? agentId):\(timestamp)"
             guard deduper.claim(key, for: fileID) == .new else { return }
-            complete(key: key, usage: usage.normalized, modes: state.modes.merging(requestModes), at: timestamp, emit: emit)
+            let fast = responseId.map { magpiePricing.isFast(responseID: $0) } ?? false
+            complete(key: key, usage: usage.normalized, modes: state.modes.merging(requestModes),
+                     at: timestamp, fast: fast, emit: emit)
 
         case .legacyUsage(let threadId, let info):
             if sawModernUsage {
@@ -196,7 +200,7 @@ struct CodexParser: Sendable {
     }
 
     /// `modes`: a snapshot of the context, plus the response's own request facts.
-    private mutating func complete(key: String, usage: TokenUsage, modes: ExecutionModes, at timestamp: Int64,
+    private mutating func complete(key: String, usage: TokenUsage, modes: ExecutionModes, at timestamp: Int64, fast: Bool = false,
                                    emit: (ResponseUpsert) -> Void) {
         let record = ResponseRecord(
             key: key,
@@ -207,6 +211,7 @@ struct CodexParser: Sendable {
             endMs: timestamp,
             usage: usage,
             provider: provider,
+            fast: fast,
             modes: modes,
             firstMs: streaming ? firstOutputMs : nil
         )
