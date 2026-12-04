@@ -11,6 +11,8 @@ namespace AgentSpeed.Core.Tests.Remote;
 public sealed class RemoteCoordinatorTests
 {
     private const string HostId = "8C0D6B0A-1111-4222-8333-0000000000C1";
+    private static readonly string SshConfigPath =
+        OperatingSystem.IsWindows() ? @"C:\tmp\agent-speed-test\ssh_config" : "/tmp/agent-speed-test/ssh_config";
 
     [Fact]
     public async Task AHostReachesTheSnapshotAndSurvivesARestart()
@@ -24,7 +26,7 @@ public sealed class RemoteCoordinatorTests
         hub.SnapshotChanged += (_, snapshot) => Volatile.Write(ref latest, snapshot);
         using var monitor = new LiveMonitor(hub, configuration);
         var environment = new RemoteEnvironment(relay.Transport, relay.Relays.Bundle, SystemRemoteScheduling.Instance, static () => TimeZoneInfo.Utc,
-            new Dictionary<string, string> { ["HOME"] = "/Users/me", [RemoteSsh.ConfigFileVariable] = "/tmp/agent-speed-test/ssh_config" });
+            new Dictionary<string, string> { ["HOME"] = "/Users/me", [RemoteSsh.ConfigFileVariable] = SshConfigPath });
         using var coordinator = new RemoteCoordinator(monitor, environment);
         var history = new HistoryLog();
         coordinator.HistorySink = history;
@@ -48,7 +50,7 @@ public sealed class RemoteCoordinatorTests
         var run = relay.Transport.Runs[0];
         var arguments = run.Request.Arguments.ToList();
 #if DEBUG
-        Assert.Equal("/tmp/agent-speed-test/ssh_config", arguments[arguments.IndexOf("-F") + 1]);
+        Assert.Equal(SshConfigPath, arguments[arguments.IndexOf("-F") + 1]);
         Assert.True(arguments.IndexOf("-F") < arguments.IndexOf("--"));
 #else
         Assert.DoesNotContain("-F", arguments);
