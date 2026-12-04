@@ -3406,7 +3406,7 @@ and no historical rates are needed. The UI states the rate date (DESIGN 9). Roun
 
 ### 9.9 Known approximations
 
-- List prices only: subscriptions, free tiers and credits, enterprise discounts, batch, flex and priority tiers,
+- List prices only: subscriptions, free tiers and credits, enterprise discounts, batch and flex tiers,
   regional or data-residency surcharges (for example Bedrock regional endpoints and Vertex regions, +10 % on newer
   Claude models) and taxes are not modeled.
 - Charges that are not tokens of a recorded response are not counted: web search and fetch requests, code execution,
@@ -3416,9 +3416,13 @@ and no historical rates are needed. The UI states the rate date (DESIGN 9). Roun
   partial output).
 - Only Claude Code separates 1-hour cache writes; every other source prices all cache writes at `cacheWrite`
   (OpenAI's 12-hour writes, 2.5× input, are priced as its 30-minute writes, 1.25×).
-- Fast mode is known only for Claude Code (`usage.speed`) and for ids that name it (`-fast`); OpenAI's fast and
-  ultrafast tiers in Codex are priced at standard rates. US-only inference (`usage.inference_geo == "us"`, 1.1× on
-  newer Claude models) is not applied.
+- Fast prices apply to Claude Code's recorded `usage.speed`, model ids that name the tier (`-fast`), and matching
+  OpenAI Fast requests in the macOS Magpie usage log. The optional macOS reader matches modern Codex responses by
+  `response_id` in `$XDG_CONFIG_HOME/magpie/usage.jsonl` (default `~/.config/magpie/usage.jsonl`). A Codex row must
+  identify OpenAI and an official OpenAI host (`chatgpt.com` or `api.openai.com`). The effective tier is `tier_served`,
+  falling back to `tier_sent` when it is empty or `auto`. Only `priority` or `fast` selects the Fast price. Other
+  Codex requests, including Ultrafast and requests with no matching gateway evidence, use standard prices.
+  US-only inference (`usage.inference_geo == "us"`, 1.1× on newer Claude models) is not applied.
 - DeepSeek's off-peak rule needs the list of Chinese public holidays in `offPeakDates`; weekend make-up workdays are
   treated as off-peak. Qwen's implicit-cache price (20 % of input) is used for every cache read, explicit caching
   (10 %) is not distinguished.
