@@ -12,7 +12,7 @@ namespace AgentSpeed.Core.Tests.Quota.Routes;
 
 /// <summary>
 /// QUOTAS 9.4: the Antigravity route falls back to agy's usage report (the stand-in agy) when no server gives windows,
-/// under the route's cadence and only while a user's agy runs or the dashboard is open.
+/// under the route's cadence whenever the route may ask and an agy binary exists.
 /// </summary>
 [SupportedOSPlatform("windows")]
 [Collection(FakeAgy.Collection)]
@@ -136,22 +136,16 @@ public sealed class AntigravityReportRouteTests : IDisposable
     }
 
     [WindowsFact]
-    public async Task TheReportRunsOnlyWhileAUserAgyRunsOrTheDashboardIsOpen()
+    public async Task TheReportRunsWhenTheRouteAsksAndABinaryExists()
     {
-        // Antigravity runs (its desktop app, say) but no server is found and no agy runs.
-        var readings = await _h.RoundAsync(Route);
+        // Neither Antigravity nor the dashboard: nothing is looked for.
+        var readings = await _h.RoundAsync(Route, running: new HashSet<SourceKind>());
         Assert.Equal(QuotaStatusKind.NotRunning, readings.Status(QuotaRoute.Antigravity)?.Kind);
         Assert.Empty(_agy.Calls());
 
-        // A refusing server without agy: the refusal stands, as before.
+        // Antigravity Desktop runs with a refusing loopback server (issue #103): the report takes over even with the dashboard closed.
         _h.Locator.Found.Add(new AntigravityServer(4242, [new AntigravityEndpoint("http", 42100, null)]));
         readings = await _h.RoundAsync(Route);
-        Assert.Equal(QuotaStatusKind.Denied, readings.Status(QuotaRoute.Antigravity)?.Kind);
-        Assert.Empty(_agy.Calls());
-
-        // The dashboard opens: the report runs although the server refused.
-        _h.Now += 15 * Minute;
-        readings = await _h.RoundAsync(Route, dashboard: true);
         Assert.Equal(QuotaStatusKind.Ok, readings.Status(QuotaRoute.Antigravity)?.Kind);
         Assert.Equal(1, Reports);
 
@@ -178,5 +172,24 @@ public sealed class AntigravityReportRouteTests : IDisposable
         readings = await _h.RoundAsync(Route, running: new HashSet<SourceKind>(), shown: new HashSet<SourceKind> { SourceKind.Antigravity });
         Assert.Equal(3, Reports);
         Assert.Equal(QuotaStatusKind.Ok, readings.Status(QuotaRoute.Antigravity)?.Kind);
+    }
+
+    [WindowsFact]
+    public async Task ADeniedEndpointKeepsItsStatusCodeWhenALaterEndpointFails()
+    {
+        var server = new AntigravityServer(4242, [
+            new AntigravityEndpoint("http", 42100, null),
+            new AntigravityEndpoint("https", 42100, null),
+        ]);
+        var transport = new ScriptedQuotaTransport
+        {
+            Answer = request => request.Url.Scheme == "http"
+                ? QuotaHttpResponse.Of(401)
+                : throw new QuotaHttpException(QuotaHttpFailure.Transport, "closed"),
+        };
+        var fetch = new AntigravityFetch(QuotaFingerprint.Of("4242"), [server], "AgentSpeed/9.9.9 (Windows)", null);
+        var result = await fetch.RunAsync(transport, () => _h.Now, CancellationToken.None);
+        Assert.Equal(QuotaCadence.Outcome.Denied, result.Outcome);
+        Assert.Equal(401, result.StatusCode);
     }
 }
