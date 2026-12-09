@@ -524,4 +524,65 @@ struct AntigravityTests {
         let environment = value.map { ["T3CODE_HOME": $0] } ?? [:]
         #expect(TranscriptLocations.t3CodeHome(environment: environment, home: "/Users/dev") == expected)
     }
+
+    /// METRICS 4.8: Orca per-chat session slots under `Library/Application Support/orca/agy-sessions` and fallback
+    /// `.gemini/sessions` are discovered in ordinal order, map fallback project to `orca`, and join on rediscovery.
+    @Test func automaticStoresAddOrcaSlotsAndRediscoverNewOnes() throws {
+        let directory = try TempDirectory()
+        let home = URL(fileURLWithPath: directory.url.resolvingSymlinksInPath().path, isDirectory: true)
+        let primary = home.appendingPathComponent("Library/Application Support/orca/agy-sessions", isDirectory: true)
+        let fallback = home.appendingPathComponent(".gemini/sessions", isDirectory: true)
+        let manager = FileManager.default
+        for name in ["b", "a", "C"] {
+            try manager.createDirectory(at: primary.appendingPathComponent("\(name)/conversations"), withIntermediateDirectories: true)
+        }
+        try manager.createDirectory(at: primary.appendingPathComponent("d-without-conversations"), withIntermediateDirectories: true)
+        try manager.createDirectory(at: primary.appendingPathComponent("e-backup/conversations"), withIntermediateDirectories: true)
+        try Data().write(to: primary.appendingPathComponent("f-file"))
+        try manager.createDirectory(at: fallback.appendingPathComponent("z-slot/conversations"), withIntermediateDirectories: true)
+        let linked = home.appendingPathComponent("elsewhere/linked", isDirectory: true)
+        try manager.createDirectory(at: linked.appendingPathComponent("conversations"), withIntermediateDirectories: true)
+        try manager.createSymbolicLink(at: primary.appendingPathComponent("a-link"), withDestinationURL: linked)
+
+        let native = ["antigravity-cli", "antigravity", "antigravity-ide"].map { home.appendingPathComponent(".gemini/\($0)").path }
+        let expected = native
+            + ["C", "a", "b"].map { primary.appendingPathComponent($0).path }
+            + [fallback.appendingPathComponent("z-slot").path]
+        let found = TranscriptLocations.antigravityStores(environment: ["T3CODE_HOME": "relative"], home: home).map(\.path)
+        #expect(found == expected)
+
+        #expect(EngineAgent.fallbackProject(
+            for: primary.appendingPathComponent("a/conversations/11111111-2222-4333-8444-555555555555.db").path
+        ) == "orca")
+        #expect(EngineAgent.fallbackProject(
+            for: fallback.appendingPathComponent("z-slot/conversations/11111111-2222-4333-8444-555555555555.db").path
+        ) == "orca")
+        #expect(TranscriptLocations.antigravityDisplayStore(primary.appendingPathComponent("a")).path == primary.path)
+        #expect(TranscriptLocations.antigravityDisplayStore(fallback.appendingPathComponent("z-slot")).path == fallback.path)
+        #expect(TranscriptLocations.antigravityDisplayStore(home.appendingPathComponent(".gemini/antigravity-cli")).path
+            == home.appendingPathComponent(".gemini/antigravity-cli").path)
+
+        // Dynamic rediscovery picks up a new Orca slot created while the session is already running.
+        let t0: Int64 = 1_792_573_200_000
+        let firstDb = primary.appendingPathComponent("a/conversations/11111111-2222-4333-8444-555555555555.db").path
+        let w1 = try ConversationWriter(path: firstDb, trajectory: AG.trajectory(created: t0))
+        try w1.step(0, type: Self.planner, status: 3, Self.plannerDone(t0 + 100, t0 + 1100, output: 20, id: "orca-1"))
+        var configuration = MonitorConfiguration(enabledSources: [.antigravity])
+        configuration.automaticRoots = [.antigravity: TranscriptLocations.antigravityStores(environment: ["T3CODE_HOME": "relative"], home: home)]
+        let session = TranscriptSession(configuration: configuration)
+        session.automaticAntigravityStores = {
+            TranscriptLocations.antigravityStores(environment: ["T3CODE_HOME": "relative"], home: home)
+        }
+        #expect(session.seed(todayStartMs: 0).filesDiscovered == 1)
+
+        let newSlot = primary.appendingPathComponent("slot-new/conversations", isDirectory: true)
+        try manager.createDirectory(at: newSlot, withIntermediateDirectories: true)
+        let secondDb = newSlot.appendingPathComponent("22222222-3333-4444-8555-666666666666.db").path
+        let w2 = try ConversationWriter(path: secondDb, trajectory: AG.trajectory(created: t0 + 2000))
+        try w2.step(0, type: Self.planner, status: 3, Self.plannerDone(t0 + 2100, t0 + 3100, output: 35, id: "orca-2"))
+        #expect(session.rediscover(todayStartMs: 0))
+        #expect(session.responses.map(\.usage.output).sorted() == [20, 35])
+        try w1.close()
+        try w2.close()
+    }
 }

@@ -92,7 +92,7 @@ internal sealed partial record SourceLocations
         Add("devin", DevinRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("qoder", QoderRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("openbitfun", OpenBitFunRoots.Select(root => (int)root.Kind + root.Path));
-        text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic);
+        text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic).Append(AntigravityAutomatic);
         return text.ToString();
     }
 

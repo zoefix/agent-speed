@@ -86,8 +86,18 @@ struct EngineAgent: Equatable, Sendable {
         let parent = (path as NSString).deletingLastPathComponent
         if TranscriptNames.isConversationDatabase((path as NSString).lastPathComponent),
            (parent as NSString).lastPathComponent == "conversations" {
-            let store = ((parent as NSString).deletingLastPathComponent as NSString).lastPathComponent
-            if !store.isEmpty { return store }
+            let storePath = (parent as NSString).deletingLastPathComponent
+            let store = (storePath as NSString).lastPathComponent
+            if !store.isEmpty {
+                let storeParent = (storePath as NSString).deletingLastPathComponent
+                let storeParentName = (storeParent as NSString).lastPathComponent.lowercased()
+                if storeParentName == "agy-sessions" { return "orca" }
+                if storeParentName == "sessions",
+                   (((storeParent as NSString).deletingLastPathComponent as NSString).lastPathComponent.lowercased() == ".gemini") {
+                    return "orca"
+                }
+                return store
+            }
         }
         let name = (parent as NSString).lastPathComponent
         return name.isEmpty ? (path as NSString).lastPathComponent : name

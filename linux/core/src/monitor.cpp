@@ -509,6 +509,7 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
     addNewPiRoots();
     if (restartRequested_) return changed;
     addNewOmpRoots();
+    addNewAntigravityRoots();
     addNewCodexHomeRoots();
     changed |= refreshAvailability();
     for (std::size_t r = 0; r < roots_.size(); ++r) {
@@ -596,6 +597,22 @@ void Monitor::addNewCodexHomeRoots() {
     for (const auto& root : paths::openClawCodexRoots(paths::openClawDatabases(config_.locations.openClawRootsNow(environment_, home_)))) {
         const auto normalized = paths::normalizeRoot(root);
         if (known.insert(fsx::trimTrailing(normalized)).second) addRoot(RootFamily::Codex, normalized);
+    }
+}
+
+void Monitor::addNewAntigravityRoots() {
+    if (!config_.locations.antigravityAutomatic || !familyEnabled(RootFamily::Antigravity)) return;
+    std::set<std::string> known;
+    for (const auto& r : roots_) {
+        if (r.family == RootFamily::Antigravity) known.insert(fsx::trimTrailing(r.path));
+    }
+    for (const auto& store : paths::antigravityAutomaticStores(environment_, home_)) {
+        if (paths::isAntigravityBackupStore(store)) continue;
+        const auto normalized = paths::normalizeRoot(paths::antigravityConversationsOf(store));
+        if (!normalized.empty() && known.insert(fsx::trimTrailing(normalized)).second) {
+            addRoot(RootFamily::Antigravity, normalized);
+            roots_.back().seeded = true;
+        }
     }
 }
 

@@ -217,6 +217,7 @@ private:
     void addNewOmpRoots();
     void addNewPiRoots();
     void addNewCodexHomeRoots();
+    void addNewAntigravityRoots();
     // Detection and the duplicate rule for every root; true when any changed.
     bool refreshAvailability();
 

@@ -311,15 +311,28 @@ std::optional<std::string> t3CodeHome(const Environment& environment, const std:
     return value;
 }
 
-// Each instance folder that is not a link, in ordinal order, whose `antigravity-acp` store has a `conversations` folder.
+std::string orcaDataFolder(const Environment& environment, const std::string& home) {
+    return variable(environment, "XDG_CONFIG_HOME").value_or(fsx::join(home, ".config"));
+}
+
+// Each instance/slot folder that is not a link, in ordinal order, whose store has a `conversations` folder.
 std::vector<std::string> antigravityAutomaticStores(const Environment& environment, const std::string& home) {
-    auto stores = antigravityStores(home + "/.gemini", std::nullopt);
-    const auto t3 = t3CodeHome(environment, home);
-    if (!t3) return stores;
-    const auto providers = fsx::join(*t3, "userdata/providers/antigravity");
-    for (const auto& instance : plainSubfolders(providers)) {
-        const auto store = fsx::join(fsx::join(providers, instance), "antigravity-acp");
-        if (fsx::isDirectory(fsx::join(store, "conversations"))) stores.push_back(store);
+    const std::string gemini = home + "/.gemini";
+    auto stores = antigravityStores(gemini, std::nullopt);
+    if (const auto t3 = t3CodeHome(environment, home)) {
+        const auto providers = fsx::join(*t3, "userdata/providers/antigravity");
+        for (const auto& instance : plainSubfolders(providers)) {
+            const auto store = fsx::join(fsx::join(providers, instance), "antigravity-acp");
+            if (fsx::isDirectory(fsx::join(store, "conversations"))) stores.push_back(store);
+        }
+    }
+    for (const auto& root : {fsx::join(orcaDataFolder(environment, home), "orca/agy-sessions"), fsx::join(gemini, "sessions")}) {
+        for (const auto& slotName : plainSubfolders(root)) {
+            const auto store = fsx::join(root, slotName);
+            if (!isAntigravityBackupStore(store) && fsx::isDirectory(fsx::join(store, "conversations"))) {
+                stores.push_back(store);
+            }
+        }
     }
     return stores;
 }

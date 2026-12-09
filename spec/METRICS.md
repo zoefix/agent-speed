@@ -28,7 +28,7 @@ from cumulative session counters (4.16).
 | OpenCode (CLI and desktop app) | `$XDG_DATA_HOME/opencode/opencode.db`, else `~/.local/share/opencode/opencode.db` (same form on Windows under `%USERPROFILE%`) | the folder that contains `opencode.db`, or that file: one database |
 | Gemini CLI (interactive, `-p`, ACP/IDE sessions) | `<home>/.gemini/tmp`; on macOS also `<home>/.cache/.gemini/tmp` (seatbelt sandbox, v0.63+). `<home>` = `$GEMINI_CLI_HOME`, else `~` | one `tmp` folder (its `settings.json`: 2.1) |
 | omp (oh-my-pi: TUI, `-p`, RPC, ACP) | The default root plus one root per named profile (4.7). Default: `$PI_CODING_AGENT_DIR/sessions`, else on macOS `$XDG_DATA_HOME/omp/sessions` when `$XDG_DATA_HOME/omp` exists, else `~/<cfg>/agent/sessions`, where `<cfg>` = `$PI_CONFIG_DIR`, else `.omp`. Profiles: `~/<cfg>/profiles/<name>/agent/sessions` for every folder `<name>` | one `sessions` folder, without profiles |
-| Antigravity (CLI `agy`, desktop app, IDE, IDE extensions; T3 Code's Antigravity) | native stores: `~/.gemini/antigravity-cli`, `~/.gemini/antigravity`, `~/.gemini/antigravity-ide`; then T3 Code's stores `<t3>/userdata/providers/antigravity/*/antigravity-acp` with an existing `conversations` folder, with `<t3>` from `$T3CODE_HOME`, else `~/.t3` (4.8) | one store folder, or its `conversations` folder |
+| Antigravity (CLI `agy`, desktop app, IDE, IDE extensions; T3 Code's and Orca's Antigravity) | native stores: `~/.gemini/antigravity-cli`, `~/.gemini/antigravity`, `~/.gemini/antigravity-ide`; then T3 Code's stores `<t3>/userdata/providers/antigravity/*/antigravity-acp` (`<t3>` from `$T3CODE_HOME`, else `~/.t3`); then Orca's per-chat session slots `<data>/orca/agy-sessions/*` (`<data>` = macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`) and cross-drive fallback `~/.gemini/sessions/*`, each with an existing `conversations` folder (4.8) | one store folder, or its `conversations` folder |
 | WorkBuddy (desktop app `WorkBuddy`, China edition) | `~/.workbuddy/projects` (4.9) | the data folder or its `projects` folder: that `projects` folder |
 | WorkBuddy AI (desktop app `WorkBuddy AI`, international edition) | `~/.workbuddy-ai/projects` (4.9) | the data folder or its `projects` folder: that `projects` folder |
 | ZCode | `~/.zcode/cli/db/db.sqlite`; `$ZCODE_DATA_BASE_DIR` replaces the home base, with `.zcode/cli/db` underneath | a data directory, database folder, or `db.sqlite`: one database |
@@ -77,7 +77,7 @@ one, every other source has its own. The twenty-one lists are named `codex`, `cl
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
   of every OpenClaw agent database; Gemini CLI: both `tmp` folders; omp: the default root and every profile;
-  Antigravity: the native stores and T3 Code's stores; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
+  Antigravity: the native stores, T3 Code's stores and Orca's session slots; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
   folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home) — or a *user location*: one absolute path, read as the table's
   last column says.
@@ -831,10 +831,24 @@ The database schema (`PRAGMA user_version = 1`, 7 tables) and the protobuf field
   command line is not known and not followed, and development builds' `<t3>/dev` is not read. The automatic entry adds,
   after the native stores, the `antigravity-acp` store of each direct folder of `<t3>/userdata/providers/antigravity`
   that is not a symlink and whose store has a `conversations` folder, in ordinal order of the folder names; folders of
-  deleted instances count like the others, and missing or unreadable folders are ignored. Roots are resolved at
-  monitor startup and on history analysis (including Refresh): a new instance needs a monitor restart for live
-  tracking, while new conversations in a resolved store use the existing watcher. No instance is saved in settings.
-  User locations keep their meaning: a providers or instance folder named as one reads nothing.
+  deleted instances count like the others, and missing or unreadable folders are ignored. Roots are resolved at monitor
+  startup, on rediscovery (so newly created slots and instances join live monitoring when the list carries `automatic`)
+  and on history analysis (including Refresh); new conversations in a resolved store use the existing watcher. No
+  instance is saved in settings. User locations keep their meaning: a providers or instance folder named as one reads
+  nothing.
+- Orca's session slots (section 2): Orca (v1.4.295+) runs each Antigravity chat in its own `agy acp` process with a
+  per-chat `--app-data-dir` slot under `<data>/orca/agy-sessions/<slot>` (where `<data>` is Electron's `appData`:
+  macOS `~/Library/Application Support`, Windows `%APPDATA%` or `%USERPROFILE%\AppData\Roaming` when unset/empty,
+  Linux `$XDG_CONFIG_HOME` when non-empty else `~/.config`). When `<data>/orca` and `~/.gemini` lie on different drives
+  so a relative `--app-data-dir` cannot be formed, Orca falls back to `~/.gemini/sessions/<slot>`. Each `<slot>` folder
+  is itself the store (its databases live directly at `<slot>/conversations/<uuid>.db`, with no `antigravity-acp`
+  subfolder); development builds' `orca-dev` folder is not read. The automatic entry adds, after T3 Code's stores, every
+  direct non-symlink subfolder of `<data>/orca/agy-sessions` and then of `~/.gemini/sessions` that has a `conversations`
+  folder (in ordinal order of folder names per root, skipping `*-backup` and ignoring missing, non-directory or
+  unreadable roots). When a conversation under `agy-sessions/<slot>` or `.gemini/sessions/<slot>` names no workspace,
+  the UI fallback project label is `orca` rather than the raw slot hash, and Settings collapses discovered Orca slots to
+  their `agy-sessions` / `.gemini/sessions` parent folder rather than listing one row per chat. User locations keep
+  their meaning: naming `agy-sessions` or `.gemini/sessions` itself reads nothing.
 - Discovery: regular files (never symlinks) directly inside `<store>/conversations/` whose name is a UUID (8-4-4-4-12
   hexadecimal digits, any case) followed by `.db`. Not sessions: `*.db-wal`, `*.db-shm`, `*.pb`, `implicit/`,
   `*.trajectory.json` (sidecars of third-party exporters), `conversation_summaries.db` (in the store folder), `brain/`,

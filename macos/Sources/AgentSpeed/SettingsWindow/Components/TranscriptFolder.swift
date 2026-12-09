@@ -140,8 +140,12 @@ extension TranscriptFolder {
         case .pi:
             return [defaultURL]
         case .antigravity:
-            let found = defaultURLs.filter(isReadable)
-            return found.isEmpty ? defaultURLs : found
+            let collapse: ([URL]) -> [URL] = { urls in
+                var seen: Set<String> = []
+                return urls.map(LiveMonitor.displayAntigravityStore).filter { seen.insert($0.path).inserted }
+            }
+            let found = collapse(defaultURLs.filter(isReadable))
+            return found.isEmpty ? collapse(defaultURLs) : found
         case .openclaw:
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found

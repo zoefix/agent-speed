@@ -415,17 +415,34 @@ std::string conversationId(const std::string& databasePath) {
 }
 
 std::optional<std::string> storeNameOf(const std::string& databasePath) {
+    auto lowerAscii = [](std::string text) {
+        for (char& c : text) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        return text;
+    };
     const auto cut = databasePath.find_last_of("/\\");
     if (cut == std::string::npos) return std::nullopt;
     const std::string conversations = databasePath.substr(0, cut);
-    std::string folder = path_text::basename(conversations);
-    for (char& c : folder) {
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    }
-    if (folder != "conversations") return std::nullopt;
+    if (lowerAscii(path_text::basename(conversations)) != "conversations") return std::nullopt;
     const auto up = conversations.find_last_of("/\\");
-    const std::string store = path_text::basename(up == std::string::npos ? std::string() : conversations.substr(0, up));
-    return store.empty() ? std::nullopt : std::optional<std::string>(store);
+    if (up == std::string::npos) return std::nullopt;
+    const std::string storePath = conversations.substr(0, up);
+    const std::string store = path_text::basename(storePath);
+    if (store.empty()) return std::nullopt;
+    const auto parentCut = storePath.find_last_of("/\\");
+    if (parentCut != std::string::npos) {
+        const std::string parentPath = storePath.substr(0, parentCut);
+        const std::string parent = lowerAscii(path_text::basename(parentPath));
+        if (parent == "agy-sessions") return std::string("orca");
+        if (parent == "sessions") {
+            const auto grandCut = parentPath.find_last_of("/\\");
+            const std::string grand =
+                grandCut == std::string::npos ? std::string() : lowerAscii(path_text::basename(parentPath.substr(0, grandCut)));
+            if (grand == ".gemini") return std::string("orca");
+        }
+    }
+    return store;
 }
 
 Parser::Parser(std::string agentId, Deduper& deduper)

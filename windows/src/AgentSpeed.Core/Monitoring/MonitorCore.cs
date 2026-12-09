@@ -63,6 +63,7 @@ internal sealed partial class MonitorCore : IDisposable
     private readonly AntigravityConnections _connections = new();
     private readonly bool _ompAutomatic;
     private readonly bool _piAutomatic;
+    private readonly bool _antigravityAutomatic;
     private bool _openCodeSeeded;
     private bool _linksChanged;
     private long _removedMalformedLines;
@@ -119,6 +120,7 @@ internal sealed partial class MonitorCore : IDisposable
         InitializeHermes(locations, zone);
         _ompAutomatic = locations.OmpAutomatic;
         _piAutomatic = locations.PiAutomatic;
+        _antigravityAutomatic = locations.AntigravityAutomatic;
         RefreshAvailability();
     }
 
@@ -167,6 +169,9 @@ internal sealed partial class MonitorCore : IDisposable
 
     /// <summary>Pi's automatic roots as rediscovery reads them again (METRICS 4.13); tests replace it.</summary>
     internal Func<IReadOnlyList<string>> AutomaticPiRoots { get; set; } = static () => LiveMonitor.DefaultPiRoots;
+
+    /// <summary>Antigravity's automatic stores as rediscovery reads them again (METRICS 4.8); tests replace it.</summary>
+    internal Func<IReadOnlyList<string>> AutomaticAntigravityStores { get; set; } = static () => LiveMonitor.DefaultAntigravityStores;
 
     /// <summary>
     /// A new Pi root covers a folder read as omp so far: its files must count once, as Pi, so the session starts over
@@ -654,6 +659,7 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         AddNewOmpRoots();
+        AddNewAntigravityRoots();
         AddNewCodexHomeRoots();
         RefreshOpenClawWatchRoots();
         if (_openClaw is not null && !_openClawSeeded && _openClaw.Available)
@@ -1583,6 +1589,34 @@ internal sealed partial class MonitorCore : IDisposable
             if (known.Add(path))
             {
                 _roots.Add(new SourceRoot(RootFamily.Omp, path, enabled: true));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Automatic Antigravity roots follow Orca's per-chat slots and T3 Code's instances on disk (METRICS 4.8): a slot
+    /// created while running joins live monitoring and gets a watcher on the next rediscovery.
+    /// </summary>
+    private void AddNewAntigravityRoots()
+    {
+        if (!_antigravityAutomatic || !Families.IsEnabled(RootFamily.Antigravity, _enabled))
+        {
+            return;
+        }
+
+        var known = new HashSet<string>(_roots.Where(r => r.Family == RootFamily.Antigravity).Select(r => Locations.LocationPaths.Normalized(r.Path)), Locations.LocationPaths.Comparer);
+        var resolved = new HashSet<string>(_roots.Where(r => r.Family == RootFamily.Antigravity).Select(r => Locations.LocationPaths.Resolved(r.Path)), Locations.LocationPaths.Comparer);
+        foreach (var store in AutomaticAntigravityStores())
+        {
+            if (AntigravityPaths.IsBackupStore(store))
+            {
+                continue;
+            }
+
+            var path = SourceLocations.Normalize(AntigravityPaths.ConversationsOf(store));
+            if (path.Length > 0 && known.Add(Locations.LocationPaths.Normalized(path)) && resolved.Add(Locations.LocationPaths.Resolved(path)))
+            {
+                _roots.Add(new SourceRoot(RootFamily.Antigravity, path, enabled: true) { Seeded = true });
             }
         }
     }

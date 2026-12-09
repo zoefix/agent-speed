@@ -22,6 +22,7 @@ namespace AgentSpeed.Core.Monitoring;
 /// <param name="HermesRoot">The first Hermes root: the automatic home, or a user location (a home or a log folder).</param>
 /// <param name="HermesChosen">The first Hermes root is a user location (METRICS 4.15).</param>
 /// <param name="DroidRoot">The first Factory Droid sessions folder; empty when none.</param>
+/// <param name="AntigravityAutomatic">The list has the automatic entry, so newly created Orca slots and T3 Code instances join.</param>
 internal sealed partial record SourceLocations(
     string CodexRoot,
     string ClaudeRoot,
@@ -43,7 +44,8 @@ internal sealed partial record SourceLocations(
     bool CodexAutomatic = true,
     string HermesRoot = "",
     bool HermesChosen = false,
-    string DroidRoot = "")
+    string DroidRoot = "",
+    bool AntigravityAutomatic = false)
 {
     /// <summary>The roots of every source's location list, each list's union in list order (METRICS 2.1).</summary>
     public static SourceLocations Resolve(MonitorConfiguration configuration)
@@ -85,7 +87,8 @@ internal sealed partial record SourceLocations(
             CodexAutomatic: HasAutomatic(LocationFolder.Codex),
             HermesRoot: hermes.Count > 0 ? hermes[0].Path : string.Empty,
             HermesChosen: hermes.Count > 0 && hermes[0].Chosen,
-            DroidRoot: First(droid))
+            DroidRoot: First(droid),
+            AntigravityAutomatic: HasAutomatic(LocationFolder.Antigravity))
         {
             MoreCodexRoots = Rest(codex),
             MoreClaudeRoots = Rest(claude),

@@ -242,6 +242,7 @@ extension MonitorConfiguration {
     func requiresRescan(comparedTo other: MonitorConfiguration) -> Bool {
         enabledSources != other.enabledSources
             || TranscriptFamily.allCases.contains { resolvedRoots(for: $0) != other.resolvedRoots(for: $0) }
+            || locations[.antigravity].contains(.automatic) != other.locations[.antigravity].contains(.automatic)
             || resolvedGeminiSettings != other.resolvedGeminiSettings
             || resolvedOpencodeRoots != other.resolvedOpencodeRoots
             || resolvedZcodeRoots != other.resolvedZcodeRoots

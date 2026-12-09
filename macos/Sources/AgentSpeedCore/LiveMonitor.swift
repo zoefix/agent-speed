@@ -222,4 +222,9 @@ public final class LiveMonitor {
     public nonisolated static func isReadableAntigravityStore(_ folder: URL) -> Bool {
         TranscriptLocations.isReadableAntigravityRoot(TranscriptLocations.antigravityConversations(folder).path)
     }
+
+    /// Collapses per-chat Orca slot paths to their parent folder (`agy-sessions` / `.gemini/sessions`) for Settings display.
+    public nonisolated static func displayAntigravityStore(_ folder: URL) -> URL {
+        TranscriptLocations.antigravityDisplayStore(folder)
+    }
 }

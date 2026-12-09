@@ -51,11 +51,14 @@ std::string workBuddyProjectsOf(const std::string& dataOrProjects);
 std::string workBuddyDataFolderOf(const std::string& dataOrProjects);
 
 std::vector<std::string> antigravityStores(const std::string& geminiFolder, const std::optional<std::string>& setting);
-// The automatic entry's stores (METRICS 2, 4.8): the native stores of `<home>/.gemini`, then T3 Code's.
+// The automatic entry's stores (METRICS 2, 4.8): the native stores of `<home>/.gemini`, then T3 Code's, then Orca's
+// per-chat session slots.
 std::vector<std::string> antigravityAutomaticStores(const Environment& environment, const std::string& home);
 // T3 Code's base folder `<t3>` (METRICS 4.8): $T3CODE_HOME trimmed, `~` expanded, when absolute (else nullopt); unset or
 // blank, `~/.t3`.
 std::optional<std::string> t3CodeHome(const Environment& environment, const std::string& home);
+// Orca's `<data>` folder (METRICS 2, 4.8): `$XDG_CONFIG_HOME` when non-empty, else `~/.config`.
+std::string orcaDataFolder(const Environment& environment, const std::string& home);
 std::string antigravityConversationsOf(const std::string& storeOrFolder);
 bool isAntigravityBackupStore(const std::string& storeOrFolder);
 bool isAntigravityDatabaseName(std::string_view name);
@@ -94,8 +97,8 @@ struct SourceLocations {
     // Gemini CLI's `settings.json` of each root (EXECUTION-MODES, Configured values).
     std::map<std::string, std::string> geminiSettings;
     // The list holds the automatic entry, so roots it finds later (omp profiles, Pi's custom session folder, OpenClaw's
-    // state folders and agent-scoped Codex homes) are read too.
-    bool codexAutomatic = true, ompAutomatic = true, piAutomatic = true, openClawAutomatic = true;
+    // state folders, agent-scoped Codex homes and Antigravity Orca slots / T3 Code instances) are read too.
+    bool codexAutomatic = true, ompAutomatic = true, piAutomatic = true, openClawAutomatic = true, antigravityAutomatic = true;
 
     static SourceLocations resolve(const LocationLists& lists, const Environment& environment, const std::string& home);
     // The default location as Settings names it (WorkBuddy: the data folder; OpenCode, ZCode, Devin, Qoder IDE: the

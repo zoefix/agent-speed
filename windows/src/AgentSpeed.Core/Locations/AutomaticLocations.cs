@@ -34,8 +34,8 @@ public static class AutomaticLocations
             case LocationFolder.Antigravity:
             {
                 var stores = All(folder);
-                var found = stores.Where(store => IsReadable(folder, store)).ToList();
-                return found.Count > 0 ? found : stores;
+                var found = LocationPaths.Unique(stores.Where(store => IsReadable(folder, store)).Select(Antigravity.AntigravityPaths.DisplayStoreOf));
+                return found.Count > 0 ? found : LocationPaths.Unique(stores.Select(Antigravity.AntigravityPaths.DisplayStoreOf));
             }
 
             case LocationFolder.OpenClaw:

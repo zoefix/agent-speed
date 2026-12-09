@@ -88,24 +88,38 @@ enum TranscriptLocations {
     }
 
     /// Antigravity's automatic stores (METRICS 2, 4.8): the native ones (CLI, desktop app and IDE extensions, IDE 2.x),
-    /// which no environment variable moves, then T3 Code's.
+    /// which no environment variable moves, then T3 Code's, then Orca's per-chat session slots.
     static var defaultAntigravityStores: [URL] {
         antigravityStores(environment: ProcessInfo.processInfo.environment, home: home)
     }
 
-    /// The native stores of `<home>/.gemini`, then `<t3>/userdata/providers/antigravity/<instance>/antigravity-acp` for
-    /// every real (not symlinked) instance folder whose store has a `conversations` folder, in ordinal order.
+    /// The native stores of `<home>/.gemini`, then `<t3>/userdata/providers/antigravity/<instance>/antigravity-acp`,
+    /// then Orca's session slots (`<home>/Library/Application Support/orca/agy-sessions/<slot>` and fallback
+    /// `<home>/.gemini/sessions/<slot>`) for every real (not symlinked) subfolder whose store has a `conversations`
+    /// folder, in ordinal order per root.
     static func antigravityStores(environment: [String: String], home: URL) -> [URL] {
         let gemini = home.appendingPathComponent(".gemini", isDirectory: true)
-        let native = ["antigravity-cli", "antigravity", "antigravity-ide"].map { gemini.appendingPathComponent($0, isDirectory: true) }
-        guard let t3 = t3CodeHome(environment: environment, home: home.path) else { return native }
-        let providers = URL(fileURLWithPath: t3, isDirectory: true)
-            .appendingPathComponent("userdata/providers/antigravity", isDirectory: true)
-        let stores = subdirectories(of: providers)
-            .sorted { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
-            .map { providers.appendingPathComponent($0, isDirectory: true).appendingPathComponent("antigravity-acp", isDirectory: true) }
-            .filter { isDirectory($0.appendingPathComponent("conversations", isDirectory: true).path) }
-        return native + stores
+        var stores = ["antigravity-cli", "antigravity", "antigravity-ide"].map { gemini.appendingPathComponent($0, isDirectory: true) }
+        if let t3 = t3CodeHome(environment: environment, home: home.path) {
+            let providers = URL(fileURLWithPath: t3, isDirectory: true)
+                .appendingPathComponent("userdata/providers/antigravity", isDirectory: true)
+            stores += subdirectories(of: providers)
+                .sorted { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
+                .map { providers.appendingPathComponent($0, isDirectory: true).appendingPathComponent("antigravity-acp", isDirectory: true) }
+                .filter { isDirectory($0.appendingPathComponent("conversations", isDirectory: true).path) }
+        }
+        let orcaRoots = [
+            home.appendingPathComponent("Library/Application Support/orca/agy-sessions", isDirectory: true),
+            gemini.appendingPathComponent("sessions", isDirectory: true),
+        ]
+        for root in orcaRoots {
+            stores += subdirectories(of: root)
+                .sorted { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
+                .filter { !$0.lowercased().hasSuffix("-backup") }
+                .map { root.appendingPathComponent($0, isDirectory: true) }
+                .filter { isDirectory($0.appendingPathComponent("conversations", isDirectory: true).path) }
+        }
+        return stores
     }
 
     /// T3 Code's base folder `<t3>` (METRICS 4.8): `$T3CODE_HOME` trimmed, `~` alone or a leading `~/` or `~\` meaning
@@ -121,6 +135,20 @@ enum TranscriptLocations {
             value = (home as NSString).appendingPathComponent(String(raw.dropFirst(2)))
         }
         return value.hasPrefix("/") ? value : nil
+    }
+
+    /// What Settings shows for an Antigravity store (METRICS 4.8): per-chat Orca slots collapse to their `agy-sessions`
+    /// or `.gemini/sessions` parent folder so Settings does not render one row per chat.
+    static func antigravityDisplayStore(_ store: URL) -> URL {
+        let normalized = URL(fileURLWithPath: TranscriptDiscovery.normalizedRoot(store.path), isDirectory: true)
+        let target = normalized.lastPathComponent == "conversations" ? normalized.deletingLastPathComponent() : normalized
+        let parent = target.deletingLastPathComponent()
+        let parentName = parent.lastPathComponent.lowercased()
+        if parentName == "agy-sessions" { return parent }
+        if parentName == "sessions", parent.deletingLastPathComponent().lastPathComponent.lowercased() == ".gemini" {
+            return parent
+        }
+        return normalized
     }
 
     /// The `conversations` folder of a store; a folder that is itself called `conversations` is used directly.

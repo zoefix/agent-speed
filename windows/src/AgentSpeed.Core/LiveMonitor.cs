@@ -236,15 +236,18 @@ public sealed class LiveMonitor : IDisposable
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 
-    /// <summary>Native Antigravity stores, then T3 Code's (METRICS 2, 4.8).</summary>
+    /// <summary>Native Antigravity stores, then T3 Code's, then Orca's session slots (METRICS 2, 4.8).</summary>
     public static IReadOnlyList<string> DefaultAntigravityStores =>
-        AntigravityPaths.DefaultStores(Path.Combine(UserHome, ".gemini"), T3CodeHome);
+        AntigravityPaths.DefaultStores(Path.Combine(UserHome, ".gemini"), T3CodeHome, OrcaDataFolder, includeGeminiSessions: true);
 
     /// <summary>The Antigravity folders read for a setting (null: the default stores); a <c>*-backup</c> store is never read.</summary>
     public static IReadOnlyList<string> AntigravityStores(string? setting) =>
-        AntigravityPaths.Stores(Path.Combine(UserHome, ".gemini"), setting, T3CodeHome);
+        AntigravityPaths.Stores(Path.Combine(UserHome, ".gemini"), setting, T3CodeHome, OrcaDataFolder, includeGeminiSessions: true);
 
     private static string? T3CodeHome => AntigravityPaths.T3CodeHome(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), UserHome);
+
+    private static string OrcaDataFolder => AntigravityPaths.OrcaDataFolder(
+        Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserHome);
 
     /// <summary>The WorkBuddy (China edition) data folder, <c>~/.workbuddy</c>; transcripts are in its <c>projects</c> folder (METRICS 4.9).</summary>
     public static string DefaultWorkBuddyFolder => WorkBuddyPaths.DefaultDataFolder(SourceKind.WorkBuddy, UserHome);

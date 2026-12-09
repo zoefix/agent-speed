@@ -272,6 +272,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.ompAutomatic = lists.hasAutomatic(RootFamily::Omp);
     l.piAutomatic = lists.hasAutomatic(RootFamily::Pi);
     l.openClawAutomatic = lists.hasAutomatic(RootFamily::OpenClaw);
+    l.antigravityAutomatic = lists.hasAutomatic(RootFamily::Antigravity);
     return l;
 }
 
@@ -329,7 +330,8 @@ bool SourceLocations::readsSame(const SourceLocations& other) const {
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
            openBitFunRoots == other.openBitFunRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&
-           piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic;
+           piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic &&
+           antigravityAutomatic == other.antigravityAutomatic;
 }
 
 }  // namespace agentspeed

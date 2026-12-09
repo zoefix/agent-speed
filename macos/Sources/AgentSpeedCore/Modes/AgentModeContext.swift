@@ -67,6 +67,13 @@ final class AgentModeContext {
     private var geminiFiles: [String: String] = [:]
     private var workBuddy: [String: WorkBuddyStore] = [:]
 
+    /// Registers an Antigravity root discovered after startup (METRICS 4.8).
+    func addAntigravityRoot(_ path: String) {
+        guard rootFiles[path] == nil else { return }
+        rootFiles[path] = Watched(path: TranscriptLocations.antigravityConfig(ofRoot: path), empty: .empty,
+                                  read: ConfiguredModes.antigravity(path:))
+    }
+
     /// `roots`: the enabled roots; a disabled source's files are not read. `geminiSettings`: the settings file of each
     /// Gemini CLI root (METRICS 2.1).
     init(roots: [(family: TranscriptFamily, path: String)], geminiSettings: [String: String]) {
