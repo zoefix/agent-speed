@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 
 #include "agentspeed/json.hpp"
 #include "agentspeed/rfc3339.hpp"
@@ -162,26 +161,9 @@ void PiParser::reset() {
     responses_.clear();
     context_ = ExecutionModes();
     headerSeen_ = false;
-    headerProbed_ = false;
     headerMs_.reset();
     setSource(SourceKind::Pi);
     setSubagent(parentPath_.has_value());
-}
-
-void PiParser::probeHeader(ResponseSink& sink) {
-    if (headerSeen_ || headerProbed_) return;
-    headerProbed_ = true;
-    std::ifstream in(agentId(), std::ios::binary);
-    std::string first;
-    for (int i = 0; i < 2 && std::getline(in, first); ++i) {
-        if (!first.empty() && first.back() == '\r') first.pop_back();
-        bool malformed = false;
-        if (auto line = pi::readLine(first, malformed); line && line->kind == pi::Kind::Session) {
-            apply(*line, sink);
-            observeText(first);
-            return;
-        }
-    }
 }
 
 void PiParser::feed(std::string_view text, ResponseSink& sink) {

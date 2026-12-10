@@ -295,7 +295,9 @@ std::unique_ptr<Tailer> makeTailer(RootFamily family, const std::string& path) {
         if (fsx::endsWithNoCase(path, ".jsonl.zst")) return std::make_unique<WholeFileTailer>(path, false);
         if (fsx::endsWithNoCase(path, ".json")) return std::make_unique<WholeFileTailer>(path, true);
     }
-    return std::make_unique<LineTailer>(path);
+    // Where a session header may be: omp's and Pi's first two lines (METRICS 4.7, 4.13), Command Code's first (4.22).
+    const int headerLines = family == RootFamily::Omp || family == RootFamily::Pi ? 2 : family == RootFamily::CommandCode ? 1 : 0;
+    return std::make_unique<LineTailer>(path, headerLines);
 }
 
 std::unique_ptr<TranscriptParser> makeParser(RootFamily family, const std::string& path, const std::string& root, Deduper& deduper) {

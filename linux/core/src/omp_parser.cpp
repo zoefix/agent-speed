@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 
 #include "agentspeed/json.hpp"
 #include "agentspeed/rfc3339.hpp"
@@ -234,26 +233,9 @@ void OmpParser::reset() {
     context_ = ExecutionModes();
     family_.reset();
     headerSeen_ = false;
-    headerProbed_ = false;
     headerMs_.reset();
     setSource(SourceKind::Omp);
     setSubagent(pathIsSubagent_);
-}
-
-void OmpParser::probeHeader(ResponseSink& sink) {
-    if (headerSeen_ || headerProbed_) return;
-    headerProbed_ = true;
-    std::ifstream in(agentId(), std::ios::binary);
-    std::string first;
-    for (int i = 0; i < 2 && std::getline(in, first); ++i) {
-        if (!first.empty() && first.back() == '\r') first.pop_back();
-        bool malformed = false;
-        if (auto line = readLine(first, malformed); line && line->kind == Kind::Session) {
-            apply(*line, sink);
-            observeText(first);
-            return;
-        }
-    }
 }
 
 void OmpParser::feed(std::string_view text, ResponseSink& sink) {

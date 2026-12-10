@@ -57,7 +57,6 @@ public:
 
     const std::optional<std::string>& parentPath() const { return parentPath_; }
     std::optional<std::int64_t> headerMs() const { return headerMs_; }
-    void probeHeader(ResponseSink& sink);
     CopyFacts copyFacts() const override { return {headerMs_, std::nullopt, false}; }
 
 private:
@@ -75,7 +74,6 @@ private:
     std::map<std::string, ParsedResponse> responses_;
     ExecutionModes context_;
     bool headerSeen_ = false;
-    bool headerProbed_ = false;
     std::optional<std::int64_t> headerMs_;
 };
 

@@ -19,8 +19,6 @@ public:
     std::optional<std::int64_t> headerMs() const { return headerMs_; }
     bool headerSeen() const { return headerSeen_; }
     std::optional<std::string> parentPath() const;
-    // Reading from an offset > 0: applies the header among the file's first two lines (once).
-    void probeHeader(ResponseSink& sink);
     CopyFacts copyFacts() const override { return {headerMs_, std::nullopt, false}; }
 
     struct Line;
@@ -42,7 +40,6 @@ private:
     // The tier family of the latest response.
     std::optional<std::string> family_;
     bool headerSeen_ = false;
-    bool headerProbed_ = false;
     std::optional<std::int64_t> headerMs_;
 };
 
