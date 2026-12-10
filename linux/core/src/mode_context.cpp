@@ -89,6 +89,10 @@ void ModeContext::addRoot(RootFamily family, const std::string& root) {
     }
 }
 
+void ModeContext::addOrcaSessions(const std::string& root, const std::string& config) {
+    if (!root.empty()) configs_.try_emplace(root, Config{config, configured::antigravity, {}, {}});
+}
+
 bool ModeContext::refresh(const std::map<std::string, std::set<std::string>>& workBuddySessions) {
     bool changed = false;
     for (auto& [root, config] : configs_) changed |= config.refresh();

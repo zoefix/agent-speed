@@ -24,6 +24,9 @@ struct DiscoveredFile {
 
 // Families without transcript files (OpenCode, ZCode, OpenClaw, Hermes) enumerate nothing.
 std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family, std::size_t limit = kMaxFilesPerRoot);
+// The same in a root's layout: Orca's session folder gives the databases of every slot (METRICS 4.8).
+std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family, RootLayout layout,
+                                      std::size_t limit = kMaxFilesPerRoot);
 // A path reported by a watcher, checked with the family's rules.
 bool isAcceptablePath(const std::string& root, const std::string& path, RootFamily family);
 bool isTranscriptName(std::string_view name, RootFamily family);

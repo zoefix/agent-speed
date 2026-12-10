@@ -28,6 +28,9 @@ internal enum TranscriptNaming
     /// <summary><c>&lt;uuid&gt;.db</c> directly in a <c>conversations</c> folder (Antigravity, METRICS 4.8).</summary>
     AntigravityDatabase,
 
+    /// <summary><c>&lt;slot&gt;/conversations/&lt;uuid&gt;.db</c> for every slot of an Orca session folder (Antigravity, METRICS 4.8).</summary>
+    AntigravitySlots,
+
     /// <summary><c>&lt;slug&gt;/*.jsonl</c> and <c>&lt;slug&gt;/&lt;dir&gt;/subagents/*.jsonl</c> (WorkBuddy, METRICS 4.9).</summary>
     WorkBuddySession,
     ZCodeDatabase,
@@ -79,7 +82,7 @@ internal static class TranscriptDiscovery
             TranscriptNaming.KimiSession => fileName.SequenceEqual("wire.jsonl"),
             TranscriptNaming.GrokBuildSession => fileName.SequenceEqual("updates.jsonl"),
             TranscriptNaming.OmpSession or TranscriptNaming.PiSession => Omp.OmpDiscovery.IsSessionFileName(fileName),
-            TranscriptNaming.AntigravityDatabase => Antigravity.AntigravityPaths.IsDatabaseName(fileName),
+            TranscriptNaming.AntigravityDatabase or TranscriptNaming.AntigravitySlots => Antigravity.AntigravityPaths.IsDatabaseName(fileName),
             TranscriptNaming.WorkBuddySession => WorkBuddy.WorkBuddyDiscovery.IsSessionFileName(fileName),
             TranscriptNaming.DroidSession => Droid.DroidPaths.IsTranscriptName(fileName),
             _ => fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase),
@@ -130,9 +133,9 @@ internal static class TranscriptDiscovery
             return Omp.OmpDiscovery.Enumerate(root, limit, cancellationToken, flat: naming == TranscriptNaming.PiSession);
         }
 
-        if (naming == TranscriptNaming.AntigravityDatabase)
+        if (naming is TranscriptNaming.AntigravityDatabase or TranscriptNaming.AntigravitySlots)
         {
-            return Antigravity.AntigravityDiscovery.Enumerate(root, limit);
+            return Antigravity.AntigravityDiscovery.Enumerate(root, limit, slots: naming == TranscriptNaming.AntigravitySlots);
         }
 
         if (naming == TranscriptNaming.WorkBuddySession)
@@ -217,9 +220,9 @@ internal static class TranscriptDiscovery
             return Omp.OmpDiscovery.IsSessionPath(root, path, flat: naming == TranscriptNaming.PiSession);
         }
 
-        if (naming == TranscriptNaming.AntigravityDatabase)
+        if (naming is TranscriptNaming.AntigravityDatabase or TranscriptNaming.AntigravitySlots)
         {
-            return Antigravity.AntigravityDiscovery.IsDatabasePath(root, path);
+            return Antigravity.AntigravityDiscovery.IsDatabasePath(root, path, slots: naming == TranscriptNaming.AntigravitySlots);
         }
 
         if (naming == TranscriptNaming.WorkBuddySession)

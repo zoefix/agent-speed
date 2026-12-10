@@ -173,11 +173,12 @@ internal static class Families
 }
 
 /// <summary>One root folder of a source family (Codex sessions, Claude projects shared by Code and Desktop, …).</summary>
-internal sealed class SourceRoot(RootFamily family, string path, bool enabled)
+/// <param name="naming">The layout of its files when it is not the family's (an Orca session folder's slots); null: the family's.</param>
+internal sealed class SourceRoot(RootFamily family, string path, bool enabled, TranscriptNaming? naming = null)
 {
     public RootFamily Family { get; } = family;
 
-    public TranscriptNaming Naming => Families.Naming(Family);
+    public TranscriptNaming Naming { get; } = naming ?? Families.Naming(family);
 
     public string Path { get; } = path;
 

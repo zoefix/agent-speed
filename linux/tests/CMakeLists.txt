@@ -44,6 +44,7 @@ add_executable(agentspeed_tests
     multi_location_test.cpp
     openbitfun_fixture_test.cpp
     openbitfun_source_test.cpp
+    orca_sessions_test.cpp
     parser_fixture_test.cpp
     perf_score_test.cpp
     pricing_test.cpp

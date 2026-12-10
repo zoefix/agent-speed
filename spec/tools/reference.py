@@ -3489,18 +3489,61 @@ def t3_antigravity_stores(t3):
     return stores
 
 
-def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None):
-    """The stores to read (METRICS 2, 4.8); a `-backup` store is never read. The automatic entry (no setting) is the
-    native stores of `<home>/.gemini`, then T3 Code's; a `gemini_dir` (the fixture tree) reads its native stores only."""
+def orca_data_folder(env=None, home=None, platform=None):
+    """`<data>` of METRICS 4.8, Electron's app data folder, where Orca keeps `orca/agy-sessions`."""
+    env = os.environ if env is None else env
+    platform = platform or sys.platform
+    home = home or os.path.expanduser("~")
+    if platform == "win32":
+        return (env.get("APPDATA") or "").strip() or ntpath.join(home, "AppData", "Roaming")
+    if platform == "darwin":
+        return posixpath.join(home, "Library", "Application Support")
+    return (env.get("XDG_CONFIG_HOME") or "").strip() or posixpath.join(home, ".config")
+
+
+class OrcaSessions(str):
+    """An Orca session folder (METRICS 4.8): one root whose slots are stores."""
+
+
+def orca_session_folders(env=None, home=None, platform=None):
+    """Orca's session folders (METRICS 2, 4.8): `<data>/orca/agy-sessions`, then on Windows `~/.gemini/sessions`."""
+    platform = platform or sys.platform
+    home = home or os.path.expanduser("~")
+    paths = ntpath if platform == "win32" else posixpath
+    folders = [OrcaSessions(paths.join(orca_data_folder(env, home, platform), "orca", "agy-sessions"))]
+    if platform == "win32":
+        folders.append(OrcaSessions(paths.join(home, ".gemini", "sessions")))
+    return folders
+
+
+def orca_slots(folder):
+    """A session folder's slots: its direct folders that are not symlinks and not `*-backup`, in ordinal order."""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    slots = (os.path.join(folder, n) for n in names if not n.endswith("-backup"))
+    return [s for s in slots if os.path.isdir(s) and not os.path.islink(s)]
+
+
+def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None, platform=None):
+    """The roots to read (METRICS 2, 4.8); a `-backup` store is never read. The automatic entry (no setting) is the
+    native stores of `<home>/.gemini`, then T3 Code's, then Orca's session folders; a `gemini_dir` (the fixture tree)
+    reads its native stores only."""
     if setting:
         candidates = [setting]
     else:
-        base = gemini_dir or os.path.join(home or os.path.expanduser("~"), ".gemini")
+        resolved_home = home or os.path.expanduser("~")
+        base = gemini_dir or os.path.join(resolved_home, ".gemini")
         candidates = [os.path.join(base, n) for n in ("antigravity-cli", "antigravity", "antigravity-ide")]
         if gemini_dir is None:
-            candidates += t3_antigravity_stores(t3_home(env, home))
+            candidates += t3_antigravity_stores(t3_home(env, resolved_home, platform))
+            candidates += orca_session_folders(env, resolved_home, platform)
     stores = []
     for c in candidates:
+        if isinstance(c, OrcaSessions):
+            stores.append(c)
+            continue
         c = c.rstrip("/\\")
         store = os.path.dirname(c) if os.path.basename(c) == "conversations" else c
         if not os.path.basename(store).endswith("-backup"):
@@ -3509,15 +3552,24 @@ def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None):
 
 
 def discover_antigravity(store, limit=20_000):
+    """The conversation databases of a store, or of every slot of an Orca session folder (METRICS 4.8)."""
+    if isinstance(store, OrcaSessions):
+        stores = [s for s in orca_slots(store) if not os.path.islink(os.path.join(s, "conversations"))]
+    else:
+        stores = [store]
+    found = [p for s in stores for p in conversation_databases(s)]
+    found.sort(key=ag_mtime, reverse=True)
+    return found[:limit]
+
+
+def conversation_databases(store):
     folder = store if os.path.basename(store.rstrip("/\\")) == "conversations" else os.path.join(store, "conversations")
     try:
         names = sorted(os.listdir(folder))
     except OSError:
         return []
-    found = [os.path.join(folder, n) for n in names if AG_NAME.match(n)
-             and os.path.isfile(os.path.join(folder, n)) and not os.path.islink(os.path.join(folder, n))]
-    found.sort(key=ag_mtime, reverse=True)
-    return found[:limit]
+    return [os.path.join(folder, n) for n in names if AG_NAME.match(n)
+            and os.path.isfile(os.path.join(folder, n)) and not os.path.islink(os.path.join(folder, n))]
 
 
 def ag_mtime(path):
@@ -3926,6 +3978,7 @@ def check_fixtures():
     if ag:
         failures += check_antigravity(root, ag, dedupe)
         failures += check_t3_stores()
+        failures += check_orca_stores()
     ocl = expected.get("openclaw")
     if ocl:
         failures += check_openclaw(root, ocl, dedupe)
@@ -4357,6 +4410,11 @@ def check_hermes_rotation(rotation):
     return failures
 
 
+def t3_view(stores):
+    """The roots without Orca's session folders, which every automatic entry ends with."""
+    return [s for s in stores if not isinstance(s, OrcaSessions)]
+
+
 def check_t3_stores():
     """T3 Code's base folder and stores (METRICS 4.8): `$T3CODE_HOME` trimmed with `~` expanded, ignored when it is
     not absolute; direct instance folders that are not symlinks and whose store has `conversations`, in ordinal order."""
@@ -4412,7 +4470,7 @@ def check_t3_stores():
             ({"T3CODE_HOME": os.path.join(home, "missing")}, native),
         ]
         for env, want in cases:
-            got = antigravity_stores(home=home, env=env)
+            got = t3_view(antigravity_stores(home=home, env=env))
             if [os.path.normpath(p) for p in got] != [os.path.normpath(p) for p in want]:
                 failures.append("t3 stores %r: expected %r got %r" % (env, want, got))
         found = [p for s in antigravity_stores(home=home, env={}) for p in discover_antigravity(s)]
@@ -4425,8 +4483,80 @@ def check_t3_stores():
         shutil.rmtree(os.path.join(home, ".t3", "userdata", "providers"))
         os.makedirs(os.path.dirname(providers))
         open(providers, "w").close()
-        if antigravity_stores(home=home, env={}) != native:
+        if t3_view(antigravity_stores(home=home, env={})) != native:
             failures.append("t3 stores: a providers path that is a file must leave the native stores")
+    return failures
+
+
+def check_orca_stores():
+    """METRICS 4.8: Orca's session folders, each one root whose slots are stores."""
+    failures = []
+    data_cases = [
+        ("win32", {"APPDATA": "D:\\Roaming"}, "C:\\Users\\dev", "D:\\Roaming"),
+        ("win32", {"APPDATA": " "}, "C:\\Users\\dev", "C:\\Users\\dev\\AppData\\Roaming"),
+        ("win32", {}, "C:\\Users\\dev", "C:\\Users\\dev\\AppData\\Roaming"),
+        ("darwin", {"XDG_CONFIG_HOME": "/ignored"}, "/Users/dev", "/Users/dev/Library/Application Support"),
+        ("linux", {"XDG_CONFIG_HOME": "/srv/cfg"}, "/home/dev", "/srv/cfg"),
+        ("linux", {"XDG_CONFIG_HOME": ""}, "/home/dev", "/home/dev/.config"),
+        ("linux", {}, "/home/dev", "/home/dev/.config"),
+    ]
+    for platform, env, home, want in data_cases:
+        got = orca_data_folder(env, home, platform)
+        if got != want:
+            failures.append("orca data folder %r %s: expected %r got %r" % (env, platform, want, got))
+    folders = orca_session_folders({"APPDATA": "D:\\Roaming"}, "C:\\Users\\dev", "win32")
+    if folders != ["D:\\Roaming\\orca\\agy-sessions", "C:\\Users\\dev\\.gemini\\sessions"]:
+        failures.append("orca session folders on Windows: got %r" % folders)
+    if orca_session_folders({}, "/home/dev", "linux") != ["/home/dev/.config/orca/agy-sessions"]:
+        failures.append("orca session folders: ~/.gemini/sessions is Windows-only")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.realpath(tmp)
+        config = os.path.join(home, "config")
+        sessions = os.path.join(config, "orca", "agy-sessions")
+        newer, older = "22222222-3333-4444-8555-666666666666.db", "33333333-4444-4555-8666-777777777777.db"
+        for folder in ("bb/conversations", "aa/conversations", "cc-without-conversations", "dd-backup/conversations"):
+            os.makedirs(os.path.join(sessions, folder))
+        os.makedirs(os.path.join(home, "elsewhere", "conversations"))
+        for path, mtime in ((os.path.join(sessions, "aa", "conversations", older), 1_000),
+                            (os.path.join(sessions, "bb", "conversations", newer), 2_000),
+                            (os.path.join(sessions, "dd-backup", "conversations", older), 3_000),
+                            (os.path.join(home, "elsewhere", "conversations", newer), 4_000),
+                            (os.path.join(sessions, "aa", "conversations", "notes.db"), 5_000)):
+            open(path, "w").close()
+            os.utime(path, (mtime, mtime))
+        open(os.path.join(sessions, "a-file"), "w").close()
+        os.makedirs(os.path.join(sessions, "ee"))
+        try:
+            os.symlink(os.path.join(home, "elsewhere", "conversations"), os.path.join(sessions, "ee", "conversations"))
+        except OSError:
+            pass
+        try:
+            os.symlink(os.path.join(home, "elsewhere"), os.path.join(sessions, "ab-link"))
+        except OSError:
+            pass
+
+        native = [os.path.join(home, ".gemini", n) for n in ("antigravity-cli", "antigravity", "antigravity-ide")]
+        env = {"XDG_CONFIG_HOME": config, "T3CODE_HOME": "relative-t3"}
+        got = antigravity_stores(home=home, env=env, platform="linux")
+        if got != native + [sessions]:
+            failures.append("orca stores: expected the native stores and one session folder, got %r" % got)
+        found = discover_antigravity(got[-1])
+        want = [os.path.join(sessions, "bb", "conversations", newer), os.path.join(sessions, "aa", "conversations", older)]
+        if found != want:
+            failures.append("orca stores: expected %r got %r" % (want, found))
+        missing = antigravity_stores(home=home, env={"XDG_CONFIG_HOME": os.path.join(home, "none")}, platform="linux")
+        if len(missing) != 4 or discover_antigravity(missing[-1]):
+            failures.append("orca stores: a missing session folder is a root that finds nothing, got %r" % missing)
+        if antigravity_stores(home=home, setting=sessions, env=env, platform="linux") != [sessions] \
+                or discover_antigravity(sessions):
+            failures.append("orca stores: a session folder named as a user location reads nothing")
+        slot = os.path.join(sessions, "aa")
+        if [p for s in antigravity_stores(setting=slot) for p in discover_antigravity(s)] \
+                != [os.path.join(slot, "conversations", older)]:
+            failures.append("orca stores: a slot named as a user location is a store")
+        if antigravity_stores(gemini_dir=os.path.join(home, ".gemini"), env=env, platform="linux") != native:
+            failures.append("orca stores: the fixture tree reads its native stores only")
     return failures
 
 

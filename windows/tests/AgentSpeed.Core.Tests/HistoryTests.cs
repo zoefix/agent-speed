@@ -31,7 +31,7 @@ public sealed class HistoryTests : IDisposable
             Path.Combine(copy, "opencode"),
             [Path.Combine(copy, "gemini", "tmp")],
             Omp.OmpPaths.Roots(name => name == "PI_CONFIG_DIR" ? "omp" : null, macOS: false, copy),
-            Antigravity.AntigravityPaths.Stores(Path.Combine(copy, "antigravity"), null),
+            Antigravity.AntigravityPaths.AutomaticRoots(Path.Combine(copy, "antigravity"), null, []),
             WorkBuddyRoot: SourceLocations.WorkBuddyRootOf(Path.Combine(copy, "workbuddy", ".workbuddy")),
             WorkBuddyAiRoot: SourceLocations.WorkBuddyRootOf(Path.Combine(copy, "workbuddy", ".workbuddy-ai")),
             PiRoots: PiFixture.RootsIn(copy),

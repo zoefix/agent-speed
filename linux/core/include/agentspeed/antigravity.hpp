@@ -79,7 +79,8 @@ Executor decodeExecutor(std::int64_t idx, std::string_view blob);
 Trajectory decodeTrajectory(std::string_view blob);
 std::optional<std::string> uriBasename(const std::string& value);
 std::string conversationId(const std::string& databasePath);
-// The store folder (antigravity-cli, antigravity, antigravity-ide), shown when a conversation names no workspace.
+// The store folder (antigravity-cli, antigravity, antigravity-ide), shown when a conversation names no workspace; `orca`
+// for a store directly in a folder named `agy-sessions`, or in `sessions` inside `.gemini` (METRICS 4.8).
 std::optional<std::string> storeNameOf(const std::string& databasePath);
 
 struct Batch {

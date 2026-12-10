@@ -55,7 +55,12 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
     switch (list) {
         case RootFamily::Omp: return paths::ompRoots(environment, home);
         case RootFamily::Pi: return paths::piRoots(environment, home);
-        case RootFamily::Antigravity: return paths::antigravityAutomaticStores(environment, home);
+        // The stores, then Orca's session folder.
+        case RootFamily::Antigravity: {
+            auto folders = paths::antigravityAutomaticStores(environment, home);
+            folders.push_back(paths::orcaSessionFolder(environment, home));
+            return folders;
+        }
         case RootFamily::OpenClaw: return paths::openClawStateFolders(environment, home);
         // Each edition's database folder, the international edition first.
         case RootFamily::Qoder: {
@@ -88,6 +93,7 @@ std::vector<std::string> automaticShown(RootFamily list, const Environment& envi
                          [&](const std::string& path) { return isReadableLocation(list, path); });
             if (!found.empty()) return found;
             if (list == RootFamily::OpenClaw && !defaults.empty()) return {defaults.front()};
+            if (list == RootFamily::Antigravity) return paths::antigravityStores(home + "/.gemini", std::nullopt);
             return defaults;
         }
         default: return defaultLocations(list, environment, home);

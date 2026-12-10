@@ -227,13 +227,10 @@ std::pair<std::string, bool> Monitor::sourceStatus(SourceKind kind) const {
     std::string first, detected;
     for (const auto& root : roots_) {
         if (root.family != family) continue;
-        if (first.empty()) first = root.path;
-        if (detected.empty() && root.available) detected = root.path;
-    }
-    if (family == RootFamily::Antigravity) {
-        // The row names the store, not its `conversations` folder.
-        if (!detected.empty()) detected = fsx::parentOf(detected);
-        if (!l.antigravityStores.empty()) first = l.antigravityStores.front();
+        // Antigravity's row names a store rather than its `conversations` folder; Orca's session folder names itself.
+        const auto named = family == RootFamily::Antigravity && root.layout == RootLayout::Family ? fsx::parentOf(root.path) : root.path;
+        if (first.empty()) first = named;
+        if (detected.empty() && root.available) detected = named;
     }
     return {detected.empty() ? first : detected, !detected.empty()};
 }

@@ -96,9 +96,9 @@ internal sealed partial class MonitorCore : IDisposable
         _observer = observer;
         _engine = new SpeedEngine(todayStartMs, pricing, zone);
         _locations = locations;
-        foreach (var (family, path) in locations.FileRoots())
+        foreach (var (family, path, naming) in locations.FileRoots())
         {
-            _roots.Add(new SourceRoot(family, path, Families.IsEnabled(family, _enabled)));
+            _roots.Add(new SourceRoot(family, path, Families.IsEnabled(family, _enabled), naming));
         }
 
         _openCodeRootPaths = locations.OpenCodeRoots;
@@ -1464,7 +1464,8 @@ internal sealed partial class MonitorCore : IDisposable
 
     /// <summary>
     /// What the UI shows when a transcript names no project: an Antigravity conversation without a workspace shows its
-    /// store (<c>antigravity-cli</c>, <c>antigravity</c>, <c>antigravity-ide</c>). Display only; parsers keep null.
+    /// store (<c>antigravity-cli</c>, <c>antigravity</c>, <c>antigravity-ide</c>), or <c>orca</c> in an Orca slot. Display
+    /// only; parsers keep null.
     /// </summary>
     private static string? DisplayProject(TranscriptParser parser) =>
         parser is AntigravityParser ? AntigravityPaths.StoreNameOf(parser.AgentId) : null;

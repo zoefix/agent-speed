@@ -198,7 +198,8 @@ public final class LiveMonitor {
         TranscriptLocations.defaultOmpRoots[0]
     }
 
-    /// Antigravity's store folders, each containing `conversations` (the automatic entry of its location list).
+    /// Antigravity's store folders, each containing `conversations`, then Orca's session folder (the automatic entry of
+    /// its location list).
     public nonisolated static var defaultAntigravityStores: [URL] {
         TranscriptLocations.defaultAntigravityStores
     }
@@ -219,6 +220,11 @@ public final class LiveMonitor {
     }
 
     /// False for a `*-backup` store (or its `conversations` folder), which is never read.
+    /// Whether an automatic Antigravity folder is Orca's session folder rather than a store (METRICS 4.8).
+    public nonisolated static func isOrcaSessionFolder(_ folder: URL) -> Bool {
+        TranscriptLocations.isOrcaSessions(folder.path)
+    }
+
     public nonisolated static func isReadableAntigravityStore(_ folder: URL) -> Bool {
         TranscriptLocations.isReadableAntigravityRoot(TranscriptLocations.antigravityConversations(folder).path)
     }

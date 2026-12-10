@@ -17,6 +17,8 @@ class ModeContext {
 public:
     // A root of an enabled source; the files of a disabled source are never read.
     void addRoot(RootFamily family, const std::string& root);
+    // Orca's session folder, whose chats take the configured value of agy's own `config` (METRICS 4.8).
+    void addOrcaSessions(const std::string& root, const std::string& config);
     // The `settings.json` a Gemini CLI root's agents take (METRICS 2.1 Configured values).
     void setGeminiSettings(const std::string& root, const std::string& path);
 

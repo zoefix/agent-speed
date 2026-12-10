@@ -472,7 +472,8 @@ struct AntigravityTests {
     }
 
     /// METRICS 4.8: after the native stores, every T3 Code instance folder that is not a link, in ordinal order, whose
-    /// store has `conversations`; `$T3CODE_HOME` moves them and a relative value finds none.
+    /// store has `conversations`; `$T3CODE_HOME` moves them and a relative value finds none. Orca's session folder
+    /// follows in every case.
     @Test func automaticStoresAddT3CodesStoresAfterTheNativeOnes() throws {
         let directory = try TempDirectory()
         let home = URL(fileURLWithPath: directory.url.resolvingSymlinksInPath().path, isDirectory: true)
@@ -494,13 +495,14 @@ struct AntigravityTests {
             TranscriptLocations.antigravityStores(environment: value.map { ["T3CODE_HOME": $0] } ?? [:], home: home).map(\.path)
         }
         let native = ["antigravity-cli", "antigravity", "antigravity-ide"].map { home.appendingPathComponent(".gemini/\($0)").path }
-        let defaults = native + ["C", "a", "b"].map { providers.appendingPathComponent("\($0)/antigravity-acp").path }
+        let orca = home.appendingPathComponent("Library/Application Support/orca/agy-sessions").path
+        let defaults = native + ["C", "a", "b"].map { providers.appendingPathComponent("\($0)/antigravity-acp").path } + [orca]
         #expect(stores(nil) == defaults)
         #expect(stores(" \t ") == defaults, "blank: ~/.t3")
-        #expect(stores("~/custom-t3") == native + [custom.path])
-        #expect(stores(home.appendingPathComponent("custom-t3").path) == native + [custom.path])
-        #expect(stores("custom-t3") == native, "relative: no T3 Code store")
-        #expect(stores(home.appendingPathComponent("missing").path) == native)
+        #expect(stores("~/custom-t3") == native + [custom.path, orca])
+        #expect(stores(home.appendingPathComponent("custom-t3").path) == native + [custom.path, orca])
+        #expect(stores("custom-t3") == native + [orca], "relative: no T3 Code store")
+        #expect(stores(home.appendingPathComponent("missing").path) == native + [orca])
 
         // The session reads a T3 Code store like a native one.
         let t0: Int64 = 1_792_573_200_000

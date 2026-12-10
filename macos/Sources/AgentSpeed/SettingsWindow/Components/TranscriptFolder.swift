@@ -131,8 +131,9 @@ extension TranscriptFolder {
     }
 
     /// The folders the automatic entry names (DESIGN 5): omp and Pi only their default root although profiles and Pi's
-    /// custom session folder are read too; Antigravity the stores found, or all three when none is; OpenClaw the state
-    /// folders found, or `~/.openclaw` when none is; every other source all of its defaults.
+    /// custom session folder are read too; Antigravity the stores and Orca's session folder found, or the three native
+    /// stores when none is; OpenClaw the state folders found, or `~/.openclaw` when none is; every other source all of
+    /// its defaults.
     var automaticShownURLs: [URL] {
         switch self {
         case .omp:
@@ -141,7 +142,7 @@ extension TranscriptFolder {
             return [defaultURL]
         case .antigravity:
             let found = defaultURLs.filter(isReadable)
-            return found.isEmpty ? defaultURLs : found
+            return found.isEmpty ? defaultURLs.filter { !LiveMonitor.isOrcaSessionFolder($0) } : found
         case .openclaw:
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found

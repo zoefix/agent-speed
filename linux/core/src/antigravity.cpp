@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "agentspeed/fs_util.hpp"
 #include "agentspeed/path_text.hpp"
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/text.hpp"
@@ -19,6 +20,12 @@ constexpr std::int64_t kCopiedHistoryMs = 2000;
 
 bool isOpen(std::int64_t status) { return status == 1 || status == 2 || status == 8 || status == 9 || status == 11; }
 bool isFailed(std::int64_t status) { return status == 6 || status == 7 || status == 12; }
+
+// The path without its last component, with '/' and '\' both separators; empty when it has none.
+std::string_view parentOf(std::string_view path) {
+    const auto cut = path.find_last_of("/\\");
+    return cut == std::string_view::npos ? std::string_view() : path.substr(0, cut);
+}
 
 // A hand-written protobuf walker (METRICS 4.8, Protobuf wire format).
 class Proto {
@@ -415,17 +422,19 @@ std::string conversationId(const std::string& databasePath) {
 }
 
 std::optional<std::string> storeNameOf(const std::string& databasePath) {
-    const auto cut = databasePath.find_last_of("/\\");
-    if (cut == std::string::npos) return std::nullopt;
-    const std::string conversations = databasePath.substr(0, cut);
-    std::string folder = path_text::basename(conversations);
-    for (char& c : folder) {
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    const auto conversations = parentOf(databasePath);
+    if (!fsx::equalsNoCase(path_text::basename(conversations), "conversations")) return std::nullopt;
+    const auto store = parentOf(conversations);
+    auto name = path_text::basename(store);
+    if (name.empty()) return std::nullopt;
+    // A slot of an Orca session folder, however its root was given (METRICS 4.8).
+    const auto sessions = parentOf(store);
+    const auto folder = path_text::basename(sessions);
+    if (fsx::equalsNoCase(folder, "agy-sessions") ||
+        (fsx::equalsNoCase(folder, "sessions") && fsx::equalsNoCase(path_text::basename(parentOf(sessions)), ".gemini"))) {
+        return "orca";
     }
-    if (folder != "conversations") return std::nullopt;
-    const auto up = conversations.find_last_of("/\\");
-    const std::string store = path_text::basename(up == std::string::npos ? std::string() : conversations.substr(0, up));
-    return store.empty() ? std::nullopt : std::optional<std::string>(store);
+    return name;
 }
 
 Parser::Parser(std::string agentId, Deduper& deduper)
