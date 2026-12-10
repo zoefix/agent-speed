@@ -164,6 +164,10 @@ public final class LiveMonitor {
         TranscriptLocations.defaultRoots(for: .codebuddyCode)[0]
     }
 
+    /// Command Code's `projects` folder: `<home>/.commandcode/projects`, `<home>` being `$HOME` (the automatic entry,
+    /// METRICS 4.22).
+    public nonisolated static var defaultCommandCodeRoot: URL { TranscriptLocations.defaultCommandCodeRoot }
+
     /// The sessions folder a configured Factory Droid folder names: its `sessions` folder when it has one (a `.factory`
     /// folder), else the folder itself (METRICS 4.16).
     public nonisolated static func droidSessionsFolder(_ url: URL) -> URL { DroidPaths.sessionsFolder(url) }

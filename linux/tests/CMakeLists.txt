@@ -21,6 +21,7 @@ add_executable(agentspeed_tests
     claude_api_error_test.cpp
     claude_replay_test.cpp
     codebuddy_test.cpp
+    commandcode_test.cpp
     current_values_test.cpp
     devin_fixture_test.cpp
     devin_source_test.cpp
@@ -44,6 +45,7 @@ add_executable(agentspeed_tests
     multi_location_test.cpp
     openbitfun_fixture_test.cpp
     openbitfun_source_test.cpp
+    opencode_test.cpp
     orca_sessions_test.cpp
     parser_fixture_test.cpp
     perf_score_test.cpp
@@ -139,6 +141,7 @@ if(AGENTSPEED_BUILD_APP)
         app/character_quota_test.cpp
         app/character_readings_test.cpp
         app/codebuddy_settings_test.cpp
+        app/commandcode_settings_test.cpp
         app/devin_settings_test.cpp
         app/lan_loopback_test.cpp
         app/openbitfun_settings_test.cpp

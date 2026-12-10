@@ -73,8 +73,9 @@ extension SourceLocations {
     /// data directory and its `sessions`, an Antigravity store and its `conversations`, an OpenCode folder and its
     /// `opencode.db`, a ZCode data directory, its database folder and `db.sqlite`, an OpenClaw agent folder and its
     /// `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder, a Qoder IDE data folder, its
-    /// `SharedClientCache` folder and its `cache/db` folder, a Qoder CLI or CodeBuddy Code config folder and its
-    /// `projects` folder, an OpenBitFun user data folder and its `data/token_usage` folder when neither is a home.
+    /// `SharedClientCache` folder and its `cache/db` folder, a Qoder CLI, CodeBuddy Code or Command Code config folder
+    /// and its `projects` folder, an OpenBitFun user data folder and its `data/token_usage` folder when neither is a
+    /// home.
     public static func locationKey(_ path: String, folder: TranscriptFolder) -> String {
         if folder == .devin { return DevinRoot.location(path).locationKey }
         if folder == .qoder { return QoderRoot.location(path).locationKey }

@@ -52,6 +52,9 @@ internal sealed partial record SourceLocations
     /// <summary>CodeBuddy Code's <c>projects</c> folders in list order (METRICS 4.20): the automatic root, then the user locations.</summary>
     public IReadOnlyList<string> CodeBuddyCodeRoots { get; init; } = [];
 
+    /// <summary>Command Code's <c>projects</c> folders in list order (METRICS 4.22): the automatic root, then the user locations.</summary>
+    public IReadOnlyList<string> CommandCodeRoots { get; init; } = [];
+
     /// <summary>OpenBitFun's roots in list order (METRICS 4.21): the automatic ledger and home, then the user locations, each once.</summary>
     public IReadOnlyList<OpenBitFun.OpenBitFunRoot> OpenBitFunRoots { get; init; } = [];
 

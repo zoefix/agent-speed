@@ -233,6 +233,12 @@ public sealed class LiveMonitor : IDisposable
     public static IReadOnlyList<string> DefaultOpenBitFunRoots =>
         [OpenBitFun.OpenBitFunPaths.UserFolderOf(DefaultOpenBitFunLedger), DefaultOpenBitFunHome];
 
+    /// <summary>
+    /// Command Code's root: <c>%HOME%\.commandcode\projects</c> when <c>HOME</c> is not blank, else <c>~\.commandcode\projects</c>
+    /// (METRICS 2, 4.22).
+    /// </summary>
+    public static string DefaultCommandCodeRoot => CommandCode.CommandCodePaths.AutomaticRoot();
+
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 

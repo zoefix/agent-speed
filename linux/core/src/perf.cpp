@@ -106,7 +106,8 @@ bool recordsLatency(SourceKind source) {
            source == SourceKind::Devin || source == SourceKind::WorkBuddy || source == SourceKind::WorkBuddyAi ||
            source == SourceKind::CodeBuddyCode || source == SourceKind::OpenBitFun;
 }
-bool recordsReasoning(SourceKind source) { return source != SourceKind::Deepseek; }
+// DeepSeek Harness and Command Code count reasoning inside their output (METRICS 4.3, 4.22).
+bool recordsReasoning(SourceKind source) { return source != SourceKind::Deepseek && source != SourceKind::CommandCode; }
 bool recordsCache(SourceKind source) { return source != SourceKind::Hermes; }
 
 bool notRecorded(Id id, SourceKind source) {

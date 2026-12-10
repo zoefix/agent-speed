@@ -126,23 +126,11 @@ struct ReportLedger: Sendable {
 }
 
 extension PriceTable {
-    /// The id a response's model is reported as (METRICS 11.3): a hit on a table entry (priced or free) is that
-    /// entry's id, a local runtime (`freeProviders`) is `local`, everything else is `unknown`. Raw names never leave.
+    /// The id a response's model is reported as (METRICS 11.3): the table entry the model names is that entry's id, a
+    /// local runtime (`freeProviders`) is `local`, everything else is `unknown`. Raw names never leave.
     public func reportModelId(model: String?, provider: String?) -> String {
-        let (resolution, key) = resolver.resolveWithKey(model: model, provider: provider)
-        let id: String?
-        switch resolution {
-        case .priced(let index, _):
-            id = models[index].id
-        case .free:
-            if let key {
-                id = resolver.entryIndex(forKey: key).map { models[$0].id }
-            } else {
-                id = resolver.isLocalProvider(model: model, provider: provider) ? ReportModelIds.local : nil
-            }
-        case .unknown:
-            id = nil
-        }
+        let id = resolver.entryIndex(model: model, provider: provider).map { models[$0].id }
+            ?? (resolver.isLocalProvider(model: model, provider: provider) ? ReportModelIds.local : nil)
         guard let id, ReportModelIds.isValid(id) else { return ReportModelIds.unknown }
         return id
     }

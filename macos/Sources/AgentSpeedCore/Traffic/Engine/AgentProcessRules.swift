@@ -181,6 +181,8 @@ struct AgentProcessRules: Sendable {
         // OpenBitFun's command-line edition and the desktop app's own executable, whose process runs the agent runtime
         // and makes the model calls: the whole app tree counts.
         if name == "openbitfun" || name == "openbitfun-desktop" { return .openbitfun }
+        // Every link of the npm package (`cmd`, `cmdc`, `command-code`, `commandcode`) starts its `dist/index.mjs`.
+        if script.contains("/node_modules/command-code/dist/") { return .commandCode }
         // Only the embedded CodeBuddy Code CLI is the agent; the app, its helpers and its daemon are not.
         if let edition = workbuddyEdition(executable: executable, bundleIdentifier: bundleIdentifier),
            (arguments() ?? []).dropFirst().contains(where: { platform.normalize($0).contains(Self.workbuddyCLI) }) {

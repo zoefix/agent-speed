@@ -31,7 +31,7 @@ public sealed class PriceTableTests
     public void TheBundledTableValidatesWithItsOwnTests()
     {
         var table = PriceBook.Bundled;
-        using var spec = JsonDocument.Parse(File.ReadAllBytes(SpecAsset("prices.json")));
+        using var spec = JsonDocument.Parse(File.ReadAllBytes(SpecAsset("prices-schema-2.json")));
         Assert.Equal(spec.RootElement.GetProperty("version").GetInt32(), table.Version);
         Assert.Equal(spec.RootElement.GetProperty("models").GetArrayLength(), table.Models.Count);
         Assert.Equal(spec.RootElement.GetProperty("tests").GetArrayLength(), table.Tests.Count);
@@ -46,8 +46,21 @@ public sealed class PriceTableTests
         Assert.NotNull(stream);
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
-        Assert.Equal(File.ReadAllBytes(SpecAsset("prices.json")), buffer.ToArray());
+        Assert.Equal(File.ReadAllBytes(SpecAsset("prices-schema-2.json")), buffer.ToArray());
         Assert.Equal(buffer.ToArray(), PriceBook.Bundled.Data);
+    }
+
+    /// <summary>The schema 1 copy that builds before schema 2 bundle and sync, as a new build reads a stored copy of it.</summary>
+    [Fact]
+    public void TheSchemaOneCopyLoadsWithoutUltrafastPrices()
+    {
+        var result = PriceTable.Load(File.ReadAllBytes(SpecAsset("prices.json")));
+        var table = result.Table;
+        Assert.True(table is not null, result.Error?.ToString());
+        Assert.Equal((1, PriceBook.Bundled.Version), ((int)JsonNode.Parse(table.Data)!["schema"]!, table.Version));
+        Assert.Empty(table.Normalize.UltrafastSuffixes);
+        Assert.All(table.Models, m => Assert.Null(m.Ultrafast));
+        Assert.Equal("unknown", table.Label(table.Resolver.Resolve("gpt-6.2-sol-ultrafast", null)));
     }
 
     // Fixture cases (METRICS 9.2, 9.3, 9.7)
@@ -56,9 +69,10 @@ public sealed class PriceTableTests
     public void FixtureTablesValidate()
     {
         var tables = FixtureTables.Value;
-        Assert.Equal(2, tables.Count);
-        Assert.Equal(1, tables["v1"].Version);
-        Assert.Equal(2, tables["v2"].Version);
+        Assert.Equal(3, tables.Count);
+        Assert.Equal((1, 1), (tables["v1"].Version, tables["v1"].Schema));
+        Assert.Equal((2, 2), (tables["v2"].Version, tables["v2"].Schema));
+        Assert.Equal((2, 1), (tables["v2-schema-1"].Version, tables["v2-schema-1"].Schema));
     }
 
     [Fact]
@@ -128,7 +142,7 @@ public sealed class PriceTableTests
         switch (resolution.Kind)
         {
             case ResolutionKind.Priced:
-                if (table.Models[resolution.Index].PricingFor(at, resolution.Fast || fast) is { } pricing)
+                if (table.Models[resolution.Index].PricingFor(at, resolution.ModeFor(fast)) is { } pricing)
                 {
                     (pico, tier) = ResponseCost.PicoUsd(tokens, pricing);
                 }
@@ -191,10 +205,10 @@ public sealed class PriceTableTests
     public void ANewerSchemaIsReportedAsSuch()
     {
         var table = BundledJson();
-        table["schema"] = 2;
+        table["schema"] = 3;
         var error = Load(table).Error;
         Assert.NotNull(error);
-        Assert.Equal((PriceTableErrorKind.UnsupportedSchema, 2), (error.Kind, error.Schema));
+        Assert.Equal((PriceTableErrorKind.UnsupportedSchema, 3), (error.Kind, error.Schema));
         Assert.True(error.IsNewerSchema);
 
         table["schema"] = 0;
@@ -310,6 +324,81 @@ public sealed class PriceTableTests
         var periods = model["periods"]!.AsArray();
         periods.Add(periods[0]!.DeepClone());
         Assert.Contains(Errors(Load(table)), e => e.Contains("overlaps another period", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SchemaOneHasNoUltrafastModeAndNoPeriodsInFast()
+    {
+        var suffixes = LegacyJson();
+        suffixes["normalize"]!["ultrafastSuffixes"] = new JsonArray("-ultrafast");
+        Assert.Contains("normalize must have exactly ['bedrockRegions', 'bedrockVendors', 'cloudSuffixes', 'dateSuffixPrefixes', "
+            + "'dotHyphenPrefixes', 'fastSuffixes', 'freeProviders', 'freeSuffixes', 'modifierSuffixes', 'rewrites', 'variantSuffixes']",
+            Errors(Load(suffixes)));
+
+        var ultrafast = LegacyJson();
+        var model = FastModel(ultrafast);
+        model["ultrafast"] = model["fast"]!.DeepClone();
+        Assert.Contains(Errors(Load(ultrafast)), e => e.EndsWith($" {(string)model["id"]!}: unknown field ultrafast", StringComparison.Ordinal));
+
+        var periods = LegacyJson();
+        var fast = FastModel(periods)["fast"]!.AsObject();
+        fast["periods"] = new JsonArray(new JsonObject { ["to"] = "2026-01-01", ["prices"] = fast["prices"]!.DeepClone() });
+        Assert.Contains(Errors(Load(periods)), e => e.EndsWith(".fast: unknown field periods", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SchemaTwoRequiresUltrafastSuffixes()
+    {
+        var table = BundledJson();
+        table["normalize"]!.AsObject().Remove("ultrafastSuffixes");
+        Assert.Contains("normalize must have exactly ['bedrockRegions', 'bedrockVendors', 'cloudSuffixes', 'dateSuffixPrefixes', "
+            + "'dotHyphenPrefixes', 'fastSuffixes', 'freeProviders', 'freeSuffixes', 'modifierSuffixes', 'rewrites', 'ultrafastSuffixes', "
+            + "'variantSuffixes']", Errors(Load(table)));
+
+        var empty = BundledJson();
+        empty["normalize"]!["ultrafastSuffixes"] = null;
+        Assert.Contains("normalize.ultrafastSuffixes must be unique lowercase strings", Errors(Load(empty)));
+    }
+
+    [Fact]
+    public void SpeedModePeriodsHaveNoOffPeakHoursAndNeverOverlap()
+    {
+        var offPeak = BundledJson();
+        var rule = offPeak["models"]!.AsArray().First(m => m!["offPeak"] is not null)!["offPeak"]!.DeepClone();
+        UltrafastModel(offPeak)["ultrafast"]!["periods"]![0]!["offPeak"] = rule;
+        Assert.Contains(Errors(Load(offPeak)), e => e.EndsWith(".ultrafast.periods[0]: offPeak is not allowed here", StringComparison.Ordinal));
+
+        var overlapping = BundledJson();
+        var periods = UltrafastModel(overlapping)["ultrafast"]!["periods"]!.AsArray();
+        periods.Add(periods[0]!.DeepClone());
+        Assert.Contains(Errors(Load(overlapping)), e => e.EndsWith(".ultrafast.periods[1]: overlaps another period", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnUltrafastIdTakesItsModesPeriodUntilTheEdge()
+    {
+        var table = FixtureTables.Value["v2"];
+        var edge = UtcDay.InstantMs("2026-11-01")!.Value;
+        var tokens = new TokenCounts(Input: 100_000);
+        Assert.Equal((600_000L, 1_200_000L), (table.Cost("gpt-6.1-sol-ultrafast", null, tokens, edge - 1, fast: false),
+            table.Cost("gpt-6.1-sol-ultrafast", null, tokens, edge, fast: false)));
+        Assert.Equal(600_000L, table.Cost("openai/gpt-6.1-sol-ultrafast", "openai", tokens, edge - 1, fast: true));
+        Assert.Equal(200_000L, table.Cost("gpt-6.1-sol", null, tokens, edge - 1, fast: false));
+        Assert.Null(table.Cost("gpt-6.1-sol", null, tokens, edge - 1, fast: true));
+    }
+
+    [Fact]
+    public void AnIdWithoutItsSpeedModesPricesStillNamesItsEntry()
+    {
+        var table = PriceBook.Bundled;
+        var resolution = table.Resolver.Resolve("gpt-5.5-ultrafast", null);
+        Assert.Equal((ResolutionKind.Unknown, SpeedMode.Ultrafast, "no ultrafast-mode price"), (resolution.Kind, resolution.Mode, resolution.Reason));
+        Assert.Equal("unknown", table.Label(resolution));
+        Assert.Equal(("gpt-5.5", "gpt-5.5"), (table.Entry("gpt-5.5-ultrafast", null)?.Id, table.ReportModelId("gpt-5.5-ultrafast", null)));
+        Assert.Equal("gpt-6.2-sol ultrafast", table.Label(table.Resolver.Resolve("openai/gpt-6.2-sol-ultrafast", null)));
+        Assert.Equal("glm-4.7-flash", table.Entry("glm-4.7-flash", null)?.Id);
+        Assert.Null(table.Entry("llama3", "ollama"));
+        Assert.Null(table.Entry("my-private-model-x", null));
     }
 
     /// <summary>The apps take ASCII dates only; Python's <c>\d</c> also matches other Unicode digits and its <c>$</c> a final newline.</summary>
@@ -439,6 +528,23 @@ public sealed class PriceTableTests
     }
 
     [Fact]
+    public void OfOneVersionTheBookKeepsTheHigherSchema()
+    {
+        var tables = FixtureTables.Value;
+        var (schema1, schema2) = (tables["v2-schema-1"], tables["v2"]);
+        Assert.Same(schema2, new PriceBook([schema2, schema1]).Current);
+        Assert.Same(schema2, new PriceBook([schema1, schema2]).Current);
+
+        var book = new PriceBook([tables["v1"], schema1]);
+        Assert.False(book.Add(schema1));
+        Assert.True(book.Add(schema2), "the current version in a higher schema becomes current");
+        Assert.Same(schema2, book.Table(2));
+        Assert.False(book.Add(schema1));
+        Assert.False(book.Add(schema2));
+        Assert.Same(schema2, book.Current);
+    }
+
+    [Fact]
     public void StoredTableCopiesAreAddedAndInvalidOnesRepaired()
     {
         var tables = FixtureTables.Value;
@@ -470,6 +576,15 @@ public sealed class PriceTableTests
 
     private static JsonObject TieredModel(JsonObject table) =>
         table["models"]!.AsArray().First(m => m!["tiers"] is JsonArray { Count: > 0 })!.AsObject();
+
+    /// <summary><c>spec/assets/prices.json</c>, the schema 1 copy generated for builds before schema 2.</summary>
+    private static JsonObject LegacyJson() => JsonNode.Parse(File.ReadAllBytes(SpecAsset("prices.json")))!.AsObject();
+
+    private static JsonObject FastModel(JsonObject table) =>
+        table["models"]!.AsArray().First(m => m!["fast"] is not null)!.AsObject();
+
+    private static JsonObject UltrafastModel(JsonObject table) =>
+        table["models"]!.AsArray().First(m => m!["ultrafast"]?["periods"] is JsonArray { Count: > 0 })!.AsObject();
 
     private static PriceTableLoadResult Load(JsonNode table) => PriceTable.Load(Encoding.UTF8.GetBytes(table.ToJsonString()));
 

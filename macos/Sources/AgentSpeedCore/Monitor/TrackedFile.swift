@@ -52,7 +52,7 @@ final class TrackedFile {
         self.root = root
         self.fileID = fileID
         lastStat = stat
-        reader = TranscriptReader(path: path, start: start, maxLineBytes: maxLineBytes, readsHeaderFirst: family == .omp || family == .pi)
+        reader = TranscriptReader(path: path, start: start, maxLineBytes: maxLineBytes, headerLines: family.headerLines)
         parser = TranscriptParser(family: family, agentId: path, fileID: fileID, root: root)
     }
 

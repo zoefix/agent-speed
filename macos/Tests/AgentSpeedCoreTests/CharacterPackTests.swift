@@ -259,6 +259,17 @@ extension PackFixture {
         #expect(vendorsOf["jev"] == [], "JEV stands for no model; she is shown only when locked")
     }
 
+    /// A tier the id names keeps the model's vendor and name, also when the table has no price for that tier.
+    @Test func speedTierIdsNameTheirModel() {
+        let prices = PriceBook.bundled
+        for model in ["gpt-6.2-sol-ultrafast", "openai/gpt-6.2-sol-fast"] {
+            let (vendor, name) = CharacterVendors.resolve(model: model, source: .opencode, prices: prices)
+            #expect(vendor == "openai" && name == "GPT-6.2 Sol", "\(model)")
+        }
+        let (vendor, name) = CharacterVendors.resolve(model: "gpt-5.5-ultrafast", source: .opencode, prices: prices)
+        #expect(vendor == "openai" && name == "GPT-5.5")
+    }
+
     @Test func unknownModelsFallBackToTheSourcesVendor() {
         let reading = VendorReading(agents: [agent(.gemini, "some-future-model", 12), agent(.kimi, nil, 0)], prices: nil)
         #expect(reading.rates == ["google": 12])

@@ -1,5 +1,5 @@
 {
-  "_comment": "Process files in `order` with one shared dedupe set, then the OpenCode database, then the Antigravity databases in `antigravity.order` (same dedupe set). Paths are relative to this folder. `mtimes` (Unix ms) give the modification times that produce both orders; apply them to a copy of this folder before computing daily history. `traces` (Gemini, omp) give the phase after feeding a file up to and including physical line `afterLine` (after the files before it in `order`). omp: the folder `omp` plays ~/.omp, so its automatic roots are omp/agent/sessions and omp/profiles/*/agent/sessions; `omp.discover` lists what discovery finds there. Antigravity: the folder `antigravity` plays ~/.gemini (stores antigravity-cli, antigravity, antigravity-ide); each database is one agent whose id is its path; `{\"unsupported\": true}` marks a database that contributes no agent; reading must not create any file (no -wal or -shm). WorkBuddy: the folder `workbuddy` plays the home folder (data folders .workbuddy and .workbuddy-ai); `workbuddy.discover` lists what discovery finds in both projects folders; its `traces` work like the omp ones. Pi: the folder `pi` plays ~/.pi with this folder as home (pi/agent/settings.json names the custom session folder ~/pi/custom-sessions); `pi.discover` lists what discovery finds in both roots; its `traces` work like the omp ones. OpenClaw: the folder `openclaw` plays the home folder (state folders .openclaw and the profile .openclaw-work); after the OpenCode and Antigravity databases, the agent databases of `openclaw.dbOrder` are read with the same dedupe set, each one agent per transcript window (agent id `<database>#<session id>`, relative to this folder); `{\"unsupported\": true}` marks a database without session tables; `openclaw.discover` lists the databases discovery finds, `openclaw.codexDiscover` the rollouts of the Codex roots next to them (METRICS 2); a trace gives the phase of a window after its row `afterSeq`, after the databases before it; reading must not create any file. Hermes Agent: see `hermes._comment`; its log files are not in `order` (one parser state per log folder) but their modification times are in `mtimes`. Factory Droid: see `droid._comment`; its transcripts are in `order` (each read with its sidecar, whose modification time is in `mtimes` too) and its `traces` work like the omp ones. Qoder CLI: the folder `qoder-cli` plays a config folder (~/.qoder), so its root is qoder-cli/projects; `qoderCli.discover` lists what discovery finds there and its `traces` work like the omp ones (spec/tools/qoder_fixtures.py; its day totals are in qoder-expected.json `cli.history`). CodeBuddy Code: the folder `codebuddy` plays a config folder (~/.codebuddy), so its root is codebuddy/projects; `codebuddyCode.discover` lists what discovery finds there and its `traces` work like the omp ones. Every agent's `effort` and `speed` are the current values of EXECUTION-MODES, so they follow the files the fixture folders play: codex/config.toml, gemini/settings.json, antigravity/config/config.json, workbuddy/*/workbuddy.db and settings.json, codebuddy/settings.json, and hermes/home's state.db and config.yaml; `responseModes` never depends on them.",
+  "_comment": "Process files in `order` with one shared dedupe set, then the OpenCode database, then the Antigravity databases in `antigravity.order` (same dedupe set). Paths are relative to this folder. `mtimes` (Unix ms) give the modification times that produce both orders; apply them to a copy of this folder before computing daily history. `traces` (Gemini, omp) give the phase after feeding a file up to and including physical line `afterLine` (after the files before it in `order`). omp: the folder `omp` plays ~/.omp, so its automatic roots are omp/agent/sessions and omp/profiles/*/agent/sessions; `omp.discover` lists what discovery finds there. Antigravity: the folder `antigravity` plays ~/.gemini (stores antigravity-cli, antigravity, antigravity-ide); each database is one agent whose id is its path; `{\"unsupported\": true}` marks a database that contributes no agent; reading must not create any file (no -wal or -shm). WorkBuddy: the folder `workbuddy` plays the home folder (data folders .workbuddy and .workbuddy-ai); `workbuddy.discover` lists what discovery finds in both projects folders; its `traces` work like the omp ones. Pi: the folder `pi` plays ~/.pi with this folder as home (pi/agent/settings.json names the custom session folder ~/pi/custom-sessions); `pi.discover` lists what discovery finds in both roots; its `traces` work like the omp ones. OpenClaw: the folder `openclaw` plays the home folder (state folders .openclaw and the profile .openclaw-work); after the OpenCode and Antigravity databases, the agent databases of `openclaw.dbOrder` are read with the same dedupe set, each one agent per transcript window (agent id `<database>#<session id>`, relative to this folder); `{\"unsupported\": true}` marks a database without session tables; `openclaw.discover` lists the databases discovery finds, `openclaw.codexDiscover` the rollouts of the Codex roots next to them (METRICS 2); a trace gives the phase of a window after its row `afterSeq`, after the databases before it; reading must not create any file. Hermes Agent: see `hermes._comment`; its log files are not in `order` (one parser state per log folder) but their modification times are in `mtimes`. Factory Droid: see `droid._comment`; its transcripts are in `order` (each read with its sidecar, whose modification time is in `mtimes` too) and its `traces` work like the omp ones. Qoder CLI: the folder `qoder-cli` plays a config folder (~/.qoder), so its root is qoder-cli/projects; `qoderCli.discover` lists what discovery finds there and its `traces` work like the omp ones (spec/tools/qoder_fixtures.py; its day totals are in qoder-expected.json `cli.history`). CodeBuddy Code: the folder `codebuddy` plays a config folder (~/.codebuddy), so its root is codebuddy/projects; `codebuddyCode.discover` lists what discovery finds there and its `traces` work like the omp ones. Command Code: the folder `commandcode` plays a config folder (~/.commandcode), so its root is commandcode/projects; `commandCode.discover` lists what discovery finds there and its `traces` and `tailReads` work like the omp ones. Every agent's `effort` and `speed` are the current values of EXECUTION-MODES, so they follow the files the fixture folders play: codex/config.toml, gemini/settings.json, antigravity/config/config.json, workbuddy/*/workbuddy.db and settings.json, codebuddy/settings.json, and hermes/home's state.db and config.yaml; `responseModes` never depends on them.",
   "order": [
     "codex/sessions/2026/10/20/rollout-2026-10-20T10-00-00-modern.jsonl",
     "codex/sessions/2026/10/20/rollout-2026-10-20T10-00-20-subagent.jsonl",
@@ -14,6 +14,8 @@
     "claude/projects/-Users-dev-projects-nova/s-retry.jsonl",
     "claude/projects/-Users-dev-projects-nova/s-replay.jsonl",
     "claude/projects/-Users-dev-projects-nova/s-replay-next.jsonl",
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted.jsonl",
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted-next.jsonl",
     "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-main/session.v4.jsonl.zstd",
     "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-sub/session.v4.jsonl.zstd",
     "claude/projects/-Users-dev-projects-vega/s-vega.jsonl",
@@ -71,7 +73,13 @@
     "qoder-cli/projects/-Users-dev-projects-borealis/5d7e9f10-2a3b-4c5d-8e6f-7a8b9c0d1e2f.jsonl",
     "codebuddy/projects/Users-dev-projects-nova/3aa9b700-dbaa-4d96-adf7-9cfbc7523bc2/subagents/agent-0f42e38d-5944-426a-a882-9de8312a9bb8.jsonl",
     "codebuddy/projects/Users-dev-projects-nova/3aa9b700-dbaa-4d96-adf7-9cfbc7523bc2.jsonl",
-    "codebuddy/projects/C-Users-dev-projects-vega/4ff5179d-5157-4a8e-ae07-65aa8a4b00c4.jsonl"
+    "codebuddy/projects/C-Users-dev-projects-vega/4ff5179d-5157-4a8e-ae07-65aa8a4b00c4.jsonl",
+    "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+    "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+    "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl",
+    "commandcode/projects/users-dev-projects-lumen/e7d2b4a1-6c58-4a3e-9f07-2b1c8d5e3a94.jsonl",
+    "commandcode/projects/users-dev-projects-legacy/0a4b6c8d-1e2f-4a5b-8c7d-9e0f1a2b3c4d.jsonl",
+    "commandcode/projects/users-dev-projects-quasar/5f6e7d8c-9b0a-4c1d-a2e3-f4a5b6c7d8e9.jsonl"
   ],
   "files": {
     "codex/sessions/2026/10/20/rollout-2026-10-20T10-00-00-modern.jsonl": {
@@ -780,6 +788,80 @@
       "speed": null,
       "responseModes": {
         "msg_N": {
+          "effort": null,
+          "speed": null
+        }
+      }
+    },
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted.jsonl": {
+      "source": "claudeCode",
+      "project": "nova",
+      "model": "claude-opus-5-5",
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1792490704000,
+      "malformedLines": 0,
+      "responses": [
+        {
+          "key": "msg_I",
+          "startMs": 1792490700050,
+          "endMs": 1792490702000,
+          "firstMs": 1792490702000,
+          "input": 4003,
+          "cachedInput": 4000,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 10,
+          "reasoning": 0,
+          "model": "claude-opus-5-5",
+          "provider": null,
+          "fast": false,
+          "final": false
+        }
+      ],
+      "effort": null,
+      "speed": null,
+      "responseModes": {
+        "msg_I": {
+          "effort": null,
+          "speed": null
+        }
+      }
+    },
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted-next.jsonl": {
+      "source": "claudeCode",
+      "project": "nova",
+      "model": "claude-opus-5-5",
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "generating",
+      "inFlightStartMs": 1792490716050,
+      "lastLineMs": 1792490716050,
+      "malformedLines": 0,
+      "responses": [
+        {
+          "key": "msg_J",
+          "startMs": 1792490710050,
+          "endMs": 1792490712000,
+          "firstMs": 1792490712000,
+          "input": 4003,
+          "cachedInput": 4000,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 10,
+          "reasoning": 0,
+          "model": "claude-opus-5-5",
+          "provider": null,
+          "fast": false,
+          "final": false
+        }
+      ],
+      "effort": null,
+      "speed": null,
+      "responseModes": {
+        "msg_J": {
           "effort": null,
           "speed": null
         }
@@ -4826,6 +4908,332 @@
           "speed": null
         }
       }
+    },
+    "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl": {
+      "source": "commandCode",
+      "project": "lumen",
+      "model": "gpt-5.5",
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1792836360000,
+      "malformedLines": 0,
+      "responses": [
+        {
+          "key": "commandcode:a1c30004:1792836012400",
+          "startMs": 1792836005000,
+          "endMs": 1792836009800,
+          "firstMs": null,
+          "input": 12000,
+          "cachedInput": 0,
+          "cacheWriteInput": 11800,
+          "cacheWrite1hInput": 11800,
+          "output": 420,
+          "reasoning": 0,
+          "model": "claude-sonnet-5-5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        },
+        {
+          "key": "commandcode:a1c30006:1792836018000",
+          "startMs": 1792836012400,
+          "endMs": 1792836017950,
+          "firstMs": null,
+          "input": 12500,
+          "cachedInput": 11800,
+          "cacheWriteInput": 600,
+          "cacheWrite1hInput": 0,
+          "output": 260,
+          "reasoning": 0,
+          "model": "claude-sonnet-5-5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        },
+        {
+          "key": "commandcode:a1c30009:1792836150200",
+          "startMs": 1792836120000,
+          "endMs": 1792836140000,
+          "firstMs": null,
+          "input": 12900,
+          "cachedInput": 12400,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 300,
+          "reasoning": 0,
+          "model": "claude-sonnet-5-5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        },
+        {
+          "key": "commandcode:a1c3000c:1792836161000",
+          "startMs": 1792836150150,
+          "endMs": 1792836160900,
+          "firstMs": null,
+          "input": 13300,
+          "cachedInput": 12700,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 410,
+          "reasoning": 0,
+          "model": "claude-sonnet-5-5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        },
+        {
+          "key": "commandcode:a1c3000f:1792836310000",
+          "startMs": 1792836300000,
+          "endMs": 1792836308500,
+          "firstMs": null,
+          "input": 5000,
+          "cachedInput": 4096,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 380,
+          "reasoning": 0,
+          "model": "gpt-5.5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "read_file",
+          "digest": "39cd908cb25230b5",
+          "callMs": 1792836009800,
+          "resultMs": 1792836012400,
+          "failed": null,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "tool": "grep",
+          "digest": "d0d3e7ace2d75d0a",
+          "callMs": 1792836009800,
+          "resultMs": 1792836012400,
+          "failed": null,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "tool": "shell_command",
+          "digest": "9178ac939ad908d8",
+          "callMs": 1792836140000,
+          "resultMs": 1792836150200,
+          "failed": null,
+          "model": "claude-sonnet-5-5"
+        }
+      ],
+      "effort": {
+        "mode": "xhigh",
+        "evidence": "selected"
+      },
+      "speed": null,
+      "responseModes": {
+        "commandcode:a1c30004:1792836012400": {
+          "effort": {
+            "mode": "medium",
+            "evidence": "recorded"
+          },
+          "speed": null
+        },
+        "commandcode:a1c30006:1792836018000": {
+          "effort": {
+            "mode": "medium",
+            "evidence": "recorded"
+          },
+          "speed": null
+        },
+        "commandcode:a1c30009:1792836150200": {
+          "effort": {
+            "mode": "high",
+            "evidence": "recorded"
+          },
+          "speed": null
+        },
+        "commandcode:a1c3000c:1792836161000": {
+          "effort": {
+            "mode": "high",
+            "evidence": "recorded"
+          },
+          "speed": null
+        },
+        "commandcode:a1c3000f:1792836310000": {
+          "effort": null,
+          "speed": null
+        }
+      }
+    },
+    "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl": {
+      "source": "commandCode",
+      "project": "quasar",
+      "model": "xiaomi/mimo-v2.6-pro",
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "generating",
+      "inFlightStartMs": 1792836835000,
+      "lastLineMs": 1792836835000,
+      "malformedLines": 1,
+      "responses": [
+        {
+          "key": "commandcode:b2d40002:1792836620000",
+          "startMs": 1792836605000,
+          "endMs": 1792836619300,
+          "firstMs": null,
+          "input": 28534,
+          "cachedInput": 7424,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 205,
+          "reasoning": 0,
+          "model": "deepseek/deepseek-v4-flash",
+          "provider": null,
+          "fast": false,
+          "final": true
+        },
+        {
+          "key": "commandcode:b2d40009:1792836810000",
+          "startMs": 1792836780000,
+          "endMs": 1792836800000,
+          "firstMs": null,
+          "input": 9000,
+          "cachedInput": 8000,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 120,
+          "reasoning": 0,
+          "model": "xiaomi/mimo-v2.6-pro",
+          "provider": null,
+          "fast": false,
+          "final": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "shell_command",
+          "digest": "fc48bbd271de2d83",
+          "callMs": 1792836800000,
+          "resultMs": 1792836835000,
+          "failed": null,
+          "model": "xiaomi/mimo-v2.6-pro"
+        }
+      ],
+      "effort": {
+        "mode": "high",
+        "evidence": "recorded"
+      },
+      "speed": null,
+      "responseModes": {
+        "commandcode:b2d40002:1792836620000": {
+          "effort": {
+            "mode": "max",
+            "evidence": "recorded"
+          },
+          "speed": null
+        },
+        "commandcode:b2d40009:1792836810000": {
+          "effort": {
+            "mode": "high",
+            "evidence": "recorded"
+          },
+          "speed": null
+        }
+      }
+    },
+    "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl": {
+      "source": "commandCode",
+      "project": "lumen",
+      "model": "gpt-5.5",
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1792837220000,
+      "malformedLines": 0,
+      "responses": [
+        {
+          "key": "commandcode:c5e60002:1792837220000",
+          "startMs": 1792837210000,
+          "endMs": 1792837218000,
+          "firstMs": null,
+          "input": 5000,
+          "cachedInput": 5000,
+          "cacheWriteInput": 0,
+          "cacheWrite1hInput": 0,
+          "output": 240,
+          "reasoning": 0,
+          "model": "gpt-5.5",
+          "provider": null,
+          "fast": false,
+          "final": true
+        }
+      ],
+      "actions": [],
+      "effort": {
+        "mode": "xhigh",
+        "evidence": "recorded"
+      },
+      "speed": null,
+      "responseModes": {
+        "commandcode:c5e60002:1792837220000": {
+          "effort": {
+            "mode": "xhigh",
+            "evidence": "recorded"
+          },
+          "speed": null
+        }
+      }
+    },
+    "commandcode/projects/users-dev-projects-lumen/e7d2b4a1-6c58-4a3e-9f07-2b1c8d5e3a94.jsonl": {
+      "source": "commandCode",
+      "project": "lumen",
+      "model": null,
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1792837221000,
+      "malformedLines": 0,
+      "responses": [],
+      "actions": [],
+      "effort": null,
+      "speed": null,
+      "responseModes": {}
+    },
+    "commandcode/projects/users-dev-projects-legacy/0a4b6c8d-1e2f-4a5b-8c7d-9e0f1a2b3c4d.jsonl": {
+      "source": "commandCode",
+      "project": null,
+      "model": null,
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": null,
+      "malformedLines": 0,
+      "responses": [],
+      "actions": [],
+      "effort": null,
+      "speed": null,
+      "responseModes": {}
+    },
+    "commandcode/projects/users-dev-projects-quasar/5f6e7d8c-9b0a-4c1d-a2e3-f4a5b6c7d8e9.jsonl": {
+      "source": "commandCode",
+      "project": null,
+      "model": null,
+      "isSubagent": false,
+      "parentFile": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": null,
+      "malformedLines": 0,
+      "responses": [],
+      "actions": [],
+      "effort": null,
+      "speed": null,
+      "responseModes": {}
     }
   },
   "mtimes": {
@@ -4842,8 +5250,10 @@
     "claude/projects/-Users-dev-projects-nova/s-retry.jsonl": 1792490672000,
     "claude/projects/-Users-dev-projects-nova/s-replay.jsonl": 1792490685000,
     "claude/projects/-Users-dev-projects-nova/s-replay-next.jsonl": 1792490700000,
-    "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-main/session.v4.jsonl.zstd": 1792490701000,
-    "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-sub/session.v4.jsonl.zstd": 1792490702000,
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted.jsonl": 1792490705000,
+    "claude/projects/-Users-dev-projects-nova/s-replay-interrupted-next.jsonl": 1792490718000,
+    "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-main/session.v4.jsonl.zstd": 1792490719000,
+    "dsh/sessions/--Users-dev-projects-quasar--/session-dsh-sub/session.v4.jsonl.zstd": 1792490720000,
     "claude/projects/-Users-dev-projects-vega/s-vega.jsonl": 1792490786000,
     "claude/projects/-Users-dev-projects-vega/s-fork.jsonl": 1792490826000,
     "codex/sessions/2026/10/20/rollout-2026-10-20T10-08-00-tools.jsonl": 1792490899000,
@@ -4928,7 +5338,13 @@
     "qoder-cli/projects/-Users-dev-projects-borealis/5d7e9f10-2a3b-4c5d-8e6f-7a8b9c0d1e2f.jsonl": 1792677614000,
     "codebuddy/projects/Users-dev-projects-nova/3aa9b700-dbaa-4d96-adf7-9cfbc7523bc2.jsonl": 1792746334000,
     "codebuddy/projects/Users-dev-projects-nova/3aa9b700-dbaa-4d96-adf7-9cfbc7523bc2/subagents/agent-0f42e38d-5944-426a-a882-9de8312a9bb8.jsonl": 1792746311000,
-    "codebuddy/projects/C-Users-dev-projects-vega/4ff5179d-5157-4a8e-ae07-65aa8a4b00c4.jsonl": 1792746631000
+    "codebuddy/projects/C-Users-dev-projects-vega/4ff5179d-5157-4a8e-ae07-65aa8a4b00c4.jsonl": 1792746631000,
+    "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl": 1792839601000,
+    "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl": 1792839602000,
+    "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl": 1792839603000,
+    "commandcode/projects/users-dev-projects-lumen/e7d2b4a1-6c58-4a3e-9f07-2b1c8d5e3a94.jsonl": 1792839604000,
+    "commandcode/projects/users-dev-projects-legacy/0a4b6c8d-1e2f-4a5b-8c7d-9e0f1a2b3c4d.jsonl": 1792839605000,
+    "commandcode/projects/users-dev-projects-quasar/5f6e7d8c-9b0a-4c1d-a2e3-f4a5b6c7d8e9.jsonl": 1792839606000
   },
   "opencode": {
     "database": "opencode/opencode.db",
@@ -12386,6 +12802,139 @@
         "afterLine": 3,
         "phase": "generating",
         "inFlightStartMs": 1792746630000
+      }
+    ]
+  },
+  "commandCode": {
+    "discover": [
+      "commandcode/projects/users-dev-projects-legacy/0a4b6c8d-1e2f-4a5b-8c7d-9e0f1a2b3c4d.jsonl",
+      "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl",
+      "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+      "commandcode/projects/users-dev-projects-lumen/e7d2b4a1-6c58-4a3e-9f07-2b1c8d5e3a94.jsonl",
+      "commandcode/projects/users-dev-projects-quasar/5f6e7d8c-9b0a-4c1d-a2e3-f4a5b6c7d8e9.jsonl",
+      "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl"
+    ],
+    "traces": [
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 3,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 4,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 5,
+        "phase": "tools",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 6,
+        "phase": "generating",
+        "inFlightStartMs": 1792836012400
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 7,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 10,
+        "phase": "tools",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 11,
+        "phase": "generating",
+        "inFlightStartMs": 1792836150200
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 12,
+        "phase": "generating",
+        "inFlightStartMs": 1792836150200
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 13,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "afterLine": 15,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 2,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 5,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 6,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 7,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 10,
+        "phase": "tools",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-quasar/b8e40d17-52c6-4f93-8e1a-7c2d9f0a6b35.jsonl",
+        "afterLine": 11,
+        "phase": "generating",
+        "inFlightStartMs": 1792836835000
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl",
+        "afterLine": 12,
+        "phase": "idle",
+        "inFlightStartMs": null
+      },
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/3c9a7e52-0b14-4d6f-b2e8-91a5c4d70f26.jsonl",
+        "afterLine": 13,
+        "phase": "idle",
+        "inFlightStartMs": null
+      }
+    ],
+    "tailReads": [
+      {
+        "file": "commandcode/projects/users-dev-projects-lumen/6f1c2a9e-3b7d-4e21-9a5c-0d8e7b6f4a13.jsonl",
+        "offset": 4152,
+        "project": "lumen",
+        "phase": "idle",
+        "inFlightStartMs": null,
+        "lastLineMs": 1792836360000,
+        "responseKeys": [
+          "commandcode:a1c3000f:1792836310000"
+        ]
       }
     ]
   }

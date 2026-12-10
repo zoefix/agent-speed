@@ -38,6 +38,7 @@ QString hintOf(RootFamily list) {
         case RootFamily::QoderCli: return QStringLiteral("settings.sources.qoderCliHint");
         case RootFamily::CodeBuddyCode: return QStringLiteral("settings.sources.codebuddyCodeHint");
         case RootFamily::OpenBitFun: return QStringLiteral("settings.sources.openbitfunHint");
+        case RootFamily::CommandCode: return QStringLiteral("settings.sources.commandCodeHint");
         default: return {};
     }
 }
@@ -69,7 +70,7 @@ QVariantList SourceLocationsView::groups() const {
     QVariantList out;
     for (const auto family : agentspeed::locationListOrder()) {
         QStringList sources;
-        for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::OpenBitFun); ++k) {
+        for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::CommandCode); ++k) {
             const auto kind = static_cast<agentspeed::SourceKind>(k);
             // Claude Code and Claude Desktop share one switch on Linux.
             if (kind == agentspeed::SourceKind::ClaudeDesktop) continue;

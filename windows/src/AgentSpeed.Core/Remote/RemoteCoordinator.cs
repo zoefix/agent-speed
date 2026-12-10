@@ -33,7 +33,7 @@ public sealed class RemoteCoordinator : IDisposable
     private RemoteQuotaSwitches _quotaSwitches = new();
     private bool _configured;
     private Applied? _applied;
-    private int? _pricedVersion;
+    private PriceTable? _pricedTable;
     private IRemoteHistorySink? _historySink;
     private bool _disposed;
 
@@ -184,13 +184,13 @@ public sealed class RemoteCoordinator : IDisposable
 
     private void CheckPrices()
     {
-        int? priced;
+        PriceTable? priced;
         lock (_lock)
         {
-            priced = _pricedVersion;
+            priced = _pricedTable;
         }
 
-        if (_pricing is not null && _pricing.CurrentVersion != priced)
+        if (_pricing is not null && !ReferenceEquals(_pricing.Current, priced))
         {
             Apply();
         }
@@ -208,7 +208,7 @@ public sealed class RemoteCoordinator : IDisposable
             }
 
             var table = _pricing?.Current ?? PriceBook.Bundled;
-            _pricedVersion = _pricing?.CurrentVersion;
+            _pricedTable = _pricing is null ? null : table;
             next = new Applied(_document, _networkEnabled, SourceSet.From(_monitor.Configuration.EnabledSources), table.Version, table.Data,
                 _quotaSwitches);
             if (next.Equals(_applied))

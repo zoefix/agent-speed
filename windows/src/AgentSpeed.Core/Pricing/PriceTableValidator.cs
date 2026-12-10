@@ -9,23 +9,29 @@ internal sealed class PriceTableValidator
     private static readonly string[] RequiredPrices = ["input", "output"];
     private static readonly HashSet<string> Statuses = ["current", "preview", "legacy", "deprecated", "retired"];
 
+    /// <summary>The normalize lists of every schema; each speed mode adds its suffixes (<see cref="Format.Lists"/>).</summary>
     private static readonly string[] NormalizeLists =
     [
         "freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors", "freeSuffixes", "variantSuffixes",
-        "fastSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes",
+        "dateSuffixPrefixes", "dotHyphenPrefixes",
     ];
 
-    private static readonly HashSet<string> NormalizeKeys = [.. NormalizeLists, "rewrites", "modifierSuffixes"];
-
+    /// <summary>The fields of a priced model in every schema; each speed mode adds its own (<see cref="Format.ModelKeys"/>).</summary>
     private static readonly HashSet<string> ModelKeys =
     [
-        "id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "fast", "aliases", "source",
-        "checked", "note",
+        "id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "aliases", "source", "checked", "note",
+    ];
+
+    /// <summary><c>FORMATS</c> of prices.py: schema 1 has no ultrafast mode and no periods in a speed mode (METRICS 9.1).</summary>
+    private static readonly Format[] Formats =
+    [
+        new(1, [SpeedMode.Fast], ["prices", "tiers"]),
+        new(2, [SpeedMode.Fast, SpeedMode.Ultrafast], ["prices", "tiers", "periods"]),
     ];
 
     private static readonly HashSet<string> FreeModelKeys = ["id", "provider", "name", "status", "free", "aliases", "source", "checked", "note"];
-    private static readonly HashSet<string> FastKeys = ["prices", "tiers"];
     private static readonly HashSet<string> PeriodKeys = ["from", "to", "prices", "tiers", "offPeak", "note"];
+    private static readonly HashSet<string> ModePeriodKeys = ["from", "to", "prices", "tiers", "note"];
     private static readonly HashSet<string> OffPeakKeys = ["peakUtc", "peakWeekdays", "offPeakDates", "prices", "tiers"];
     private const int MaxModels = 2000;
     private static readonly BigInteger MaxPriceMicro = new(10_000L * 1_000_000);
@@ -40,9 +46,11 @@ internal sealed class PriceTableValidator
             return null;
         }
 
-        if (t["schema"]?.Int64 != PriceTable.SupportedSchema)
+        var schema = t["schema"]?.Int64;
+        if (Array.Find(Formats, f => f.Schema == schema) is not { } format)
         {
-            Errors.Add("schema must be 1");
+            Errors.Add("schema must be " + string.Join(" or ", Formats.Select(f => f.Schema)));
+            format = Formats[^1]; // prices.py goes on in the newest format
         }
 
         var version = t["version"]?.Int64;
@@ -83,13 +91,13 @@ internal sealed class PriceTableValidator
             Errors.Add("providers must be a non-empty object");
         }
 
-        if (t["normalize"] is not { IsObject: true } norm || !NormalizeKeys.SetEquals(norm.Members.Keys))
+        if (t["normalize"] is not { IsObject: true } norm || !format.NormalizeKeys.SetEquals(norm.Members.Keys))
         {
-            Errors.Add("normalize must have exactly [" + string.Join(", ", NormalizeKeys.Order(StringComparer.Ordinal).Select(k => "'" + k + "'")) + "]");
+            Errors.Add("normalize must have exactly [" + string.Join(", ", format.NormalizeKeys.Order(StringComparer.Ordinal).Select(k => "'" + k + "'")) + "]");
             return null;
         }
 
-        var normalize = ValidateNormalize(norm);
+        var normalize = ValidateNormalize(norm, format);
         if (normalize is null || Errors.Count > 0)
         {
             return null;
@@ -107,7 +115,7 @@ internal sealed class PriceTableValidator
         for (var index = 0; index < rawModels.Items.Count; index++)
         {
             var raw = rawModels.Items[index];
-            if (ValidateModel(raw, index, providers, updated) is { } model)
+            if (ValidateModel(raw, index, providers, updated, format) is { } model)
             {
                 models.Add(model);
             }
@@ -212,14 +220,14 @@ internal sealed class PriceTableValidator
             }
         }
 
-        var table = new PriceTable((int)tableVersion, updated, providers, normalize, models, unknown, tests, data);
+        var table = new PriceTable(format.Schema, (int)tableVersion, updated, providers, normalize, models, unknown, tests, data);
         for (var index = 0; index < models.Count; index++)
         {
             var model = models[index];
             foreach (var key in model.Aliases.Prepend(model.Id))
             {
                 var resolution = table.Resolver.Resolve(key, null);
-                var ok = resolution.Index == index && !resolution.Fast
+                var ok = resolution.Index == index && resolution.Mode == SpeedMode.Standard
                     && resolution.Kind == (model.IsFree ? ResolutionKind.Free : ResolutionKind.Priced);
                 if (!ok)
                 {
@@ -241,10 +249,10 @@ internal sealed class PriceTableValidator
         return Errors.Count == 0 ? table : null;
     }
 
-    private PriceNormalization? ValidateNormalize(PriceJson norm)
+    private PriceNormalization? ValidateNormalize(PriceJson norm, Format format)
     {
         var lists = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var key in NormalizeLists)
+        foreach (var key in format.Lists)
         {
             if (LowercaseList(norm[key]) is { } list)
             {
@@ -287,11 +295,11 @@ internal sealed class PriceTableValidator
 
         return new PriceNormalization(
             lists["freeProviders"], lists["cloudSuffixes"], lists["bedrockRegions"], lists["bedrockVendors"],
-            lists["freeSuffixes"], lists["variantSuffixes"], lists["fastSuffixes"], rewrites,
+            lists["freeSuffixes"], lists["variantSuffixes"], lists["fastSuffixes"], lists.GetValueOrDefault("ultrafastSuffixes", []), rewrites,
             lists["dateSuffixPrefixes"], modifiers, lists["dotHyphenPrefixes"]);
     }
 
-    private PriceModel? ValidateModel(PriceJson raw, int index, Dictionary<string, PriceProvider> providers, string? updated)
+    private PriceModel? ValidateModel(PriceJson raw, int index, Dictionary<string, PriceProvider> providers, string? updated, Format format)
     {
         var start = Errors.Count;
         var where = $"models[{index}] {(raw.IsObject ? PriceJson.PythonString(raw["id"]) : "?")}";
@@ -344,7 +352,8 @@ internal sealed class PriceTableValidator
 
         ModelPricing? pricing = null;
         IReadOnlyList<PricePeriod> periods = [];
-        TieredPrices? fast = null;
+        ModePricing? fast = null;
+        ModePricing? ultrafast = null;
         var isFree = raw["free"] is { Kind: PriceJsonKind.Bool, BoolValue: true };
         if (isFree)
         {
@@ -360,13 +369,10 @@ internal sealed class PriceTableValidator
         }
         else
         {
-            pricing = CheckPricing(raw, where, ModelKeys, allowsOffPeak: true);
-            if (raw["fast"] is { } rawFast)
-            {
-                fast = CheckPricing(rawFast, where + ".fast", FastKeys, allowsOffPeak: false)?.Base;
-            }
-
-            periods = CheckPeriods(raw["periods"], where);
+            pricing = CheckPricing(raw, where, format.ModelKeys, allowsOffPeak: true);
+            periods = CheckPeriods(raw["periods"], where, allowsOffPeak: true);
+            fast = CheckModePricing(raw, where, SpeedMode.Fast, format);
+            ultrafast = CheckModePricing(raw, where, SpeedMode.Ultrafast, format);
         }
 
         IReadOnlyList<string> aliases = [];
@@ -387,10 +393,28 @@ internal sealed class PriceTableValidator
             return null;
         }
 
-        return new PriceModel(id, provider, name, status, isFree, pricing, periods, fast, aliases, source, checkedDate, raw["note"]?.String);
+        return new PriceModel(id, provider, name, status, isFree, pricing, periods, fast, ultrafast, aliases, source, checkedDate, raw["note"]?.String);
     }
 
-    private List<PricePeriod> CheckPeriods(PriceJson? raw, string where)
+    /// <summary>
+    /// A model's prices in speed mode <paramref name="mode"/> (METRICS 9.1): the fields of its schema, no off-peak hours.
+    /// Null when the model, or its schema, has no such mode.
+    /// </summary>
+    private ModePricing? CheckModePricing(PriceJson model, string where, SpeedMode mode, Format format)
+    {
+        if (!format.Modes.Contains(mode) || model[mode.Key()] is not { } raw)
+        {
+            return null;
+        }
+
+        where += "." + mode.Key();
+        var pricing = CheckPricing(raw, where, format.ModeKeys, allowsOffPeak: false);
+        var periods = format.ModeKeys.Contains("periods") && raw.IsObject ? CheckPeriods(raw["periods"], where, allowsOffPeak: false) : [];
+        return pricing is null ? null : new ModePricing(pricing.Base, periods);
+    }
+
+    /// <summary>The <c>periods</c> of a model or of a speed mode (METRICS 9.1): each with at least one UTC bound, none overlapping.</summary>
+    private List<PricePeriod> CheckPeriods(PriceJson? raw, string where, bool allowsOffPeak)
     {
         var periods = new List<PricePeriod>();
         if (raw is null)
@@ -432,7 +456,7 @@ internal sealed class PriceTableValidator
             }
 
             spans.Add((lo, hi));
-            if (CheckPricing(entry, pw, PeriodKeys, allowsOffPeak: true) is { } pricing)
+            if (CheckPricing(entry, pw, allowsOffPeak ? PeriodKeys : ModePeriodKeys, allowsOffPeak) is { } pricing)
             {
                 periods.Add(new PricePeriod(from, to, pricing));
             }
@@ -812,4 +836,32 @@ internal sealed class PriceTableValidator
         PriceJsonKind.String => "'" + value.Text + "'",
         _ => PriceJson.PythonString(value),
     };
+
+    /// <summary>A schema's speed modes and the fields of a speed mode's prices, with the keys that follow from them.</summary>
+    private sealed class Format
+    {
+        public Format(int schema, SpeedMode[] modes, HashSet<string> modeKeys)
+        {
+            Schema = schema;
+            Modes = modes;
+            ModeKeys = modeKeys;
+            Lists = [.. NormalizeLists, .. modes.Select(m => m.Key() + "Suffixes")];
+            NormalizeKeys = [.. Lists, "rewrites", "modifierSuffixes"];
+            ModelKeys = [.. PriceTableValidator.ModelKeys, .. modes.Select(m => m.Key())];
+        }
+
+        public int Schema { get; }
+
+        public IReadOnlyList<SpeedMode> Modes { get; }
+
+        /// <summary>The fields of a speed mode's prices.</summary>
+        public HashSet<string> ModeKeys { get; }
+
+        /// <summary>The normalize lists: those of every schema, then each mode's suffixes.</summary>
+        public string[] Lists { get; }
+
+        public HashSet<string> NormalizeKeys { get; }
+
+        public HashSet<string> ModelKeys { get; }
+    }
 }

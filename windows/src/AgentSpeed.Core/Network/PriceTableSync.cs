@@ -198,15 +198,15 @@ public sealed class PriceTableSync
 {
     public static readonly IReadOnlyList<Uri> Urls =
     [
-        new("https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices.json"),
-        new("https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices.json"),
+        new("https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices-schema-2.json"),
+        new("https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices-schema-2.json"),
     ];
 
     public static readonly IReadOnlySet<string> AllowedHosts =
         new HashSet<string>(["raw.githubusercontent.com", "cdn.jsdelivr.net"], StringComparer.Ordinal);
 
     /// <summary>Where Settings' <c>prices.viewSource</c> link points.</summary>
-    public static readonly Uri SourcePage = new("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices.json");
+    public static readonly Uri SourcePage = new("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices-schema-2.json");
 
     public static readonly TimeSpan LaunchDelay = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
@@ -266,10 +266,13 @@ public sealed class PriceTableSync
 
     /// <summary>
     /// One round: tries each URL until one answers with a usable table (or <c>304</c>). <paramref name="currentVersion"/>
-    /// is the higher of the bundled and the stored table.
+    /// and <paramref name="currentSchema"/> are those of the current table: the higher version of the bundled and the
+    /// stored table, of one version the higher schema. A download replaces it when it is newer, or the same version in a
+    /// higher schema (check 5).
     /// </summary>
     /// <exception cref="OperationCanceledException">The caller cancelled.</exception>
-    public async Task<PriceSyncResult> RunAsync(int currentVersion, CancellationToken cancellationToken = default)
+    public async Task<PriceSyncResult> RunAsync(int currentVersion, int currentSchema = PriceTable.SupportedSchema,
+        CancellationToken cancellationToken = default)
     {
         var started = _now();
         var state = _store.LoadState() with { LastAttemptMs = started.ToUnixTimeMilliseconds() };
@@ -330,9 +333,10 @@ public sealed class PriceTableSync
             }
 
             state = state with { Version = table.Version, Updated = table.Updated, Url = url.AbsoluteUri, ETag = response.ETag };
-            if (table.Version <= currentVersion)
+            if (table.Version < currentVersion || (table.Version == currentVersion && table.Schema <= currentSchema))
             {
-                Log($"Price table {host}: v{table.Version} ({response.Body.Length} bytes), current is v{currentVersion}");
+                Log($"Price table {host}: v{table.Version} schema {table.Schema} ({response.Body.Length} bytes), " +
+                    $"current is v{currentVersion} schema {currentSchema}");
                 return Finish(state, new PriceSyncOutcome.UpToDate(), null);
             }
 

@@ -53,6 +53,9 @@ public enum SourceKind
 
     /// <summary>OpenBitFun (desktop app and CLI): its usage ledger and session folders, one agent per session, METRICS 4.21.</summary>
     OpenBitFun,
+
+    /// <summary>Command Code (CLI and its VS Code extension): one session transcript per agent, METRICS 4.22.</summary>
+    CommandCode,
 }
 
 public enum AgentPhase
@@ -354,6 +357,7 @@ public abstract record SpeedEvent
 /// <param name="QoderCliRoot">A Qoder CLI config folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="CodeBuddyCodeRoot">A CodeBuddy Code config folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="OpenBitFunRoot">An OpenBitFun user data folder, its <c>data/token_usage</c> folder or a home in place of its list.</param>
+/// <param name="CommandCodeRoot">A Command Code config folder or its <c>projects</c> folder in place of its list.</param>
 public sealed record MonitorConfiguration(
     IReadOnlySet<SourceKind> EnabledSources,
     string? CodexRoot = null,
@@ -376,7 +380,8 @@ public sealed record MonitorConfiguration(
     string? QoderRoot = null,
     string? QoderCliRoot = null,
     string? CodeBuddyCodeRoot = null,
-    string? OpenBitFunRoot = null)
+    string? OpenBitFunRoot = null,
+    string? CommandCodeRoot = null)
 {
     public static MonitorConfiguration Default { get; } =
         new(new HashSet<SourceKind>(Enum.GetValues<SourceKind>()));
@@ -411,6 +416,7 @@ public sealed record MonitorConfiguration(
         LocationFolder.QoderCli => QoderCliRoot,
         LocationFolder.CodeBuddyCode => CodeBuddyCodeRoot,
         LocationFolder.OpenBitFun => OpenBitFunRoot,
+        LocationFolder.CommandCode => CommandCodeRoot,
         _ => null,
     };
 

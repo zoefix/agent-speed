@@ -43,8 +43,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Claude Code/Desktop: retain explicit `message.usage.speed` `fast` and `standard` as served service-tier facts.
   Reasoning effort and ultracode: see *Reasoning effort and speed*.
   Missing speed is not Standard. Preserve the existing pricing fast flag's compatibility behavior.
-- OpenCode: `session_message.data.native.serviceTier` is served OpenAI tier metadata for supported versions.
-  Reasoning effort: see *Reasoning effort and speed*.
+- OpenCode: `session_message.data.native.serviceTier` is served OpenAI tier metadata for supported versions; an
+  OpenAI model id that names a tier (`-fast`, `-ultrafast`) is the tier the request asked for. Reasoning effort: see
+  *Reasoning effort and speed*.
   Native provider IDs `openai` and `azure` use the `openai` semantic namespace. Other provider IDs require their
   own mapping; custom names and variant names alone are not speed evidence.
 - omp: `service_tier_change.serviceTier` is a provider-family map on the native journal branch; selections are
@@ -80,6 +81,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Qoder IDE and Qoder CLI: no effort and no speed are recorded (METRICS 4.18, 4.19). The IDE's rows and the CLI's
   assistant lines name the selected model tier (`auto`, `lite`, `efficient`, `performance`, `ultimate`), which is a
   routing choice, not a reasoning effort; the CLI's `runtime-config.reasoningEffort` was null in every observed run.
+- Command Code: each assistant entry's `effort` is the effort that call sent (METRICS 4.22); `effort_change` entries
+  are the `/effort` selections. No speed exists: the CLI has no service tier, and `-fast`, `-ultrafast` and
+  `-ultraspeed` ids are deployments of their own. See *Reasoning effort and speed*.
 
 ## Reasoning effort and speed
 
@@ -163,9 +167,13 @@ facts, and one that names no effort has no effort facts.
   - Current: the context. Settings are not inherited by sub-agent rollouts.
 - **OpenCode**: every assistant row (in flight or not) and every compaction row carries `data.model.variant`
   (adapter `effort`, evidence `recorded`, scope `request`; `default` gives no fact) and, for providers `openai` and
-  `azure`, `data.native.serviceTier` (served, as above). A response's facts are its row's. Current: the facts of the
-  session's latest assistant row (fork copies, METRICS 4.5, are skipped), so an in-flight request already shows its
-  effort.
+  `azure`, `data.native.serviceTier` (served, as above). For provider `openai`, `data.model.id` also gives the tier it
+  names (adapter `opencodeModel`, evidence `recorded`, scope `request`, provider `openai`): OpenCode offers OpenAI's
+  Fast and Ultrafast tiers as model ids of their own, a model's id followed by exactly `-fast` (it sends `priority`)
+  or `-ultrafast` (`ultrafast`), so `gpt-6.2-sol-fast` is `fast` and `gpt-6.2-sol-ultrafast` is `ultrafast`; any other
+  id gives no fact. A served tier on the same row decides (*Local aggregates*). A response's facts are its row's.
+  Current: the facts of the session's latest assistant row (fork copies, METRICS 4.5, are skipped), so an in-flight
+  request already shows its effort.
 - **Pi** (per session file; entries METRICS 4.13 skips contribute nothing): the context holds one effort fact. A
   `thinking_level_change` entry's `thinkingLevel` (adapter `effort`, evidence `selected`, scope `session`) replaces
   it; an accepted assistant message's `thinkingLevel` (adapter `effort`, evidence `recorded`, scope `request`; Pi's
@@ -220,7 +228,7 @@ facts, and one that names no effort has no effort facts.
   the catalog entries below (adapter `droidModel`, evidence `recorded`, scope `request`), or removes it: `/fast` moves
   the session to one of these ids, which are written as the message's model and change the request. A `speed` value
   only comes from `serviceTier`, `accelerator` and `highspeed` model variants, so a `modelVariant:fast` would never
-  show. Pricing is untouched (9.2 prices `-fast` by its suffix).
+  show. Pricing is untouched (9.2 prices `-fast` and `-ultrafast` by their suffix).
 
   | Exact `message.modelId` | Value | Provider |
   | --- | --- | --- |
@@ -247,6 +255,15 @@ facts, and one that names no effort has no effort facts.
   `workbuddy.db`, so only the configured effort exists.
 - **OpenBitFun** (METRICS 4.21): no facts and no current or configured values. Its usage records name no effort or
   tier, and the model settings are in `config/app.json`, which also holds API keys and is never read.
+- **Command Code** (per transcript; entries METRICS 4.22 skips contribute nothing): the context holds one effort fact,
+  in file order (the tree is not followed). An `effort_change` entry replaces it with its `effort` (adapter `effort`,
+  evidence `selected`, scope `session`); an absent or unresolved value clears it. A `model_change` entry clears it:
+  Command Code keeps an effort per model, and the new model's is not written until a call or an `effort_change`. An
+  assistant entry that emits a response (METRICS 4.22 step 3) replaces it with the entry's `effort` (adapter `effort`,
+  evidence `recorded`, scope `request`), or clears it when the entry has none (the call was sent without an effort and
+  ran at the model's default); that fact, or none, is the response's only fact: a selection never reaches a response.
+  Tokens: `off`, `low`, `medium`, `high`, `xhigh`, `max`. No speed facts. Current: the context. No configured value is
+  read: the effort comes from per-model choices and layered `settings.json` files (the user's and the project's).
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -375,7 +392,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | --- | --- | --- | --- |
 | Claude Code, Claude Desktop | recorded per request; `ultracode` | served `usage.speed` | no |
 | Codex | selected and recorded per turn | selected, recorded; configured `service_tier` | no |
-| OpenCode | recorded per request | served, OpenAI providers only | no |
+| OpenCode | recorded per request | served; recorded from `-fast` and `-ultrafast` model ids; OpenAI providers only | tier ids: yes |
 | DeepSeek Harness | recorded per request | no local data | no |
 | Factory Droid | recorded per request | recorded, exact model ids | speed: yes; effort: public recordings |
 | Pi | selected, recorded per request | no local data | yes |
@@ -392,6 +409,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Devin | no local data | no local data | yes |
 | Qoder IDE, Qoder CLI | no local data | no local data | yes |
 | OpenBitFun | no local data | no local data | yes |
+| Command Code | selected, recorded per request | no local data | yes |
 
 What would settle the rules checked only against shipped code:
 
@@ -408,6 +426,7 @@ What would settle the rules checked only against shipped code:
 | OpenClaw `trace.metadata` | A real database: that compressed `trace.metadata` rows directly follow a plain `session.started`, how often `session.started` itself exceeds 1 KiB, and whether a `/think` inside an attempt changes what the row says. |
 | Droid `-fast` ids | A real session: that a `-fast` id reaches `message.modelId`. It is read from droid 1.0.0's bundled code. |
 | Hermes `reasoning_config` | A real `state.db`: that the log's session id is `sessions.id`, and how stale `reasoning_config` gets (the CLI writes it only when the row is created). |
+| Command Code `effort` | A real transcript with `/effort` changes and a model switch: that the assistant entry's `effort` follows them, and is absent for a model without efforts. |
 
 ## Local aggregates and history
 
@@ -475,8 +494,9 @@ A late or ambiguous fact may therefore remain unknown in already-reported data; 
 ## Acceptance
 
 Shared fixtures must cover explicit Standard, missing/null/auto, OpenAI and Google aliases, unknown future tiers,
-Anthropic capacity-vs-speed, recorded-vs-served omp evidence, Kimi, ZCode and Droid exact IDs, Antigravity's exact
-suffixes, routing/workflow separation, unsafe strings, the fallback order of current values and the ledger rule.
+Anthropic capacity-vs-speed, recorded-vs-served omp evidence, Kimi, ZCode and Droid exact IDs, OpenCode's tier ids,
+Antigravity's exact suffixes, routing/workflow separation, unsafe strings, the fallback order of current values and
+the ledger rule.
 Native adapter tests cover turn changes, parallel sessions, parent/child scope, fallback, streaming upserts and
 restart/history migration. All platforms must agree with the independent reference. Report checks cover exact
 capability negotiation, complete per-kind conservation, body bounds, zero-request growth, late metadata, disabled

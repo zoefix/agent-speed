@@ -396,6 +396,72 @@
     "en": "Copied",
     "ja": "コピーしました"
   },
+  "win.remote.empty.hint": {
+    "zh-Hant": "加入一台可以用 SSH 登入的 Linux 主機，或這台電腦上的 WSL 發行版，它上面 agent 的速度就會和這台電腦的一起顯示。",
+    "zh-Hans": "添加一台可以用 SSH 登录的 Linux 主机，或这台电脑上的 WSL 发行版，它上面 agent 的速度就会和这台电脑的一起显示。",
+    "en": "Add a Linux machine you can reach with SSH, or a WSL distro on this computer, and the speed of its agents appears next to this computer’s.",
+    "ja": "SSH で接続できる Linux マシンか、このコンピューターの WSL ディストリビューションを追加すると、そこで動く agent の速度がこのコンピューターの分と一緒に表示されます。"
+  },
+  "win.remote.kind": {
+    "zh-Hant": "連線方式",
+    "zh-Hans": "连接方式",
+    "en": "Connect With",
+    "ja": "接続方法"
+  },
+  "win.remote.wsl.body": {
+    "zh-Hant": "選擇這台電腦上的 WSL 發行版。Agent Speed 會用 wsl.exe 在裡面執行同一個唯讀小程式，不經過網路，也不需要 SSH。",
+    "zh-Hans": "选择这台电脑上的 WSL 发行版。Agent Speed 会用 wsl.exe 在里面运行同一个只读小程序，不经过网络，也不需要 SSH。",
+    "en": "Choose a WSL distro on this computer. Agent Speed runs the same read-only helper inside it with wsl.exe — no network, no SSH.",
+    "ja": "このコンピューターの WSL ディストリビューションを選んでください。Agent Speed は wsl.exe で同じ読み取り専用のヘルパーをその中で実行します。ネットワークも SSH も使いません。"
+  },
+  "win.remote.wsl.distro": {
+    "zh-Hant": "WSL 發行版",
+    "zh-Hans": "WSL 发行版",
+    "en": "WSL Distro",
+    "ja": "WSL ディストリビューション"
+  },
+  "win.remote.wsl.loading": {
+    "zh-Hant": "正在尋找發行版…",
+    "zh-Hans": "正在查找发行版…",
+    "en": "Looking for distros…",
+    "ja": "ディストリビューションを探しています…"
+  },
+  "win.remote.wsl.none": {
+    "zh-Hant": "這台電腦沒有 WSL 發行版 — 請先在終端機執行 wsl --install",
+    "zh-Hans": "这台电脑没有 WSL 发行版 — 请先在终端执行 wsl --install",
+    "en": "No WSL distros on this computer — run wsl --install in Terminal first",
+    "ja": "このコンピューターには WSL ディストリビューションがありません — 先にターミナルで wsl --install を実行してください"
+  },
+  "win.remote.status.wslMissing": {
+    "zh-Hant": "找不到 WSL — 請先安裝「Windows 子系統 Linux 版」",
+    "zh-Hans": "找不到 WSL — 请先安装“适用于 Linux 的 Windows 子系统”",
+    "en": "WSL isn’t installed — install Windows Subsystem for Linux first",
+    "ja": "WSL が見つかりません — 先に「Linux 用 Windows サブシステム」をインストールしてください"
+  },
+  "win.remote.status.distroMissing": {
+    "zh-Hant": "這台電腦沒有這個 WSL 發行版 — 請編輯這台主機",
+    "zh-Hans": "这台电脑没有这个 WSL 发行版 — 请编辑这台主机",
+    "en": "This WSL distro isn’t installed — edit this host",
+    "ja": "この WSL ディストリビューションはインストールされていません — このホストを編集してください"
+  },
+  "win.remote.status.distroStopped": {
+    "zh-Hant": "未執行 — 這個發行版啟動後會自動連線",
+    "zh-Hans": "未运行 — 这个发行版启动后会自动连接",
+    "en": "Not running — connects when the distro starts",
+    "ja": "停止中 — ディストリビューションが起動すると自動的に接続します"
+  },
+  "win.remote.word.stopped": {
+    "zh-Hant": "未執行",
+    "zh-Hans": "未运行",
+    "en": "Not running",
+    "ja": "停止中"
+  },
+  "win.settings.sources.wslHint": {
+    "zh-Hant": "位於 WSL「%@」中，讀不到即時速度 — 請改在「遠端主機」加入這個發行版",
+    "zh-Hans": "位于 WSL“%@”中，读不到实时速度 — 请改在“远程主机”添加这个发行版",
+    "en": "Inside WSL “%@”, so live speed can’t be read — add this distro under Remote Hosts instead",
+    "ja": "WSL「%@」の中にあるため、リアルタイムの速度を読み取れません — 代わりに「リモートホスト」でこのディストリビューションを追加してください"
+  },
   "win.lan.firewall": {
     "zh-Hant": "第一次開啟時，Windows 可能會詢問是否允許 Agent Speed 連線，請允許「私人網路」。",
     "zh-Hans": "首次开启时，Windows 可能会询问是否允许 Agent Speed 连接，请允许“专用网络”。",

@@ -268,7 +268,7 @@ public struct VendorReading: Equatable, Sendable {
     }
 }
 
-/// The model vendor a source stands for when its model id does not resolve to a priced vendor (CHARACTERS 7).
+/// The model vendor a source stands for when its model id names no price table entry (CHARACTERS 7).
 public enum CharacterVendors {
     /// Resellers whose models belong to another vendor's character; the source decides instead.
     static let resellers: Set<String> = ["opencode"]
@@ -280,11 +280,10 @@ public enum CharacterVendors {
         ("hunyuan", "tencent"), ("rwkv", "rwkv"),
     ]
 
-    /// The vendor and display name of a model: the price table's provider and name when the id resolves, else the
+    /// The vendor and display name of a model: the provider and name of the price table entry it names, else the
     /// vendor of its model family, else the source's vendor, with the raw id.
     public static func resolve(model: String?, source: SourceKind, prices: PriceTable?) -> (vendor: String?, name: String?) {
-        if let prices, case .priced(let index, _) = prices.resolver.resolve(model: model, provider: nil),
-           prices.models.indices.contains(index) {
+        if let prices, let index = prices.resolver.entryIndex(model: model, provider: nil), prices.models.indices.contains(index) {
             let entry = prices.models[index]
             let vendor = resellers.contains(entry.provider) ? family(of: model) ?? fallback(for: source) : entry.provider
             return (vendor, entry.name)

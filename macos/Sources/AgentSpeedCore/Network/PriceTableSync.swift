@@ -115,12 +115,12 @@ public struct PriceTableStore: Sendable {
 /// like `spec/tools/prices.py`, never a downgrade.
 public struct PriceTableSync: Sendable {
     public static let urls = [
-        URL(string: "https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices.json")!,
-        URL(string: "https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices.json")!,
+        URL(string: "https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices-schema-2.json")!,
+        URL(string: "https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices-schema-2.json")!,
     ]
     public static let allowedHosts: Set<String> = ["raw.githubusercontent.com", "cdn.jsdelivr.net"]
     /// Where Settings' `prices.viewSource` link points.
-    public static let sourcePage = URL(string: "https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices.json")!
+    public static let sourcePage = URL(string: "https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices-schema-2.json")!
 
     public static let launchDelay: TimeInterval = 60
     public static let interval: TimeInterval = 24 * 3600
@@ -163,9 +163,9 @@ public struct PriceTableSync: Sendable {
         return earliest
     }
 
-    /// One round: tries each URL until one answers with a usable table (or `304`). `currentVersion` is the higher
-    /// of the bundled and the stored table.
-    public func run(currentVersion: Int) async -> PriceSyncResult {
+    /// One round: tries each URL until one answers with a usable table (or `304`). `currentVersion` and
+    /// `currentSchema` are those of the current table (the higher of the bundled and the stored one).
+    public func run(currentVersion: Int, currentSchema: Int) async -> PriceSyncResult {
         var state = store.loadState()
         let started = now()
         let startedMs = Self.milliseconds(started)
@@ -220,7 +220,8 @@ public struct PriceTableSync: Sendable {
             state.updated = table.updated
             state.url = url.absoluteString
             state.etag = response.etag
-            guard table.version > currentVersion else {
+            // The same version in a higher schema replaces the copy an older build synced (NETWORK 3, step 5).
+            guard (table.version, table.schema) > (currentVersion, currentSchema) else {
                 PriceTableStore.logger.notice(
                     "Price table \(host, privacy: .public): v\(table.version) (\(response.body.count) bytes), current is v\(currentVersion)")
                 return finish(&state, outcome: .upToDate, table: nil)

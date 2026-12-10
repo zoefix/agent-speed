@@ -1,21 +1,21 @@
 import Darwin
 import Foundation
 
-/// The session header of an omp file whose reading starts past its beginning (METRICS 4.7). Read-only, never follows
-/// symlinks.
+/// The session header of an omp, Pi or Command Code file whose reading starts past its beginning (METRICS 4.7, 4.22).
+/// Read-only, never follows symlinks.
 enum OmpHeader {
     private static let chunkBytes = 64 << 10
 
-    /// The bytes of the first line of type `session` among the first two lines of the file, without the newline.
+    /// The bytes of the first line of type `session` among the first `lines` lines of the file, without the newline.
     /// Lines are taken like Python's `readline(maxLineBytes)`: a longer line counts as several, and an unterminated
     /// last line counts too.
-    static func headerLine(atPath path: String, maxLineBytes: Int) -> [UInt8]? {
+    static func headerLine(atPath path: String, maxLineBytes: Int, among lines: Int = 2) -> [UInt8]? {
         let descriptor = Darwin.open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard descriptor >= 0 else { return nil }
         defer { Darwin.close(descriptor) }
         guard let stat = FileStat.fstat(descriptor), stat.isRegularFile else { return nil }
         var offset: Int64 = 0
-        for _ in 0..<2 {
+        for _ in 0..<lines {
             guard var line = readLine(descriptor, offset: &offset, limit: max(1, maxLineBytes)) else { return nil }
             if line.last == UInt8(ascii: "\n") { line.removeLast() }
             let isHeader = line.withUnsafeBytes { bytes in

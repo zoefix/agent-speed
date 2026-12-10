@@ -232,6 +232,16 @@ internal static class CodeBuddyCodeFixture
     public static System.Text.Json.JsonElement Expected => ParserFixtureTests.Expected.GetProperty("codebuddyCode");
 }
 
+/// <summary>The fixture folder <c>commandcode</c> plays a Command Code config folder (<c>~/.commandcode</c>): its root is <c>commandcode/projects</c> (METRICS 4.22).</summary>
+internal static class CommandCodeFixture
+{
+    public static string Root => RootIn(FixtureLocator.FixturesDirectory);
+
+    public static string RootIn(string fixtures) => CommandCode.CommandCodePaths.RootOf(Path.Combine(fixtures, "commandcode"));
+
+    public static System.Text.Json.JsonElement Expected => ParserFixtureTests.Expected.GetProperty("commandCode");
+}
+
 /// <summary>The fixture folder <c>omp</c> plays <c>~/.omp</c>: its automatic roots are the default root and every profile.</summary>
 internal static class OmpFixture
 {

@@ -44,6 +44,7 @@ public sealed class ExecutionModeTests
             "zcodeModel" => ExecutionModeNative.ZCodeModel(raw),
             "zcodeProvider" => ExecutionModeNative.ZCodeProvider(raw),
             "droidModel" => ExecutionModeNative.DroidModel(raw),
+            "opencodeModel" => ExecutionModeNative.OpenCodeModel(raw),
             "ompTier" => ExecutionModeNative.OmpTier(raw, provider, evidence, scope),
             "hermesEffort" => ExecutionModeNative.HermesEffort(raw, evidence, scope),
             "hermesServiceTier" => ExecutionModeNative.HermesServiceTier(raw, evidence, scope),
@@ -191,6 +192,26 @@ public sealed class ExecutionModeTests
             Assert.Equal(("fast", "priority", "openai", ExecutionModeEvidence.Served), (fact.Value, fact.RawValue, fact.Provider, fact.Evidence));
         }
         else Assert.Empty(response.Modes.Facts);
+    }
+
+    [Theory]
+    [InlineData("openai", "gpt-6.2-sol-ultrafast", null, "ultrafast", "recorded", "openai")]
+    [InlineData("openai", "gpt-6.2-sol-fast", null, "fast", "recorded", "openai")]
+    [InlineData("openai", "gpt-6.2-sol-fast", "default", "standard", "served", "openai")]
+    [InlineData("openai", "gpt-6.2-sol", null, "unknown", "unknown", null)]
+    [InlineData("azure", "gpt-6.2-sol-fast", null, "unknown", "unknown", null)]
+    [InlineData("anthropic", "claude-opus-5-5-fast", null, "unknown", "unknown", null)]
+    public void OpenCodeTierIdsOfOpenAiAreRecordedSpeeds(string providerId, string model, string? tier, string mode, string evidence, string? provider)
+    {
+        var native = tier is null ? string.Empty : $$""","native":{"serviceTier":"{{tier}}"}""";
+        var json = """{"time":{"created":1000,"streamed":2000,"completed":2100},"model":{"id":"MODEL","providerID":"PROVIDER"}NATIVE,"tokens":{"input":1,"output":20}}"""
+            .Replace("MODEL", model, StringComparison.Ordinal).Replace("PROVIDER", providerId, StringComparison.Ordinal).Replace("NATIVE", native, StringComparison.Ordinal);
+        var row = new OpenCodeRow("r", "s", OpenCodeRowKind.Assistant, 1, 1000, 2100, OpenCodeDataReader.Read(Encoding.UTF8.GetBytes(json)));
+        var session = new OpenCodeSessionInfo("s", null, null, 0, 2100);
+        var response = Assert.IsType<ParsedResponse>(OpenCodeRules.Response(row, session));
+        var speed = response.Modes.Attribute(ExecutionModeKind.Speed);
+        Assert.Equal((mode, evidence, provider), (speed.Mode, speed.Evidence, speed.Provider));
+        Assert.Equal(response.Modes, OpenCodeRules.Replay(session, [row]).Modes);
     }
 
     [Fact]

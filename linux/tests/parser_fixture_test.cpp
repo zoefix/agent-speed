@@ -10,14 +10,17 @@
 #include "agentspeed/configured_modes.hpp"
 #include "agentspeed/claude_parser.hpp"
 #include "agentspeed/codex_parser.hpp"
+#include "agentspeed/commandcode_parser.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/dsh_parser.hpp"
 #include "agentspeed/file_reader.hpp"
+#include "agentspeed/fs_util.hpp"
 #include "agentspeed/gemini_parser.hpp"
 #include "agentspeed/line_splitter.hpp"
 #include "agentspeed/omp_parser.hpp"
 #include "agentspeed/openclaw.hpp"
 #include "agentspeed/pi_parser.hpp"
+#include "agentspeed/tailer.hpp"
 #include "agentspeed/workbuddy_parser.hpp"
 #include "agentspeed/opencode.hpp"
 #include "agentspeed/parents.hpp"
@@ -120,6 +123,8 @@ std::unique_ptr<TranscriptParser> parserFor(const std::string& relative, const s
         return std::make_unique<WorkBuddyParser>(agentId, deduper, SourceKind::CodeBuddyCode, (fixtures::fixtureDir() / "codebuddy/projects").string());
     }
     if (relative.rfind("pi/", 0) == 0) return PiParser::forPath(agentId, deduper);
+    // The folder `commandcode` plays a Command Code config folder (`~/.commandcode`).
+    if (relative.rfind("commandcode/", 0) == 0) return std::make_unique<CommandCodeParser>(agentId, deduper);
     if (relative.rfind("droid/", 0) == 0) return std::make_unique<droid::Parser>(agentId, deduper);
     if (relative.rfind("omp/", 0) == 0) {
         // The folder `omp` plays ~/.omp: roots omp/agent/sessions and omp/profiles/*/agent/sessions.
@@ -228,7 +233,7 @@ TEST(ParserFixtures, ClaudeAndCodexMatchTheReference) {
         }
         ++checked;
     }
-    EXPECT_EQ(checked, 71);
+    EXPECT_EQ(checked, 79);
     std::map<std::string, std::string> gotParents;
     for (const auto& [id, parent] : parent_links::resolve(facts)) gotParents[id] = parent;
     EXPECT_EQ(gotParents, wantParents);
@@ -401,5 +406,32 @@ TEST(ParserFixtures, TheTrajectoryQuerySelectsOnlyTheListedRows) {
             database->traces(window, -1, [&](std::int64_t seq, const std::optional<openclaw::Trace>&) { selected.push_back(seq); });
             EXPECT_EQ(selected, want);
         }
+    }
+}
+
+// parser-expected.json `omp.tailReads`: a read that starts inside the file takes the session header among its first two
+// lines first (METRICS 4.7).
+TEST(ParserFixtures, AnOmpReadPastTheStartTakesTheHeaderFirst) {
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "parser-expected.json");
+    ASSERT_TRUE(expected.ok);
+    const auto reads = expected.root()["omp"]["tailReads"].elements();
+    ASSERT_FALSE(reads.empty());
+    for (const auto& want : reads) {
+        const auto path = fsx::normalize((fixtures::fixtureDir() / *want["file"].string()).string());
+        SCOPED_TRACE(path);
+        Deduper deduper;
+        Collector sink;
+        auto parser = makeParser(RootFamily::Omp, path, fsx::normalize((fixtures::fixtureDir() / "omp/agent/sessions").string()),
+                                 deduper);
+        auto tailer = makeTailer(RootFamily::Omp, path);
+        tailer->startAt(*fixtures::optInt(want["offset"]), Alignment::SkipToNextLine);
+        tailer->read(*parser, sink);
+        EXPECT_EQ(parser->project(), fixtures::optString(want["project"]));
+        EXPECT_EQ(phaseId(parser->phase()), *want["phase"].string());
+        EXPECT_EQ(parser->inFlightStartMs(), fixtures::optInt(want["inFlightStartMs"]));
+        EXPECT_EQ(parser->lastLineMs(), fixtures::optInt(want["lastLineMs"]));
+        std::vector<std::string> keys;
+        for (const auto& key : want["responseKeys"].elements()) keys.push_back(*key.string());
+        EXPECT_EQ(sink.order, keys);
     }
 }

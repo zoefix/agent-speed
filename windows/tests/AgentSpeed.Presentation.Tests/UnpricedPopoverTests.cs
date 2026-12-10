@@ -58,7 +58,7 @@ public class UnpricedPopoverTests
         Assert.Equal(["via openai"], unnamed.Details);
 
         var fast = popover.Groups[1].Rows[0];
-        Assert.Equal(("No Fast price", true), (fast.Reason, fast.Fast));
+        Assert.Equal(("No price for this speed", true), (fast.Reason, fast.Fast));
         Assert.Equal(["Fast"], fast.Details);
         Assert.Equal(loc["cost.reason.noFastPrice.hint"], fast.ReasonHint);
 

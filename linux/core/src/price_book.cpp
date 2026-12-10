@@ -8,7 +8,7 @@ namespace agentspeed::pricing {
 PriceBook::PriceBook(std::vector<std::shared_ptr<const PriceTable>> tables, std::map<std::string, int> bindings)
     : bindings_(std::move(bindings)) {
     for (auto& table : tables) {
-        if (table) tables_[table->version()] = std::move(table);
+        if (table) store(std::move(table));
     }
     if (tables_.empty()) throw std::invalid_argument("A price book needs at least one table.");
     current_ = tables_.rbegin()->first;
@@ -47,11 +47,17 @@ std::map<std::string, int> PriceBook::bindings() const {
     return bindings_;
 }
 
+bool PriceBook::store(std::shared_ptr<const PriceTable> table) {
+    auto& kept = tables_[table->version()];
+    if (kept && !table->supersedes(*kept)) return false;
+    kept = std::move(table);
+    return true;
+}
+
 bool PriceBook::add(std::shared_ptr<const PriceTable> table) {
     std::lock_guard lock(mutex_);
     const auto version = table->version();
-    tables_.try_emplace(version, std::move(table));
-    if (version <= current_) return false;
+    if (!store(std::move(table)) || version < current_) return false;
     current_ = version;
     return true;
 }

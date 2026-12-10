@@ -18,7 +18,7 @@ public sealed class UnpricedCaseTests
     [Fact]
     public void EveryCaseGroupIsPresent()
     {
-        Assert.Equal((24, 7, 17, 1, 6), (Count("diagnose"), Count("read"), Count("quote"), Count("live"), Count("reports")));
+        Assert.Equal((28, 7, 17, 1, 6), (Count("diagnose"), Count("read"), Count("quote"), Count("live"), Count("reports")));
     }
 
     [Fact]

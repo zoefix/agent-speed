@@ -29,6 +29,8 @@ enum class LinkKind {
     QoderSession,
     // OpenBitFun: the thread is the agent id, the parent the agent of `relationship.parentSessionId` (METRICS 6.7).
     OpenBitFunSession,
+    // Command Code: no thread and no parent (METRICS 6.7).
+    CommandCodeSession,
 };
 
 // What METRICS 6.7 needs from a tracked agent to find its parent.

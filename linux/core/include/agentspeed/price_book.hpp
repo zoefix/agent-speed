@@ -16,19 +16,20 @@ namespace agentspeed::pricing {
 
 class PriceBook {
 public:
-    // Not empty; the highest version is current.
+    // Not empty; the highest version is current. Of one version the book keeps the highest schema.
     explicit PriceBook(std::vector<std::shared_ptr<const PriceTable>> tables, std::map<std::string, int> bindings = {});
     // A book with only the bundled table.
     PriceBook();
 
-    // The table bundled with this build (spec/assets/prices.json).
+    // The table bundled with this build (spec/assets/prices-schema-2.json).
     static std::shared_ptr<const PriceTable> bundled();
 
     std::shared_ptr<const PriceTable> current() const;
     int currentVersion() const;
     std::shared_ptr<const PriceTable> table(int version) const;
     std::map<std::string, int> bindings() const;
-    // Returns true when the table became the current one.
+    // Keeps the table unless the book has its version in the same or a higher schema. Returns true when it became the
+    // current one.
     bool add(std::shared_ptr<const PriceTable> table);
     // Takes the stored bindings; a binding whose table is unknown is repaired to the current version (returned).
     std::vector<std::string> restore(const std::map<std::string, int>& stored);
@@ -44,6 +45,8 @@ public:
     void onBound(std::function<void()> observer);
 
 private:
+    bool store(std::shared_ptr<const PriceTable> table);
+
     mutable std::mutex mutex_;
     std::map<int, std::shared_ptr<const PriceTable>> tables_;
     std::map<std::string, int> bindings_;
@@ -52,7 +55,7 @@ private:
     std::function<void()> observer_;
 };
 
-// The bytes of spec/assets/prices.json, compiled into the library.
+// The bytes of spec/assets/prices-schema-2.json, compiled into the library.
 std::string_view bundledPricesJson();
 
 }  // namespace agentspeed::pricing

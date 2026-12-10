@@ -4,7 +4,8 @@ namespace AgentSpeed.Core.Pricing;
 
 /// <summary>
 /// The price tables a process knows and the day bindings of METRICS 9.7: each local date keeps the table version it
-/// was first priced with, and a response that table cannot price takes the current table (late pricing).
+/// was first priced with, and a response that table cannot price takes the current table (late pricing). Of two tables
+/// of one version the book keeps the higher schema (METRICS 9.1), whatever the order they come in.
 /// Thread-safe: the live engine and the daily history share one book.
 /// </summary>
 public sealed class PriceBook
@@ -25,7 +26,7 @@ public sealed class PriceBook
     {
         foreach (var table in tables)
         {
-            _tables[table.Version] = table;
+            Keep(table);
         }
 
         if (_tables.Count == 0)
@@ -49,7 +50,7 @@ public sealed class PriceBook
     {
     }
 
-    /// <summary>The table bundled with this build (<c>spec/assets/prices.json</c>).</summary>
+    /// <summary>The table bundled with this build (<c>spec/assets/prices-schema-2.json</c>).</summary>
     public static PriceTable Bundled => BundledTable.Value;
 
     /// <summary>Raised (on the binding thread) whenever a date is bound, so the owner can save it.</summary>
@@ -125,13 +126,15 @@ public sealed class PriceBook
         }
     }
 
-    /// <summary>Adds a table (a synced download or a stored copy). Returns true when it became the current table.</summary>
+    /// <summary>
+    /// Adds a table (a synced download or a stored copy) unless the book has its version in the same or a higher schema.
+    /// Returns true when it became the current table: a newer version, or the current one in a higher schema.
+    /// </summary>
     public bool Add(PriceTable table)
     {
         lock (_gate)
         {
-            _tables.TryAdd(table.Version, table);
-            if (table.Version <= _current)
+            if (!Keep(table) || table.Version < _current)
             {
                 return false;
             }
@@ -278,6 +281,18 @@ public sealed class PriceBook
             _unsaved.Clear();
             return result;
         }
+    }
+
+    /// <summary>Stores <paramref name="table"/> unless its version is held in the same or a higher schema.</summary>
+    private bool Keep(PriceTable table)
+    {
+        if (_tables.TryGetValue(table.Version, out var held) && held.Schema >= table.Schema)
+        {
+            return false;
+        }
+
+        _tables[table.Version] = table;
+        return true;
     }
 
     private static PriceTable LoadBundled()

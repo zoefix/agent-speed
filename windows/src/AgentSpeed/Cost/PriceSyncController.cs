@@ -166,9 +166,9 @@ internal sealed class PriceSyncController : IDisposable
         _round = round;
         try
         {
-            var current = _book.CurrentVersion;
+            var current = _book.Current;
             var token = round.Token;
-            result = await Task.Run(() => _sync.RunAsync(current, token), token);
+            result = await Task.Run(() => _sync.RunAsync(current.Version, current.Schema, token), token);
         }
         catch (OperationCanceledException)
         {

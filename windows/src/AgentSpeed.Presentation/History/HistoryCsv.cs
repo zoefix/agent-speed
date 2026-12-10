@@ -65,6 +65,7 @@ public static class HistoryCsv
         SourceKind.QoderCli => "qoder-cli",
         SourceKind.CodeBuddyCode => "codebuddy-code",
         SourceKind.OpenBitFun => "openbitfun",
+        SourceKind.CommandCode => "command-code",
         _ => "unknown",
     };
 

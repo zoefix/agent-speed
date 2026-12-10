@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AgentSpeed.Controls;
@@ -18,11 +19,23 @@ internal enum RemoteTestState
     NeedsUser,
 }
 
+/// <summary>Where the WSL distro picker stands (DESIGN 13).</summary>
+internal enum DistroListState
+{
+    NotLoaded,
+    Loading,
+    Ready,
+
+    /// <summary>No distro to offer, or no <c>wsl.exe</c>.</summary>
+    None,
+}
+
 /// <summary>
-/// The Add / Edit dialog (DESIGN 13): the destination checked as you type (REMOTE 2.1), the name with the automatic name as its
-/// placeholder, Advanced with the relay folder, the host's Claude Code bridge (<i>Host quotas</i>: turning it on asks first,
-/// its state under the switch), and <i>Test Connection</i> with its result inline. Save stays disabled while a field is
-/// invalid; editing a field clears a test result.
+/// The Add / Edit dialog (DESIGN 13): while adding, the kind (SSH or a WSL distro, REMOTE 12); the destination checked as you
+/// type (REMOTE 2.1) or the distro picked from the installed ones, the name with the automatic name as its placeholder,
+/// Advanced with the relay folder, the host's Claude Code bridge (<i>Host quotas</i>: turning it on asks first, its state
+/// under the switch), and <i>Test Connection</i> with its result inline. Save stays disabled while a field is invalid;
+/// editing a field clears a test result.
 /// </summary>
 internal sealed class RemoteHostDialogViewModel : ObservableObject
 {
@@ -36,6 +49,9 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
     private RemoteTestState _testState;
     private string _testText = string.Empty;
     private RemoteConnectionTest? _test;
+    private DistroListState _distroState;
+    private RemoteWslList? _listing;
+    private bool _fillingDistros;
 
     /// <param name="quota">The host's quotas and the bridge's confirmation; null leaves the switch without a state line.</param>
     public RemoteHostDialogViewModel(RemoteHostsModel hosts, Localizer loc, RemoteHost? editing, IRemoteHostQuota? quota = null)
@@ -61,6 +77,10 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
         }
 
         RefreshBridge();
+        if (_draft.IsWsl)
+        {
+            LoadDistros();
+        }
     }
 
     /// <summary>Saved (the dialog closes).</summary>
@@ -79,6 +99,70 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
         : _loc["remote.sheet.add"];
 
     public string SaveText => _loc[IsEditing ? "remote.save" : "remote.addButton"];
+
+    /// <summary>The kind card shows only while adding: an edited host keeps its kind.</summary>
+    public bool ShowsKind => !IsEditing;
+
+    public bool IsSsh
+    {
+        get => !_draft.IsWsl;
+        set
+        {
+            if (value)
+            {
+                SetKind(wsl: false);
+            }
+        }
+    }
+
+    public bool IsWsl
+    {
+        get => _draft.IsWsl;
+        set
+        {
+            if (value)
+            {
+                SetKind(wsl: true);
+            }
+        }
+    }
+
+    /// <summary>What to type after <c>ssh</c>, or what a WSL host is.</summary>
+    public string Body => _loc[_draft.IsWsl ? "win.remote.wsl.body" : "remote.sheet.body"];
+
+    /// <summary>The installed distros in WSL's order (an edited host's distro is kept even when it is gone).</summary>
+    public ObservableCollection<string> Distros { get; } = [];
+
+    public string? SelectedDistro
+    {
+        get => Distros.FirstOrDefault(d => string.Equals(d, _draft.Distro, StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            // Refilling the list makes the drop-down let go of its selection; the draft keeps its distro.
+            if (_fillingDistros)
+            {
+                return;
+            }
+
+            var distro = value ?? string.Empty;
+            if (string.Equals(distro, _draft.Distro, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _draft = _draft with { Distro = distro };
+            Changed();
+        }
+    }
+
+    public bool IsLoadingDistros => _distroState == DistroListState.Loading;
+
+    public bool CanPickDistro => _distroState == DistroListState.Ready;
+
+    /// <summary><c>win.remote.wsl.none</c> under the picker when there is nothing to pick.</summary>
+    public string? DistroError => _distroState == DistroListState.None ? _loc["win.remote.wsl.none"] : null;
+
+    public string DistroLoadingText => _loc["win.remote.wsl.loading"];
 
     public string Destination
     {
@@ -127,7 +211,7 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
     }
 
     /// <summary>The destination's problem under the field, once the user typed in it (or while editing a host).</summary>
-    public string? DestinationError => _destinationEdited && _draft.DestinationIssue is { } issue
+    public string? DestinationError => !_draft.IsWsl && _destinationEdited && _draft.DestinationIssue is { } issue
         ? RemoteStatusText.FieldError(issue, folder: false, _loc)
         : null;
 
@@ -206,7 +290,9 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
             }
 
             var name = _draft.Name.Trim();
-            return name.Length > 0 ? name : NamePlaceholder is { Length: > 0 } automatic ? automatic : _draft.CleanDestination;
+            return name.Length > 0 ? name
+                : NamePlaceholder is { Length: > 0 } automatic ? automatic
+                : _draft.IsWsl ? _draft.Distro : _draft.CleanDestination;
         }
     }
 
@@ -238,6 +324,9 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
         {
             _quota.Changed -= RefreshBridge;
         }
+
+        _listing?.Cancel();
+        _listing = null;
     }
 
     private void RefreshBridge()
@@ -289,12 +378,18 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
     /// <summary><c>可以連線 · Linux x86_64</c>, or the sentence the connection would show.</summary>
     public string TestText { get => _testText; private set => Set(ref _testText, value); }
 
-    /// <summary>Why <i>Test Connection</i> is unavailable: network off, or the field that is invalid; null when it can run.</summary>
+    /// <summary>
+    /// Why <i>Test Connection</i> is unavailable: network off (never for a WSL distro, REMOTE 2.3), the distro list still loading
+    /// or empty, or the field that is invalid; null when it can run.
+    /// </summary>
     public string? TestUnavailableReason =>
-        !_hosts.NetworkEnabled ? _loc["remote.status.networkOff"]
-        : _draft.DestinationIssue is { } destination ? RemoteStatusText.FieldError(destination, folder: false, _loc)
-        : _draft.FolderIssue is { } folder ? RemoteStatusText.FieldError(folder, folder: true, _loc)
-        : null;
+        _draft.IsWsl
+            ? _draft.DistroIssue is not null ? _loc[IsLoadingDistros ? "win.remote.wsl.loading" : "win.remote.wsl.none"] : FolderReason
+            : !_hosts.NetworkEnabled ? _loc["remote.status.networkOff"]
+            : _draft.DestinationIssue is { } destination ? RemoteStatusText.FieldError(destination, folder: false, _loc)
+            : FolderReason;
+
+    private string? FolderReason => _draft.FolderIssue is { } folder ? RemoteStatusText.FieldError(folder, folder: true, _loc) : null;
 
     /// <summary>Adds or saves the host; an enabled one connects at once. False when a field is invalid or the list is full.</summary>
     public bool Save()
@@ -360,6 +455,78 @@ internal sealed class RemoteHostDialogViewModel : ObservableObject
             }
         });
         _test = test;
+    }
+
+    private void SetKind(bool wsl)
+    {
+        if (IsEditing || wsl == _draft.IsWsl)
+        {
+            return;
+        }
+
+        _draft = _draft with { IsWsl = wsl };
+        OnPropertyChanged(nameof(IsSsh));
+        OnPropertyChanged(nameof(IsWsl));
+        OnPropertyChanged(nameof(Body));
+        if (wsl)
+        {
+            LoadDistros();
+        }
+
+        Changed();
+    }
+
+    /// <summary>Lists the installed distros once; the first one not added yet is picked unless a distro is already chosen.</summary>
+    private void LoadDistros()
+    {
+        if (_distroState != DistroListState.NotLoaded)
+        {
+            return;
+        }
+
+        SetDistroState(DistroListState.Loading);
+        _listing = _hosts.ListDistros(listing =>
+        {
+            _listing = null;
+            _fillingDistros = true;
+            try
+            {
+                Distros.Clear();
+                foreach (var distro in listing.Distros)
+                {
+                    Distros.Add(distro);
+                }
+
+                if (_draft.Original?.WslDistro is { Length: > 0 } saved && !RemoteWsl.Lists(Distros, saved))
+                {
+                    Distros.Add(saved);
+                }
+            }
+            finally
+            {
+                _fillingDistros = false;
+            }
+
+            SetDistroState(Distros.Count > 0 ? DistroListState.Ready : DistroListState.None);
+            if (_draft.Distro.Length == 0 && Distros.Count > 0)
+            {
+                var added = _hosts.Document.Hosts.Select(h => h.WslDistro).OfType<string>().ToList();
+                SelectedDistro = Distros.FirstOrDefault(d => !RemoteWsl.Lists(added, d)) ?? Distros[0];
+            }
+
+            OnPropertyChanged(nameof(SelectedDistro));
+            Changed();
+        });
+    }
+
+    private void SetDistroState(DistroListState state)
+    {
+        _distroState = state;
+        OnPropertyChanged(nameof(IsLoadingDistros));
+        OnPropertyChanged(nameof(CanPickDistro));
+        OnPropertyChanged(nameof(DistroError));
+        OnPropertyChanged(nameof(TestUnavailableReason));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private void Changed()

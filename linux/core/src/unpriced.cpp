@@ -81,16 +81,11 @@ std::string_view reasonId(Reason reason) {
 
 std::optional<Diagnosis> diagnose(const pricing::PriceTable& table, const std::optional<std::string>& model,
                                   const std::optional<std::string>& provider, bool fast) {
-    const auto& resolver = table.resolver();
-    const auto outcome = resolver.walk(model, provider);
-    switch (outcome.resolution.kind) {
-        case pricing::ResolutionKind::Free:
-            return std::nullopt;
-        case pricing::ResolutionKind::Priced:
-            if ((outcome.resolution.fast || fast) && !resolver.hasFast(outcome.resolution.index)) return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
-            return std::nullopt;
-        case pricing::ResolutionKind::Unknown:
-            break;
+    const auto outcome = table.resolver().walk(model, provider);
+    if (outcome.resolution.kind == pricing::ResolutionKind::Free) return std::nullopt;
+    if (const auto* entry = table.entryOf(outcome.resolution)) {
+        if (!entry->schedule(outcome.resolution.speedMode(fast))) return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
+        return std::nullopt;
     }
     switch (outcome.miss) {
         case pricing::Miss::NoModel: return Diagnosis{Reason::NoModel, std::nullopt, std::nullopt};
@@ -98,7 +93,6 @@ std::optional<Diagnosis> diagnose(const pricing::PriceTable& table, const std::o
             const auto exact = pricing::ModelResolver::exactKey(model.value_or(""));
             return Diagnosis{Reason::NotInTable, exact.empty() ? std::nullopt : std::optional<std::string>(exact), std::nullopt};
         }
-        case pricing::Miss::NoFastPrice: return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
         default: return Diagnosis{Reason::Unpriceable, outcome.key, outcome.rule};
     }
 }
@@ -163,7 +157,7 @@ std::vector<Part> mergeParts(const std::vector<Part>& parts) {
 
 std::vector<Part> liveParts(const std::vector<LiveResponse>& responses, const std::string& today) {
     std::vector<Part> out;
-    for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) {
+    for (int k = 0; k <= static_cast<int>(SourceKind::CommandCode); ++k) {
         const auto source = static_cast<SourceKind>(k);
         Part part;
         part.day = today;
@@ -292,7 +286,7 @@ std::string render(const std::vector<Group>& groups, const App& app, const prici
     out += "app version=" + app.version + " platform=" + app.platform + " os=" + app.os + "\n";
     out += "prices version=" + std::to_string(table.version()) + " updated=" + table.updated() + "\n";
     std::string excludedText;
-    for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) {
+    for (int k = 0; k <= static_cast<int>(SourceKind::CommandCode); ++k) {
         const auto kind = static_cast<SourceKind>(k);
         if (!excluded.contains(kind)) continue;
         if (!excludedText.empty()) excludedText += ",";

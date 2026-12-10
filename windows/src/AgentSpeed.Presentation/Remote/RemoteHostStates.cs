@@ -42,15 +42,15 @@ public static class RemoteHostStates
     }
 
     /// <summary>
-    /// The status the UI shows for <paramref name="host"/>: off, network off and an invalid destination come from the
-    /// settings at once; otherwise the connection's last status (connecting before its first one). A history batch beyond the
+    /// The status the UI shows for <paramref name="host"/>: off, network off (never for a WSL distro, REMOTE 2.3) and an invalid
+    /// destination come from the settings at once; otherwise the connection's last status (connecting before its first one). A history batch beyond the
     /// bounds (REMOTE 8.3) is noted whatever the connection does.
     /// </summary>
     public static RemoteHostStatus Effective(RemoteHost host, bool networkEnabled, RemoteHostStatus? live, bool historyTooLarge)
     {
         ArgumentNullException.ThrowIfNull(host);
         RemoteHostStatus status;
-        if (!networkEnabled)
+        if (!networkEnabled && !host.IsWsl)
         {
             status = new RemoteHostStatus(RemoteStatus.NetworkOff);
         }

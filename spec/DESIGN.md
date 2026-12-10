@@ -303,6 +303,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Qoder CLI | `#7E61B6` heather |
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
+| Command Code | `#B675C6` mauve |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -354,6 +355,18 @@ of them is the bright magenta between Antigravity's pink and Pi's violet: fuchsi
 IDE's orchid and farther from the rest and the slate, and reads on both appearances (contrast against `#1E1E1E`: 5.4;
 against white: 3.1). Like every source it has no icon and no short name: its dot and `source.openbitfun` "OpenBitFun",
 in source order (METRICS 1) after CodeBuddy Code.
+
+Command Code takes mauve `#B675C6` (OKLCH L 0.66, C 0.14, h 320°). Its interface's accents are lavender and violet:
+`#E4CCFF` and `#A599E9` are too light on white, and `#A599E9` is 0.039 (OKLab) from Claude Desktop's lilac; the tool
+badge `#5945B1` is too dark on `#1E1E1E` and 0.097 from Qoder CLI's heather. With twenty-two colors taken, no color
+that reads on both appearances is 0.12 from all of them and from the slate any more: the widest gap left is a gray
+teal (`#4D6F66`, 0.117), as close to the slate `#7C8798` of idle values as to Devin's fern, so it would read as idle.
+Mauve keeps the brand's purple and sits in the middle of the gap between the purples: 0.113 from Qoder CLI's heather,
+Claude Desktop's lilac and Pi's violet, 0.114 from Kimi rose, 0.122 from Grok Build's steel, 0.127 from Antigravity
+pink, 0.130 from the slate and farther from the rest — as close as coral and amber (0.110) or Codex mint and omp lime
+(0.111) — and reads on both appearances (contrast against `#1E1E1E`: 5.0; against white: 3.3). Like every source it
+has no icon and no short name: its dot and `source.commandCode` "Command Code", in source order (METRICS 1) after
+OpenBitFun.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -2435,6 +2448,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `qoderCli` | `qoder-cli` |
 | `codebuddyCode` | `codebuddy-code` |
 | `openbitfun` | `openbitfun` |
+| `commandCode` | `command-code` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2878,6 +2892,7 @@ with Mica). Sections:
     `settings.sources.default` (預設; caption weight, secondary on a faint capsule, an outline with increased
     contrast); a user location has no badge. When nothing the entry reads exists, its icon and path are dimmed and a
     second line `⚠ source.folderMissing` follows (an automatic entry with several folders dims only the missing ones).
+    Windows: a user location on a WSL share adds the line `win.settings.sources.wslHint` (section 13, WSL distros).
     Trailing: Show in Finder (magnifying glass; disabled when nothing exists) and Remove (minus circle; tooltip
     `settings.sources.remove`, accessibility label `settings.sources.removeLocation` with the path; disabled on the
     only entry, with the tooltip `settings.sources.keepOne`). The row's context menu repeats both. Accessibility: the
@@ -2911,9 +2926,11 @@ with Mica). Sections:
     is not found; caption `settings.sources.codebuddyCodeHint`, which also says that the CodeBuddy IDE and plugins are
     not read and that the CLI deletes sessions after 30 days by default); OpenBitFun its sessions with a response today,
     sub-agents not counted (METRICS 4.21; caption `settings.sources.openbitfunHint`, which also says that only usage
-    numbers and times are read). Pi, OpenClaw,
-    Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code and OpenBitFun sit in source order after
-    Grok Build. Devin's
+    numbers and times are read); Command Code its session files (METRICS 4.22; a config folder without `projects` is
+    not found; caption `settings.sources.commandCodeHint`, which also says that sessions of the VS Code extension are
+    read too, that sub-agents and background tasks are not counted and that a round shows up after its tools ran).
+    Pi, OpenClaw, Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun and Command Code
+    sit in source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -2925,6 +2942,7 @@ with Mica). Sections:
     or its `projects` folder (`mac.settings.sources.chooseQoderCli`); CodeBuddy Code a config folder (`.codebuddy`) or
     its `projects` folder (`mac.settings.sources.chooseCodebuddyCode`); OpenBitFun its user data folder (`openbitfun`),
     that folder's `data/token_usage` folder or its home (`.openbitfun`) (`mac.settings.sources.chooseOpenbitfun`);
+    Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document
@@ -4696,6 +4714,34 @@ disabled while a field is invalid. Saving an enabled host connects it at once.
 
 **Remove** — a confirmation alert `remote.remove.confirm` (name), with a checkbox `remote.remove.deleteHistory`
 (off by default) and the informative text `remote.remove.files` (where the relay files stay on the host).
+
+**WSL distros (Windows; REMOTE 12, issue #106)** — a host can be a WSL distro of the same computer. Strings:
+`win.remote.*` and `win.settings.sources.wslHint` in the Windows table.
+
+- **Add sheet**: while adding, a first card `win.remote.kind` (連線方式) with the segmented control `SSH` | `WSL`
+  (product names, not translated), SSH selected, laid out as the kind card of the local network target sheet
+  (section 14). WSL swaps the body for `win.remote.wsl.body` and the destination field for `win.remote.wsl.distro`
+  (WSL 發行版): a drop-down of the installed distros from `wsl.exe --list --quiet` (REMOTE 12.3's decoder) in WSL's
+  order, the default distro first, the first one not added yet preselected, the internal distros of Docker Desktop and
+  Rancher Desktop (`docker-desktop`, `docker-desktop-data`, `rancher-desktop`, `rancher-desktop-data`) left out.
+  While the list loads, the drop-down is disabled and a small progress ring with `win.remote.wsl.loading` sits under it
+  (as *Test Connection* shows its run); with no distro, or without `wsl.exe`, the field's error line reads
+  `win.remote.wsl.none` and Save stays disabled. The name (placeholder: the
+  distro), *Advanced*, the Claude Code bridge and *Test Connection* are unchanged; the test runs REMOTE 12.3 before the
+  probe, so a stopped distro answers with its status sentence instead of being started. Editing keeps the kind: a WSL
+  host opens without the kind card and with its distro selected, listed even when it is no longer installed.
+- **Row**: the name, then `WSL` where an SSH host shows its destination (`WSL · <distro>` when the name is not the
+  distro). The actions leave out *Copy SSH command*.
+- **Status line**: `win.remote.status.wslMissing` and `win.remote.status.distroMissing` (needs the user, red), and
+  `win.remote.status.distroStopped` (未執行 — 這個發行版啟動後會自動連線) with a hollow dot like `disabled`, no count-down
+  and no *Retry now*; its short word (dashboard, pickers, menus) is `win.remote.word.stopped`. The network master
+  switch leaves a WSL host's status, connection and *Test Connection* alone (REMOTE 2.3).
+- **Empty state**: Windows shows `win.remote.empty.hint` (an SSH host or a WSL distro) in place of
+  `remote.empty.hint.computer`.
+- **Location caption** (Settings → 資料來源, section 5): a user location on a WSL share (`\\wsl$\<distro>\…` or
+  `\\wsl.localhost\<distro>\…`, either slash, any case) adds a line to its entry row, after `source.folderMissing` when
+  both show: an info symbol in the secondary color and `win.settings.sources.wslHint` with the distro's name, wrapped
+  in the path column. The path column's accessibility value ends with it. The automatic entry never shows it.
 
 ### Orbs and boards
 

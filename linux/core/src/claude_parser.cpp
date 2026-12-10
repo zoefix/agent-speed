@@ -183,6 +183,7 @@ void ClaudeParser::reset() {
     recentOrder_.clear();
     pendingStartMs_.reset();
     preciseStart_ = false;
+    turnEndMs_.reset();
     ultraSession_ = false;
     ultraTurn_ = false;
     latestModes_ = ExecutionModes();
@@ -193,6 +194,13 @@ void ClaudeParser::reset() {
 void ClaudeParser::refreshModes() {
     setModes(latestModes_.without([](const ModeFact& f) { return f.kind == ModeKind::Effort; })
                  .with(ultracode() ? std::optional<ModeFact>(ultracodeFact()) : lineEffort_));
+}
+
+void ClaudeParser::endTurn(std::int64_t ts) {
+    pendingStartMs_.reset();
+    preciseStart_ = false;
+    turnEndMs_ = ts;
+    setPhase(Phase::Idle, ts, std::nullopt);
 }
 
 void ClaudeParser::makeRoom() {
@@ -262,9 +270,7 @@ void ClaudeParser::handle(const json::Value& root, std::string_view text, Respon
             return;
         case Kind::User:
             if (line.interrupt || line.toolEndsTurn) {
-                pendingStartMs_.reset();
-                preciseStart_ = false;
-                setPhase(Phase::Idle, ts, std::nullopt);
+                endTurn(ts);
             } else {
                 if (!preciseStart_) pendingStartMs_ = ts;
                 setPhase(Phase::Generating, ts, pendingStartMs_);
@@ -283,11 +289,7 @@ void ClaudeParser::handle(const json::Value& root, std::string_view text, Respon
 
     if (line.model == "<synthetic>") {
         // No response; Claude Code's API error message also ends the turn (METRICS 4.1).
-        if (line.apiError) {
-            pendingStartMs_.reset();
-            preciseStart_ = false;
-            setPhase(Phase::Idle, ts, std::nullopt);
-        }
+        if (line.apiError) endTurn(ts);
         return;
     }
     if (!line.key) return;
@@ -323,8 +325,9 @@ void ClaudeParser::handle(const json::Value& root, std::string_view text, Respon
         return;
     } else if (auto it = recent_.find(key); it != recent_.end()) {
         response = it->second;
-        // An earlier line of a finished message appended again keeps the phase (METRICS 4.1, assistant step 6).
-        replay = response.final && ts <= response.endMs;
+        // An earlier line of a message that had ended, final or cut off by the turn's end, appended again keeps the
+        // phase (METRICS 4.1, assistant step 6).
+        replay = ts <= response.endMs && (response.final || (turnEndMs_ && response.endMs <= *turnEndMs_));
         response.endMs = std::max(response.endMs, ts);
         response.firstMs = std::min(response.firstMs.value_or(ts), ts);
         response.tokens = TokenCounts::max(response.tokens, line.usage);
@@ -375,9 +378,7 @@ void ClaudeParser::handleQoder(const json::Value& root, std::string_view text, R
     switch (line.kind) {
         case Kind::User:
             if (line.interrupt || line.toolEndsTurn) {
-                pendingStartMs_.reset();
-                preciseStart_ = false;
-                setPhase(Phase::Idle, ts, std::nullopt);
+                endTurn(ts);
             } else {
                 if (!preciseStart_) pendingStartMs_ = ts;
                 setPhase(Phase::Generating, ts, pendingStartMs_);
@@ -395,11 +396,7 @@ void ClaudeParser::handleQoder(const json::Value& root, std::string_view text, R
 
     if (line.model == "<synthetic>") {
         // No response; Claude Code's API error message also ends the turn (METRICS 4.1).
-        if (line.apiError) {
-            pendingStartMs_.reset();
-            preciseStart_ = false;
-            setPhase(Phase::Idle, ts, std::nullopt);
-        }
+        if (line.apiError) endTurn(ts);
         return;
     }
     if (!line.key) return;

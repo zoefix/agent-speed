@@ -150,6 +150,42 @@ public sealed class ClaudeParserTests
         Assert.Equal(AgentPhase.Idle, parser.Phase);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplayingAPartialAfterTheTurnEndedKeepsItEnded(bool apiError)
+    {
+        // Issue #101: the partial of a message that an interruption cut off, appended again.
+        var parser = new ClaudeParser(AgentA, new Deduper());
+        var sink = new RecordingSink();
+        var partial = Assistant(T0 + 1000, "msg_1", 10, "null");
+        var end = apiError
+            ? Assistant(T0 + 5000, "x1", 0, "\"stop_sequence\"", model: "<synthetic>", extra: ",\"isApiErrorMessage\":true")
+            : UserText(T0 + 5000, "[Request interrupted by user]");
+
+        Feed.Lines(parser, sink, UserText(T0, "go"), partial, end, partial);
+        Assert.Equal(2, sink.Emissions.Count);
+        var response = Assert.Single(sink.Latest);
+        Assert.False(response.Final);
+        Assert.Equal(10, response.Tokens.Output);
+        Assert.Equal(AgentPhase.Idle, parser.Phase);
+        Assert.Null(parser.InFlightStartMs);
+        Assert.Equal(T0 + 5000, parser.PhaseSinceMs);
+    }
+
+    [Fact]
+    public void ReplayAfterAnInterruptionAndTheNextRequestKeepsItsInFlightStart()
+    {
+        var parser = new ClaudeParser(AgentA, new Deduper());
+        var sink = new RecordingSink();
+        var partial = Assistant(T0 + 1000, "msg_1", 10, "null");
+
+        Feed.Lines(parser, sink, UserText(T0, "go"), partial, UserText(T0 + 5000, "[Request interrupted by user]"),
+            UserText(T0 + 8000, "next"), partial);
+        Assert.Equal(AgentPhase.Generating, parser.Phase);
+        Assert.Equal(T0 + 8000, parser.InFlightStartMs);
+    }
+
     [Fact]
     public void LinesBeforeTheFirstStopReasonAndLaterLinesAreNoReplays()
     {

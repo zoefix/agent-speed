@@ -5,7 +5,7 @@ namespace AgentSpeed.Presentation.Remote;
 
 /// <summary>
 /// The five looks of a host's status dot (DESIGN 13): connected green, a breathing gray dot while connecting, installing or
-/// seeding, orange while retrying, red when it needs the user, hollow while off.
+/// seeding, orange while retrying, red when it needs the user, hollow while off (a WSL distro that is not running too).
 /// </summary>
 public enum RemoteDotKind
 {
@@ -22,7 +22,7 @@ public static class RemoteDots
     {
         RemoteStatusKind.Connected => RemoteDotKind.Connected,
         RemoteStatusKind.Connecting or RemoteStatusKind.Installing or RemoteStatusKind.Seeding => RemoteDotKind.Progress,
-        RemoteStatusKind.NetworkOff or RemoteStatusKind.Disabled => RemoteDotKind.Idle,
+        RemoteStatusKind.NetworkOff or RemoteStatusKind.Disabled or RemoteStatusKind.DistroStopped => RemoteDotKind.Idle,
         _ => status.NeedsUser ? RemoteDotKind.Attention : RemoteDotKind.Retrying,
     };
 

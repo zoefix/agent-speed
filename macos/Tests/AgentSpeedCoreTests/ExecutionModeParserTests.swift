@@ -50,6 +50,21 @@ struct ExecutionModeParserTests {
         #expect(try parse("azure", tier: "warp-2").modes.attribution(for: .serviceTier).mode == "warp-2")
     }
 
+    @Test func opencodeOpenAIModelIdsNameTheirTier() throws {
+        func speed(_ model: String, provider: String = "openai", native: String = "") throws -> ExecutionModeAttribution {
+            let json = #"{"model":{"id":"\#(model)","providerID":"\#(provider)"}\#(native),"tokens":{"input":1,"output":12}}"#
+            return try #require(Data(json.utf8).withUnsafeBytes(OpencodeDataExtractor.extract)).modes.attribution(for: .speed)
+        }
+        let ultrafast = try speed("gpt-6.2-sol-ultrafast")
+        #expect(ultrafast.mode == "ultrafast" && ultrafast.evidence == "recorded" && ultrafast.provider == "openai")
+        #expect(try speed("gpt-6.2-sol-fast").mode == "fast")
+        let served = try speed("gpt-6.2-sol-fast", native: #","native":{"serviceTier":"default"}"#)
+        #expect(served.mode == "standard" && served.evidence == "served", "the served tier decides")
+        #expect(try speed("gpt-6.2-sol").mode == "unknown")
+        #expect(try speed("gpt-6.2-sol-fast", provider: "azure").mode == "unknown", "the id rule is OpenAI's only")
+        #expect(try speed("claude-opus-5-5-fast", provider: "anthropic").mode == "unknown")
+    }
+
     @Test func codexExplicitClearAndParallelSessions() throws {
         let context = #"{"type":"turn_context","timestamp":"2026-10-24T10:00:00Z","payload":{"model":"m","service_tier":"priority"}}"#
         let usage = #"{"type":"token_usage_record","timestamp":"2026-10-24T10:00:01Z","payload":{"response_id":"r1","usage":{"input_tokens":3,"output_tokens":40,"total_tokens":43}}}"#

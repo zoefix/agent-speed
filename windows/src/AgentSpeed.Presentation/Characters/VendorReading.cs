@@ -45,7 +45,7 @@ public sealed record VendorReading(IReadOnlyDictionary<string, double> Rates, st
     public override int GetHashCode() => HashCode.Combine(FastestModel, FastestVendor, Rates.Count);
 }
 
-/// <summary>The model vendor a source stands for when its model id does not resolve to a priced vendor (CHARACTERS 7).</summary>
+/// <summary>The model vendor a source stands for when its model id names no price table entry (CHARACTERS 7).</summary>
 public static class CharacterVendors
 {
     /// <summary>Resellers whose models belong to another vendor's character; the source decides instead.</summary>
@@ -60,15 +60,13 @@ public static class CharacterVendors
     ];
 
     /// <summary>
-    /// The vendor and display name of a model: the price table's provider and name when the id resolves, else the vendor
-    /// of its model family, else the source's vendor, with the raw id.
+    /// The vendor and display name of a model: the provider and name of the price table entry the id names (METRICS 11.3),
+    /// else the vendor of its model family, else the source's vendor, with the raw id.
     /// </summary>
     public static (string? Vendor, string? Name) Resolve(string? model, SourceKind source, PriceTable? prices)
     {
-        if (prices is not null && prices.Resolver.Resolve(model, null) is { Kind: ResolutionKind.Priced } resolution
-            && resolution.Index >= 0 && resolution.Index < prices.Models.Count)
+        if (prices?.Entry(model, null) is { } entry)
         {
-            var entry = prices.Models[resolution.Index];
             var vendor = Resellers.Contains(entry.Provider) ? Family(model) ?? Fallback(source) : entry.Provider;
             return (vendor, entry.Name);
         }

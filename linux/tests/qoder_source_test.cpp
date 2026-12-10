@@ -488,7 +488,7 @@ TEST(Qoder, SameLocationsAndTheAutomaticEntry) {
 TEST(Qoder, ListsAndFamiliesOfBothSources) {
     const auto& order = locationListOrder();
     ASSERT_GE(order.size(), 3u);
-    EXPECT_EQ(std::vector<RootFamily>(order.end() - 5, order.end() - 2),
+    EXPECT_EQ(std::vector<RootFamily>(order.end() - 6, order.end() - 3),
               (std::vector<RootFamily>{RootFamily::Devin, RootFamily::Qoder, RootFamily::QoderCli}));
     EXPECT_EQ(listName(RootFamily::Qoder), "qoder");
     EXPECT_EQ(listName(RootFamily::QoderCli), "qoderCli");
@@ -497,7 +497,7 @@ TEST(Qoder, ListsAndFamiliesOfBothSources) {
     EXPECT_EQ(sourceId(SourceKind::Qoder), "qoder");
     EXPECT_EQ(sourceId(SourceKind::QoderCli), "qoderCli");
     EXPECT_EQ(sourceFromId("qoderCli"), SourceKind::QoderCli);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 2), SourceKind::QoderCli) << "before CodeBuddy Code in the source order";
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 3), SourceKind::QoderCli) << "before CodeBuddy Code in the source order";
 }
 
 TEST(Qoder, CliLocationsAreProjectsFolders) {

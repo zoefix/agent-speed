@@ -45,6 +45,8 @@ internal sealed record RemoteEnvironment(
 
     public string SshExecutable => RemoteSsh.Executable(ProcessEnvironment);
 
+    public string WslExecutable => RemoteWsl.Executable(ProcessEnvironment);
+
     /// <summary>Local midnight of the day containing <paramref name="date"/> in the app's time zone, in Unix milliseconds.</summary>
     public long TodayStartMs(DateTimeOffset date) => LocalDay.StartMs(date.ToUnixTimeMilliseconds(), TimeZone());
 

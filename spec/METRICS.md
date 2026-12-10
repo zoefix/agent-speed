@@ -8,7 +8,7 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun). This is the append-only *source order*. |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code). This is the append-only *source order*. |
 | Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
@@ -43,6 +43,7 @@ from cumulative session counters (4.16).
 | Qoder CLI (`qodercli`, `qoderclicn`: interactive, `-p`) | `$QODER_CONFIG_DIR/projects`, else `~/.qoder/projects`; `$QODERCN_CONFIG_DIR/projects`, else `~/.qoder-cn/projects` (4.19) | a config folder or its `projects` folder: that `projects` folder |
 | CodeBuddy Code (`codebuddy`, `cbc`: interactive, `-p`, ACP, Web UI) | `$CODEBUDDY_CONFIG_DIR/projects` when the variable is not blank, else `~/.codebuddy/projects` (4.20) | a config folder or its `projects` folder: that `projects` folder |
 | OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
+| Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -53,7 +54,7 @@ fixed depths, see 4.6; omp and Pi: see 4.7 and 4.13; Antigravity: conversation d
 CodeBuddy Code: fixed depths, see 4.9 and 4.20; OpenClaw: agent databases, see 4.14; Hermes Agent: `agent.log` and its rotated files, see
 4.15; Factory Droid: one or two levels below the root, each transcript with its settings file, see 4.16; Devin: one
 SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18; OpenBitFun: ledger files and session
-folders at fixed depths, see 4.21),
+folders at fixed depths, see 4.21; Command Code: one level below the root, see 4.22),
 maximum depth 6, never follow symlinks, at most 20 000 files per root.
 A source is *detected* when any of its roots (Antigravity: any store; WorkBuddy: the data folder) exists or it has data
 today; what an undetected source shows is DESIGN 2b (unavailable sources), 4 and 5.
@@ -70,16 +71,17 @@ response today, sub-agents not counted (4.21).
 ### 2.1 Location lists
 
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
-one, every other source has its own. The twenty-one lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
+one, every other source has its own. The twenty-two lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`.
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
   of every OpenClaw agent database; Gemini CLI: both `tmp` folders; omp: the default root and every profile;
   Antigravity: the native stores, T3 Code's stores and Orca's session folders; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
-  folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home) — or a *user location*: one absolute path, read as the table's
+  folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home; Command Code: the
+  `.commandcode/projects` folder of its home) — or a *user location*: one absolute path, read as the table's
   last column says.
 - **Shape.** 1 to 8 entries, each at most once. A user location is absolute and normalized (no `.` or `..` segment, no
   trailing separator). `automatic` appears at most once and, when present, first; user locations keep the order in which
@@ -124,9 +126,9 @@ one, every other source has its own. The twenty-one lists are named `codex`, `cl
      a ZCode data directory, its `.zcode/cli/db` folder and its `db.sqlite`, an OpenClaw agent folder and its
      `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder (both name one `sessions.db`), a Qoder IDE data
      folder, its `SharedClientCache` folder and its `cache/db` folder (all name one `local.db`), a Qoder CLI config
-     folder and its `projects` folder, a CodeBuddy Code config folder and its `projects` folder, an OpenBitFun user
-     data folder and its `data/token_usage` folder when neither is a home (both name one ledger). A Hermes home and
-     its `logs` folder differ (the home has profiles);
+     folder and its `projects` folder, a CodeBuddy Code or Command Code config folder and its `projects` folder, an
+     OpenBitFun user data folder and its `data/token_usage` folder when neither is a home (both name one ledger). A
+     Hermes home and its `logs` folder differ (the home has profiles);
   3. refused (*already in the default location*) when `automatic` is in the list and the location is the same as one of
      the roots the automatic entry reads now (Codex's OpenClaw Codex homes included);
   4. when `automatic` is not in the list and the location is the default location (the automatic entry's first root),
@@ -276,13 +278,13 @@ Source: the first line that has `entrypoint` decides: a value starting with `cla
 `isSubagent` = path contains a `subagents` directory component, or any line has `"isSidechain": true`.
 `project` = basename of the latest `cwd`.
 
-State: `pendingStartMs` (nullable), `preciseStart` (bool), `phase`.
+State: `pendingStartMs` (nullable), `preciseStart` (bool), `turnEndMs` (nullable), `phase`.
 
 | Line | Action |
 | --- | --- |
 | `type == "api-request"` | `pendingStartMs = ts`, `preciseStart = true`, phase `generating` (`inFlightStartMs = ts`) |
-| `type == "user"`, content contains a text block (or string content) starting with `[Request interrupted by user` | phase `idle`, `pendingStartMs = null`, `preciseStart = false` |
-| `type == "user"` with `toolEndsTurn == true` (the result of a tool that ends the agent's run, such as a sub-agent's `StructuredOutput` or `SubagentHandback`; no request follows) | phase `idle`, `pendingStartMs = null`, `preciseStart = false` |
+| `type == "user"`, content contains a text block (or string content) starting with `[Request interrupted by user` | phase `idle`, `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts` |
+| `type == "user"` with `toolEndsTurn == true` (the result of a tool that ends the agent's run, such as a sub-agent's `StructuredOutput` or `SubagentHandback`; no request follows) | phase `idle`, `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts` |
 | other `type == "user"` | if not `preciseStart`: `pendingStartMs = ts`; phase `generating` (`inFlightStartMs = pendingStartMs`) |
 | `type == "system"` with `subtype == "api_error"` (an attempt failed and Claude Code waits `retryInMs` before the next one, which starts with its own `api-request` line) | if the phase is `generating`: `inFlightStartMs = null` (no output is produced until the next attempt); nothing else changes |
 | `type == "assistant"` | see below |
@@ -292,8 +294,8 @@ Assistant line:
 1. `key = message.id`, else `requestId`, else `uuid`. A line with `message.model == "<synthetic>"` creates no response
    and is skipped; when it also has `isApiErrorMessage == true` (Claude Code gave up on the request: a rate limit, an
    overload after its retries, an authentication or request error) it first ends the turn: phase `idle`,
-   `pendingStartMs = null`, `preciseStart = false`. Other synthetic lines (such as the one that closes a resumed
-   interrupted turn) change nothing.
+   `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts`. Other synthetic lines (such as the one that
+   closes a resumed interrupted turn) change nothing.
 2. If `key` was first seen in another file: ignore the line entirely.
 3. If `key` is new: create the response with `startMs = pendingStartMs` (may be null) and `firstMs = ts` (the line
    that created it), then `pendingStartMs = null`, `preciseStart = false`.
@@ -303,12 +305,13 @@ Assistant line:
 6. Phase from `message.stop_reason`: `"tool_use"` → `tools`; `null`/missing → `tools` when the line's
    `message.content` contains a block of type `tool_use`, otherwise `generating`; `"pause_turn"` → `generating`
    (`inFlightStartMs` = the response start, or `ts` if unknown); any other value → `idle`.
-   Skipped for a replay: a line whose response was already final before it (step 5) and whose `ts` is not later than
-   that response's `endMs` before step 4. Claude Code can append an earlier line of a finished message again, with
-   its original timestamp (issue #79: an older snapshot with `stop_reason` null after the message's `end_turn`). A
-   replay merges as above but changes neither the phase nor `inFlightStartMs`, also when the next request has
-   already started. A message's lines before its first `stop_reason` (its other content blocks, such as parallel tool
-   calls) and lines with a later timestamp are no replays.
+   Skipped for a replay: a line whose `ts` is not later than its response's `endMs` before step 4, when that response
+   had ended before the line: it was final (step 5), or a line ended the turn after it (`endMs` not later than
+   `turnEndMs`). Claude Code can append an earlier line of a message again, with its original timestamp: an older
+   snapshot with `stop_reason` null after the message's `end_turn` (issue #79), or after the interruption that cut
+   the message off (issue #101). A replay merges as above but changes neither the phase nor `inFlightStartMs`, also
+   when the next request has already started. A message's lines before its first `stop_reason` while its turn runs
+   (its other content blocks, such as parallel tool calls) and lines with a later timestamp are no replays.
 
 ### 4.2 Codex
 
@@ -2587,6 +2590,183 @@ needs no analysis version.
   was run (`spec/research/openbitfun.md`). The Windows desktop executable is assumed to keep the macOS name.
   Verification target (by hand): the output tokens of a session's records against OpenBitFun's own usage view.
 
+### 4.22 Command Code
+
+Command Code (commandcode.ai) is a terminal coding agent: npm `command-code`, commands `cmd`, `cmdc` (its Windows
+name), `command-code` and `commandcode`; interactive, `-p`, `cmd acp` for editors, and a VS Code extension that runs
+the same agent inside the editor. Since 1.0.0 every session is one JSONL file, a tree of typed entries (format version
+3) whose assistant entries carry the usage of their model call. Evidence: `spec/research/commandcode.md` (static
+analysis of 1.96.1, with 1.0.0 and 0.52.5 for the eras; **not yet verified with real sessions**); fixtures:
+`spec/tools/commandcode_fixtures.py` (`spec/fixtures/commandcode`).
+
+#### Format eras
+
+| Versions | Transcript | Effect on these rules |
+| --- | --- | --- |
+| ≤ 0.52.5 (before 2026-07-22) | format 1/2: flat lines `{id, timestamp, sessionId, parentId, role, content, gitBranch, metadata}`, no header, no usage | contributes nothing; Command Code migrates such a file to format 3 when it opens it (*Deduplication and copied history*) |
+| 1.0.0+ | format 3: a `session` header and entries with `usage`, `model`, `effort` on assistant entries | these rules |
+| later 1.x (not pinned) | `usage.cacheWriteTokens1h` | `cacheWrite1hInput` |
+
+#### Roots and discovery
+
+- Root (section 2): `<home>/.commandcode/projects`, `<home>` = `$HOME` when it is not blank (4.9 *Blank*), on every
+  platform, else `~` (Command Code takes `HOME ?? USERPROFILE`; nothing else moves the folder). A user location is a
+  config folder (`.commandcode`) or its `projects` folder, read as that `projects` folder.
+- Layout: `<root>/<folder>/<session id>.jsonl`, one folder per working directory (`<folder>` is a lossy slug of it:
+  lower case, other characters `-`; the working directory comes from the header instead) and one file per session
+  (the id is a UUID).
+- Discovery: regular files (never symlinks) exactly one level below the root, `<root>/<folder>/<name>`, where
+  `<folder>` does not start with `.` and `<name>` ends in `.jsonl` with no other `.` in it. Nothing else is a
+  transcript: the sidecars `<id>.checkpoints.jsonl`, `<id>.prompts.jsonl`, `<id>.meta.json`, `<id>.share.json`,
+  `<id>.scheduled-tasks.json`, `<id>.v2.bak`, the rewrite temps `<id>.jsonl.<pid>.tmp`, `<folder>/mcp.json`, and
+  everything outside `projects` (`history.jsonl`, `sessions/hooks-audit*.jsonl`, `auth.json`, `config.json`,
+  `providers.json`, `settings.json`, `file-history/`), which is never opened.
+- Detected when the root exists. The session count (DESIGN 5) is the number of session files: every file is a main
+  session (forks and clones are sessions of their own).
+- Writes: nothing is written before a session's first response; then the header and every entry so far are written
+  at once, and every later entry is one appended line. Forks and clones write a new file. A pre-1.0 file is replaced
+  through a temp file renamed over it when Command Code opens it (section 5 resets the file).
+- Agent Speed sees `HOME` only as its own environment has it. On Windows, a shell that sets another `HOME` (MSYS2,
+  Cygwin) makes Command Code write under that folder; it is added as a user location.
+
+#### Record classification
+
+Every line is one JSON object, classified by `type`:
+
+1. `session` — the header. Only the first one counts; later headers are ignored entirely. When its `version` is not
+   the number 3, the file contributes nothing (no project, response, phase or `lastLineMs`): Command Code refuses a
+   newer format, and its layout is not guessed. A file without a header (format 1/2) therefore contributes nothing.
+2. `message` — by `message.role`: `user` or `assistant`; any other role only updates `lastLineMs`.
+3. `effort_change`, `model_change` — the effort context (EXECUTION-MODES) and `lastLineMs`.
+4. anything else (`compaction`, `branch_summary`, `custom`, `custom_message`, `label`, `session_info`, …) — only
+   `lastLineMs`.
+
+Lines before the header are ignored. Entries without a string `id` or without a parseable `timestamp` (3.1) are
+ignored entirely. When reading a file starts at an offset greater than 0 (section 5), its header is read first: the
+file's first line, when it is of type `session`.
+
+#### Timing model
+
+- Command Code appends a round's entries together **after the round's tools ran**: the prompt (in a run's first
+  round), the response, one entry with all the round's tool results, and steering messages typed meanwhile. Each entry's
+  `timestamp` is the moment it was appended. Nothing is written while a request is in flight.
+- An assistant message's `meta.createdAt` (Unix ms) is taken right after its stream ended, before its tools run: it is
+  the response's end.
+- A request starts right after its input: a prompt's or steering message's `meta.createdAt` (taken when the run
+  starts, or when the message is drained into it), or, in the rounds after tools, the moment the previous round was
+  appended, which is the `timestamp` of its tool-result entry; the next request is sent a few milliseconds later.
+  Tool-result entries have no `createdAt`.
+- The interval therefore includes preparing the request (settings reload, system prompt), time to first token and the
+  retries inside one request with their back-off; it excludes the tools.
+
+State: `headerMs` (nullable), `pendingStartMs` (nullable), `phase` (starts `idle`), the effort context.
+
+| Record | Action |
+| --- | --- |
+| header | `headerMs` = its `timestamp`; `project` and `cwdPath` from `cwd`; the header `timestamp` counts for `lastLineMs` |
+| any entry whose `timestamp` is earlier than `headerMs - 2000` | copied history (forks, clones): ignore completely |
+| `message` / `user` whose `message.content` has a block of type `tool_result` | `pendingStartMs = ts`; phase `generating`, `inFlightStartMs = ts` |
+| other `message` / `user` | `pendingStartMs` = `message.meta.createdAt` truncated when it is a finite number > 0, else null. Without such a `createdAt` (the `Error: …` note Command Code appends when a run fails) the phase becomes `idle`; otherwise it does not change: a prompt is written only together with its response, and a steering message follows the tool results while the next request runs |
+| `message` / `assistant` | response (below) |
+| `effort_change`, `model_change` | the effort context (EXECUTION-MODES) |
+| anything else | only `lastLineMs` |
+
+`message` / `assistant` (`m` = `message`):
+
+1. `key = "commandcode:" + id + ":" + <entry timestamp ms>` (decimal). If the key was first seen in another file,
+   ignore the entry: no response, no phase change, `pendingStartMs` unchanged (it still counts for `lastLineMs`). A
+   repeat in the same file is an update (4.4).
+2. `startMs = pendingStartMs`, then `pendingStartMs = null`.
+3. When the entry's `usage` is an object and one of `inputTokens`, `outputTokens`, `cacheReadTokens`,
+   `cacheWriteTokens` is > 0, emit a response: `startMs`, `endMs` = `m.meta.createdAt` truncated when it is a finite
+   number > 0, else the entry `timestamp`; `final = true`; `model` = the entry's `model` when it is a non-empty
+   string, else null; tokens below. An entry without `usage`, or with all four at 0 (the provider reported nothing),
+   produces no response.
+4. Phase, also when step 3 emitted nothing: `tools` when `m.content` has a block of type `tool_use`, else `idle`;
+   `inFlightStartMs = null`.
+
+Command Code writes no stop reason: an interrupted or failed request writes no assistant entry at all (*Known
+approximations*), and `tool_use` blocks in a written message are always run.
+
+#### Tokens
+
+| Field | Value |
+| --- | --- |
+| `input` | `max(usage.inputTokens, usage.cacheReadTokens + usage.cacheWriteTokens)` |
+| `cachedInput` | `usage.cacheReadTokens` |
+| `cacheWriteInput` | `usage.cacheWriteTokens` |
+| `cacheWrite1hInput` | `min(usage.cacheWriteTokens1h, usage.cacheWriteTokens)` (absent → 0) |
+| `output` | `usage.outputTokens` |
+| `reasoning` | 0 |
+
+`inputTokens` is the request's whole input, cache reads and writes included: it is the AI SDK's
+`totalUsage.inputTokens`, and Command Code's own cost estimate charges `inputTokens − cacheReadTokens −
+cacheWriteTokens` at the input price (1.96.1; 1.0.0 charged all of `inputTokens` plus the cache parts, counting cached
+tokens twice, which made a third-party reader conclude the opposite). The `max` keeps a provider that reports less
+from leaving `input` below its cache parts, as Command Code's own estimate clamps the uncached part at 0.
+`outputTokens` includes reasoning, which Command Code never records apart. `usage.costUsd` (the CLI's estimate) is not
+used: cost follows section 9.
+
+#### Metadata
+
+- `project` = basename of the header `cwd` (split on `/` and `\`); `cwdPath` = the header `cwd`; both null before the
+  header is read.
+- `model` = the `model` of the latest response in this file that has one.
+- `isSubagent` = false: Command Code writes no sub-agent transcripts (*Known approximations*).
+- `lastLineMs` = the latest parseable `timestamp` of the header and of every entry that is not copied history,
+  including entries ignored by deduplication and entries without usage.
+- `provider` (3.2) is null. Model ids are Command Code's catalog ids (`claude-sonnet-4-6`, `gpt-5.5`,
+  `deepseek/deepseek-v4-flash`, `MiniMaxAI/MiniMax-M3-Free`) or `<provider id>/<model>` for the user's own providers;
+  9.2's route step takes the part after the last `/`.
+
+#### Deduplication and copied history
+
+- The key combines the entry `id` with the entry `timestamp`; copies keep both (only `parentId` is relinked).
+- `/fork`, `/clone` and `--fork-session` write a new file with a fresh header (the current time, `parentSession` = the
+  source's path) and the copied entries with their original timestamps, so the copied-history rule removes them even
+  when the source file is gone. A copy made within 2 seconds of its last turn keeps those entries: their responses are
+  removed by the dedupe set only (3.4), and their other entries still set `pendingStartMs` and `lastLineMs`.
+- `/rewind` and `/tree` move the session's leaf in memory: the abandoned branch stays in the file and keeps its usage.
+  Its requests ran, so they count once; the tree (`parentId`) is not followed.
+- Resume appends to the same file. Migrating a pre-1.0 file rewrites it (section 5 resets the file); the migrated
+  entries have no usage.
+
+#### Agents, actions, history
+
+- Each file is one agent and a main session; parents (6.7): none.
+- Actions (6.10): `tool_use` blocks of assistant entries and `tool_result` blocks of user entries. A call's time is its
+  response's end (`m.meta.createdAt`, else the entry `timestamp`), since the entry is written after its tools ran;
+  `failed` is unknown.
+- Effort and speed (EXECUTION-MODES): the effort of each call; no speed.
+- Traffic (10.5): a script host running the npm package's `dist/` (`/node_modules/command-code/dist/`).
+- History (8): per file, like Pi. Adding the source needs no analysis version.
+
+#### Known approximations
+
+- A round is written only after its tools ran. Its response therefore reaches the engine late, with its true interval:
+  it counts in totals, history and the agent's recent speed, while the live rate may have passed it. After a
+  tool-result entry the phase stays `generating` until the next round is written, through that round's request and its
+  tools; `tools` shows only between the two lines of one write.
+- The first request of every run is invisible while in flight (its prompt is written with its response), as is a new
+  session, whose file appears with its first round, and a round that follows a response without tools (a message
+  queued meanwhile, a stop hook asking to go on): the phase shows `idle` until that round is written.
+- `startMs` is the input's time, before the request is prepared: the interval includes the settings reload and the
+  system prompt (milliseconds, more when hooks run), so measured speed is slightly low.
+- Interrupting while the model streams writes nothing: that request's tokens are not counted. Interrupting while tools
+  run writes the round and then nothing, so the phase shows `generating` until the 300-second staleness rule (6.7). A
+  failed request writes the `Error: …` note, which ends the phase; its partial output is not counted.
+- Not counted: sub-agents (they run in memory; the parent's tool result holds only their total, as text), compaction
+  and branch summaries, titles, taste learning and other background calls. No time to first token is written.
+- Tool results carry no error flag and no time of their own: `failed` is unknown, and every tool of a parallel batch
+  ends when the batch is written.
+- `--no-session` writes nothing; transcripts resumed at another path (`--session <path>`) and `--cloud` sessions are
+  not read. The VS Code extension's sessions are read like the CLI's.
+- Usage is queued per call and taken by the next assistant message written; a call that fails between its usage and
+  its message could pass its usage on (not observed).
+- Derived from the code of 1.96.1 (`spec/research/commandcode.md`); not yet verified against real transcripts.
+  Verification target: per session, the token sums against Command Code's `/usage`, and `inputTokens ≥
+  cacheReadTokens + cacheWriteTokens` on every line.
+
 ## 5. Reading files
 
 - Startup reading order (it decides which file owns a duplicated key): files sorted by modification time ascending,
@@ -2764,6 +2944,8 @@ Parent links (`parentId`, an agent id or null):
 - CodeBuddy Code: as WorkBuddy (4.20).
 - OpenBitFun: a session whose `sessionKind` or `relationship.kind` is `subagent` has the parent of its
   `relationship.parentSessionId` when that session is a tracked agent (4.21).
+- Command Code: none. It writes no sub-agent transcripts, and a fork's or clone's `parentSession` is not a parent
+  (4.22).
 - Self references and cycles resolve to null.
 
 List:
@@ -2870,8 +3052,8 @@ Per agent `a` at `nowMs`, evaluated on every engine tick (500 ms) with that tick
   measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun (no `firstMs`,
   3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun from round timing, 4.21); N, U and S
   for sources without
-  actions (6.10); R for DeepSeek Harness, whose output does not split out reasoning (the sources *Live thinking*
-  leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
+  actions (6.10); R for DeepSeek Harness and Command Code, whose output does not split out reasoning (the sources
+  *Live thinking* leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
   (4.15) — and `fewSamples` otherwise (including `n < 3`, when every component is absent). Each component also
   reports its `samples`: `n` for T, the latency values for L, `|C|` for N, U and S, the responses that count for R and
   H.
@@ -2961,8 +3143,8 @@ sources, or an orb's `A`, 6.8):
 
 `share_ref` is Σ `min(reasoning, output)` ÷ Σ `output` over the agent's reference set (the set 6.2 used for
 `estimatedSpeed`, as 9.5 uses it for `costRate`), 0 when that output is 0. A source that does not record reasoning
-apart from output (DeepSeek Harness, 4.3) adds its `w` but nothing to the reasoning share: its weight is left out of
-`w'`.
+apart from output (DeepSeek Harness, 4.3; Command Code, 4.22) adds its `w` but nothing to the reasoning share: its
+weight is left out of `w'`.
 
 - `liveThinking = Σ ρ / (W / 1000)` tok/s (formatted as 7).
 - `thinkingShare = Σ ρ / Σ w'`, where `w'` is the weight of sources that record reasoning; 0 when `Σ w' = 0`.
@@ -2997,23 +3179,26 @@ of that call into its outcome `(resultMs, failed)`, matched by call id:
 | Codex | `response_item` `function_call` / `custom_tool_call` | `name`; `arguments` / `input` | `…_output` with that `call_id` | the output's leading JSON object (in the first `input_text` item when `output` is an array) has an integer `exit_code` ≠ 0; unknown when there is no integer `exit_code` |
 | omp, Pi, OpenClaw | assistant `toolCall` block | `name`; `arguments` | `toolResult` with that `toolCallId` | `isError == true` |
 | Factory Droid | assistant `message` line, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` line, block `tool_result` with that `tool_use_id` | `is_error == true` |
+| Command Code | assistant `message` entry, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` entry, block `tool_result` with that `tool_use_id` | unknown (no error flag is written, 4.22) |
 | others | — (no actions; no signals, no tool components) | | | |
 
 - A call needs a string id and a string tool name; an id the file already had adds nothing.
 - `callMs` is the time (3.1) of the line that holds the call, `resultMs` the time of the line that holds its first
-  result (null until one is read). Only the first result of a call counts: a later result with the same id is
-  ignored, and so is a result whose id names no call. `failed` is true, false or unknown (only Codex says nothing
-  sometimes); unknown is not a failure.
+  result (null until one is read). Command Code writes a round's lines after its tools ran, so its `callMs` is the
+  end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`). Only the
+  first result of a call counts: a later result with the same id is ignored, and so is a result whose id names no
+  call. `failed` is true, false or unknown (Codex says nothing sometimes, Command Code never); unknown is not a
+  failure.
 - `model` is the agent's model (4) right after the call's line is read: the model of the response that issued the
-  call (Claude, omp, Pi, OpenClaw and Factory Droid name it on the same message; a Codex call precedes the usage
-  record that takes the model of the current turn).
+  call (Claude, omp, Pi, OpenClaw, Factory Droid and Command Code name it on the same message; a Codex call precedes
+  the usage record that takes the model of the current turn).
 
 `digest` = the first 16 lowercase hex digits of SHA-256 over the call's input as the file stores it: the UTF-8 text of
 a string input (Codex `arguments` and `input` are strings), the raw JSON text of an object or array exactly as it
-appears in the line (Claude and Factory Droid `input`, omp and Pi `arguments`; OpenClaw: in the decoded entry); an
-absent or null input hashes as empty text. It is computed while the line is parsed. An assistant line or entry ignored
-because its key was first seen in another file (4.1 step 2, 4.7 step 2, 4.16 *Calls*) adds no actions, and its
-results match nothing; neither do lines that copied-history rules skip (3.5, 4.7). An OpenClaw assistant entry that is
+appears in the line (Claude, Factory Droid and Command Code `input`, omp and Pi `arguments`; OpenClaw: in the decoded
+entry); an absent or null input hashes as empty text. It is computed while the line is parsed. An assistant line or
+entry ignored because its key was first seen in another file (4.1 step 2, 4.7 step 2, 4.16 *Calls*, 4.22 step 1) adds
+no actions, and its results match nothing; neither do lines that copied-history rules skip (3.5, 4.7, 4.22). An OpenClaw assistant entry that is
 a mirror (4.14) adds no actions: the runtime that ran the delegated turn records its tools in its own log.
 
 **Storage.** Per agent, the last **64 actions** in file order, each with `tool`, `digest`, `callMs`, `resultMs`,
@@ -3164,7 +3349,7 @@ performance records of 6.11 — are stored, never requests, keys in plain text, 
 
 Scope: every discovered file of every enabled source with no date filter and no file-count limit (Codex `.jsonl.zst`,
 all Gemini roots with legacy `.json`, every omp root including profiles, every Antigravity conversation database
-of every store, both WorkBuddy roots and CodeBuddy Code's, the rotated logs of every Hermes Agent profile, every Factory Droid session
+of every store, both WorkBuddy roots, CodeBuddy Code's and Command Code's, the rotated logs of every Hermes Agent profile, every Factory Droid session
 with its sidecar, every row of Devin's and Qoder IDE's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
 database. Parsing uses exactly the rules of section 4 (same state machines, dedupe, copied-history rules) over whole
 files and complete database reads, in startup order (5; an Antigravity database's time is the newer of its `.db` and
@@ -3216,6 +3401,8 @@ attempts).
 OpenBitFun (4.21): contributions are kept per ledger date, with the identity of 4.21 *History*. Adding the source needs
 no new analysis version.
 
+Command Code (4.22): per file, like Pi. Adding the source needs no new analysis version.
+
 Cost (9.7): every row also has `costMicroUsd` and `unpricedRequests`, every model `costMicroUsd` and
 `unpricedRequests`, and every date a `priceVersion`. The cost feature bumps the store version; days kept from an
 older store whose logs no longer exist have no cost data (`costMicroUsd` null, `unpricedRequests` null): UIs show
@@ -3241,21 +3428,29 @@ and `--dump-history` / `--dump-today` (`--prices PATH` selects another table); `
 
 ### 9.1 Price table
 
-`spec/assets/prices.json` is bundled with every build and synced daily from this repository (NETWORK 3). The
-*current* table is the higher `version` of the bundled table and the synced copy. `python3 spec/tools/prices.py`
-validates it (the same rules apps apply to a download) and runs its `tests`.
+`spec/assets/prices-schema-2.json` is bundled with every build and synced daily from this repository (NETWORK 3). The
+*current* table is the higher `version` of the bundled table and the synced copy. Of two tables with the same
+`version` a build uses the higher `schema`, wherever it holds tables (the synced copy, the copies of 9.7): the two files
+below share their versions. `python3 spec/tools/prices.py` validates it (the same rules apps apply to a download) and
+runs its `tests`.
+
+`spec/assets/prices.json` exists only for builds before schema 2 (1.10.0 and earlier), which bundle and sync it: the
+same table in schema 1, generated by `python3 spec/tools/prices.py --write-legacy` and never edited by hand. It has
+the same `version` and `updated`, no `ultrafastSuffixes` and no `ultrafast` prices, and only the `tests` that such a
+build resolves as written (an ultrafast id is unknown there). `prices.py` fails while it is not exactly that file, so
+CI catches a stale copy.
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | `1`. A table with another schema is never used by a build that does not know it. |
+| `schema` | `2`. Builds read schemas 1 and 2: schema 1 is the format before `ultrafast` (no `ultrafastSuffixes`, no `ultrafast`, no `periods` in `fast`), kept by stored copies of tables before version 13 (9.7) and by `prices.json`. A table with a higher schema is never used by a build that does not know it. |
 | `version` | Positive integer, increased by one with every published change, never reused. |
 | `updated` | `YYYY-MM-DD` of the change. |
 | `currency`, `unit` | `"USD"`, `"perMillionTokens"`. |
 | `providers` | key → `{name, url}`, `url` = the provider's official pricing page. |
-| `normalize` | The lists used by 9.2. |
-| `models[]` | `id` (lowercase, the provider's API id), `provider`, `name`, `status` (`current` · `preview` · `legacy` · `deprecated` · `retired`; retired models stay so that old days keep a price), either `prices` (with optional `tiers`, `offPeak`, `periods` and `fast`) or `"free": true`, optional `aliases`, `source` (https URL of the page the prices come from, or an archived copy of it for past prices), `checked` (date it was verified, ≤ `updated`), optional `note`. |
+| `normalize` | The lists used by 9.2; schema 1 has no `ultrafastSuffixes`. |
+| `models[]` | `id` (lowercase, the provider's API id), `provider`, `name`, `status` (`current` · `preview` · `legacy` · `deprecated` · `retired`; retired models stay so that old days keep a price), either `prices` (with optional `tiers`, `offPeak`, `periods`, `fast` and `ultrafast`) or `"free": true`, optional `aliases`, `source` (https URL of the page the prices come from, or an archived copy of it for past prices), `checked` (date it was verified, ≤ `updated`), optional `note`. |
 | `unknown[]` | `{match: "exact" \| "prefix", value, reason}`: ids known to have no public price (internal or opaque ids). |
-| `tests[]` | `{model, provider?, expect}`: `expect` is a model id, `free` or `unknown` (9.2). |
+| `tests[]` | `{model, provider?, expect}`: `expect` is a model id (followed by ` fast` or ` ultrafast` when the id selects that mode), `free` or `unknown` (9.2). |
 
 **Price set**: `input` (uncached input), `cachedInput` (cache read; absent → `input`), `cacheWrite` (cache write with
 the default lifetime, e.g. Anthropic's 5 minutes; absent → `input`), `cacheWrite1h` (1-hour cache write; absent →
@@ -3280,9 +3475,12 @@ its peak hours). A response is at peak when the UTC date of its `endMs` is not i
 Monday) is in `peakWeekdays`, and its UTC time of day lies in one of the `peakUtc` windows (`HH:MM-HH:MM`, start
 inclusive, end exclusive). Otherwise it uses the `offPeak` prices and tiers.
 
-**Fast mode**: `fast` = `{prices, tiers?}`, used instead of everything above (periods and off-peak included) for a
-response with `fast` (3.2) or an id that selects fast mode (9.2). A fast response of a model without `fast` prices
-has an unknown cost: never the cheaper standard price.
+**Speed modes**: `fast` and `ultrafast` = `{prices, tiers?, periods?}` (schema 1: `fast` only, without `periods`),
+their periods `{from?, to?, prices, tiers?, note?}` as above: the prices of a faster service tier (Anthropic's fast
+mode, OpenAI's Fast, formerly Priority, and Ultrafast). A response is in the mode its id selects (9.2), else in fast mode when it has `fast` (3.2). The mode's
+prices — those of its period covering `endMs`, else its own — are used instead of everything above (periods and
+off-peak included). A response in a mode its model has no prices for has an unknown cost: never the cheaper standard
+price.
 
 **Free**: `"free": true` — every response of the model costs 0, a known value.
 
@@ -3308,7 +3506,7 @@ everything these rules do not reach needs an explicit alias.
    | free | the key ends with an entry of `freeSuffixes` (and is longer) → **free**, no lookup | `deepseek-v4.1-flash-free`, `…:free` |
    | variant | remove entries of `variantSuffixes` at the end, repeatedly | `gpt-5.5:nitro:exacto` → `gpt-5.5` |
    | rewrite | the first `rewrites` entry whose `prefix` starts the key replaces that prefix with `to` | `duo-chat-sonnet-5-5` → `claude-sonnet-5-5` |
-   | fast | a key ending with an entry of `fastSuffixes` loses it and selects fast mode for this and every later step: a hit on an entry with `fast` prices is priced in fast mode, a hit on an entry without them is **unknown** | `claude-opus-5-5-fast` → `claude-opus-5-5` (fast); `claude-sonnet-5-5-fast` → unknown |
+   | speed | a key ending with an entry of `fastSuffixes`, else of `ultrafastSuffixes`, loses it and selects fast or ultrafast mode (9.1) for this and every later step: a hit on an entry with that mode's prices is priced in that mode, a hit on an entry without them is **unknown** yet still names that entry (11.3) | `claude-opus-5-5-fast` → `claude-opus-5-5` (fast); `gpt-6.2-sol-ultrafast` → `gpt-6.2-sol` (ultrafast); `claude-sonnet-5-5-fast` → unknown, entry `claude-sonnet-5-5` |
    | date | for keys starting with an entry of `dateSuffixPrefixes`, remove a trailing `-` and 8 digits | `claude-sonnet-4-5-20250929` → `claude-sonnet-4-5` |
    | modifier | for the first `modifierSuffixes` entry whose `prefix` starts the key, remove its suffixes at the end repeatedly, as long as more than the prefix remains | `claude-opus-5-thinking-max` → `claude-opus-5`; `gemini-3.1-pro-high` → `gemini-3.1-pro` |
    | dotHyphen | for keys starting with an entry of `dotHyphenPrefixes`, replace every `.` by `-` | `claude-opus-4.8` → `claude-opus-4-8` |
@@ -3317,8 +3515,10 @@ everything these rules do not reach needs an explicit alias.
 
 The lists are data, so a synced table can extend them. The rules are scoped on purpose: elsewhere a date or suffix is
 a different model at a different price (`gpt-4o-2024-05-13` $5/$15 vs `gpt-4o` $2.5/$10, `mistral-large-2411` vs
-`-2512`, `qwen3-max`, `gpt-5.5-pro`), so none of those is stripped; `-fast` is tried only after the full id (so
-`grok-4-fast`, a model of its own, matches first) and never falls back to the standard price.
+`-2512`, `qwen3-max`, `gpt-5.5-pro`), so none of those is stripped; `-fast` and `-ultrafast` are tried only after the
+full id (so `grok-4-fast`, a model of its own, matches first) and never fall back to the standard price. They name a
+service tier of the model, not another model: OpenCode and Factory Droid offer OpenAI's tiers as ids of their own
+(`gpt-6.2-sol-fast` asks for Fast, `-ultrafast` for Ultrafast), Anthropic's fast mode as `-fast`.
 `-latest` and display names (`Gemini 3.1 Pro (High)`) resolve only through aliases. The validator checks that every
 id and alias resolves to its own entry, so a rule can never shadow an alias. Examples: `spec/fixtures/price-cases.json`
 `resolve` and the table's `tests`.
@@ -3335,8 +3535,8 @@ Billed token classes of a response (3.2):
 Each class is clamped to 100 000 000 tokens (no real response comes near; it keeps the sum below 2^63 with prices up
 to 10 000 USD per million tokens).
 
-With the price set of 9.1 — fast prices for a fast response, else the period covering `endMs`, then its off-peak
-prices when `endMs` is off-peak, then the tier chosen by `input` — in 64-bit integers:
+With the price set of 9.1 — the prices of the response's speed mode, else the period covering `endMs`, then its
+off-peak prices when `endMs` is off-peak, then the tier chosen by `input` — in 64-bit integers:
 
 ```
 costPicoUsd  = uncached·p_input + cacheRead·p_cachedInput + write·p_cacheWrite + write1h·p_cacheWrite1h + output·p_output
@@ -3404,13 +3604,15 @@ Each day reads like a bill: it keeps the prices that applied to it.
 - A price change in a new table therefore shows from the next day on (today stays bound); a change announced in
   advance takes effect on time when the bound table already carries it as a period.
 - **Re-analysis**: per-day contributions of a re-analysed file are recomputed with these rules, so they are a pure
-  function of the file's responses, the bindings and the stored tables. When the current table version changes, every
-  file whose stored contribution has `unpricedRequests > 0` is re-analysed (as if it had changed), and the engine
-  re-prices today's unpriced responses; it keeps the normalized usage of today's unpriced responses (at most 10 000)
-  for that, with their `model`, `provider`, `fast` and `endMs`.
+  function of the file's responses, the bindings and the stored tables. When the current table changes (a new
+  version, or its version in a higher schema, 9.1), every file whose stored contribution has `unpricedRequests > 0`
+  is re-analysed (as if it had changed), and the engine re-prices today's unpriced responses; it keeps the
+  normalized usage of today's unpriced responses (at most 10 000) for that, with their `model`, `provider`, `fast`
+  and `endMs`.
 - **Storage**: the store keeps a copy of every table version that a binding references (deleted when no binding
-  references it). A binding whose table is missing or invalid is replaced by the current version (logged). "Clear
-  history" deletes bindings and tables with everything else.
+  references it). A binding whose table is missing or invalid is replaced by the current version (logged). Of two
+  copies of one version the higher schema is used (9.1), so after an update from a build before schema 2 its copy of
+  such a version gives way to the schema 2 one. "Clear history" deletes bindings and tables with everything else.
 - **Rows** (section 8): per date and source `costMicroUsd` (Σ known costs) and `unpricedRequests`; per model the same
   two; `priceVersion` = the date's binding (repeated on each row of the date); the unpriced facts (9.10). Subscription
   marks are not stored.
@@ -3427,9 +3629,9 @@ and no historical rates are needed. The UI states the rate date (DESIGN 9). Roun
 
 ### 9.9 Known approximations
 
-- List prices only: subscriptions, free tiers and credits, enterprise discounts, batch, flex and priority tiers,
-  regional or data-residency surcharges (for example Bedrock regional endpoints and Vertex regions, +10 % on newer
-  Claude models) and taxes are not modeled.
+- List prices only: subscriptions, free tiers and credits, enterprise discounts, batch and flex tiers, regional or
+  data-residency surcharges (for example Bedrock regional endpoints and Vertex regions, +10 % on newer Claude models)
+  and taxes are not modeled.
 - Charges that are not tokens of a recorded response are not counted: web search and fetch requests, code execution,
   grounding, cache storage per hour, image and audio inputs priced differently from text.
 - Calls an agent does not record (titles, compaction summaries, classifiers; 4.x approximations) are missing, so costs
@@ -3437,9 +3639,9 @@ and no historical rates are needed. The UI states the rate date (DESIGN 9). Roun
   partial output).
 - Only Claude Code separates 1-hour cache writes; every other source prices all cache writes at `cacheWrite`
   (OpenAI's 12-hour writes, 2.5× input, are priced as its 30-minute writes, 1.25×).
-- Fast mode is known only for Claude Code (`usage.speed`) and for ids that name it (`-fast`); OpenAI's fast and
-  ultrafast tiers in Codex are priced at standard rates. US-only inference (`usage.inference_geo == "us"`, 1.1× on
-  newer Claude models) is not applied.
+- Speed modes (9.1) are known only from Claude Code's `usage.speed` and from ids that name them (`-fast`,
+  `-ultrafast`); OpenAI's Fast and Ultrafast tiers selected in Codex are priced at standard rates. US-only inference
+  (`usage.inference_geo == "us"`, 1.1× on newer Claude models) is not applied.
 - DeepSeek's off-peak rule needs the list of Chinese public holidays in `offPeakDates`; weekend make-up workdays are
   treated as off-peak. Qwen's implicit-cache price (20 % of input) is used for every cache read, explicit caching
   (10 %) is not distinguished.
@@ -3473,7 +3675,7 @@ so a model that a newer table prices leaves the list by itself (late pricing, 9.
 | --- | --- | --- |
 | `noModel` | step 2: the model is empty | null |
 | `unpriceable` | a candidate key equals or starts with a value of the table's `unknown[]`; that entry's `reason` is the fact's *rule* | the key that matched |
-| `noFastPrice` | a candidate key hits a priced entry without `fast` prices while fast mode is selected, by the `fast` step or by the fact's `fast` | the key that hit |
+| `noFastPrice` | a candidate key hits a priced entry without the prices of the speed mode that applies (9.1): fast or ultrafast selected by the `speed` step, else fast by the fact's `fast` | the key that hit |
 | `notInTable` | no candidate key hits (step 4) | the `exact` step key; null when it is empty (`[proxy]`) |
 | `noDate` | live only: the response's `endMs` has no date (8), whatever its model | null |
 | *priced now* | the current table prices the fact (free included): no reason, it counts in `pricedNow` | — |
@@ -3786,6 +3988,7 @@ desktop app that runs its agent on its own executable, so its row needs the argu
 | `qoderCli` | `name` in `qodercli`, `qoderclicn` (native installers), or a script host whose arguments contain `/@qoder-ai/qodercli/` (npm `bundle/qodercli.js`). |
 | `codebuddyCode` | A script host whose arguments contain `/@tencent-ai/codebuddy-code/`: the npm package's `bin/codebuddy`, which the `codebuddy`, `codebuddy-code` and `cbc` links start (Windows: npm's shims run `node.exe` on the same path), and its `bin/cbc-prewarm` and `bin/codebuddy-lowmem`. No native build was found. WorkBuddy's embedded copy runs from `app.asar.unpacked/cli/` and is WorkBuddy's row. Read from the npm package; not verified with a running CLI. |
 | `openbitfun` | `name == openbitfun` (the command-line edition, Linux) or `name == openbitfun-desktop`: the desktop app's own executable (macOS `OpenBitFun.app/Contents/MacOS/openbitfun-desktop`, bundle id `com.openbitfun.desktop`, observed in the 1.0.12 bundle; Windows and Linux assumed the same name), whose process runs OpenBitFun's agent runtime and makes the model calls (4.21). The whole app tree counts, as DeepSeek Harness's. |
+| `commandCode` | A script host whose arguments contain `/node_modules/command-code/dist/`: the npm package's `dist/index.mjs`, which the `cmd`, `cmdc`, `command-code` and `commandcode` links start (npm, pnpm, bun, Volta, `npx`; Windows: npm's shims run `node.exe` on the same path) and which loads `dist/cli.mjs` into the same process; `/reload` starts the same script again as a child, which counts as part of it. A source checkout (`…/command-code/dist/` outside `node_modules`) is not a row. The VS Code extension runs the agent inside the editor's extension host, a process shared with other extensions, so its traffic is not attributed. Read from the npm package (4.22); not verified with a running CLI. |
 
 The desktop apps' own processes are **not** agent processes, nor are their Electron or Tauri helpers: macOS
 `/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE}.app/Contents/MacOS/<name>`; Windows executables directly in
@@ -3851,9 +4054,9 @@ parent's process). Each tick, for every root agent process `P` of source `s` wit
 `cwdPath` is new parser metadata (section 4): the full working directory the transcript names — Claude: the latest
 `cwd`; Codex: `session_meta`/`turn_context` `cwd`; dsh: header `cwd`; OpenCode: `session_v2.directory`; Gemini CLI: the
 `.project_root` content; omp: header `cwd`; Antigravity: the decoded path of the first workspace URI; WorkBuddy: the
-latest `cwd`; Pi and OpenClaw: header `cwd`; Factory Droid: `session_start.cwd`; Devin: `sessions.working_directory`;
-Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the latest `cwd`; OpenBitFun: the
-session's `workspacePath`.
+latest `cwd`; Pi, OpenClaw and Command Code: header `cwd`; Factory Droid: `session_start.cwd`; Devin:
+`sessions.working_directory`; Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the
+latest `cwd`; OpenBitFun: the session's `workspacePath`.
 Null when absent.
 It is metadata only (no effect on tokens or history).
 
@@ -4053,8 +4256,9 @@ resolved id (11.3) of the agent's current model (the model the agents list shows
 ### 11.3 Model ids
 
 `models[].id` is the 9.2 resolution of a response's (or agent's) `model` and `provider`: a hit on a price table entry
-(priced or free) → that entry's `id`; free by `freeProviders` (step 1) → `local`; everything else (missing model,
-`unknown`, a free suffix without an entry) → `unknown`. The raw model string never leaves the app. Entries are grouped
+(priced, free, or unknown for want of its speed mode's prices) → that entry's `id`, so `gpt-6.2-sol-ultrafast` is
+`gpt-6.2-sol`; free by `freeProviders` (step 1) → `local`; everything else (missing model, any other `unknown`, a free
+suffix without an entry) → `unknown`. The raw model string never leaves the app. Entries are grouped
 by id and sorted by `output` descending, then `id`. With more than `maxModels` (discovery, ≤ 16) entries the first
 `maxModels − 1` are kept and the rest are merged into `other` (fields summed, `sources` united, placed last).
 `maxModels = 0` means the section is not sent. With the `perfScore` extension, more ids get entries and the merged

@@ -3,8 +3,10 @@ using System.Text;
 
 namespace AgentSpeed.Core.Remote;
 
-/// <summary>One program to run: always the system <c>ssh</c> with an argument vector, never a shell (REMOTE 4.1).</summary>
-internal sealed record RemoteProcessRequest(string Executable, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment);
+/// <summary>One program to run: the system <c>ssh</c> or <c>wsl.exe</c> with an argument vector, never a shell (REMOTE 4.1, 12.2).</summary>
+/// <param name="OverlappedPipes">Windows: the child's pipe ends are overlapped, as Windows' OpenSSH needs; <c>wsl.exe</c> gets synchronous ones.</param>
+internal sealed record RemoteProcessRequest(
+    string Executable, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, bool OverlappedPipes = true);
 
 /// <summary>
 /// Callbacks of a running process, called on any thread. <see cref="Exit"/> comes last: after stdout and stderr reached

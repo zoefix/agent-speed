@@ -43,6 +43,8 @@ DROID_TIERS = {
     **{m: ("flex", "openai") for m in ("gpt-5.6-terra-flex", "gpt-5.6-luna-flex", "gpt-6-sol-flex", "gpt-6-astra-flex",
                                        "gpt-6-luna-flex")},
 }
+# OpenCode's ids of OpenAI's service tiers: a model's id followed by the tier's name (EXECUTION-MODES, OpenCode).
+OPENCODE_TIERS = (("-fast", "fast"), ("-ultrafast", "ultrafast"))
 ZCODE_HIGHSPEED_MODELS = ("GLM-5.1-Highspeed", "MiniMax-M2.7-highspeed", "MiniMax-M2.5-highspeed",
                           "kimi-k2.7-code-highspeed", "kimi-for-coding-highspeed", "kimi-k3.1-pro-highspeed",
                           "k3.1-pro-highspeed")
@@ -108,6 +110,12 @@ def normalize(adapter, raw, provider=None, evidence="served", scope="response"):
         if raw not in DROID_TIERS:
             return None
         kind, (value, namespace) = "serviceTier", DROID_TIERS[raw]
+    elif adapter == "opencodeModel":
+        value = next((tier for suffix, tier in OPENCODE_TIERS if raw.endswith(suffix) and len(raw) > len(suffix)),
+                     None)
+        if value is None:
+            return None
+        kind, namespace = "serviceTier", "openai"
     elif adapter == "ompTier":
         family = OMP_FAMILIES.get(namespace)
         if family is None:

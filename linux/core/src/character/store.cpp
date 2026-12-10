@@ -329,18 +329,13 @@ std::optional<std::string> fallback(SourceKind source) {
 }
 
 Resolved resolve(const std::optional<std::string>& model, SourceKind source, const pricing::PriceTable* prices) {
-    if (prices) {
-        const auto r = prices->resolver().resolve(model, std::nullopt);
-        if (r.kind == pricing::ResolutionKind::Priced && r.index >= 0 &&
-            static_cast<std::size_t>(r.index) < prices->models().size()) {
-            const auto& entry = prices->models()[static_cast<std::size_t>(r.index)];
-            std::optional<std::string> vendor = entry.provider;
-            if (entry.provider == "opencode") {
-                vendor = family(model);
-                if (!vendor) vendor = fallback(source);
-            }
-            return {vendor, entry.name};
+    if (const auto* entry = prices ? prices->entryOf(model, std::nullopt) : nullptr) {
+        std::optional<std::string> vendor = entry->provider;
+        if (entry->provider == "opencode") {
+            vendor = family(model);
+            if (!vendor) vendor = fallback(source);
         }
+        return {vendor, entry->name};
     }
     std::optional<std::string> raw;
     if (model) raw = trimmed(*model);

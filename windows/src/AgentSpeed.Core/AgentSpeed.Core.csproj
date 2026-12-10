@@ -11,8 +11,9 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
   <ItemGroup>
-    <!-- METRICS 9 / DESIGN 9: the bundled price table and currency list; spec/assets stays the single source of truth. -->
-    <EmbeddedResource Include="..\..\..\spec\assets\prices.json" Link="Pricing\prices.json" LogicalName="AgentSpeed.Prices.json" />
+    <!-- METRICS 9 / DESIGN 9: the bundled price table and currency list; spec/assets stays the single source of truth.
+         prices.json there is the schema 1 copy for builds before schema 2, never bundled. -->
+    <EmbeddedResource Include="..\..\..\spec\assets\prices-schema-2.json" Link="Pricing\prices-schema-2.json" LogicalName="AgentSpeed.Prices.json" />
     <EmbeddedResource Include="..\..\..\spec\assets\currencies.json" Link="Money\currencies.json" LogicalName="AgentSpeed.Currencies.json" />
   </ItemGroup>
   <ItemGroup>

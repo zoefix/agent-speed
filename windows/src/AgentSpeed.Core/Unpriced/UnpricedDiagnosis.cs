@@ -9,7 +9,7 @@ public enum UnpricedReason
     /// <summary>No candidate key hits the table.</summary>
     NotInTable,
 
-    /// <summary>A priced entry without fast prices was hit in fast mode.</summary>
+    /// <summary>An entry without the prices of the speed mode that applies (fast or ultrafast) was hit.</summary>
     NoFastPrice,
 
     /// <summary>A candidate key matches the table's <c>unknown[]</c>: no public price on purpose.</summary>

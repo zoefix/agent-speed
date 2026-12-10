@@ -738,6 +738,7 @@ internal static class SourceNames
         SourceKind.QoderCli => "qoderCli",
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.OpenBitFun => "openbitfun",
+        SourceKind.CommandCode => "commandCode",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -765,6 +766,7 @@ internal static class SourceNames
         "qoderCli" => SourceKind.QoderCli,
         "codebuddyCode" => SourceKind.CodeBuddyCode,
         "openbitfun" => SourceKind.OpenBitFun,
+        "commandCode" => SourceKind.CommandCode,
         _ => null,
     };
 }

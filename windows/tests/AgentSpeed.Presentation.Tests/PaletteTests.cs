@@ -248,6 +248,7 @@ public class PaletteTests
     [InlineData(SourceKind.QoderCli, "#7E61B6")]
     [InlineData(SourceKind.CodeBuddyCode, "#18AB06")]
     [InlineData(SourceKind.OpenBitFun, "#F637F6")]
+    [InlineData(SourceKind.CommandCode, "#B675C6")]
     public void SourceColorsMatchDesign(SourceKind source, string hex)
     {
         Assert.Equal(hex, HeatPalette.SourceColor(source).ToHex());

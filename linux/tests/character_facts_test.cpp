@@ -67,7 +67,7 @@ struct Folder {
         s.claude = (root / "claude/projects").string();
         for (auto* other : {&s.codex, &s.dsh, &s.openCode, &s.gemini, &s.omp, &s.antigravity, &s.workBuddy, &s.workBuddyAi, &s.zcode,
                             &s.kimi, &s.grokBuild, &s.pi, &s.openClaw, &s.hermes, &s.droid, &s.devin, &s.qoder, &s.qoderCli,
-                            &s.codeBuddyCode, &s.openBitFun}) {
+                            &s.codeBuddyCode, &s.openBitFun, &s.commandCode}) {
             *other = (root / "none").string();
         }
         MonitorConfig c;

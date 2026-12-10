@@ -318,6 +318,12 @@ internal sealed class AgentProcessRules
             return SourceKind.OpenBitFun;
         }
 
+        // Command Code's npm package, which all of its links start; a source checkout outside node_modules is not the agent.
+        if (script.Contains("/node_modules/command-code/dist/", StringComparison.Ordinal))
+        {
+            return SourceKind.CommandCode;
+        }
+
         // WorkBuddy's embedded CLI, never its app, helper or daemon processes (the same executable without the CLI entry).
         if (WorkBuddyEdition(name, bundle ?? (() => null)) is { } edition && arguments() is { Count: > 1 } args
             && args.Skip(1).Any(a => _platform.Normalize(a).Contains(WorkBuddyCli, StringComparison.Ordinal)))

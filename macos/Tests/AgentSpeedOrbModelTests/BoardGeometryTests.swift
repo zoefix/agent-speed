@@ -150,8 +150,8 @@ struct BoardGroupSumsTests {
         var sums = IntelligenceSums()
         sums.output = output
         // A source that does not record reasoning apart adds its output but neither reasoning nor base.
-        sums.thinking = source == .deepseek ? 0 : thinking ?? output * 0.25
-        sums.thinkingBase = source == .deepseek ? 0 : output
+        sums.thinking = source.recordsReasoningApart ? thinking ?? output * 0.25 : 0
+        sums.thinkingBase = source.recordsReasoningApart ? output : 0
         return AgentStatus(id: id, source: source, project: id, model: "m", phase: output > 0 ? .generating : .idle,
                            isSubagent: parent != nil, live: Rate(output: output, total: output), recentSpeed: nil,
                            lastActivity: Date(), parentId: parent,

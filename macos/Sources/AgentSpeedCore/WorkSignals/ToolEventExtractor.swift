@@ -7,7 +7,7 @@ enum ToolEventExtractor {
     /// Whether the family's lines hold tool calls (METRICS 6.10 table).
     static func reads(_ family: TranscriptFamily) -> Bool {
         switch family {
-        case .claude, .codex, .omp, .pi, .droid: true
+        case .claude, .codex, .omp, .pi, .droid, .commandCode: true
         default: false
         }
     }
@@ -20,6 +20,7 @@ enum ToolEventExtractor {
         case .codex: line = codexLine
         case .omp, .pi: line = piFamilyLine
         case .droid: line = droidLine
+        case .commandCode: line = commandCodeLine
         default: return []
         }
         return scan(bytes) { (scanner: inout JSONScanner) throws(JSONScanError) in try line(&scanner, reading) }
@@ -143,6 +144,16 @@ enum ToolEventExtractor {
             }
         }
         return (role, blocks)
+    }
+
+    // MARK: - Command Code
+
+    /// Factory Droid's message shape; Command Code writes no error flag, so every outcome is unknown (METRICS 4.22).
+    private static func commandCodeLine(_ scanner: inout JSONScanner, _ reading: Reading) throws(JSONScanError) -> [ToolEvent] {
+        try droidLine(&scanner, reading).map { event in
+            guard case .result(let id, _) = event else { return event }
+            return .result(id: id, failed: nil)
+        }
     }
 
     // MARK: - Codex

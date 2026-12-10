@@ -179,6 +179,38 @@
       }
     },
     {
+      "model": "gpt-6.1-sol-ultrafast",
+      "provider": null,
+      "fast": false,
+      "expect": null
+    },
+    {
+      "model": "gpt-6.1-sol-ultrafast",
+      "provider": null,
+      "fast": true,
+      "expect": null
+    },
+    {
+      "model": "gpt-5.5-ultrafast",
+      "provider": null,
+      "fast": false,
+      "expect": {
+        "reason": "noFastPrice",
+        "canonical": "gpt-5.5",
+        "rule": null
+      }
+    },
+    {
+      "model": "openai/gpt-5.5-ultrafast",
+      "provider": "openai",
+      "fast": true,
+      "expect": {
+        "reason": "noFastPrice",
+        "canonical": "gpt-5.5",
+        "rule": null
+      }
+    },
+    {
       "model": "neko-model-f1097c63",
       "provider": null,
       "fast": false,

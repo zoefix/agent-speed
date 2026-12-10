@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/zoefix/agent-speed/main/install.sh 
 - **系統使用率**——整台電腦的 CPU 與記憶體使用率：面板以兩欄顯示百分比和最近一分鐘的走勢，選單列／工作列也能在網路速度旁顯示（Linux 只在面板）。只在畫面顯示時才讀取。
 - **稱號主題**——九套速度稱號：「交通工具」「動物」「蒲福風級」「宇宙」「修真境界」「武學境界」「魔法位階」「遊戲段位」「工程師職涯」，也能自訂最多 8 組。選交通工具以外的主題時，面板圓圈會顯示發光的稱號徽章。
 - **用量歷史**——從最早的紀錄開始，每天的輸出與輸入 token、請求數、平均速度與峰值、費用與網路流量，可依來源，以今天、昨天或任意日期區間繪成圖表，並看各模型的速度、匯出 CSV。只保存每日彙總，即使工具刪除了舊紀錄，歷史也不會消失。
-- **遠端主機（選用）**——在本機同時看見透過 SSH 在遠端 Linux 伺服器上工作的 agent：沿用你自己的 SSH 設定與金鑰，自動在遠端放一個唯讀的小程式，只傳回 token 數、時間和模型，從不傳送對話內容；懸浮窗、看板、面板和用量歷史都能依主機分開看或合併看。
+- **遠端主機（選用）**——在本機同時看見透過 SSH 在遠端 Linux 伺服器上工作的 agent：沿用你自己的 SSH 設定與金鑰，自動在遠端放一個唯讀的小程式，只傳回 token 數、時間和模型，從不傳送對話內容；Windows 上的 WSL 發行版也可以加入；懸浮窗、看板、面板和用量歷史都能依主機分開看或合併看。
 - **區域網路（選用）**——把即時速度顯示在自製的桌面螢幕、智慧家庭或腳本上：區網裝置帶上存取碼，就能用 HTTP、WebSocket 或 TCP 讀取；也可以讓 app 用 UDP（含廣播）或 HTTP POST 主動送到你加入的裝置。只有速度數字，只在區網內；詳見[開發者說明](spec/LAN.md)。
 - **即時上報（選用）**——預設關閉；想參與的話，可以用你取的使用者名稱，把即時數字分享給你選的 API，例如 [Codex Radar](https://codexradar.com/) 的速蹬天梯。從不傳送對話內容、檔案或專案名稱，詳見[隱私](#隱私)。
 - **執行模式**——依可靠紀錄顯示 Standard／Fast／Ultrafast，以及各 agent 的加速卡、模型變體或路由選擇，分清設定預設與未知；歷史可另行匯出模式 CSV，沿用既有測速公式。
@@ -104,6 +104,16 @@ Agent Speed 只讀取 agent 本來就寫在你電腦上的紀錄：
 | ZCode | `~/.zcode/cli/db/db.sqlite`（或 `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（或 `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（或 `$GROK_HOME/sessions`） |
+| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（或 `$PI_CODING_AGENT_DIR/sessions`），以及 Pi 自訂的工作階段資料夾 |
+| OpenClaw（在這台電腦上的 Gateway） | 代理資料庫 `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`，每個設定檔資料夾 `~/.openclaw-<設定檔>` 也包含在內（或 `$OPENCLAW_STATE_DIR`） |
+| Hermes Agent | `~/.hermes/logs` 與每個設定檔的 `logs`（Windows 為 `%LOCALAPPDATA%\hermes`；或 `$HERMES_HOME`） |
+| Factory Droid（`droid`、Factory Desktop） | `~/.factory/sessions` |
+| Devin CLI | `~/.local/share/devin/cli/sessions.db`（Windows 為 `%APPDATA%\devin\cli\sessions.db`；或 `$XDG_DATA_HOME`、`$CHISEL_SESSION_DB`） |
+| Qoder IDE（國際版與中國版） | `Qoder` 與 `QoderCN` 應用程式資料夾裡的 `SharedClientCache/cache/db/local.db`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`） |
+| Qoder CLI（`qodercli`、`qoderclicn`） | `~/.qoder/projects` 與 `~/.qoder-cn/projects`（或 `$QODER_CONFIG_DIR`、`$QODERCN_CONFIG_DIR`） |
+| CodeBuddy Code（`codebuddy`、`cbc`） | `~/.codebuddy/projects`（或 `$CODEBUDDY_CONFIG_DIR/projects`） |
+| OpenBitFun（桌面版與 `openbitfun`） | 應用程式資料夾裡的帳本 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`；或 `$OPENBITFUN_USER_ROOT`），以及 `~/.openbitfun`（或 `$OPENBITFUN_HOME`） |
+| Command Code（`cmd`、`cmdc`；CLI 與 VS Code 擴充功能） | `~/.commandcode/projects`（有設定 `HOME` 時為 `$HOME/.commandcode/projects`，Windows 也一樣） |
 
 Grok Build 提供每回合、每模型的原生批次紀錄：Token、API 耗時與實際呼叫數交給同一套速度引擎計算。子 agent 用量已合併在父工作階段中，因此只計算一次，仍會顯示子 agent 的活動狀態；上游未保存每次呼叫的獨立時間線，無法重建批次內的並行速度。
 
@@ -119,7 +129,7 @@ Claude Desktop 一般聊天對話不會存在本機，因此無法統計；WorkB
 
 網路流量：Agent Speed 只在本機計算各程式收發的位元組數，從不讀取內容、網址或連線對象；只有在你開啟即時上報（見下文）時，才會把 agent 的位元組數傳送給你選擇的服務。在 Windows 上，要顯示各 agent 的流量需要安裝選用的輔助服務；它以權限受限的「本機服務」帳戶執行，只統計每個程式的位元組數，安裝和移除各需要一次系統管理員確認（[詳細說明](spec/WINDOWS-SERVICE.md)）。
 
-遠端主機（選用）：你在設定中加入的每台 Linux 主機，Agent Speed 會以系統內建的 `ssh` 和你自己的 SSH 設定連線（從不儲存或詢問密碼），第一次連線時把與本版相符的唯讀小程式放到遠端的 `~/.cache/agent-speed`，以 SHA-256 核對後執行。它用與本機相同的規則讀取那台主機上的紀錄，只傳回 token 數、時間、模型、專案資料夾名稱與每日彙總，從不傳送對話內容；它不開任何網路連線，只會寫入自己的資料夾（用量歷史快取與時區檔）。網路總開關關閉時不會連線。
+遠端主機（選用）：你在設定中加入的每台 Linux 主機，Agent Speed 會以系統內建的 `ssh` 和你自己的 SSH 設定連線（從不儲存或詢問密碼），第一次連線時把與本版相符的唯讀小程式放到遠端的 `~/.cache/agent-speed`，以 SHA-256 核對後執行。它用與本機相同的規則讀取那台主機上的紀錄，只傳回 token 數、時間、模型、專案資料夾名稱與每日彙總，從不傳送對話內容；它不開任何網路連線，只會寫入自己的資料夾（用量歷史快取與時區檔）。網路總開關關閉時不會連線。在 Windows 上也能把 WSL 發行版加入成主機：Agent Speed 改用 `wsl.exe` 在發行版裡啟動同一個小程式，WSL 中的 agent 就能顯示即時速度。它從不啟動已停止的發行版；因為不經過網路，網路總開關關閉時仍會繼續（小程式的額度查詢仍遵守總開關）。
 
 區域網路（選用）：只在你於「設定 → API → 區域網路」開啟後運作。區網內帶上存取碼的裝置可以從一個連接埠讀取即時速度（Bonjour 名稱 `_agentspeed._tcp`），app 也會把速度送到你加入的位址；只限區網位址，從不經過代理伺服器。送出的只有輸出速度、估算比例、工作中的 session 數、一分鐘的速度曲線和這台電腦的名稱，從不包含對話內容、模型、專案、路徑或費用；資料在區網內以明文傳送。網路總開關關閉時，連接埠會關閉，也不會傳送任何資料。
 

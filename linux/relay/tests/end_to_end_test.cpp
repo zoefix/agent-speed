@@ -158,7 +158,14 @@ struct Expected {
 // Every agent parser-expected.json describes, by the id the relay gives it in the fake home.
 std::vector<Expected> expectedAgents(const json::Value& root, const FakeHome& home, std::set<std::string>& absent) {
     std::vector<Expected> out;
-    for (const auto& [relative, want] : root["files"].members()) out.push_back({*home.toHome(relative), want});
+    for (const auto& [relative, want] : root["files"].members()) {
+        // A file that contributes nothing (a Command Code file of another format) is no agent.
+        if (want["lastLineMs"].isNull()) {
+            absent.insert(*home.toHome(relative));
+        } else {
+            out.push_back({*home.toHome(relative), want});
+        }
+    }
     for (const auto& [id, want] : root["opencode"]["agents"].members()) out.push_back({id, want});
     for (const auto& [relative, want] : root["antigravity"]["databases"].members()) {
         if (want["unsupported"].isTrue()) {

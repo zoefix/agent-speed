@@ -12,7 +12,7 @@ enum NetworkSync {
         let store = PriceTableStore(appDataDirectory: directory)
         let sync = PriceTableSync(store: store, transport: transport, userAgent: userAgent)
         let started = Date()
-        let result = await sync.run(currentVersion: PriceBook.bundled.version)
+        let result = await sync.run(currentVersion: PriceBook.bundled.version, currentSchema: PriceBook.bundled.schema)
         var lines = ["price table (bundled v\(PriceBook.bundled.version)):"] + transport.lines
         lines.append("  outcome: \(result.outcome) in \(milliseconds(since: started)) ms")
         if let version = result.state.version {

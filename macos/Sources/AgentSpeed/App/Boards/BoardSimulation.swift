@@ -184,7 +184,7 @@ struct BoardSimulation {
     private func measure(_ a: inout Agent) {
         let level = a.effort.flatMap { effort in Self.effortLevels[effort].map { $0 + (effort == "ultra" || effort == "ultracode" ? 1 : 0) } } ?? 2
         a.score = Self.score(a)
-        a.recordsReasoning = recordsReasoning && a.source != "deepseek"
+        a.recordsReasoning = recordsReasoning && SourceKind(rawValue: a.source)?.recordsReasoningApart != false
         let breath = 0.8 + 0.4 * (0.5 + 0.5 * sin(time * 0.9 + a.seed * 6.283))
         a.thinking = a.recordsReasoning ? a.live * (0.07 + 0.05 * Double(level)) * (0.7 + 0.6 * a.seed) * breath : 0
         a.priced = a.speed != "ultrafast"

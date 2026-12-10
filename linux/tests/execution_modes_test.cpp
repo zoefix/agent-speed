@@ -68,6 +68,7 @@ std::optional<ModeFact> normalize(std::string_view adapter, const std::optional<
     if (adapter == "zcodeModel") return first(native::zcodeModel(raw, evidence, scope));
     if (adapter == "zcodeProvider") return first(native::zcodeProvider(raw, evidence, scope));
     if (adapter == "droidModel") return first(native::droidModel(raw, evidence, scope));
+    if (adapter == "opencodeModel") return first(native::opencodeModel(raw, evidence, scope));
     if (adapter == "ompTier") return first(native::ompTier(raw, provider, evidence, scope));
     if (adapter == "hermesEffort") return first(native::hermesEffort(raw, evidence, scope));
     if (adapter == "hermesServiceTier") return first(native::hermesServiceTier(raw, evidence, scope));

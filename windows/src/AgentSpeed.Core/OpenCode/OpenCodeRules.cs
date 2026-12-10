@@ -66,9 +66,13 @@ internal static class OpenCodeRules
         { Modes = Modes(in data) };
     }
 
-    /// <summary>A row's effort variant (recorded, per request) and, for OpenAI providers, its served tier.</summary>
+    /// <summary>
+    /// A row's effort variant (recorded, per request) and, for OpenAI providers, its served tier and the tier its model id
+    /// names (recorded).
+    /// </summary>
     public static ExecutionModes Modes(in OpenCodeData data) =>
         ExecutionModes.Of(ExecutionModeNative.Effort(data.Variant, ExecutionModeEvidence.Recorded, ExecutionModeScope.Request))
+            .Merge(data.Provider == "openai" ? ExecutionModeNative.OpenCodeModel(data.Model) : null)
             .Merge(ExecutionModeNative.OpenAiTier(data.ServiceTier, provider: data.Provider));
 
     /// <summary>Agent state after replaying a session's rows in <c>seq</c> order.</summary>

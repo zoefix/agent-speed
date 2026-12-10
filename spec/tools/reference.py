@@ -6,7 +6,7 @@
                                               [--omp PATH] [--pi PATH] [--antigravity PATH] [--workbuddy PATH]
                                               [--workbuddy-ai PATH] [--openclaw PATH] [--hermes PATH]
                                               [--droid PATH] [--devin PATH] [--qoder PATH] [--qoder-cli PATH]
-                                              [--openbitfun PATH]
+                                              [--openbitfun PATH] [--command-code PATH]
   python3 spec/tools/reference.py --dump-history [--utc] [--prices PATH] [...]
   python3 spec/tools/reference.py --write-history-fixture
   python3 spec/tools/reference.py --dump-unpriced [--days N | --first YYYY-MM-DD --last YYYY-MM-DD | --live]
@@ -19,7 +19,7 @@ evaluated at `--now` or the capture time); `--dump-history` ends with one `perf`
 history records of METRICS 6.11).
 `--dump-unpriced` prints the copied diagnostics text of METRICS 9.10 (model ids, providers and counts only) over the
 daily history, or with `--live` over today's engine responses.
-Costs (METRICS 9) use spec/assets/prices.json unless --prices names another table; prices.py does the pricing.
+Costs (METRICS 9) use spec/assets/prices-schema-2.json unless --prices names another table; prices.py does the pricing.
 """
 import argparse
 import math
@@ -228,6 +228,7 @@ class FileState:
         self.prev_legacy = None
         # claude, qoder cli (METRICS 4.19: its source never changes)
         self.precise = False
+        self.turn_end = None
         self.qoder_starts = {}  # qoder cli: the start a key's first usage-less line consumed (issue #73)
         if source == "qoderCli":
             self.source_decided = True
@@ -255,6 +256,10 @@ class FileState:
         if source == "pi":
             self.source_decided = True
             self.is_subagent = pi_parent_file(path) is not None
+        # command code (METRICS 4.22): a header whose version is not 3 makes the file contribute nothing
+        self.cc_unsupported = False
+        if source == "commandCode":
+            self.source_decided = True
         # openclaw (METRICS 4.14): the window's runtime decides delegated turns; its trace.metadata rows give the modes
         self.oc_delegated = False
         self.oc_mirror_window = False
@@ -538,7 +543,7 @@ def claude_line(state, obj, dedupe):
         state.pending, state.precise, state.phase, state.in_flight = ts, True, "generating", ts
     elif kind == "user":
         if is_interrupt(obj.get("message")) or obj.get("toolEndsTurn") is True:
-            state.phase, state.pending, state.precise, state.in_flight = "idle", None, False, None
+            end_turn(state, ts)
         else:
             if not state.precise:
                 state.pending = ts
@@ -551,7 +556,7 @@ def claude_line(state, obj, dedupe):
     elif kind == "assistant":
         message = obj.get("message") if isinstance(obj.get("message"), dict) else {}
         if message.get("model") == "<synthetic>":
-            claude_api_error(state, obj)
+            claude_api_error(state, obj, ts)
             return
         key = message.get("id") or obj.get("requestId") or obj.get("uuid")
         if not isinstance(key, str) or not key:
@@ -564,8 +569,9 @@ def claude_line(state, obj, dedupe):
         fast = usage.get("speed") == "fast"
         stop = message.get("stop_reason")
         resp = state.responses.get(key)
-        # A finished response's own snapshot appended again (METRICS 4.1, assistant step 6).
-        replay = resp is not None and resp["final"] and ts <= resp["endMs"]
+        # An earlier line of a response that had ended, appended again (METRICS 4.1, assistant step 6).
+        replay = resp is not None and ts <= resp["endMs"] and (
+            resp["final"] or state.turn_end is not None and resp["endMs"] <= state.turn_end)
         if resp is None:
             dedupe.claim(key, state.path)
             emit(state, key, state.pending, ts, tokens, message.get("model"), stop is not None, fast=fast, first=ts)
@@ -602,10 +608,15 @@ def claude_line(state, obj, dedupe):
             state.phase, state.in_flight = "idle", None
 
 
-def claude_api_error(state, obj):
+def end_turn(state, ts):
+    """An interruption, a run-ending tool result or an API error message ends the turn (METRICS 4.1)."""
+    state.phase, state.pending, state.precise, state.in_flight, state.turn_end = "idle", None, False, None, ts
+
+
+def claude_api_error(state, obj, ts):
     """A synthetic assistant line with `isApiErrorMessage` ends the turn (METRICS 4.1, assistant step 1)."""
     if obj.get("isApiErrorMessage") is True:
-        state.phase, state.pending, state.precise, state.in_flight = "idle", None, False, None
+        end_turn(state, ts)
 
 
 def qoder_cli_tokens(usage):
@@ -622,7 +633,7 @@ def qoder_cli_assistant(state, obj, dedupe, ts):
     effort or speed facts, `firstMs` null (one line per call, written when the call ends)."""
     message = obj.get("message") if isinstance(obj.get("message"), dict) else {}
     if message.get("model") == "<synthetic>":
-        claude_api_error(state, obj)
+        claude_api_error(state, obj, ts)
         return
     raw = message.get("id") or obj.get("uuid")
     if not isinstance(raw, str) or not raw:
@@ -787,8 +798,8 @@ def process_file(state, dedupe, start_offset=0, max_lines=None):
         return droid_read(state, dedupe, start_offset, max_lines)
     handler = {"codex": codex_line, "deepseek": dsh_event, "gemini": gemini_record, "omp": omp_line, "pi": pi_line,
                "workbuddy": workbuddy_line, "workbuddyAi": workbuddy_line,
-               "codebuddyCode": workbuddy_line}.get(state.source, claude_line)
-    if state.source in ("omp", "pi") and start_offset > 0:
+               "codebuddyCode": workbuddy_line, "commandCode": commandcode_line}.get(state.source, claude_line)
+    if state.source in ("omp", "pi", "commandCode") and start_offset > 0:
         omp_read_header(state, dedupe)
     if state.path.endswith(".zstd"):
         lines = zstd_lines(state.path, start_offset)
@@ -842,6 +853,8 @@ def resolve_parents(states):
             candidate = os.path.join(os.path.dirname(s.path), s.droid_calling + ".jsonl") if s.droid_calling else None
             tracked = candidate in by_path and by_path[candidate].source == "droid"
             parent = candidate if tracked else None
+        elif s.source == "commandCode":
+            parent = None
         elif s.source in ("omp", "pi"):
             candidate = os.path.dirname(s.path) + ".jsonl"
             tracked = candidate in by_path and by_path[candidate].source == s.source
@@ -1006,11 +1019,14 @@ def opencode_states(db_path, dedupe):
 
 
 def opencode_facts(d, provider):
-    """An assistant row's effort variant (recorded) and, for OpenAI providers, its served tier."""
+    """An assistant row's effort variant (recorded) and, for OpenAI providers, its served tier and the tier its model
+    id names (recorded)."""
     facts = []
     model = d.get("model") if isinstance(d.get("model"), dict) else {}
     if isinstance(model.get("variant"), str):
         facts = modes.put(facts, modes.normalize("effort", model["variant"], None, "recorded", "request"))
+    if provider == "openai" and isinstance(model.get("id"), str):
+        facts = modes.put(facts, modes.normalize("opencodeModel", model["id"], None, "recorded", "request"))
     native = d.get("native") if isinstance(d.get("native"), dict) else {}
     if provider in ("openai", "azure") and isinstance(native.get("serviceTier"), str):
         facts = modes.put(facts, modes.normalize("serviceTier", native["serviceTier"], "openai", "served", "response"))
@@ -1447,16 +1463,17 @@ def omp_assistant(state, entry, msg, ts, dedupe):
 
 
 def omp_read_header(state, dedupe):
-    """Reading that starts mid-file first takes the header from the first two lines (METRICS 4.7)."""
+    """Reading that starts mid-file first takes the header from the first two lines (METRICS 4.7; Command Code: the
+    first line, 4.22)."""
     with open(state.path, "rb") as f:
-        for _ in range(2):
+        for _ in range(1 if state.source == "commandCode" else 2):
             raw = f.readline(MAX_LINE)
             try:
                 obj = loads(raw)
             except (ValueError, UnicodeDecodeError, RecursionError):
                 continue
             if isinstance(obj, dict) and obj.get("type") == "session":
-                (pi_line if state.source == "pi" else omp_line)(state, obj, dedupe)
+                {"pi": pi_line, "commandCode": commandcode_line}.get(state.source, omp_line)(state, obj, dedupe)
                 if state.tools is not None:
                     state.tools.feed(state, obj, dedupe, raw)
                 return
@@ -1668,6 +1685,127 @@ def discover_omp(root, limit=20_000):
                 found.append(path)
     found.sort(key=lambda p: os.path.getmtime(p), reverse=True)
     return found[:limit]
+
+
+# ----------------------------------------------------------------------------- Command Code (METRICS 4.22)
+
+CC_TOKEN_FIELDS = ("inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")
+
+
+def commandcode_root(home=None, setting=None, env=None):
+    """The root (METRICS 2, 4.22): `<home>/.commandcode/projects`, `<home>` = `$HOME` when not blank, else `~`; a
+    setting names a config folder (`.commandcode`) or its `projects` folder."""
+    if setting:
+        chosen = os.path.normpath(setting)
+        return chosen if os.path.basename(chosen) == "projects" else os.path.join(chosen, "projects")
+    env = os.environ if env is None else env
+    var = env.get("HOME") or ""
+    return os.path.join(var if var.strip() else (home or os.path.expanduser("~")), ".commandcode", "projects")
+
+
+def discover_commandcode(root, limit=20_000):
+    """Regular files `<root>/<folder>/<name>.jsonl` whose name has no other `.` and whose folder does not start with
+    `.` (4.22): the sidecars `<id>.checkpoints.jsonl` and `<id>.prompts.jsonl` are not transcripts."""
+    found = []
+    if not os.path.isdir(root):
+        return found
+    for folder in sorted(os.listdir(root)):
+        path = os.path.join(root, folder)
+        if folder.startswith(".") or os.path.islink(path) or not os.path.isdir(path):
+            continue
+        for name in os.listdir(path):
+            file = os.path.join(path, name)
+            if name.endswith(".jsonl") and "." not in name[:-len(".jsonl")] and name != ".jsonl" \
+                    and not os.path.islink(file) and os.path.isfile(file):
+                found.append(file)
+    found.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    return found[:limit]
+
+
+def commandcode_tokens(usage):
+    cr, cw = num(usage.get("cacheReadTokens")), num(usage.get("cacheWriteTokens"))
+    return dict(input=cap(max(num(usage.get("inputTokens")), cr + cw)), cachedInput=cr, cacheWriteInput=cw,
+                cacheWrite1hInput=min(num(usage.get("cacheWriteTokens1h")), cw), output=num(usage.get("outputTokens")),
+                reasoning=0)
+
+
+def commandcode_created(msg):
+    """`message.meta.createdAt` truncated when it is a finite number > 0, else None."""
+    meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
+    created = meta.get("createdAt")
+    return trunc64(created) if finite(created) and created > 0 else None
+
+
+def commandcode_has_block(msg, kind):
+    content = msg.get("content")
+    return isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == kind for b in content)
+
+
+def commandcode_effort(state, raw, evidence, scope):
+    """Replaces the context's effort fact; an absent or unresolved value clears it (EXECUTION-MODES)."""
+    fact = modes.normalize("effort", raw, None, evidence, scope) if isinstance(raw, str) else None
+    state.facts = [f for f in state.facts if f["kind"] != "effort"] + ([fact] if fact is not None else [])
+    return fact
+
+
+def commandcode_line(state, obj, dedupe):
+    """One line of a Command Code transcript (METRICS 4.22)."""
+    kind = obj.get("type")
+    if kind == "session":
+        if state.header_seen:
+            return
+        state.header_seen = True
+        version = obj.get("version")
+        if isinstance(version, bool) or not isinstance(version, (int, float)) or version != 3:
+            state.cc_unsupported = True
+            return
+        state.file_created = parse_ts(obj.get("timestamp"))
+        state.cwd = obj.get("cwd") if isinstance(obj.get("cwd"), str) else None
+        state.project = basename(state.cwd)
+        state.thread_id = obj.get("id") if isinstance(obj.get("id"), str) else None
+        if state.file_created is not None:
+            omp_touch(state, state.file_created)
+        return
+    if not state.header_seen or state.cc_unsupported or not isinstance(obj.get("id"), str):
+        return
+    ts = parse_ts(obj.get("timestamp"))
+    if ts is None or (state.file_created is not None and ts < state.file_created - OMP_COPY_MS):
+        return
+    omp_touch(state, ts)
+    msg = obj.get("message")
+    if kind == "message" and isinstance(msg, dict):
+        role = msg.get("role")
+        if role == "assistant":
+            commandcode_assistant(state, obj, msg, ts, dedupe)
+        elif role == "user":
+            if commandcode_has_block(msg, "tool_result"):
+                state.pending = ts
+                state.phase, state.in_flight = "generating", ts
+            else:
+                state.pending = commandcode_created(msg)
+                if state.pending is None:
+                    state.phase, state.in_flight = "idle", None
+    elif kind == "effort_change":
+        commandcode_effort(state, obj.get("effort"), "selected", "session")
+    elif kind == "model_change":
+        state.facts = [f for f in state.facts if f["kind"] != "effort"]
+
+
+def commandcode_assistant(state, entry, msg, ts, dedupe):
+    key = "commandcode:%s:%d" % (entry["id"], ts)
+    if dedupe.owner(key) not in (None, state.path):
+        return
+    start, state.pending = state.pending, None
+    usage = entry.get("usage")
+    if isinstance(usage, dict) and any(num(usage.get(f)) > 0 for f in CC_TOKEN_FIELDS):
+        dedupe.claim(key, state.path)
+        created = commandcode_created(msg)
+        model = entry.get("model") if isinstance(entry.get("model"), str) and entry["model"] else None
+        emit(state, key, start, created if created is not None else ts, commandcode_tokens(usage), model)
+        fact = commandcode_effort(state, entry.get("effort"), "recorded", "request")
+        state.response_facts[key] = [fact] if fact is not None else []
+        state.model = model or state.model
+    state.phase, state.in_flight = ("tools" if commandcode_has_block(msg, "tool_use") else "idle"), None
 
 
 # ----------------------------------------------------------------------------- OpenClaw (METRICS 4.14)
@@ -4010,6 +4148,15 @@ def check_fixtures():
         if found != qc["discover"]:
             failures.append("qoderCli discover: expected %r got %r" % (qc["discover"], found))
         failures += check_traces(root, expected, qc["traces"])
+    cc = expected.get("commandCode")
+    if cc:
+        found = sorted(os.path.relpath(p, root).replace(os.sep, "/")
+                       for p in discover_commandcode(fixture_commandcode_root(root)))
+        if found != cc["discover"]:
+            failures.append("commandCode discover: expected %r got %r" % (cc["discover"], found))
+        failures += check_traces(root, expected, cc["traces"])
+        failures += check_tail_reads(root, expected, cc.get("tailReads", []))
+        failures += check_commandcode_roots()
     hist_path = os.path.join(root, "history-expected.json")
     if os.path.exists(hist_path):
         hist = json.load(open(hist_path, encoding="utf-8"))
@@ -4824,6 +4971,23 @@ def check_workbuddy_roots():
     return failures
 
 
+def check_commandcode_roots():
+    """The root: `$HOME` when not blank, else the home folder, then `.commandcode/projects`; a setting names a config
+    folder or its `projects` folder (METRICS 4.22)."""
+    failures = []
+    home = os.path.join(os.sep, "home", "dev")
+    cases = [({}, None, os.path.join(home, ".commandcode", "projects")),
+             ({"HOME": os.path.join(os.sep, "srv", "h")}, None, os.path.join(os.sep, "srv", "h", ".commandcode", "projects")),
+             ({"HOME": " \t"}, None, os.path.join(home, ".commandcode", "projects")),
+             ({"HOME": "/x"}, os.path.join(home, ".commandcode"), os.path.join(home, ".commandcode", "projects")),
+             ({}, os.path.join(home, "cc", "projects"), os.path.join(home, "cc", "projects"))]
+    for env, setting, want in cases:
+        got = commandcode_root(home, setting, env)
+        if got != want:
+            failures.append("commandCode root %r %r: expected %r got %r" % (env, setting, want, got))
+    return failures
+
+
 def check_codebuddy_roots():
     """The config folder: `$CODEBUDDY_CONFIG_DIR` when not blank, else `~/.codebuddy`; a setting names a config folder
     or its `projects` folder."""
@@ -4864,9 +5028,16 @@ def fixture_qoder_cli_root(root):
     return qoder.cli_location(os.path.join(root, "qoder-cli"))
 
 
+def fixture_commandcode_root(root):
+    """The fixture folder `commandcode` plays a Command Code config folder (`~/.commandcode`)."""
+    return commandcode_root(setting=os.path.join(root, "commandcode"))
+
+
 def fixture_source(rel):
     if rel.startswith("openclaw/") and "/codex-home/sessions/" in rel:
         return "codex"
+    if rel.startswith("commandcode/"):
+        return "commandCode"
     if rel.startswith("droid/"):
         return "droid"
     if rel.startswith("qoder-cli/"):
@@ -4949,7 +5120,8 @@ def fixture_history(root, expected, config=HISTORY_PRICES):
                                                        discover_openclaw(r)],
                                          hermes_dirs=fixture_hermes_dirs(copy), hermes_tz=hermes_zone(expected),
                                          droid_roots=[fixture_droid_root(copy)], perf_out=agents,
-                                         qoder_cli_roots=[fixture_qoder_cli_root(copy)]),
+                                         qoder_cli_roots=[fixture_qoder_cli_root(copy)],
+                                         commandcode_roots=[fixture_commandcode_root(copy)]),
                              tz=timezone.utc, day_pricing=fixture_pricing(root, config))
         return days, perf_history(agents, timezone.utc)
 
@@ -5004,7 +5176,7 @@ def discover(root, limit=20_000, deepseek=False, codex=False):
 
 def startup_files(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), ag_stores=(), wb_roots=(),
                   limit=20_000, include_archived=False, pi_dirs=(), openclaw_dbs=(), codex_roots=None, droid_roots=(),
-                  qoder_cli_roots=()):
+                  qoder_cli_roots=(), commandcode_roots=()):
     """(time, path, source, root) of every discovered file and Antigravity or OpenClaw database, in startup order (5);
     the root (omp root or WorkBuddy `projects`) decides sub-agents by folder structure. `codex_roots` replaces the
     automatic Codex roots (the Codex setting); by default they are `codex_root` and the Codex homes OpenClaw keeps next
@@ -5028,6 +5200,8 @@ def startup_files(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=()
     files += [(p, "openclaw", None) for p in OrderedDict.fromkeys(openclaw_dbs)]
     files += [(p, "droid", None) for r in OrderedDict.fromkeys(droid_roots) for p in discover_droid(r, limit=limit)]
     files += [(p, "qoderCli", None) for r in OrderedDict.fromkeys(qoder_cli_roots) for p in discover(r, limit=limit)]
+    files += [(p, "commandCode", None) for r in OrderedDict.fromkeys(commandcode_roots)
+              for p in discover_commandcode(r, limit=limit)]
     timed = {(ag_mtime(p) if s in ("antigravity", "openclaw") else droid_mtime(p) if s == "droid"
               else os.path.getmtime(p), p, s, r) for p, s, r in files}
     return sorted(timed, key=lambda t: (t[0], t[1]))
@@ -5036,7 +5210,7 @@ def startup_files(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=()
 def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), ag_stores=(), wb_roots=(),
                table=pricing.TABLE, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(), openclaw_dbs=(),
                codex_roots=None, hermes_dirs=(), droid_roots=(), agents_out=None, devin_locations=(),
-               qoder_locations=(), qoder_cli_roots=(), openbitfun_locations=(), now_ms=None):
+               qoder_locations=(), qoder_cli_roots=(), openbitfun_locations=(), now_ms=None, commandcode_roots=()):
     """Today's responses as the engine seeds them (the `--dump-today` rows), with files and bytes read; `agents_out`
     receives the parser state of every seeded agent (METRICS 6.9). `now_ms` is the startup time (OpenBitFun's waiting
     records, 4.21)."""
@@ -5045,7 +5219,7 @@ def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
     today_start = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
     files = startup_files(codex_root, claude_root, dsh_root, gemini_dirs, omp_dirs, ag_stores, wb_roots, pi_dirs=pi_dirs,
                           openclaw_dbs=openclaw_dbs, codex_roots=codex_roots, droid_roots=droid_roots,
-                          qoder_cli_roots=qoder_cli_roots)
+                          qoder_cli_roots=qoder_cli_roots, commandcode_roots=commandcode_roots)
     dedupe = Deduper()
     rows, read_files, read_bytes = [], 0, 0
     for mtime, path, source, root in files:
@@ -5129,7 +5303,7 @@ def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
 def dump_today(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), ag_stores=(), wb_roots=(),
                table=pricing.TABLE, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(), openclaw_dbs=(),
                codex_roots=None, hermes_dirs=(), droid_roots=(), now_ms=None, devin_locations=(), qoder_locations=(),
-               qoder_cli_roots=(), openbitfun_locations=()):
+               qoder_cli_roots=(), openbitfun_locations=(), commandcode_roots=()):
     started = time.time()
     seeded = []
     rows, read_files, read_bytes = today_rows(codex_root, claude_root, dsh_root, gemini_dirs, omp_dirs, ag_stores,
@@ -5137,7 +5311,8 @@ def dump_today(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
                                               codex_roots, hermes_dirs, droid_roots, agents_out=seeded,
                                               devin_locations=devin_locations, qoder_locations=qoder_locations,
                                               qoder_cli_roots=qoder_cli_roots,
-                                              openbitfun_locations=openbitfun_locations, now_ms=now_ms)
+                                              openbitfun_locations=openbitfun_locations, now_ms=now_ms,
+                                              commandcode_roots=commandcode_roots)
     for r in rows:
         print(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
     now = now_ms if now_ms is not None else int(time.time() * 1000)
@@ -5160,14 +5335,15 @@ def collect_all(codex_root, claude_root, dsh_root, opencode_db, gemini_dirs=(), 
                 wb_roots=(), include_archived=True, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(),
                 openclaw_dbs=(), codex_roots=None, hermes_dirs=(), hermes_tz=None, droid_roots=(), droid_memory=None,
                 droid_skipped=None, perf_out=None, devin_locations=(), qoder_locations=(), qoder_cli_roots=(),
-                openbitfun_locations=()):
+                openbitfun_locations=(), commandcode_roots=()):
     """Parses every log completely (METRICS 8) and returns all responses with their source and agent. A Droid session
     whose parent counters are unknown is skipped (listed in `droid_skipped`); `droid_memory` keeps the signatures of
     unreadable parent sidecars from one analysis to the next (METRICS 4.16 Own counters). `perf_out` receives every
     agent's completions for the performance history (METRICS 6.11)."""
     files = startup_files(codex_root, claude_root, dsh_root, gemini_dirs, omp_dirs, ag_stores, wb_roots,
                           limit=10 ** 9, include_archived=include_archived, pi_dirs=pi_dirs, openclaw_dbs=openclaw_dbs,
-                          codex_roots=codex_roots, droid_roots=droid_roots, qoder_cli_roots=qoder_cli_roots)
+                          codex_roots=codex_roots, droid_roots=droid_roots, qoder_cli_roots=qoder_cli_roots,
+                          commandcode_roots=commandcode_roots)
     dedupe = Deduper(limit=10 ** 9)
     out = []
     for _, path, source, root in files:
@@ -5335,6 +5511,9 @@ def main():
                         help="OpenBitFun location: a user data folder or its token_usage folder (a ledger), a home "
                              "(~/.openbitfun), a folder that is both, or @auto for the automatic ledger and home "
                              "(repeatable; replaces the automatic entry unless @auto is given)")
+    parser.add_argument("--command-code", default=None,
+                        help="Command Code config folder (~/.commandcode) or its projects folder (replaces the "
+                             "automatic root)")
     parser.add_argument("--write-history-fixture", action="store_true")
     parser.add_argument("--prices", default=pricing.TABLE, help="price table for --dump-history (METRICS 9)")
     parser.add_argument("--dump-unpriced", action="store_true", help="unpriced diagnostics text (METRICS 9.10)")
@@ -5376,6 +5555,7 @@ def main():
     openbitfun_locations = args.openbitfun or ["@auto"]
     qoder_cli_roots = list(OrderedDict.fromkeys(root for location in args.qoder_cli or ["@auto"] for root in (
         qoder.cli_roots() if location == "@auto" else [qoder.cli_location(location)])))
+    commandcode_roots = [commandcode_root(home, args.command_code)]
     if args.write_history_fixture:
         write_history_fixture()
         return
@@ -5397,7 +5577,7 @@ def main():
                                     openclaw_dbs=openclaw_dbs, codex_roots=codex_roots, hermes_dirs=hermes_dirs,
                                     droid_roots=droid_roots, devin_locations=devin_locations,
                                     qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
-                                    openbitfun_locations=openbitfun_locations)
+                                    openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots)
             parts = diagnostics.live_parts([(r["source"], r) for r in rows], first)
         else:
             parts = diagnostics.history_parts(daily_history(
@@ -5406,7 +5586,7 @@ def main():
                             openclaw_dbs=openclaw_dbs, codex_roots=codex_roots, hermes_dirs=hermes_dirs,
                             droid_roots=droid_roots, devin_locations=devin_locations,
                             qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
-                            openbitfun_locations=openbitfun_locations),
+                            openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots),
                 day_pricing=pricing.DayPricing([pricing.load(args.prices)])))
         dump_unpriced(parts, args.prices, view, first, last, args.source)
         return
@@ -5418,7 +5598,8 @@ def main():
                                          codex_roots=codex_roots, hermes_dirs=hermes_dirs, droid_roots=droid_roots,
                                          perf_out=agents, devin_locations=devin_locations,
                                          qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
-                                         openbitfun_locations=openbitfun_locations),
+                                         openbitfun_locations=openbitfun_locations,
+                                         commandcode_roots=commandcode_roots),
                              tz=timezone.utc if args.utc else None,
                              day_pricing=pricing.DayPricing([pricing.load(args.prices)]))
         for row in rows:
@@ -5433,7 +5614,7 @@ def main():
                    zcode_root, kimi_root, grok_root, pi_dirs=pi_dirs, openclaw_dbs=openclaw_dbs, codex_roots=codex_roots,
                    hermes_dirs=hermes_dirs, droid_roots=droid_roots, now_ms=args.now, devin_locations=devin_locations,
                    qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
-                   openbitfun_locations=openbitfun_locations)
+                   openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots)
     else:
         parser.print_help()
 

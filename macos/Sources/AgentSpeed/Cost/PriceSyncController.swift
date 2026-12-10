@@ -139,9 +139,11 @@ final class PriceSyncController {
         guard networkEnabled, round == nil else { return }
         isSyncing = true
         let sync = self.sync
-        let current = book.currentVersion
+        let current = book.current
         round = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) { await sync.run(currentVersion: current) }.value
+            let result = await Task.detached(priority: .utility) {
+                await sync.run(currentVersion: current.version, currentSchema: current.schema)
+            }.value
             guard let self, !Task.isCancelled else { return }
             self.apply(result, manual: manual)
         }

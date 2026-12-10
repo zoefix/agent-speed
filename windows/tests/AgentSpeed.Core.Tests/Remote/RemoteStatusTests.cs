@@ -99,7 +99,7 @@ public sealed class RemoteStatusTests
         [
             "connecting", "installing", "seeding", "connected", "unreachable", "authFailed", "hostKeyUnknown", "unsupportedSystem",
             "cannotVerify", "uploadFailed", "notExecutable", "versionMismatch", "protocolError", "exited", "sshMissing",
-            "invalidDestination", "networkOff", "disabled",
+            "invalidDestination", "networkOff", "disabled", "wslMissing", "distroMissing", "distroStopped",
         ];
         Assert.Equal(codes, Enum.GetValues<RemoteStatusKind>().Select(kind => new RemoteStatus(kind).Code));
     }

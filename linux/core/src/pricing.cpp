@@ -202,29 +202,42 @@ bool OffPeakRule::isOffPeak(std::int64_t ms) const {
     return std::none_of(peakWindows.begin(), peakWindows.end(), [&](const auto& w) { return w.first <= minute && minute < w.second; });
 }
 
-const TieredPrices* PriceModel::pricingFor(std::optional<std::int64_t> endMs, bool fastMode) const {
-    if (fastMode) return fast ? &*fast : nullptr;
-    if (!pricing) return nullptr;
-    const ModelPricing* applied = &*pricing;
-    if (endMs) {
-        for (const auto& period : periods) {
-            if (period.covers(*endMs)) {
-                applied = &period.pricing;
-                break;
-            }
+const TieredPrices& PriceSchedule::at(std::optional<std::int64_t> endMs) const {
+    if (!endMs) return pricing.base;
+    const ModelPricing* applied = &pricing;
+    for (const auto& period : periods) {
+        if (period.covers(*endMs)) {
+            applied = &period.pricing;
+            break;
         }
-        if (applied->offPeak && applied->offPeak->isOffPeak(*endMs)) return &applied->offPeak->pricing;
     }
-    return &applied->base;
+    return applied->offPeak && applied->offPeak->isOffPeak(*endMs) ? applied->offPeak->pricing : applied->base;
+}
+
+std::string_view speedModeName(SpeedMode mode) {
+    switch (mode) {
+        case SpeedMode::Standard: break;
+        case SpeedMode::Fast: return "fast";
+        case SpeedMode::Ultrafast: return "ultrafast";
+    }
+    return "standard";
+}
+
+const PriceSchedule* PriceModel::schedule(SpeedMode mode) const {
+    const auto& chosen = mode == SpeedMode::Fast ? fast : mode == SpeedMode::Ultrafast ? ultrafast : standard;
+    return chosen ? &*chosen : nullptr;
+}
+
+const TieredPrices* PriceModel::pricingFor(std::optional<std::int64_t> endMs, SpeedMode mode) const {
+    const auto* prices = schedule(mode);
+    return prices ? &prices->at(endMs) : nullptr;
 }
 
 ModelResolver::ModelResolver(const Normalization& normalize, const std::vector<PriceModel>& models, const std::vector<UnknownRule>& unknown)
-    : normalize_(normalize), free_(models.size()), hasFast_(models.size()) {
+    : normalize_(normalize), models_(models) {
     for (std::size_t i = 0; i < models.size(); ++i) {
         byKey_[models[i].id] = static_cast<int>(i);
         for (const auto& alias : models[i].aliases) byKey_[alias] = static_cast<int>(i);
-        free_[i] = models[i].isFree;
-        hasFast_[i] = models[i].fast.has_value();
     }
     for (const auto& rule : unknown) {
         if (rule.isPrefix) {
@@ -252,33 +265,42 @@ Resolution ModelResolver::resolve(const std::optional<std::string>& model, const
 }
 
 Outcome ModelResolver::walk(const std::optional<std::string>& model, const std::optional<std::string>& provider) const {
-    if (isLocalProvider(model, provider)) return {Resolution{ResolutionKind::Free, -1, false, std::nullopt}, std::nullopt, Miss::None, std::nullopt};
+    if (isLocalProvider(model, provider)) {
+        return {Resolution{ResolutionKind::Free, -1, SpeedMode::Standard, std::nullopt}, std::nullopt, Miss::None, std::nullopt};
+    }
     if (!model || strip(*model).empty()) {
-        return {Resolution{ResolutionKind::Unknown, -1, false, "no model"}, std::nullopt, Miss::NoModel, std::nullopt};
+        return {Resolution{ResolutionKind::Unknown, -1, SpeedMode::Standard, "no model"}, std::nullopt, Miss::NoModel, std::nullopt};
     }
-    std::set<std::pair<std::string, bool>> seen;
+    std::set<std::pair<std::string, SpeedMode>> seen;
     for (const auto& candidate : candidates(*model)) {
-        if (!candidate.key) return {Resolution{ResolutionKind::Free, -1, false, std::nullopt}, std::nullopt, Miss::None, std::nullopt};
-        if (candidate.key->empty() || !seen.emplace(*candidate.key, candidate.fast).second) continue;
-        if (auto found = lookup(*candidate.key, candidate.fast)) return *found;
+        if (!candidate.key) {
+            return {Resolution{ResolutionKind::Free, -1, SpeedMode::Standard, std::nullopt}, std::nullopt, Miss::None, std::nullopt};
+        }
+        if (candidate.key->empty() || !seen.emplace(*candidate.key, candidate.mode).second) continue;
+        if (auto found = lookup(*candidate.key, candidate.mode)) return *found;
     }
-    return {Resolution{ResolutionKind::Unknown, -1, false, "not in table"}, std::nullopt, Miss::NotInTable, std::nullopt};
+    return {Resolution{ResolutionKind::Unknown, -1, SpeedMode::Standard, "not in table"}, std::nullopt, Miss::NotInTable, std::nullopt};
 }
 
-std::optional<Outcome> ModelResolver::lookup(const std::string& key, bool fast) const {
+std::optional<Outcome> ModelResolver::lookup(const std::string& key, SpeedMode mode) const {
     if (const auto it = byKey_.find(key); it != byKey_.end()) {
-        const auto index = static_cast<std::size_t>(it->second);
-        if (free_[index]) return Outcome{Resolution{ResolutionKind::Free, it->second, false, std::nullopt}, key, Miss::None, std::nullopt};
-        if (fast && !hasFast_[index]) {
-            return Outcome{Resolution{ResolutionKind::Unknown, -1, false, "no fast-mode price"}, key, Miss::NoFastPrice, std::nullopt};
+        const auto& entry = models_[static_cast<std::size_t>(it->second)];
+        if (entry.isFree) {
+            return Outcome{Resolution{ResolutionKind::Free, it->second, SpeedMode::Standard, std::nullopt}, key, Miss::None, std::nullopt};
         }
-        return Outcome{Resolution{ResolutionKind::Priced, it->second, fast, std::nullopt}, key, Miss::None, std::nullopt};
+        if (!entry.schedule(mode)) {
+            const auto reason = "no " + std::string(speedModeName(mode)) + "-mode price";
+            return Outcome{Resolution{ResolutionKind::Unknown, it->second, mode, reason}, key, Miss::None, std::nullopt};
+        }
+        return Outcome{Resolution{ResolutionKind::Priced, it->second, mode, std::nullopt}, key, Miss::None, std::nullopt};
     }
     if (const auto it = unknownExact_.find(key); it != unknownExact_.end()) {
-        return Outcome{Resolution{ResolutionKind::Unknown, -1, false, it->second}, key, Miss::Rule, it->second};
+        return Outcome{Resolution{ResolutionKind::Unknown, -1, SpeedMode::Standard, it->second}, key, Miss::Rule, it->second};
     }
     for (const auto& [prefix, reason] : unknownPrefixes_) {
-        if (startsWith(key, prefix)) return Outcome{Resolution{ResolutionKind::Unknown, -1, false, reason}, key, Miss::Rule, reason};
+        if (startsWith(key, prefix)) {
+            return Outcome{Resolution{ResolutionKind::Unknown, -1, SpeedMode::Standard, reason}, key, Miss::Rule, reason};
+        }
     }
     return std::nullopt;
 }
@@ -287,14 +309,14 @@ std::vector<ModelResolver::Candidate> ModelResolver::candidates(const std::strin
     const auto& n = normalize_;
     std::vector<Candidate> out;
     auto k = exactKey(model);
-    out.push_back({"exact", k, false});
+    out.push_back({"exact", k, SpeedMode::Standard});
     if (startsWith(k, kCustomPrefix)) {
         k = customKey(k);
-        out.push_back({"custom", k, false});
+        out.push_back({"custom", k, SpeedMode::Standard});
     }
     if (const auto slash = k.rfind('/'); slash != std::string::npos) {
         k = k.substr(slash + 1);
-        out.push_back({"route", k, false});
+        out.push_back({"route", k, SpeedMode::Standard});
     }
     for (const auto& region : n.bedrockRegions) {
         const auto head = region + ".";
@@ -313,10 +335,10 @@ std::vector<ModelResolver::Candidate> ModelResolver::candidates(const std::strin
         }
     }
     k = removeVertexTag(vertexDate(k));
-    out.push_back({"cloud", k, false});
+    out.push_back({"cloud", k, SpeedMode::Standard});
     for (const auto& suffix : n.freeSuffixes) {
         if (k.size() > suffix.size() && endsWith(k, suffix)) {
-            out.push_back({"free", std::nullopt, false});
+            out.push_back({"free", std::nullopt, SpeedMode::Standard});
             return out;
         }
     }
@@ -329,27 +351,28 @@ std::vector<ModelResolver::Candidate> ModelResolver::candidates(const std::strin
             }
         }
     }
-    out.push_back({"variant", k, false});
+    out.push_back({"variant", k, SpeedMode::Standard});
     for (const auto& [prefix, to] : n.rewrites) {
         if (startsWith(k, prefix)) {
             k = to + k.substr(prefix.size());
             break;
         }
     }
-    out.push_back({"rewrite", k, false});
-    bool fast = false;
-    for (const auto& suffix : n.fastSuffixes) {
-        if (k.size() > suffix.size() && endsWith(k, suffix)) {
-            k.resize(k.size() - suffix.size());
-            fast = true;
-            break;
-        }
+    out.push_back({"rewrite", k, SpeedMode::Standard});
+    auto mode = SpeedMode::Standard;
+    for (const auto& [selected, suffixes] : {std::pair{SpeedMode::Fast, &n.fastSuffixes}, std::pair{SpeedMode::Ultrafast, &n.ultrafastSuffixes}}) {
+        const auto suffix =
+            std::find_if(suffixes->begin(), suffixes->end(), [&](const std::string& s) { return k.size() > s.size() && endsWith(k, s); });
+        if (suffix == suffixes->end()) continue;
+        k.resize(k.size() - suffix->size());
+        mode = selected;
+        out.push_back({"speed", k, mode});
+        break;
     }
-    if (fast) out.push_back({"fast", k, true});
     if (std::any_of(n.dateSuffixPrefixes.begin(), n.dateSuffixPrefixes.end(), [&](const std::string& p) { return startsWith(k, p); })) {
         k = removeDateSuffix(k);
     }
-    out.push_back({"date", k, fast});
+    out.push_back({"date", k, mode});
     for (const auto& [prefix, suffixes] : n.modifierSuffixes) {
         if (!startsWith(k, prefix)) continue;
         for (bool stripped = true; stripped;) {
@@ -363,11 +386,11 @@ std::vector<ModelResolver::Candidate> ModelResolver::candidates(const std::strin
         }
         break;
     }
-    out.push_back({"modifier", k, fast});
+    out.push_back({"modifier", k, mode});
     if (std::any_of(n.dotHyphenPrefixes.begin(), n.dotHyphenPrefixes.end(), [&](const std::string& p) { return startsWith(k, p); })) {
         std::replace(k.begin(), k.end(), '.', '-');
     }
-    out.push_back({"dotHyphen", k, fast});
+    out.push_back({"dotHyphen", k, mode});
     return out;
 }
 
@@ -398,26 +421,36 @@ std::optional<std::int64_t> PriceTable::cost(const std::optional<std::string>& m
     const auto resolution = resolver_->resolve(model, provider);
     if (resolution.kind == ResolutionKind::Free) return 0;
     if (resolution.kind == ResolutionKind::Unknown) return std::nullopt;
-    const auto* pricing = models_[static_cast<std::size_t>(resolution.index)].pricingFor(endMs, resolution.fast || fast);
+    const auto* pricing = models_[static_cast<std::size_t>(resolution.index)].pricingFor(endMs, resolution.speedMode(fast));
     if (!pricing) return std::nullopt;
     return microUsd(picoUsd(tokens, *pricing).pico);
 }
 
 std::string PriceTable::label(const Resolution& resolution) const {
     switch (resolution.kind) {
-        case ResolutionKind::Priced: return models_[static_cast<std::size_t>(resolution.index)].id + (resolution.fast ? " fast" : "");
+        case ResolutionKind::Priced: {
+            const auto& id = models_[static_cast<std::size_t>(resolution.index)].id;
+            return resolution.mode == SpeedMode::Standard ? id : id + " " + std::string(speedModeName(resolution.mode));
+        }
         case ResolutionKind::Free: return "free";
         case ResolutionKind::Unknown: break;
     }
     return "unknown";
 }
 
+const PriceModel* PriceTable::entryOf(const Resolution& resolution) const {
+    return resolution.index >= 0 ? &models_[static_cast<std::size_t>(resolution.index)] : nullptr;
+}
+
+const PriceModel* PriceTable::entryOf(const std::optional<std::string>& model, const std::optional<std::string>& provider) const {
+    return entryOf(resolver_->resolve(model, provider));
+}
+
 std::string PriceTable::reportModelId(const std::optional<std::string>& model, const std::optional<std::string>& provider) const {
-    const auto resolution = resolver_->resolve(model, provider);
     std::optional<std::string> id;
-    if (resolution.kind == ResolutionKind::Priced || (resolution.kind == ResolutionKind::Free && resolution.index >= 0)) {
-        id = models_[static_cast<std::size_t>(resolution.index)].id;
-    } else if (resolution.kind == ResolutionKind::Free && resolver_->isLocalProvider(model, provider)) {
+    if (const auto* entry = entryOf(model, provider)) {
+        id = entry->id;
+    } else if (resolver_->isLocalProvider(model, provider)) {
         id = "local";
     }
     const auto valid = [](const std::string& s) {

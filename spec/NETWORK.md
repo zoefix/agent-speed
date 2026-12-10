@@ -49,13 +49,17 @@ manual check is disabled.
 
 ## 3. Price table sync
 
-The price table (`spec/assets/prices.json`, METRICS 9.1) is bundled with every build and also published by this
-repository: whatever is committed on `main` reaches every running app within about a day, without a release.
+The price table (`spec/assets/prices-schema-2.json`, METRICS 9.1) is bundled with every build and also published by
+this repository: whatever is committed on `main` reaches every running app within about a day, without a release.
+
+Builds before schema 2 (1.10.0 and earlier) bundle `spec/assets/prices.json` instead and sync it from the same two
+hosts: the same table in schema 1, generated from the schema 2 file (METRICS 9.1). It stays published for them;
+current builds never read it.
 
 - **URLs** (in order; the second is a mirror for networks where `raw.githubusercontent.com` is blocked):
-  1. `https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices.json`
-     (served as `text/plain`, `Cache-Control: max-age=300`, strong `ETag`; verified 2026-10-22)
-  2. `https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices.json`
+  1. `https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices-schema-2.json`
+     (served as `text/plain`, `Cache-Control: max-age=300`, strong `ETag`; verified for `prices.json` 2026-10-22)
+  2. `https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices-schema-2.json`
      (jsDelivr's GitHub mirror; its edge cache can lag `main` by up to 12 h, `s-maxage=43200`)
 - **Setting** `syncPrices` (Settings → Cost, `prices.autoSync`), default on, under the master switch.
 - **Schedule**: 60 s after launch, then whenever 24 h have passed since the last successful sync (checked hourly and
@@ -66,30 +70,35 @@ repository: whatever is committed on `main` reaches every running app within abo
   without a change. Any other non-2xx status → try the next URL.
 - **Validation** (all must pass; otherwise the download is discarded and the next URL is tried):
   1. UTF-8 JSON object, ≤ 1 MiB.
-  2. `schema` equals the schema this build supports (1). A higher schema is not an error: it is ignored and logged
-     (`prices.newerSchema` in the status line: this build needs an update to use newer tables).
+  2. `schema` is one this build supports (1 or 2, METRICS 9.1; the published file is schema 2). A higher schema is
+     not an error: it is ignored and logged (`prices.newerSchema` in the status line: this build needs an update to
+     use newer tables).
   3. Every rule of `validate_table` in `spec/tools/prices.py`, implemented natively: field types, required prices,
      prices 0–10 000 USD per million tokens with at most 6 decimals, tiers strictly ascending with the same fields as
      the base prices, unique ids and aliases, unknown entries that shadow nothing, every id and alias resolving to its
      own entry, at most 2000 models, https source URLs.
   4. Every entry of the table's own `tests` resolves as expected with this build's matching (METRICS 9.2). A table
      whose tests fail is rejected, so a table that this build would match differently never becomes current.
-  5. `version` is greater than the current version (equal: nothing to do; lower: ignored, never a downgrade), and
-     `updated` is at most 2 days after the local date.
+  5. `version` is greater than the current version, or equal to it in a higher `schema` than the current table's (the
+     schema 2 table replaces the same version that an older build synced in schema 1; otherwise equal: nothing to
+     do; lower: ignored, never a downgrade), and `updated` is at most 2 days after the local date.
 - **Storage**: `<app data>/prices/prices.json` (written to a temporary file and renamed), plus
   `<app data>/prices/sync.json` with `{version, updated, url, etag, lastSuccessMs, lastAttemptMs, lastError}`.
   `<app data>` is `~/Library/Application Support/AgentSpeed` on macOS and `%LOCALAPPDATA%\AgentSpeed` on Windows.
-  On launch the stored copy is validated again; an invalid copy is deleted (logged) and the bundled table is used.
-- **Current table** = the higher `version` of the bundled table and the stored copy, so a newer app build with a
-  newer bundled table wins over an older download.
+  On launch the stored copy is validated again; an invalid copy is deleted (logged) and the bundled table is used. A
+  schema 1 copy that an older build synced stays valid until the first sync replaces it (step 5).
+- **Current table** = the higher `version` of the bundled table and the stored copy (of one version, the higher
+  `schema`), so a newer app build with a newer bundled table wins over an older download.
 - **Effect**: known costs keep the table bound to their day (METRICS 9.7); new rates therefore apply to days not yet
   bound. A response the bound table could not price may use the newer table instead. Files with unpriced history
   are re-analysed when their local logs are still available, and retained live responses may acquire a known cost.
   This does not replay old reports or guarantee that previously omitted receiver costs can all be recovered.
   No notification; Settings shows the new status.
-- **Maintenance** (repository): edit `spec/assets/prices.json`, increase `version` by one, set `updated` and every
-  changed entry's `checked`, add a `tests` row for any new id form, run `python3 spec/tools/prices.py`, commit to
-  `main`. Never decrease or reuse a version.
+- **Maintenance** (repository): edit `spec/assets/prices-schema-2.json`, increase `version` by one, set `updated` and
+  every changed entry's `checked`, add a `tests` row for any new id form, run `python3 spec/tools/prices.py
+  --write-legacy` (rewrites `prices.json`) and then `python3 spec/tools/prices.py`, commit both files to `main`. Never
+  edit `prices.json` by hand, and never decrease or reuse a version. A change schema 1 cannot express (an `ultrafast`
+  price) still raises the version of both files, so the two stay in step.
 - **Trust**: the table is data only — no code, no URLs the app follows. The worst a mistaken or tampered table can do
   is show wrong costs, bounded by the validation limits. Integrity relies on HTTPS to GitHub and jsDelivr; the table is
   not signed (README says so).
@@ -235,7 +244,9 @@ Only for hosts the user added in Settings → 遠端主機 (`spec/REMOTE.md`). T
 contacts no other machine for this feature.
 
 - **When**: while the host is enabled and the app runs: one long-lived SSH session per host, reconnecting with
-  back-off after failures (REMOTE 4.4). Nothing while the master switch `networkEnabled` is off (REMOTE 2.3).
+  back-off after failures (REMOTE 4.4). Nothing while the master switch `networkEnabled` is off (REMOTE 2.3). A WSL
+  distro host on Windows (REMOTE 12) is reached with `wsl.exe` on the same computer, not over the network, so the
+  switch does not stop it; its relay's quota requests still follow the switch.
 - **What is sent to the host**: the relay executable when the host does not have this version yet (REMOTE 4.2), the
   enabled source keys, today's start time, the Mac's time zone (IANA id and TZif data) and the current public price
   table (REMOTE 5.3). Nothing else about the Mac or its other hosts.

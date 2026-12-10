@@ -11,7 +11,7 @@ namespace AgentSpeed.Core.Remote;
 public static class RemoteHostsJson
 {
     private static readonly string[] DocumentMembers = ["version", "hosts"];
-    private static readonly string[] HostMembers = ["id", "destination", "name", "enabled", "relayFolder", "quotaClaudeCli"];
+    private static readonly string[] HostMembers = ["id", "destination", "name", "enabled", "relayFolder", "quotaClaudeCli", "wslDistro"];
 
     public static void Write(Utf8JsonWriter writer, RemoteHostsDocument document)
     {
@@ -26,13 +26,18 @@ public static class RemoteHostsJson
             writer.WriteStartObject();
             WriteExtra(writer, host.ExtraJson, HostMembers);
             writer.WriteString("id", host.Id);
-            writer.WriteString("destination", host.Destination);
+            writer.WriteString("destination", host.IsWsl ? string.Empty : host.Destination);
             WriteNullable(writer, "name", host.Name);
             writer.WriteBoolean("enabled", host.Enabled);
             WriteNullable(writer, "relayFolder", host.RelayFolder);
             if (host.QuotaClaudeCli)
             {
                 writer.WriteBoolean("quotaClaudeCli", true);
+            }
+
+            if (host.WslDistro is { } distro)
+            {
+                writer.WriteString("wslDistro", distro);
             }
 
             writer.WriteEndObject();
@@ -103,6 +108,7 @@ public static class RemoteHostsJson
             Enabled = !item.TryGetProperty("enabled", out var enabled) || enabled.ValueKind != JsonValueKind.False,
             RelayFolder = String(item, "relayFolder"),
             QuotaClaudeCli = item.TryGetProperty("quotaClaudeCli", out var bridge) && bridge.ValueKind == JsonValueKind.True,
+            WslDistro = String(item, "wslDistro"),
             ExtraJson = Extra(item, HostMembers),
         };
     }

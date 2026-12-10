@@ -9,7 +9,7 @@ public enum PriceTableError: Error, Equatable, Sendable {
     case invalid([String])
 
     public var isNewerSchema: Bool {
-        if case .unsupportedSchema(let schema?) = self { return schema > PriceTable.supportedSchema }
+        if case .unsupportedSchema(let schema?) = self { return schema > PriceTable.schemas.upperBound }
         return false
     }
 }
@@ -19,8 +19,8 @@ extension PriceTable {
     public static func load(_ data: Data) -> Result<PriceTable, PriceTableError> {
         guard data.count <= maxBytes else { return .failure(.tooLarge) }
         guard let value = try? JSONParser.parse(data), value.object != nil else { return .failure(.notJSON) }
-        let schema = value["schema"]?.int64
-        guard schema == Int64(supportedSchema) else { return .failure(.unsupportedSchema(schema.map { Int($0) })) }
+        let schema = value["schema"]?.int64.map { Int($0) }
+        guard let schema, schemas.contains(schema) else { return .failure(.unsupportedSchema(schema)) }
         var validator = PriceTableValidator()
         guard let table = validator.validate(value, data: data) else { return .failure(.invalid(validator.errors)) }
         return .success(table)
@@ -29,23 +29,41 @@ extension PriceTable {
 
 /// `validate_table` of `spec/tools/prices.py`, rule for rule, on the raw document.
 struct PriceTableValidator {
+    /// What a table of one schema holds (`FORMATS` of `prices.py`): schema 1 has no ultrafast mode and no periods in a
+    /// speed mode (METRICS 9.1).
+    struct Format {
+        /// The speed modes, each with the `normalize` list whose suffixes select it (METRICS 9.2).
+        var modes: [(mode: SpeedMode, suffixes: String)]
+        var modeKeys: Set<String>
+
+        static let schemas: [Int: Format] = [
+            1: Format(modes: [(.fast, "fastSuffixes")], modeKeys: ["prices", "tiers"]),
+            2: Format(modes: [(.fast, "fastSuffixes"), (.ultrafast, "ultrafastSuffixes")], modeKeys: ["prices", "tiers", "periods"]),
+        ]
+
+        var lists: [String] { PriceTableValidator.normalizeLists + modes.map(\.suffixes) }
+        var normalizeKeys: Set<String> { Set(lists + ["rewrites", "modifierSuffixes"]) }
+        var modelKeys: Set<String> { PriceTableValidator.modelKeys.union(modes.map(\.mode.rawValue)) }
+    }
+
     static let priceFields = ["input", "cachedInput", "cacheWrite", "cacheWrite1h", "output"]
     static let requiredPrices = ["input", "output"]
     static let statuses: Set<String> = ["current", "preview", "legacy", "deprecated", "retired"]
     static let normalizeLists = [
         "freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors", "freeSuffixes", "variantSuffixes",
-        "fastSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes",
+        "dateSuffixPrefixes", "dotHyphenPrefixes",
     ]
-    static let normalizeKeys = Set(normalizeLists + ["rewrites", "modifierSuffixes"])
     static let modelKeys: Set<String> = [
-        "id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "fast", "aliases", "source",
-        "checked", "note",
+        "id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "aliases", "source", "checked",
+        "note",
     ]
     static let freeModelKeys: Set<String> = ["id", "provider", "name", "status", "free", "aliases", "source", "checked", "note"]
     static let maxPrice = Decimal(10000)
     static let maxModels = 2000
 
     private(set) var errors: [String] = []
+    private var schema = PriceTable.schemas.upperBound
+    private var format: Format { Format.schemas[schema]! }
 
     // MARK: - Table
 
@@ -54,7 +72,11 @@ struct PriceTableValidator {
             errors.append("table is not an object")
             return nil
         }
-        if t["schema"]?.int64 != Int64(PriceTable.supportedSchema) { errors.append("schema must be 1") }
+        if let schema = t["schema"]?.int64.map({ Int($0) }), Format.schemas[schema] != nil {
+            self.schema = schema
+        } else {
+            errors.append("schema must be \(Format.schemas.keys.sorted().map(String.init).joined(separator: " or "))")
+        }
         let version = t["version"]?.int64
         if version.map({ $0 < 1 }) ?? true { errors.append("version must be a positive integer") }
         let updated = t["updated"]?.string
@@ -75,8 +97,8 @@ struct PriceTableValidator {
         } else {
             errors.append("providers must be a non-empty object")
         }
-        guard let norm = t["normalize"]?.object, Set(norm.keys) == Self.normalizeKeys else {
-            errors.append("normalize must have exactly \(Self.normalizeKeys.sorted())")
+        guard let norm = t["normalize"]?.object, Set(norm.keys) == format.normalizeKeys else {
+            errors.append("normalize must have exactly \(format.normalizeKeys.sorted())")
             return nil
         }
         guard let normalize = validateNormalize(norm), errors.isEmpty else { return nil }
@@ -140,15 +162,15 @@ struct PriceTableValidator {
             }
         }
         let table = PriceTable(
-            version: Int(version), updated: updated, providers: providers, normalize: normalize, models: models,
-            unknown: unknown, tests: tests, data: data
+            schema: schema, version: Int(version), updated: updated, providers: providers, normalize: normalize,
+            models: models, unknown: unknown, tests: tests, data: data
         )
         for (index, model) in models.enumerated() {
             for key in [model.id] + model.aliases {
                 let resolution = table.resolver.resolve(model: key, provider: nil)
                 let ok: Bool = switch resolution {
-                case .free: model.isFree && table.resolver.resolveWithKey(model: key, provider: nil).key.map { table.resolverIndex(of: $0) == index } == true
-                case .priced(let hit, let fast): !model.isFree && hit == index && !fast
+                case .free: model.isFree && table.resolver.entryIndex(model: key, provider: nil) == index
+                case .priced(let hit, let mode): !model.isFree && hit == index && mode == .standard
                 case .unknown: false
                 }
                 if !ok {
@@ -169,7 +191,7 @@ struct PriceTableValidator {
 
     private mutating func validateNormalize(_ norm: [String: JSONValue]) -> PriceNormalization? {
         var lists: [String: [String]] = [:]
-        for key in Self.normalizeLists {
+        for key in format.lists {
             if let list = Self.lowercaseList(norm[key]) {
                 lists[key] = list
             } else {
@@ -201,8 +223,8 @@ struct PriceTableValidator {
             freeProviders: lists["freeProviders"] ?? [], cloudSuffixes: lists["cloudSuffixes"] ?? [],
             bedrockRegions: lists["bedrockRegions"] ?? [], bedrockVendors: lists["bedrockVendors"] ?? [],
             freeSuffixes: lists["freeSuffixes"] ?? [], variantSuffixes: lists["variantSuffixes"] ?? [],
-            fastSuffixes: lists["fastSuffixes"] ?? [], rewrites: rewrites,
-            dateSuffixPrefixes: lists["dateSuffixPrefixes"] ?? [], modifierSuffixes: modifiers,
+            fastSuffixes: lists["fastSuffixes"] ?? [], ultrafastSuffixes: lists["ultrafastSuffixes"] ?? [],
+            rewrites: rewrites, dateSuffixPrefixes: lists["dateSuffixPrefixes"] ?? [], modifierSuffixes: modifiers,
             dotHyphenPrefixes: lists["dotHyphenPrefixes"] ?? []
         )
     }
@@ -244,7 +266,7 @@ struct PriceTableValidator {
         if let note = m["note"], note.string == nil { errors.append("\(where_): note must be a string") }
         var pricing: ModelPricing?
         var periods: [PricePeriod] = []
-        var fast: TieredPrices?
+        var speeds: [SpeedMode: ModePricing] = [:]
         let isFree = m["free"] == .bool(true)
         if isFree {
             let extra = Set(m.keys).subtracting(Self.freeModelKeys)
@@ -252,11 +274,11 @@ struct PriceTableValidator {
         } else if m["free"] != nil {
             errors.append("\(where_): free must be true or absent")
         } else {
-            pricing = checkPricing(raw, where: where_, allowed: Self.modelKeys, offPeak: true)
-            if let rawFast = m["fast"] {
-                fast = checkPricing(rawFast, where: where_ + ".fast", allowed: ["prices", "tiers"], offPeak: false)?.base
+            pricing = checkPricing(raw, where: where_, allowed: format.modelKeys, offPeak: true)
+            periods = checkPeriods(m["periods"], where: where_, offPeak: true)
+            for (mode, _) in format.modes {
+                speeds[mode] = m[mode.rawValue].flatMap { checkModePricing($0, where: "\(where_).\(mode.rawValue)") }
             }
-            periods = checkPeriods(m["periods"], where: where_)
         }
         var aliases: [String] = []
         if let rawAliases = m["aliases"] {
@@ -269,11 +291,19 @@ struct PriceTableValidator {
         guard errors.count == start, let id, let provider, let name, let status, let checked else { return nil }
         return PriceModel(
             id: id, provider: provider, name: name, status: status, isFree: isFree, pricing: pricing, periods: periods,
-            fast: fast, aliases: aliases, source: source, checked: checked, note: m["note"]?.string
+            fast: speeds[.fast], ultrafast: speeds[.ultrafast], aliases: aliases, source: source, checked: checked, note: m["note"]?.string
         )
     }
 
-    private mutating func checkPeriods(_ raw: JSONValue?, where where_: String) -> [PricePeriod] {
+    /// A speed mode's prices with optional tiers and, in schema 2, periods (METRICS 9.1); no off-peak hours.
+    private mutating func checkModePricing(_ raw: JSONValue, where where_: String) -> ModePricing? {
+        let pricing = checkPricing(raw, where: where_, allowed: format.modeKeys, offPeak: false)
+        let periods = format.modeKeys.contains("periods") ? checkPeriods(raw["periods"], where: where_, offPeak: false) : []
+        return pricing.map { ModePricing(base: $0.base, periods: periods) }
+    }
+
+    /// The periods of a model, or of a speed mode (`offPeak` false): at least one UTC bound each, none overlapping.
+    private mutating func checkPeriods(_ raw: JSONValue?, where where_: String, offPeak: Bool) -> [PricePeriod] {
         guard let raw else { return [] }
         guard let list = raw.array else {
             errors.append("\(where_): periods must be a list")
@@ -296,7 +326,8 @@ struct PriceTableValidator {
             if lo >= hi { errors.append("\(pw): from must be before to") }
             if spans.contains(where: { lo < $0.1 && $0.0 < hi }) { errors.append("\(pw): overlaps another period") }
             spans.append((lo, hi))
-            if let pricing = checkPricing(entry, where: pw, allowed: ["from", "to", "prices", "tiers", "offPeak", "note"], offPeak: true) {
+            let allowed = Set(["from", "to", "prices", "tiers", "note"] + (offPeak ? ["offPeak"] : []))
+            if let pricing = checkPricing(entry, where: pw, allowed: allowed, offPeak: offPeak) {
                 periods.append(PricePeriod(fromMs: from, toMs: to, pricing: pricing))
             }
         }
@@ -535,16 +566,12 @@ struct PriceTableValidator {
 }
 
 extension PriceTable {
-    /// `Resolution.label` of `prices.py`: the model id (with ` fast`), `free` or `unknown`.
+    /// `Resolution.label` of `prices.py`: the model id (with ` fast` or ` ultrafast`), `free` or `unknown`.
     public func label(of resolution: ModelResolution) -> String {
         switch resolution {
-        case .priced(let index, let fast): models[index].id + (fast ? " fast" : "")
+        case .priced(let index, let mode): models[index].id + (mode == .standard ? "" : " " + mode.rawValue)
         case .free: "free"
         case .unknown: "unknown"
         }
-    }
-
-    func resolverIndex(of key: String) -> Int? {
-        models.firstIndex { $0.id == key || $0.aliases.contains(key) }
     }
 }

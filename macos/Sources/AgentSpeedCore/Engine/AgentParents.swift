@@ -89,6 +89,9 @@ enum AgentParents {
             case .workbuddy, .workbuddyAi, .codebuddyCode:
                 // As Claude, within the same edition: nested sub-agents are stored flat under the main session.
                 parent = claudeParentPath(of: member.id).flatMap { workbuddyIds[member.family]?.contains($0) == true ? $0 : nil }
+            case .commandCode:
+                // Sub-agents leave no transcript, and a fork or clone is a session of its own (METRICS 6.7).
+                parent = nil
             }
             if let parent, parent != member.id { parents[member.id] = parent }
         }

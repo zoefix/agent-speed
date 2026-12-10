@@ -1160,6 +1160,82 @@
        "ppid": 1,
        "start": 9995,
        "exe": "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent"
+      },
+      {
+       "pid": 1900,
+       "ppid": 101,
+       "start": 10900,
+       "exe": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+       "args": [
+        "node",
+        "/opt/homebrew/lib/node_modules/command-code/dist/index.mjs"
+       ]
+      },
+      {
+       "pid": 1901,
+       "ppid": 1900,
+       "start": 10910,
+       "exe": "/bin/zsh",
+       "args": [
+        "/bin/zsh",
+        "-c",
+        "npm test"
+       ]
+      },
+      {
+       "pid": 1902,
+       "ppid": 1900,
+       "start": 10920,
+       "exe": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+       "args": [
+        "node",
+        "/opt/homebrew/lib/node_modules/command-code/dist/index.mjs",
+        "--resume"
+       ]
+      },
+      {
+       "pid": 1903,
+       "ppid": 100,
+       "start": 10930,
+       "exe": "/Users/dev/.nvm/versions/node/v24.1.0/bin/node",
+       "args": [
+        "node",
+        "/Users/dev/.nvm/versions/node/v24.1.0/lib/node_modules/command-code/dist/index.mjs",
+        "acp"
+       ]
+      },
+      {
+       "pid": 1904,
+       "ppid": 100,
+       "start": 10940,
+       "exe": "/Users/dev/.bun/bin/bun",
+       "args": [
+        "bun",
+        "/Users/dev/Library/pnpm/global/5/.pnpm/command-code@1.96.1/node_modules/command-code/dist/index.mjs",
+        "-p",
+        "hi"
+       ]
+      },
+      {
+       "pid": 1905,
+       "ppid": 100,
+       "start": 10950,
+       "exe": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+       "args": [
+        "node",
+        "/Users/dev/src/command-code/dist/index.mjs"
+       ]
+      },
+      {
+       "pid": 1906,
+       "ppid": 1,
+       "start": 10960,
+       "exe": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
+       "args": [
+        "Code Helper (Plugin)",
+        "--type=utility",
+        "--utility-sub-type=node.mojom.NodeService"
+       ]
       }
      ]
     }
@@ -1277,7 +1353,14 @@
      "1801": "openbitfun/tool",
      "1802": "openbitfun/tool",
      "1803": null,
-     "1804": null
+     "1804": null,
+     "1900": "commandCode/agent",
+     "1901": "commandCode/tool",
+     "1902": "commandCode/self",
+     "1903": "commandCode/agent",
+     "1904": "commandCode/agent",
+     "1905": null,
+     "1906": null
     }
    }
   },
@@ -1771,6 +1854,25 @@
         "-Command",
         "cargo test"
        ]
+      },
+      {
+       "pid": 1900,
+       "ppid": 4,
+       "start": 10900,
+       "exe": "C:\\Program Files\\nodejs\\node.exe",
+       "args": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\command-code\\dist\\index.mjs"
+       ]
+      },
+      {
+       "pid": 1901,
+       "ppid": 1900,
+       "start": 10910,
+       "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+       "args": [
+        "powershell.exe"
+       ]
       }
      ]
     }
@@ -1829,7 +1931,9 @@
      "1700": "codebuddyCode/agent",
      "1701": "codebuddyCode/tool",
      "1800": "openbitfun/agent",
-     "1801": "openbitfun/tool"
+     "1801": "openbitfun/tool",
+     "1900": "commandCode/agent",
+     "1901": "commandCode/tool"
     }
    }
   },

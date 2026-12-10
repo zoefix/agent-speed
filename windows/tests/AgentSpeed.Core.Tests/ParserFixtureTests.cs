@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AgentSpeed.Core.CommandCode;
 using AgentSpeed.Core.Droid;
 using AgentSpeed.Core.Gemini;
 using AgentSpeed.Core.IO;
@@ -165,6 +166,7 @@ public sealed class ParserFixtureTests
         SourceKind.Droid => "droid",
         SourceKind.QoderCli => "qoderCli",
         SourceKind.CodeBuddyCode => "codebuddyCode",
+        SourceKind.CommandCode => "commandCode",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -344,6 +346,11 @@ public sealed class ParserFixtureTests
             new DroidTailer(path).ReadAppended(batch);
             batch.ApplyTo(sink);
             return droid;
+        }
+
+        if (relative.StartsWith("commandcode/", StringComparison.Ordinal))
+        {
+            return FeedLines(new CommandCodeParser(path, deduper), content, sink, maxLines);
         }
 
         throw new InvalidOperationException("Unknown fixture source: " + relative);

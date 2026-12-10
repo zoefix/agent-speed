@@ -48,6 +48,7 @@ enum HistoryCSV {
         case .qoderCli: "qoder-cli"
         case .codebuddyCode: "codebuddy-code"
         case .openbitfun: "openbitfun"
+        case .commandCode: "command-code"
         }
     }
 

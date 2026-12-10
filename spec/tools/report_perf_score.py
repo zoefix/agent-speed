@@ -42,7 +42,7 @@ COUNT_FIELDS = ("n", "outputSum", "durationMsSum", "reasonN", "reasonOutput", "r
 ROW_FIELDS = ("source", "n", "outputSum", "durationMsSum", "latencyBins", "reasonN", "reasonOutput",
               "reasonDurationMsSum", "cacheN", "cacheInput", "cacheCached", "toolN", "toolLnSum", "toolFailed",
               "activeMs")
-NO_REASONING = ("deepseek",)
+NO_REASONING = ("deepseek", "commandCode")
 NO_CACHE = ("hermes",)
 UNRANKED = ("other", "unknown", "local")
 WEIGHTS = (("T", 0.30), ("L", 0.20), ("N", 0.15), ("R", 0.10), ("H", 0.10), ("U", 0.10), ("S", 0.05))

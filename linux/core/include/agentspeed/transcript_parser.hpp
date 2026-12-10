@@ -26,9 +26,10 @@ public:
 
 // What the task composer needs to skip copied history like the parser does.
 struct CopyFacts {
-    std::optional<std::int64_t> createdMs;     // Codex: the session_meta time; omp, Pi, OpenClaw: the header time
+    std::optional<std::int64_t> createdMs;     // Codex: the session_meta time; omp, Pi, OpenClaw, Command Code: the header time
     std::optional<std::int64_t> startOrdinal;  // Codex: subagent_history_start_ordinal
     bool mirrorWindow = false;                 // OpenClaw: a window that only mirrors delegated turns
+    bool readsEntries = true;                  // Command Code: false until a header of format 3 was read
 };
 
 // A per-file state machine fed complete lines in order (METRICS 4).

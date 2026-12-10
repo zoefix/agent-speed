@@ -120,6 +120,7 @@ internal sealed class JsonLine
         SourceKind.QoderCli => "qoderCli",
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.OpenBitFun => "openbitfun",
+        SourceKind.CommandCode => "commandCode",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

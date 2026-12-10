@@ -3097,16 +3097,16 @@
     "ja": "価格表にこの名前またはエイリアスのモデルがありません。追加されると、これらのリクエストに自動で費用が反映されます。"
   },
   "cost.reason.noFastPrice": {
-    "zh-Hant": "沒有 Fast 價格",
-    "zh-Hans": "没有 Fast 价格",
-    "en": "No Fast price",
-    "ja": "Fast の価格なし"
+    "zh-Hant": "沒有此速度的價格",
+    "zh-Hans": "没有此速度的价格",
+    "en": "No price for this speed",
+    "ja": "この速度の価格なし"
   },
   "cost.reason.noFastPrice.hint": {
-    "zh-Hant": "已認出模型，但請求以 Fast 模式執行，而價格表沒有它的 Fast 價格。不會改用較便宜的標準價格。",
-    "zh-Hans": "已识别出模型，但请求以 Fast 模式运行，而价格表没有它的 Fast 价格。不会改用较便宜的标准价格。",
-    "en": "The model is known, but the requests ran in Fast mode and the price table has no Fast price for it. The cheaper standard price is never used instead.",
-    "ja": "モデルは識別できましたが、リクエストは Fast モードで実行され、価格表にその Fast 価格がありません。安い標準価格で代用することはありません。"
+    "zh-Hant": "已認出模型，但請求以 Fast 或 Ultrafast 模式執行，而價格表沒有它在這個模式的價格。不會改用較便宜的標準價格。",
+    "zh-Hans": "已识别出模型，但请求以 Fast 或 Ultrafast 模式运行，而价格表没有它在这个模式的价格。不会改用较便宜的标准价格。",
+    "en": "The model is known, but the requests ran in Fast or Ultrafast mode and the price table has no price for it in that mode. The cheaper standard price is never used instead.",
+    "ja": "モデルは識別できましたが、リクエストは Fast または Ultrafast モードで実行され、価格表にそのモードの価格がありません。安い標準価格で代用することはありません。"
   },
   "cost.reason.unpriceable": {
     "zh-Hant": "無公開價格",
@@ -5886,6 +5886,12 @@
     "en": "OpenBitFun",
     "ja": "OpenBitFun"
   },
+  "source.commandCode": {
+    "zh-Hant": "Command Code",
+    "zh-Hans": "Command Code",
+    "en": "Command Code",
+    "ja": "Command Code"
+  },
   "settings.sources.zcodeHint": {
     "zh-Hant": "讀取 ZCode 的本機工作階段資料庫；可選擇資料目錄或包含 db.sqlite 的資料夾。",
     "zh-Hans": "读取 ZCode 的本地会话数据库；可选择数据目录或包含 db.sqlite 的文件夹。",
@@ -5957,6 +5963,12 @@
     "zh-Hans": "OpenBitFun 的用量记录在用户文件夹的 data/token_usage/records（macOS 为 ~/Library/Application Support/openbitfun，Windows 为 %APPDATA%\\openbitfun，Linux 为 ~/.config/openbitfun），会话在 ~/.openbitfun；两个文件夹都可以选。只读取用量数字和时间，不读对话内容，也不会更改任何文件。",
     "en": "OpenBitFun keeps its usage records in data/token_usage/records of its user folder (macOS ~/Library/Application Support/openbitfun, Windows %APPDATA%\\openbitfun, Linux ~/.config/openbitfun) and its sessions in ~/.openbitfun; you can choose either folder. Only usage numbers and times are read, never conversations, and nothing is changed.",
     "ja": "OpenBitFun は使用量の記録をユーザーフォルダの data/token_usage/records（macOS では ~/Library/Application Support/openbitfun、Windows では %APPDATA%\\openbitfun、Linux では ~/.config/openbitfun）に、セッションを ~/.openbitfun に保存します。どちらのフォルダも選べます。読み取るのは使用量の数値と時刻だけで、会話は読まず、ファイルも変更しません。"
+  },
+  "settings.sources.commandCodeHint": {
+    "zh-Hant": "Command Code 的工作階段資料夾，通常是 ~/.commandcode/projects，也可以選擇 .commandcode 資料夾。VS Code 擴充功能的工作階段也會讀取；對話紀錄只會讀取、不會變更。Command Code 在每一輪的工具執行完後才寫入紀錄，所以速度會晚一點出現；子 agent 和背景工作不會計入。",
+    "zh-Hans": "Command Code 的会话文件夹，通常是 ~/.commandcode/projects，也可以选择 .commandcode 文件夹。VS Code 扩展的会话也会读取；对话记录只会读取、不会更改。Command Code 在每一轮的工具运行完后才写入记录，所以速度会晚一点出现；子 agent 和后台任务不计入。",
+    "en": "Command Code's session folder, usually ~/.commandcode/projects. You can also choose the .commandcode folder. Sessions of its VS Code extension are read too; conversations are only read, never changed. Command Code saves each step after its tools finish, so speed shows up a little late; sub-agents and background tasks are not counted.",
+    "ja": "Command Code のセッションフォルダです。通常は ~/.commandcode/projects にあり、.commandcode フォルダも選べます。VS Code 拡張機能のセッションも読み取ります。会話は読み取るだけで、変更しません。Command Code は各ステップをツールの実行後に保存するため、速度は少し遅れて表示されます。サブ agent とバックグラウンドタスクは集計されません。"
   },
   "mode.label": {
     "zh-Hant": "執行模式",

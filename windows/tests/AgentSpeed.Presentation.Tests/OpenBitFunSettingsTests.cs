@@ -32,8 +32,8 @@ public sealed class OpenBitFunSettingsTests
         Assert.False(settings.IsSourceEnabled(SourceKind.CodeBuddyCode));
         Assert.Equal(LocationLists.AutomaticOnly, settings.Locations[LocationFolder.OpenBitFun]);
         Assert.Contains(SourceKind.OpenBitFun, settings.ToMonitorConfiguration().EnabledSources);
-        Assert.Equal(LocationFolder.OpenBitFun, LocationFolders.All[^1]);
-        Assert.Equal(SourceKind.OpenBitFun, Enum.GetValues<SourceKind>()[^1]);
+        Assert.Equal(LocationFolder.OpenBitFun, LocationFolders.All[^2]);
+        Assert.Equal(SourceKind.OpenBitFun, Enum.GetValues<SourceKind>()[^2]);
         Assert.Equal([SourceKind.OpenBitFun], LocationFolder.OpenBitFun.Sources());
 
         var off = SettingsSerializer.Deserialize(SettingsSerializer.Serialize(settings.WithSourceEnabled(SourceKind.OpenBitFun, false)));

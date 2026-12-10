@@ -29,7 +29,7 @@ public sealed class DevinSettingsTests
         Assert.Equal(LocationLists.AutomaticOnly, settings.Locations[LocationFolder.Devin]);
         Assert.Contains(SourceKind.Devin, settings.ToMonitorConfiguration().EnabledSources);
         Assert.Equal(LocationFolder.Devin, LocationFolders.Of(SourceKind.Devin));
-        Assert.Equal([LocationFolder.Devin, LocationFolder.Qoder, LocationFolder.QoderCli, LocationFolder.CodeBuddyCode], LocationFolders.All.SkipLast(1).TakeLast(4));
+        Assert.Equal([LocationFolder.Devin, LocationFolder.Qoder, LocationFolder.QoderCli, LocationFolder.CodeBuddyCode], LocationFolders.All.SkipLast(2).TakeLast(4));
 
         var off = SettingsSerializer.Deserialize(SettingsSerializer.Serialize(settings.WithSourceEnabled(SourceKind.Devin, false)));
         Assert.False(off.IsSourceEnabled(SourceKind.Devin));

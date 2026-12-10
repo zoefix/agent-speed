@@ -43,7 +43,7 @@ void checkCost(const json::Value& spec, const PriceTable& table) {
     std::optional<int> tier;
     const auto resolution = table.resolver().resolve(model, provider);
     if (resolution.kind == ResolutionKind::Priced) {
-        if (const auto* pricing = table.models()[static_cast<std::size_t>(resolution.index)].pricingFor(at, resolution.fast || fast)) {
+        if (const auto* pricing = table.models()[static_cast<std::size_t>(resolution.index)].pricingFor(at, resolution.speedMode(fast))) {
             const auto cost = picoUsd(tokens, *pricing);
             pico = cost.pico;
             tier = cost.tier;
@@ -60,6 +60,28 @@ void checkCost(const json::Value& spec, const PriceTable& table) {
         const auto want = fixtures::optInt(expect["tier"]);
         EXPECT_EQ(tier, want ? std::optional<int>(static_cast<int>(*want)) : std::nullopt);
     }
+}
+
+std::string fixturePrices(const char* name) { return fixtures::readText(fixtures::fixtureDir() / "prices" / name); }
+
+// The errors of a table; none when it loads.
+std::vector<std::string> errorsOf(const std::string& text) {
+    TableError error;
+    return PriceTable::load(text, &error) ? std::vector<std::string>{} : error.errors;
+}
+
+// `text` with `insert` right after the first `anchor`.
+std::string insertedAfter(std::string text, std::string_view anchor, std::string_view insert) {
+    text.insert(text.find(anchor) + anchor.size(), insert);
+    return text;
+}
+
+// v2 with `period` first among the periods of gpt-6.1-sol's ultrafast prices.
+std::string withUltrafastPeriod(const std::string& period) {
+    auto text = fixturePrices("v2.json");
+    const std::string list = "\"periods\": [";
+    text.insert(text.find(list, text.find("\"ultrafast\": {")) + list.size(), period + ", ");
+    return text;
 }
 
 }  // namespace
@@ -109,7 +131,7 @@ TEST(Pricing, RejectsTablesThatBreakTheRules) {
     TableError error;
     EXPECT_FALSE(PriceTable::load("[1]", &error));
     EXPECT_EQ(error.kind, TableErrorKind::NotJson);
-    EXPECT_FALSE(PriceTable::load(R"({"schema": 2})", &error));
+    EXPECT_FALSE(PriceTable::load(R"({"schema": 3})", &error));
     EXPECT_EQ(error.kind, TableErrorKind::UnsupportedSchema);
     std::string text(PriceBook::bundled()->data());
     const auto at = text.find("\"currency\"");
@@ -118,4 +140,94 @@ TEST(Pricing, RejectsTablesThatBreakTheRules) {
     EXPECT_FALSE(PriceTable::load(text, &error));
     EXPECT_EQ(error.kind, TableErrorKind::Invalid);
     EXPECT_EQ(error.errors.front(), "currency must be \"USD\" and unit \"perMillionTokens\"");
+}
+
+TEST(Pricing, SchemaOneIsTheFormatBeforeUltrafastPrices) {
+    const auto v1 = fixturePrices("v1.json");
+    EXPECT_EQ(errorsOf(insertedAfter(v1, "\"normalize\": {", R"("ultrafastSuffixes": ["-ultrafast"], )")),
+              std::vector<std::string>{"normalize must have exactly ['bedrockRegions', 'bedrockVendors', 'cloudSuffixes', "
+                                       "'dateSuffixPrefixes', 'dotHyphenPrefixes', 'fastSuffixes', 'freeProviders', 'freeSuffixes', "
+                                       "'modifierSuffixes', 'rewrites', 'variantSuffixes']"});
+    EXPECT_EQ(errorsOf(insertedAfter(v1, "\"id\": \"claude-opus-5-5\",", R"( "ultrafast": {"prices": {"input": 1, "output": 2}},)")),
+              std::vector<std::string>{"models[0] claude-opus-5-5: unknown field ultrafast"});
+    EXPECT_EQ(errorsOf(insertedAfter(v1, "\"fast\": {", R"("periods": [{"to": "2026-11-01", "prices": {"input": 1, "output": 2}}], )")),
+              std::vector<std::string>{"models[0] claude-opus-5-5.fast: unknown field periods"});
+}
+
+TEST(Pricing, SchemaTwoNeedsUltrafastSuffixes) {
+    auto text = fixturePrices("v2.json");
+    const auto key = text.find("\"ultrafastSuffixes\"");
+    ASSERT_NE(key, std::string::npos);
+    const auto comma = text.rfind(',', key);
+    text.erase(comma, text.find(']', key) + 1 - comma);
+    EXPECT_EQ(errorsOf(text), std::vector<std::string>{"normalize must have exactly ['bedrockRegions', 'bedrockVendors', 'cloudSuffixes', "
+                                                       "'dateSuffixPrefixes', 'dotHyphenPrefixes', 'fastSuffixes', 'freeProviders', "
+                                                       "'freeSuffixes', 'modifierSuffixes', 'rewrites', 'ultrafastSuffixes', "
+                                                       "'variantSuffixes']"});
+}
+
+// spec/assets/prices.json, the schema 1 copy for builds before schema 2, as a stored older copy loads.
+TEST(Pricing, TheSchemaOneCopyForOlderBuildsLoads) {
+    TableError error;
+    const auto legacy = PriceTable::load(fixtures::readText(fixtures::specDir() / "assets" / "prices.json"), &error);
+    ASSERT_TRUE(legacy) << error.describe();
+    const auto bundled = PriceBook::bundled();
+    EXPECT_EQ(legacy->version(), bundled->version());
+    const std::optional<std::string> ultrafast("gpt-6.1-sol-ultrafast");
+    EXPECT_EQ(legacy->label(legacy->resolver().resolve(ultrafast, std::nullopt)), "unknown");
+    EXPECT_EQ(bundled->label(bundled->resolver().resolve(ultrafast, std::nullopt)), "gpt-6.1-sol ultrafast");
+}
+
+TEST(Pricing, SpeedModePeriodsHaveNoOffPeakAndNeverOverlap) {
+    const std::string offPeak = R"({"from": "2027-01-01", "prices": {"input": 1, "output": 2},)"
+                                R"( "offPeak": {"peakUtc": ["00:00-08:00"], "peakWeekdays": [1], "prices": {"input": 1, "output": 2}}})";
+    EXPECT_EQ(errorsOf(withUltrafastPeriod(offPeak)),
+              (std::vector<std::string>{"models[6] gpt-6.1-sol.ultrafast.periods[0]: unknown field offPeak",
+                                        "models[6] gpt-6.1-sol.ultrafast.periods[0]: offPeak is not allowed here"}));
+    EXPECT_EQ(errorsOf(withUltrafastPeriod(R"({"from": "2026-10-01", "prices": {"input": 1, "output": 2}})")),
+              std::vector<std::string>{"models[6] gpt-6.1-sol.ultrafast.periods[1]: overlaps another period"});
+}
+
+TEST(Pricing, AnUltrafastIdUsesItsPeriodUntilTheEdge) {
+    const auto table = PriceTable::load(fixturePrices("v2.json"));
+    ASSERT_TRUE(table);
+    TokenCounts tokens;
+    tokens.input = 1000;
+    tokens.output = 50;
+    const auto edge = *UtcDay::instantMs("2026-11-01");
+    const std::optional<std::string> model("gpt-6.1-sol-ultrafast");
+    EXPECT_EQ(table->cost(model, std::nullopt, tokens, edge - 1, false), 8400);
+    EXPECT_EQ(table->cost(model, std::nullopt, tokens, edge, false), 16800);
+    EXPECT_EQ(table->cost(std::string("gpt-6.1-sol"), std::nullopt, tokens, edge, true), std::nullopt) << "no fast prices: never the standard ones";
+}
+
+TEST(Pricing, OfOneVersionTheBookKeepsTheHigherSchema) {
+    const auto v2 = PriceTable::load(fixturePrices("v2.json"));
+    const auto v2Schema1 = PriceTable::load(fixturePrices("v2-schema-1.json"));
+    ASSERT_TRUE(v2 && v2Schema1);
+    EXPECT_EQ(v2->schema(), 2);
+    EXPECT_EQ(v2Schema1->schema(), 1);
+    EXPECT_EQ(PriceBook({v2, v2Schema1}).current(), v2);
+    EXPECT_EQ(PriceBook({v2Schema1, v2}).current(), v2);
+
+    PriceBook book({v2Schema1});
+    EXPECT_FALSE(book.add(PriceTable::load(fixturePrices("v2-schema-1.json")))) << "same schema";
+    EXPECT_EQ(book.current(), v2Schema1);
+    EXPECT_TRUE(book.add(v2)) << "a higher schema replaces it and becomes current";
+    EXPECT_EQ(book.current(), v2);
+    EXPECT_FALSE(book.add(v2Schema1)) << "lower schema";
+    EXPECT_EQ(book.table(2), v2);
+}
+
+// NETWORK 3 step 5: a download replaces the current table in a higher version, or the same version in a higher schema.
+TEST(Pricing, ASyncTakesTheSameVersionOnlyInAHigherSchema) {
+    const auto v1 = PriceTable::load(fixturePrices("v1.json"));
+    const auto v2 = PriceTable::load(fixturePrices("v2.json"));
+    const auto v2Schema1 = PriceTable::load(fixturePrices("v2-schema-1.json"));
+    ASSERT_TRUE(v1 && v2 && v2Schema1);
+    EXPECT_TRUE(v2->supersedes(*v2Schema1));
+    EXPECT_FALSE(v2->supersedes(*PriceTable::load(fixturePrices("v2.json")))) << "up to date";
+    EXPECT_FALSE(v2Schema1->supersedes(*v2));
+    EXPECT_TRUE(v2Schema1->supersedes(*v1));
+    EXPECT_FALSE(v1->supersedes(*v2Schema1));
 }

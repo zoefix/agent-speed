@@ -72,7 +72,8 @@ public enum PerfFormula {
     static let latencySources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .devin, .workbuddy, .workbuddyAi,
                                                   .codebuddyCode, .openbitfun]
     /// Sources with tool calls (METRICS 6.10).
-    static let actionSources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .omp, .pi, .openclaw, .droid]
+    static let actionSources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .omp, .pi, .openclaw, .droid,
+                                                 .commandCode]
 
     /// The source never records what the component measures (6.9 *Absent components*).
     public static func notRecorded(_ id: PerfComponentId, source: SourceKind) -> Bool {

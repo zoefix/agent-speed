@@ -182,6 +182,22 @@ std::string sortedQuoted(std::vector<std::string> keys) {
     return out;
 }
 
+// `FORMATS` of prices.py: a schema's speed modes and the fields of a speed mode's prices. Schema 1 has no ultrafast
+// mode and no periods in a speed mode.
+struct Format {
+    std::vector<SpeedMode> modes;
+    std::vector<std::string> speedKeys;
+};
+
+const Format& formatOf(std::optional<std::int64_t> schema) {
+    static const Format kSchema1{{SpeedMode::Fast}, {"prices", "tiers"}};
+    static const Format kSchema2{{SpeedMode::Fast, SpeedMode::Ultrafast}, {"prices", "tiers", "periods"}};
+    return schema == 1 ? kSchema1 : kSchema2;
+}
+
+// The normalize list of the suffixes that select a speed mode.
+std::string suffixesOf(SpeedMode mode) { return std::string(speedModeName(mode)) + "Suffixes"; }
+
 }  // namespace
 
 class Validator {
@@ -191,10 +207,14 @@ public:
     std::shared_ptr<PriceTable> validate(const Value& t, std::string data);
 
 private:
-    std::optional<Normalization> validateNormalize(const Value& norm);
+    const Format* format_ = nullptr;
+
+    std::optional<Normalization> validateNormalize(const Value& norm, const std::vector<std::string>& keys);
     std::optional<PriceModel> validateModel(const Value& raw, std::size_t index, const std::map<std::string, std::pair<std::string, std::string>>& providers,
                                             const std::optional<std::string>& updated);
-    std::vector<PricePeriod> checkPeriods(const Value& raw, const std::string& where);
+    std::optional<PriceSchedule> checkSchedule(const Value& raw, const std::string& where, const std::vector<std::string>& allowed,
+                                               bool allowsOffPeak);
+    std::vector<PricePeriod> checkPeriods(const Value& raw, const std::string& where, bool allowsOffPeak);
     std::optional<ModelPricing> checkPricing(const Value& raw, const std::string& where, const std::vector<std::string>& allowed, bool allowsOffPeak);
     std::optional<OffPeakRule> checkOffPeak(const Value& raw, const std::string& where);
     std::optional<PriceSet> checkPriceSet(const Value& raw, const std::string& where);
@@ -233,7 +253,9 @@ std::shared_ptr<PriceTable> Validator::validate(const Value& t, std::string data
         errors.push_back("table is not an object");
         return nullptr;
     }
-    if (int64Of(t["schema"]) != PriceTable::kSupportedSchema) errors.push_back("schema must be 1");
+    const auto schema = int64Of(t["schema"]);
+    if (!schema || *schema < 1 || *schema > PriceTable::kNewestSchema) errors.push_back("schema must be 1 or 2");
+    format_ = &formatOf(schema);
     const auto version = int64Of(t["version"]);
     if (!version || *version < 1) errors.push_back("version must be a positive integer");
     const auto updated = stringOf(t["updated"]);
@@ -258,19 +280,20 @@ std::shared_ptr<PriceTable> Validator::validate(const Value& t, std::string data
         errors.push_back("providers must be a non-empty object");
     }
 
-    static const std::vector<std::string> kNormalizeKeys = {"freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors",
-                                                            "freeSuffixes", "variantSuffixes", "fastSuffixes", "dateSuffixPrefixes",
-                                                            "dotHyphenPrefixes", "rewrites", "modifierSuffixes"};
+    std::vector<std::string> lists = {"freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors",
+                                      "freeSuffixes", "variantSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes"};
+    for (const auto mode : format_->modes) lists.push_back(suffixesOf(mode));
+    auto wanted = lists;
+    wanted.insert(wanted.end(), {"rewrites", "modifierSuffixes"});
+    std::sort(wanted.begin(), wanted.end());
     const auto norm = t["normalize"];
     auto normKeys = keysOf(norm);
-    auto wanted = kNormalizeKeys;
     std::sort(normKeys.begin(), normKeys.end());
-    std::sort(wanted.begin(), wanted.end());
     if (!norm.isObject() || normKeys != wanted) {
-        errors.push_back("normalize must have exactly [" + sortedQuoted(kNormalizeKeys) + "]");
+        errors.push_back("normalize must have exactly [" + sortedQuoted(wanted) + "]");
         return nullptr;
     }
-    auto normalize = validateNormalize(norm);
+    auto normalize = validateNormalize(norm, lists);
     if (!normalize || !errors.empty()) return nullptr;
 
     const auto rawModels = t["models"];
@@ -351,6 +374,7 @@ std::shared_ptr<PriceTable> Validator::validate(const Value& t, std::string data
 
     auto table = std::shared_ptr<PriceTable>(new PriceTable());
     table->version_ = static_cast<int>(*version);
+    table->schema_ = static_cast<int>(*schema);
     table->updated_ = *updated;
     table->providers_ = std::move(providers);
     table->normalize_ = std::move(*normalize);
@@ -366,7 +390,7 @@ std::shared_ptr<PriceTable> Validator::validate(const Value& t, std::string data
         keys.insert(keys.end(), model.aliases.begin(), model.aliases.end());
         for (const auto& key : keys) {
             const auto resolution = table->resolver().resolve(key, std::nullopt);
-            const bool ok = resolution.index == static_cast<int>(index) && !resolution.fast &&
+            const bool ok = resolution.index == static_cast<int>(index) && resolution.mode == SpeedMode::Standard &&
                             resolution.kind == (model.isFree ? ResolutionKind::Free : ResolutionKind::Priced);
             if (!ok) errors.push_back("\"" + key + "\" does not resolve to " + model.id + " (got " + table->label(resolution) + ")");
         }
@@ -381,14 +405,13 @@ std::shared_ptr<PriceTable> Validator::validate(const Value& t, std::string data
     return errors.empty() ? table : nullptr;
 }
 
-std::optional<Normalization> Validator::validateNormalize(const Value& norm) {
+std::optional<Normalization> Validator::validateNormalize(const Value& norm, const std::vector<std::string>& keys) {
     std::map<std::string, std::vector<std::string>> lists;
-    for (const char* key : {"freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors", "freeSuffixes", "variantSuffixes",
-                            "fastSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes"}) {
+    for (const auto& key : keys) {
         if (auto list = lowercaseList(norm[key])) {
             lists[key] = std::move(*list);
         } else {
-            errors.push_back(std::string("normalize.") + key + " must be unique lowercase strings");
+            errors.push_back("normalize." + key + " must be unique lowercase strings");
         }
     }
     Normalization n;
@@ -429,6 +452,7 @@ std::optional<Normalization> Validator::validateNormalize(const Value& norm) {
     n.freeSuffixes = lists["freeSuffixes"];
     n.variantSuffixes = lists["variantSuffixes"];
     n.fastSuffixes = lists["fastSuffixes"];
+    n.ultrafastSuffixes = lists["ultrafastSuffixes"];
     n.dateSuffixPrefixes = lists["dateSuffixPrefixes"];
     n.dotHyphenPrefixes = lists["dotHyphenPrefixes"];
     return n;
@@ -438,9 +462,8 @@ std::optional<PriceModel> Validator::validateModel(const Value& raw, std::size_t
                                                    const std::map<std::string, std::pair<std::string, std::string>>& providers,
                                                    const std::optional<std::string>& updated) {
     static const std::vector<std::string> kModelKeys = {"id", "provider", "name", "status", "free", "prices", "tiers",
-                                                        "offPeak", "periods", "fast", "aliases", "source", "checked", "note"};
+                                                        "offPeak", "periods", "aliases", "source", "checked", "note"};
     static const std::vector<std::string> kFreeKeys = {"id", "provider", "name", "status", "free", "aliases", "source", "checked", "note"};
-    static const std::vector<std::string> kFastKeys = {"prices", "tiers"};
     static const std::set<std::string> kStatuses = {"current", "preview", "legacy", "deprecated", "retired"};
     const auto start = errors.size();
     const std::string where = "models[" + std::to_string(index) + "] " + (raw.isObject() ? pythonString(raw["id"]) : "?");
@@ -486,11 +509,15 @@ std::optional<PriceModel> Validator::validateModel(const Value& raw, std::size_t
     } else if (free.valid()) {
         errors.push_back(where + ": free must be true or absent");
     } else {
-        model.pricing = checkPricing(raw, where, kModelKeys, true);
-        if (const auto fast = raw["fast"]; fast.valid()) {
-            if (auto pricing = checkPricing(fast, where + ".fast", kFastKeys, false)) model.fast = pricing->base;
+        auto modelKeys = kModelKeys;
+        for (const auto mode : format_->modes) modelKeys.emplace_back(speedModeName(mode));
+        model.standard = checkSchedule(raw, where, modelKeys, true);
+        for (const auto mode : format_->modes) {
+            const std::string field(speedModeName(mode));
+            if (const auto block = raw[field]; block.valid()) {
+                (mode == SpeedMode::Fast ? model.fast : model.ultrafast) = checkSchedule(block, where + "." + field, format_->speedKeys, false);
+            }
         }
-        model.periods = checkPeriods(raw["periods"], where);
     }
     if (raw["aliases"].valid()) {
         if (auto aliases = aliasesOf(raw["aliases"])) {
@@ -510,8 +537,19 @@ std::optional<PriceModel> Validator::validateModel(const Value& raw, std::size_t
     return model;
 }
 
-std::vector<PricePeriod> Validator::checkPeriods(const Value& raw, const std::string& where) {
-    static const std::vector<std::string> kPeriodKeys = {"from", "to", "prices", "tiers", "offPeak", "note"};
+// Prices, tiers and off-peak rule (`check_pricing`) plus their periods where `allowed` has them (`check_periods`).
+std::optional<PriceSchedule> Validator::checkSchedule(const Value& raw, const std::string& where, const std::vector<std::string>& allowed,
+                                                      bool allowsOffPeak) {
+    auto pricing = checkPricing(raw, where, allowed, allowsOffPeak);
+    const bool hasPeriods = std::find(allowed.begin(), allowed.end(), "periods") != allowed.end();
+    auto periods = hasPeriods ? checkPeriods(raw["periods"], where, allowsOffPeak) : std::vector<PricePeriod>{};
+    if (!pricing) return std::nullopt;
+    return PriceSchedule{std::move(*pricing), std::move(periods)};
+}
+
+std::vector<PricePeriod> Validator::checkPeriods(const Value& raw, const std::string& where, bool allowsOffPeak) {
+    std::vector<std::string> allowed = {"from", "to", "prices", "tiers", "note"};
+    if (allowsOffPeak) allowed.push_back("offPeak");
     std::vector<PricePeriod> periods;
     if (!raw.valid()) return periods;
     if (!raw.isArray()) {
@@ -537,7 +575,7 @@ std::vector<PricePeriod> Validator::checkPeriods(const Value& raw, const std::st
             errors.push_back(pw + ": overlaps another period");
         }
         spans.emplace_back(lo, hi);
-        if (auto pricing = checkPricing(entry, pw, kPeriodKeys, true)) periods.push_back({from, to, std::move(*pricing)});
+        if (auto pricing = checkPricing(entry, pw, allowed, allowsOffPeak)) periods.push_back({from, to, std::move(*pricing)});
     }
     return periods;
 }
@@ -711,10 +749,10 @@ std::shared_ptr<const PriceTable> PriceTable::load(std::string_view utf8, TableE
     json::Document document;
     if (!document.parse(data, 64) || !document.root().isObject()) return fail(TableErrorKind::NotJson);
     const auto schema = int64Of(document.root()["schema"]);
-    if (schema != kSupportedSchema) return fail(TableErrorKind::UnsupportedSchema, schema);
+    if (!schema || *schema < 1 || *schema > kNewestSchema) return fail(TableErrorKind::UnsupportedSchema, schema);
     Validator validator;
     auto table = validator.validate(document.root(), data);
-    if (!table) return fail(TableErrorKind::Invalid, kSupportedSchema, validator.errors);
+    if (!table) return fail(TableErrorKind::Invalid, schema, validator.errors);
     return table;
 }
 

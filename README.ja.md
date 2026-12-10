@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/zoefix/agent-speed/main/install.sh 
 - **システム使用率**——コンピューター全体の CPU とメモリの使用率。ダッシュボードに 2 列で割合と直近 1 分間の推移を表示し、メニューバー／タスクバーでも通信速度の横に表示できます（Linux はダッシュボードのみ）。表示している間だけ読み取ります。
 - **称号テーマ**——9 種類のスピード称号：「乗り物」「動物」「風力階級」「宇宙」「仙道修行」「武芸の道」「魔法の位階」「ゲームランク」「エンジニアの道」。自分だけの称号も最大 8 個まで作れます。乗り物以外のテーマでは、ダッシュボードのメーターに光る称号バッジが表示されます。
 - **使用履歴**——最も古い記録から毎日の出力・入力トークン、リクエスト数、平均速度とピーク、費用と通信量を、ソース別に今日・昨日・任意の期間でグラフ表示。モデルごとの速度も確認でき、CSV に書き出せます。保存するのは日ごとの集計だけなので、ツールが古い記録を削除しても履歴は残ります。
-- **リモートホスト（任意）**——SSH でつないだ Linux サーバー上で働く agent も、手元の agent と並べて表示。自分の SSH 設定と鍵をそのまま使い、読み取り専用の小さなプログラムをホストへ自動で配置します。送り返すのは token 数・時刻・モデルだけで、会話の内容は一切送りません。フローティングメーター、ボード、パネル、使用履歴でホストごとにも合計でも見られます。
+- **リモートホスト（任意）**——SSH でつないだ Linux サーバー上で働く agent も、手元の agent と並べて表示。自分の SSH 設定と鍵をそのまま使い、読み取り専用の小さなプログラムをホストへ自動で配置します。送り返すのは token 数・時刻・モデルだけで、会話の内容は一切送りません。Windows では WSL ディストリビューションも追加できます。フローティングメーター、ボード、パネル、使用履歴でホストごとにも合計でも見られます。
 - **ローカルネットワーク（任意）**——ライブ速度を自作のデスクディスプレイやスマートホーム、スクリプトに表示。ネットワーク内のデバイスはアクセスキーを付けて HTTP・WebSocket・TCP で読み取れ、追加したデバイスへはアプリが UDP（ブロードキャスト可）または HTTP POST で送信します。速度の数値だけを、ローカルネットワーク内だけで。詳しくは[開発者向けガイド](spec/LAN.md)へ。
 - **ライブ送信（任意）**——初期設定はオフ。参加したいときは、選んだユーザー名で、[Codex Radar](https://codexradar.com/) のスピードランキングなど好きな API にライブの数値を共有できます。会話の内容、ファイル、プロジェクト名は一切送りません。詳しくは[プライバシー](#プライバシー)へ。
 - **実行モード**——信頼できる記録から Standard／Fast／Ultrafast や各 agent のアクセラレーター、モデルバリアント、ルーティングを表示。既定値と不明を区別し、履歴は専用 CSV に出力できます。速度の計算式は変わりません。
@@ -104,6 +104,16 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | ZCode | `~/.zcode/cli/db/db.sqlite`（または `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（または `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（または `$GROK_HOME/sessions`） |
+| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（または `$PI_CODING_AGENT_DIR/sessions`）と、設定されていれば Pi 独自のセッションフォルダー |
+| OpenClaw（このコンピューター上の Gateway） | エージェントのデータベース `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`。各プロファイルフォルダー `~/.openclaw-<プロファイル>` も含む（または `$OPENCLAW_STATE_DIR`） |
+| Hermes Agent | `~/.hermes/logs` と各プロファイルの `logs`（Windows は `%LOCALAPPDATA%\hermes`。または `$HERMES_HOME`） |
+| Factory Droid（`droid`・Factory Desktop） | `~/.factory/sessions` |
+| Devin CLI | `~/.local/share/devin/cli/sessions.db`（Windows は `%APPDATA%\devin\cli\sessions.db`。または `$XDG_DATA_HOME`・`$CHISEL_SESSION_DB`） |
+| Qoder IDE（国際版・中国版） | `Qoder` と `QoderCN` のアプリデータフォルダー内の `SharedClientCache/cache/db/local.db`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`） |
+| Qoder CLI（`qodercli`・`qoderclicn`） | `~/.qoder/projects` と `~/.qoder-cn/projects`（または `$QODER_CONFIG_DIR`・`$QODERCN_CONFIG_DIR`） |
+| CodeBuddy Code（`codebuddy`・`cbc`） | `~/.codebuddy/projects`（または `$CODEBUDDY_CONFIG_DIR/projects`） |
+| OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
+| Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
 
 Grok Build のターン別・モデル別バッチに保存されたトークン数、API 所要時間、実際の呼び出し回数を、既存の速度エンジンで計算します。サブエージェントの使用量は親に集約されるため一度だけ計上し、子の動作状態も表示します。個々の呼び出しのタイムラインは保存されないため、バッチ内の並列実行速度は復元できません。
 
@@ -119,7 +129,7 @@ Claude Desktop の通常のチャット会話はローカルに保存されな�
 
 通信量：Agent Speed はこのコンピューター上で、プログラムが送受信したバイト数だけを数えます。内容・アドレス・接続先は一切読みません。このうち agent のバイト数を送信するのは、オンにしたライブ送信（下記）だけで、送信先は選んだサービスです。Windows で agent ごとの通信量を表示するには、任意のヘルパーサービスが必要です。権限の少ない「ローカル サービス」アカウントで動作し、プロセスごとのバイト数だけを数えます。インストールと削除のときに、それぞれ一度だけ管理者の承認が必要です（[詳細](spec/WINDOWS-SERVICE.md)）。
 
-リモートホスト（任意）：設定で追加した各 Linux ホストに、Agent Speed はシステム標準の `ssh` とあなた自身の SSH 設定で接続します（パスワードを保存したり尋ねたりすることはありません）。初回接続時に、このバージョンと一致する読み取り専用の小さなプログラムをホストの `~/.cache/agent-speed` に置き、SHA-256 を確認してから実行します。それはこのコンピューターと同じルールでホスト上の記録を読み、token 数・時刻・モデル・プロジェクトフォルダ名・日ごとの集計だけを返し、会話の内容は一切送りません。ネットワーク接続は一切開かず、書き込むのは自分のフォルダ（使用履歴のキャッシュとタイムゾーンファイル）だけです。ネットワークのマスタースイッチがオフのときは接続しません。
+リモートホスト（任意）：設定で追加した各 Linux ホストに、Agent Speed はシステム標準の `ssh` とあなた自身の SSH 設定で接続します（パスワードを保存したり尋ねたりすることはありません）。初回接続時に、このバージョンと一致する読み取り専用の小さなプログラムをホストの `~/.cache/agent-speed` に置き、SHA-256 を確認してから実行します。それはこのコンピューターと同じルールでホスト上の記録を読み、token 数・時刻・モデル・プロジェクトフォルダ名・日ごとの集計だけを返し、会話の内容は一切送りません。ネットワーク接続は一切開かず、書き込むのは自分のフォルダ（使用履歴のキャッシュとタイムゾーンファイル）だけです。ネットワークのマスタースイッチがオフのときは接続しません。Windows では WSL ディストリビューションもホストとして追加できます。Agent Speed は `ssh` の代わりに `wsl.exe` で同じプログラムをその中で起動するので、WSL で動く agent のリアルタイム速度が表示されます。停止中のディストリビューションを起動することはなく、ネットワークを通らないためマスタースイッチがオフでも動き続けます（プログラムによる利用枠の問い合わせはスイッチに従います）。
 
 ローカルネットワーク（任意）：「設定 → API → ローカルネットワーク」でオンにしたときだけ動作します。アクセスキーを持つネットワーク内のデバイスは 1 つのポートからライブ速度を読み取れ（Bonjour 名 `_agentspeed._tcp`）、アプリは追加されたアドレスへ速度を送信します。送信先はローカルネットワークのアドレスに限られ、プロキシは使いません。送るのは出力速度、推定の割合、作業中のセッション数、1 分間の速度の推移、このコンピュータの名前だけで、会話の内容・モデル・プロジェクト・パス・費用は含みません。データはネットワーク内を平文で流れます。ネットワークのマスタースイッチがオフのときはポートを閉じ、何も送信しません。
 

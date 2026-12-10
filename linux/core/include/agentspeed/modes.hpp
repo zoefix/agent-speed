@@ -97,6 +97,8 @@ ExecutionModes googleTier(const std::optional<std::string>& tier, ModeEvidence e
 ExecutionModes zcodeModel(const std::optional<std::string>& model, ModeEvidence evidence, ModeScope scope);
 ExecutionModes zcodeProvider(const std::optional<std::string>& account, ModeEvidence evidence, ModeScope scope);
 ExecutionModes droidModel(const std::optional<std::string>& model, ModeEvidence evidence, ModeScope scope);
+// OpenCode's ids of OpenAI's tiers: a model id followed by exactly `-fast` or `-ultrafast` (EXECUTION-MODES, OpenCode).
+ExecutionModes opencodeModel(const std::optional<std::string>& model, ModeEvidence evidence, ModeScope scope);
 ExecutionModes hermesEffort(const std::optional<std::string>& raw, ModeEvidence evidence, ModeScope scope);
 ExecutionModes hermesServiceTier(const std::optional<std::string>& raw, ModeEvidence evidence, ModeScope scope);
 // (base model, effort token) of an Antigravity catalog id with exactly one effort suffix.

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "agentspeed/commandcode_parser.hpp"
 #include "agentspeed/rfc3339.hpp"
 
 namespace agentspeed::work {
@@ -125,6 +126,7 @@ bool hasActions(SourceKind source) {
         case SourceKind::Pi:
         case SourceKind::OpenClaw:
         case SourceKind::Droid:
+        case SourceKind::CommandCode:
             return true;
         default:
             return false;
@@ -163,17 +165,20 @@ std::vector<ToolEvent> toolEvents(SourceKind source, const json::Value& obj) {
     switch (source) {
         case SourceKind::ClaudeCode:
         case SourceKind::ClaudeDesktop:
-        case SourceKind::Droid: {
-            const bool droid = source == SourceKind::Droid;
+        case SourceKind::Droid:
+        case SourceKind::CommandCode: {
+            // Factory Droid and Command Code write Claude's blocks in `message` entries; Command Code writes no error flag.
+            const bool entries = source == SourceKind::Droid || source == SourceKind::CommandCode;
             const auto message = obj["message"];
-            if ((droid && !obj["type"].equals("message")) || !message.isObject() || !message["content"].isArray()) break;
-            const auto role = droid ? message["role"] : obj["type"];
+            if ((entries && !obj["type"].equals("message")) || !message.isObject() || !message["content"].isArray()) break;
+            const auto role = entries ? message["role"] : obj["type"];
             for (const auto& block : message["content"].elements()) {
                 if (!block.isObject()) continue;
                 if (role.equals("assistant") && block["type"].equals("tool_use")) {
                     addCall(block["id"], block["name"], block["input"]);
                 } else if (role.equals("user") && block["type"].equals("tool_result")) {
-                    addResult(block["tool_use_id"], block["is_error"].isTrue());
+                    addResult(block["tool_use_id"],
+                              source == SourceKind::CommandCode ? std::nullopt : std::optional<bool>(block["is_error"].isTrue()));
                 }
             }
             break;
@@ -266,6 +271,9 @@ void ActionReader::onLine(const TranscriptParser& parser, const json::Value& lin
         case SourceKind::Droid:
             gate = droid(parser, line);
             break;
+        case SourceKind::CommandCode:
+            gate = commandCode(parser, line);
+            break;
         default:
             return;
     }
@@ -332,6 +340,20 @@ ActionReader::Gate ActionReader::droid(const TranscriptParser& p, const json::Va
     if (!gate.at || !obj["type"].equals("message") || !message.isObject() || !message["role"].equals("assistant")) return gate;
     gate.calls = obj["id"].isString() && !obj["id"].raw().empty() && !ownedByOther(p, "droid:" + *obj["id"].string());
     return gate;
+}
+
+// METRICS 4.22: the round is written after its tools ran, so a call happened when the response that issued it ended.
+ActionReader::Gate ActionReader::commandCode(const TranscriptParser& p, const json::Value& obj) const {
+    const auto facts = p.copyFacts();
+    const auto t = timestampOf(obj["timestamp"]);
+    const auto message = obj["message"];
+    if (!facts.readsEntries || !obj["id"].isString() || !t || (facts.createdMs && *t < *facts.createdMs - kCopyMs) ||
+        !obj["type"].equals("message") || !message.isObject()) {
+        return {};
+    }
+    if (!message["role"].equals("assistant")) return {t};
+    if (ownedByOther(p, commandcode::responseKey(*obj["id"].string(), *t))) return {};
+    return {commandcode::createdMs(message).value_or(*t)};
 }
 
 }  // namespace agentspeed::work

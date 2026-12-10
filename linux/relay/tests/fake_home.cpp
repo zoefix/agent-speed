@@ -36,6 +36,7 @@ const FakeHome::Layout kFolders = {
     {"droid", ""},
     {"qoder-cli", ".qoder"},
     {"codebuddy", ".codebuddy"},
+    {"commandcode", ".commandcode"},
 };
 
 bool under(const std::string& path, const std::string& prefix) {

@@ -11,7 +11,7 @@ struct PriceTableSyncTests {
     static let noon = Date(timeIntervalSince1970: 1_792_670_400)
 
     /// Keeps synthetic metadata independent of the bundled table's version and dates.
-    static func table(version: Int, schema: Int = 1, updated: String = "2026-10-22") throws -> Data {
+    static func table(version: Int, schema: Int = 2, updated: String = "2026-10-22") throws -> Data {
         var table = try PriceTableTests.bundledJSON()
         table["schema"] = schema
         table["version"] = version
@@ -44,7 +44,7 @@ struct PriceTableSyncTests {
     @Test func aNewerTableIsStoredAndDelivered() async throws {
         let harness = try Harness()
         harness.transport.reply(Self.raw, body: try Self.table(version: 2), etag: "\"v2\"")
-        let result = await harness.sync.run(currentVersion: 1)
+        let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(result.outcome == .updated(version: 2))
         #expect(result.table?.version == 2)
         #expect(harness.transport.requestedURLs == [Self.raw.absoluteString])
@@ -70,7 +70,7 @@ struct PriceTableSyncTests {
             let harness = try Harness()
             harness.transport.script(Self.raw, answer)
             harness.transport.reply(Self.mirror, body: try Self.table(version: 3))
-            let result = await harness.sync.run(currentVersion: 1)
+            let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
             #expect(result.outcome == .updated(version: 3))
             #expect(harness.transport.requestedURLs == [Self.raw.absoluteString, Self.mirror.absoluteString])
             #expect(harness.store.loadState().url == Self.mirror.absoluteString)
@@ -80,10 +80,10 @@ struct PriceTableSyncTests {
     @Test func aStoredETagTurnsTheNextDayIntoA304() async throws {
         let harness = try Harness()
         harness.transport.reply(Self.raw, body: try Self.table(version: 2), etag: "\"v2\"")
-        _ = await harness.sync.run(currentVersion: 1)
+        _ = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         harness.clock.advance(PriceTableSync.interval)
         harness.transport.reply(Self.raw, status: 304)
-        let result = await harness.sync.run(currentVersion: 2)
+        let result = await harness.sync.run(currentVersion: 2, currentSchema: 2)
         #expect(result.outcome == .upToDate)
         #expect(harness.transport.requests.last?.ifNoneMatch == "\"v2\"")
         #expect(harness.store.loadState().lastSuccessMs == 1_792_756_800_000)
@@ -94,7 +94,7 @@ struct PriceTableSyncTests {
         let harness = try Harness()
         try harness.store.save(state: PriceSyncState(version: 5, url: Self.raw.absoluteString, etag: "\"v5\""))
         harness.transport.reply(Self.raw, body: try Self.table(version: 5))
-        let result = await harness.sync.run(currentVersion: 1)
+        let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(harness.transport.requests.first?.ifNoneMatch == nil)
         #expect(result.outcome == .updated(version: 5))
     }
@@ -103,7 +103,7 @@ struct PriceTableSyncTests {
         for version in [1, 2] {
             let harness = try Harness()
             harness.transport.reply(Self.raw, body: try Self.table(version: version))
-            let result = await harness.sync.run(currentVersion: 2)
+            let result = await harness.sync.run(currentVersion: 2, currentSchema: 2)
             #expect(result.outcome == .upToDate)
             #expect(result.table == nil)
             #expect(harness.store.loadTable() == nil, "nothing is stored, never a downgrade")
@@ -111,11 +111,20 @@ struct PriceTableSyncTests {
         }
     }
 
+    /// A copy that a build before schema 2 synced gives way to the same version in schema 2 (NETWORK 3, step 5).
+    @Test func theSameVersionInAHigherSchemaReplacesTheCurrentTable() async throws {
+        let harness = try Harness()
+        harness.transport.reply(Self.raw, body: try Self.table(version: 9))
+        let result = await harness.sync.run(currentVersion: 9, currentSchema: 1)
+        #expect(result.outcome == .updated(version: 9))
+        #expect(harness.store.loadTable()?.schema == 2)
+    }
+
     @Test func aNewerSchemaIsNotAnError() async throws {
         let harness = try Harness()
-        harness.transport.reply(Self.raw, body: try Self.table(version: 9, schema: 2))
-        harness.transport.reply(Self.mirror, body: try Self.table(version: 9, schema: 2))
-        let result = await harness.sync.run(currentVersion: 1)
+        harness.transport.reply(Self.raw, body: try Self.table(version: 9, schema: 3))
+        harness.transport.reply(Self.mirror, body: try Self.table(version: 9, schema: 3))
+        let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(result.outcome == .newerSchema)
         #expect(harness.store.loadState().failures == 0)
         #expect(harness.store.loadTable() == nil)
@@ -123,23 +132,23 @@ struct PriceTableSyncTests {
 
     @Test func aLaggingMirrorStillServesTheCurrentSchema() async throws {
         let harness = try Harness()
-        harness.transport.reply(Self.raw, body: try Self.table(version: 9, schema: 2))
+        harness.transport.reply(Self.raw, body: try Self.table(version: 9, schema: 3))
         harness.transport.reply(Self.mirror, body: try Self.table(version: 4))
-        #expect(await harness.sync.run(currentVersion: 1).outcome == .updated(version: 4))
+        #expect(await harness.sync.run(currentVersion: 1, currentSchema: 2).outcome == .updated(version: 4))
     }
 
     @Test func tablesDatedMoreThanTwoDaysAheadAreRejected() async throws {
         let harness = try Harness()
         harness.transport.reply(Self.raw, body: try Self.table(version: 2, updated: "2026-10-25"))
         harness.transport.reply(Self.mirror, body: try Self.table(version: 2, updated: "2026-10-24"))
-        let result = await harness.sync.run(currentVersion: 1)
+        let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(result.outcome == .updated(version: 2), "two days ahead is still fine")
         #expect(harness.transport.requestedURLs.count == 2)
 
         let late = try Harness()
         late.transport.reply(Self.raw, body: try Self.table(version: 2, updated: "2026-10-25"))
         late.transport.reply(Self.mirror, body: try Self.table(version: 2, updated: "2026-10-25"))
-        guard case .failed = await late.sync.run(currentVersion: 1).outcome else {
+        guard case .failed = await late.sync.run(currentVersion: 1, currentSchema: 2).outcome else {
             Issue.record("a table from the future was accepted")
             return
         }
@@ -156,7 +165,7 @@ struct PriceTableSyncTests {
         models[index]["prices"] = prices
         broken["models"] = models
         harness.transport.reply(Self.mirror, body: try JSONSerialization.data(withJSONObject: broken))
-        let result = await harness.sync.run(currentVersion: 1)
+        let result = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         guard case .failed(let reason) = result.outcome else {
             Issue.record("expected a failure, got \(result.outcome)")
             return
@@ -202,12 +211,12 @@ struct PriceTableSyncTests {
 
     @Test func aFailedRoundThenASuccessResetsTheRetryCount() async throws {
         let harness = try Harness()
-        _ = await harness.sync.run(currentVersion: 1)
+        _ = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(harness.store.loadState().failures == 1)
-        _ = await harness.sync.run(currentVersion: 1)
+        _ = await harness.sync.run(currentVersion: 1, currentSchema: 2)
         #expect(harness.store.loadState().failures == 2)
         harness.transport.reply(Self.raw, body: try Self.table(version: 1))
-        #expect(await harness.sync.run(currentVersion: 1).outcome == .upToDate)
+        #expect(await harness.sync.run(currentVersion: 1, currentSchema: 2).outcome == .upToDate)
         #expect(harness.store.loadState().failures == 0)
         #expect(harness.store.loadState().lastError == nil)
     }

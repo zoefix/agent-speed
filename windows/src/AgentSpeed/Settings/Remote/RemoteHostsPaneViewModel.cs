@@ -51,7 +51,7 @@ internal sealed class RemoteHostsPaneViewModel : ObservableObject
         }, p => p is RemoteHostRowViewModel { CanRetry: true });
         CopyCommand = new RelayCommand(p =>
         {
-            if (p is RemoteHostRowViewModel { Host: { } host } row)
+            if (p is RemoteHostRowViewModel { Host: { IsWsl: false } host } row)
             {
                 ReportLinks.Copy(SshCommandText.Command(host.Destination));
                 ShowCopied(row, dispatcher);

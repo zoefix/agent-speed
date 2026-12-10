@@ -15,6 +15,8 @@ public sealed record RemoteHostDraft
         Name = editing?.Name ?? string.Empty;
         RelayFolder = editing?.RelayFolder ?? string.Empty;
         QuotaClaudeCli = editing?.QuotaClaudeCli ?? false;
+        IsWsl = editing?.IsWsl ?? false;
+        Distro = editing?.WslDistro ?? string.Empty;
     }
 
     /// <summary>The host being edited; null while adding.</summary>
@@ -29,6 +31,12 @@ public sealed record RemoteHostDraft
     /// <summary>The host's Claude Code status line bridge (REMOTE 11.3), off for a new host.</summary>
     public bool QuotaClaudeCli { get; init; }
 
+    /// <summary>A WSL distro of this computer instead of an SSH destination (REMOTE 12); an edited host keeps its kind.</summary>
+    public bool IsWsl { get; init; }
+
+    /// <summary>The WSL distro picked (REMOTE 12.1).</summary>
+    public string Distro { get; init; }
+
     public bool IsEditing => Original is not null;
 
     /// <summary>Spaces and line breaks around a pasted destination are dropped; inside it they stay errors.</summary>
@@ -38,24 +46,30 @@ public sealed record RemoteHostDraft
 
     public RemoteFieldIssue? DestinationIssue => RemoteHostValidation.DestinationIssue(CleanDestination);
 
+    public RemoteFieldIssue? DistroIssue => RemoteWsl.DistroIssue(Distro);
+
+    /// <summary>The field that names the host: the destination, or a WSL host's distro.</summary>
+    public RemoteFieldIssue? TargetIssue => IsWsl ? DistroIssue : DestinationIssue;
+
     /// <summary>An empty folder is the default one.</summary>
     public RemoteFieldIssue? FolderIssue => CleanFolder.Length == 0 ? null : RemoteHostValidation.FolderIssue(CleanFolder);
 
     /// <summary>The name keeps at most 32 characters after trimming (REMOTE 2.1).</summary>
     public bool NameIsTooLong => new StringInfo(Name.Trim()).LengthInTextElements > RemoteHostValidation.NameLimit;
 
-    public bool IsValid => DestinationIssue is null && FolderIssue is null && !NameIsTooLong;
+    public bool IsValid => TargetIssue is null && FolderIssue is null && !NameIsTooLong;
 
     /// <summary>The folder in effect: the one typed, else <c>~/.cache/agent-speed</c>.</summary>
     public string EffectiveFolder => CleanFolder.Length == 0 ? RemoteHost.DefaultRelayFolder : CleanFolder;
 
     /// <summary>The host the fields describe: a new id (enabled) while adding, else the edited host's id, switch and unknown members; the bridge as the draft has it.</summary>
-    public RemoteHost Host(string? newId = null) => new(CleanDestination, Original?.Id ?? newId ?? RemoteHost.NewId())
+    public RemoteHost Host(string? newId = null) => new(IsWsl ? string.Empty : CleanDestination, Original?.Id ?? newId ?? RemoteHost.NewId())
     {
         Name = Name,
         Enabled = Original?.Enabled ?? true,
         RelayFolder = CleanFolder.Length == 0 ? null : CleanFolder,
         QuotaClaudeCli = QuotaClaudeCli,
+        WslDistro = IsWsl ? Distro : null,
         ExtraJson = Original?.ExtraJson,
     };
 
@@ -63,7 +77,7 @@ public sealed record RemoteHostDraft
     public string AutomaticName(RemoteHostsDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (DestinationIssue is not null)
+        if (TargetIssue is not null)
         {
             return string.Empty;
         }

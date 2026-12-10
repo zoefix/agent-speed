@@ -15,8 +15,8 @@ final class HistoryAnalyzer {
     /// 11: Grok Build reasoning counted apart from its output (METRICS 4.12).
     /// 12: the measured attempts of WorkBuddy calls (METRICS 4.9), which change their duration and `firstMs`.
     static let analysisVersion: Int64 = 12
-    /// The current price table version of the last complete run; when it changes, files with unpriced responses are
-    /// analysed again (METRICS 9.7).
+    /// The current price table (`PriceTable.identity`) of the last complete run; when it changes, files with unpriced
+    /// responses are analysed again (METRICS 9.7).
     static let priceVersionKey = "priceTableVersion"
     static let opencodeFamily = "opencode"
     static let openclawFamily = "openclaw"
@@ -535,7 +535,7 @@ final class HistoryAnalyzer {
         let zone = options.timeZone.identifier
         let storedZone = try database.meta("timeZone")
         let zoneChanged = !entries.isEmpty && storedZone != zone
-        let priceVersion = String(pricing.currentVersion)
+        let priceVersion = pricing.current.identity
         let storedPriceVersion = try database.meta(Self.priceVersionKey)
         let repricing = !entries.isEmpty && storedPriceVersion != priceVersion
         let plan = try plan(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing)

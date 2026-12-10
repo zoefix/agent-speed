@@ -39,8 +39,8 @@ constexpr qint64 kReleaseCap = 1 << 20;
 constexpr qint64 kAssetCap = 300LL * 1024 * 1024;
 
 const QStringList kPriceHosts = {QStringLiteral("raw.githubusercontent.com"), QStringLiteral("cdn.jsdelivr.net")};
-const QStringList kPriceUrls = {QStringLiteral("https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices.json"),
-                                QStringLiteral("https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices.json")};
+const QStringList kPriceUrls = {QStringLiteral("https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices-schema-2.json"),
+                                QStringLiteral("https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices-schema-2.json")};
 const QStringList kUpdateHosts = {QStringLiteral("api.github.com"), QStringLiteral("github.com"), QStringLiteral("objects.githubusercontent.com"),
                                   QStringLiteral("release-assets.githubusercontent.com")};
 
@@ -241,7 +241,7 @@ void NetworkService::tryPriceUrl(int index, bool manual, bool changed) {
         const auto table = agentspeed::pricing::PriceTable::load(std::string_view(f.body.constData(), static_cast<std::size_t>(f.body.size())), &error);
         if (!table) {
             if (error.kind == agentspeed::pricing::TableErrorKind::UnsupportedSchema && error.schema &&
-                *error.schema > agentspeed::pricing::PriceTable::kSupportedSchema) {
+                *error.schema > agentspeed::pricing::PriceTable::kNewestSchema) {
                 finishPrices(true, manual, strings_.t(QStringLiteral("prices.newerSchema")));
                 return;
             }
@@ -260,7 +260,7 @@ void NetworkService::tryPriceUrl(int index, bool manual, bool changed) {
         state.insert(QStringLiteral("etags"), etags);
         state.insert(QStringLiteral("lastSuccessMs"), static_cast<double>(QDateTime::currentMSecsSinceEpoch()));
         state.insert(QStringLiteral("url"), url);
-        if (table->version() <= prices_->currentVersion()) {
+        if (!table->supersedes(*prices_->current())) {
             savePriceState(state);
             finishPrices(true, manual, strings_.t(QStringLiteral("prices.upToDate")));
             return;

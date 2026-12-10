@@ -136,6 +136,36 @@ struct ParserBehaviorTests {
         #expect(parser.state.inFlightStartMs == 1_792_490_405_000)
     }
 
+    @Test func claudeReplayedPartialAfterTheTurnEndedKeepsItEnded() {
+        // Issue #101: the partial of a message that an interruption cut off, appended again.
+        let partial = Self.claudeAssistant("2026-10-20T10:00:01Z", id: "m1", output: 10)
+        let apiError = #"{"type":"assistant","isApiErrorMessage":true,"message":{"model":"<synthetic>"},"timestamp":"2026-10-20T10:00:05Z"}"#
+        for end in [Self.claudeUser("2026-10-20T10:00:05Z", content: #""[Request interrupted by user]""#), apiError] {
+            var deduper = Deduper()
+            let (parser, upserts) = Self.run(.claude, [
+                Self.claudeUser("2026-10-20T10:00:00Z", content: #""go""#), partial, end, partial,
+            ], deduper: &deduper)
+            #expect(upserts.count == 2)
+            #expect(upserts.last?.record.usage.output == 10)
+            #expect(upserts.last?.record.isFinal == false)
+            #expect(parser.state.phase == .idle)
+            #expect(parser.state.inFlightStartMs == nil)
+            #expect(parser.state.phaseSinceMs == 1_792_490_405_000)
+        }
+    }
+
+    @Test func claudeReplayAfterAnInterruptionAndTheNextRequestKeepsItsInFlightStart() {
+        var deduper = Deduper()
+        let partial = Self.claudeAssistant("2026-10-20T10:00:01Z", id: "m1", output: 10)
+        let (parser, _) = Self.run(.claude, [
+            Self.claudeUser("2026-10-20T10:00:00Z", content: #""go""#), partial,
+            Self.claudeUser("2026-10-20T10:00:05Z", content: #""[Request interrupted by user]""#),
+            Self.claudeUser("2026-10-20T10:00:08Z", content: #""next""#), partial,
+        ], deduper: &deduper)
+        #expect(parser.state.phase == .generating)
+        #expect(parser.state.inFlightStartMs == 1_792_490_408_000)
+    }
+
     @Test func claudeLinesBeforeTheFirstStopReasonAndLaterLinesAreNoReplays() {
         // A message's lines can be out of order; the first one with a stop reason still sets the phase.
         let lines = [

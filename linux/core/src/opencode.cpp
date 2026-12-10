@@ -121,8 +121,9 @@ std::optional<Data> readData(std::string_view text) {
 std::string agentId(const std::string& sessionId) { return kAgentPrefix + sessionId; }
 
 ExecutionModes modesOf(const Data& data) {
-    return ExecutionModes::of(native::effort(data.variant, ModeEvidence::Recorded, ModeScope::Request))
-        .merge(native::openAiTier(data.serviceTier, ModeEvidence::Served, ModeScope::Response, data.provider));
+    auto modes = ExecutionModes::of(native::effort(data.variant, ModeEvidence::Recorded, ModeScope::Request));
+    if (data.provider == "openai") modes = modes.merge(native::opencodeModel(data.model, ModeEvidence::Recorded, ModeScope::Request));
+    return modes.merge(native::openAiTier(data.serviceTier, ModeEvidence::Served, ModeScope::Response, data.provider));
 }
 
 std::optional<ParsedResponse> response(const Row& row, const SessionInfo& session) {
