@@ -115,7 +115,7 @@ request itself.
 | Platform | Folder |
 | --- | --- |
 | macOS | `~/Library/Application Support/Claude/Cache/Cache_Data` |
-| Windows | `%APPDATA%\Claude\Cache\Cache_Data`; the Microsoft Store build also `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\Cache\Cache_Data` (unverified) |
+| Windows | `%APPDATA%\Claude\Cache\Cache_Data`; Microsoft Store: `%LOCALAPPDATA%\Claude-Data\claude_*\Cache\Cache_Data` (and older `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\Cache\Cache_Data`) |
 | Linux | `$XDG_CONFIG_HOME/Claude/Cache/Cache_Data`, else `~/.config/Claude/Cache/Cache_Data` (unverified) |
 
 ### 4.2 Entry files
