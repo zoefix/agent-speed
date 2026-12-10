@@ -44,10 +44,10 @@
                 </Grid>
                 <TextBlock Text="{loc:Loc remote.empty}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
                            TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                <TextBlock Text="{loc:Loc remote.empty.hint.computer}" Style="{StaticResource CaptionText}" FontSize="13" LineHeight="19"
+                <TextBlock Text="{loc:Loc win.remote.empty.hint}" Style="{StaticResource CaptionText}" FontSize="13" LineHeight="19"
                            TextAlignment="Center" HorizontalAlignment="Center" Margin="0,6,0,0" />
                 <Button x:Name="EmptyAddButton" Content="{loc:Loc remote.add}" Command="{Binding AddCommand}" Style="{DynamicResource AccentButtonStyle}"
-                        HorizontalAlignment="Center" MinWidth="128" Margin="0,18,0,0" AutomationProperties.HelpText="{loc:Loc remote.empty.hint.computer}" />
+                        HorizontalAlignment="Center" MinWidth="128" Margin="0,18,0,0" AutomationProperties.HelpText="{loc:Loc win.remote.empty.hint}" />
             </StackPanel>
         </Border>
 

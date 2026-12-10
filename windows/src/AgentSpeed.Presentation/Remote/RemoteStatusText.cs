@@ -51,6 +51,9 @@ public static class RemoteStatusText
             RemoteStatusKind.SshMissing => loc[SshMissingKey],
             RemoteStatusKind.InvalidDestination => loc["remote.status.invalidDestination"],
             RemoteStatusKind.NetworkOff => loc["remote.status.networkOff"],
+            RemoteStatusKind.WslMissing => loc["win.remote.status.wslMissing"],
+            RemoteStatusKind.DistroMissing => loc["win.remote.status.distroMissing"],
+            RemoteStatusKind.DistroStopped => loc["win.remote.status.distroStopped"],
             _ => loc["remote.status.disabled"],
         };
     }
@@ -110,7 +113,8 @@ public static class RemoteStatusText
                 }
 
                 break;
-            case RemoteStatusKind.Connecting or RemoteStatusKind.Installing or RemoteStatusKind.Disabled or RemoteStatusKind.NetworkOff:
+            case RemoteStatusKind.Connecting or RemoteStatusKind.Installing or RemoteStatusKind.Disabled or RemoteStatusKind.NetworkOff
+                or RemoteStatusKind.DistroStopped:
                 break;
             default:
                 if (status.LastErrorAt is { } at)
@@ -138,6 +142,7 @@ public static class RemoteStatusText
             RemoteStatusKind.Connected => loc["remote.status.connected"],
             RemoteStatusKind.Disabled => loc["remote.status.disabled"],
             RemoteStatusKind.NetworkOff => loc["remote.word.offline"],
+            RemoteStatusKind.DistroStopped => loc["win.remote.word.stopped"],
             _ => RemoteDots.Of(status) switch
             {
                 RemoteDotKind.Progress => loc["remote.word.connecting"],

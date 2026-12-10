@@ -233,6 +233,9 @@ internal sealed class FakeProcess(RemoteProcessRequest request, RemoteProcessHan
 
     public void SendStdout(string text) => handlers.Stdout(Encoding.UTF8.GetBytes(text));
 
+    /// <summary>Raw bytes on stdout (wsl.exe's UTF-16LE listings).</summary>
+    public void SendStdout(byte[] bytes) => handlers.Stdout(bytes);
+
     public void SendStderr(string text) => handlers.Stderr(Encoding.UTF8.GetBytes(text));
 
     public void Finish(int status)
@@ -366,20 +369,26 @@ internal sealed class ConnectionHarness : IDisposable
         Action<FakeProcess, FakeRelayBundle>? probe = null,
         Action<FakeProcess, FakeRelayBundle>? upload = null,
         RemoteRelayBundle? bundle = null,
-        RemoteQuotaConfig? quota = null)
+        RemoteQuotaConfig? quota = null,
+        RemoteHost? host = null,
+        Action<FakeProcess>? list = null)
     {
         Scheduling = new ManualScheduling(start ?? DateTimeOffset.FromUnixTimeSeconds(1_780_000_000));
         Relays = new FakeRelayBundle();
         Environment = new RemoteEnvironment(Transport, bundle ?? Relays.Bundle, Scheduling, static () => TimeZoneInfo.Utc,
             new Dictionary<string, string> { ["SystemRoot"] = @"C:\Windows", ["HOME"] = "/Users/me" });
         var prices = RemotePriceTableJson.From("""{"schema":3}"""u8)!;
-        Connection = new RemoteConnection(new RemoteHost(destination, HostId),
+        Connection = new RemoteConnection(host ?? new RemoteHost(destination, HostId),
             new RemoteSessionSettings(sources ?? SourceSet.Of(SourceKind.Codex).With(SourceKind.ClaudeCode), prices, Quota: quota), Environment,
             Events.Queue, Events.Handler);
         var relays = Relays;
         Transport.Script = process =>
         {
-            if (process.IsProbe)
+            if (process.Request.Arguments.Contains("--list"))
+            {
+                list?.Invoke(process);
+            }
+            else if (process.IsProbe)
             {
                 if (probe is not null)
                 {

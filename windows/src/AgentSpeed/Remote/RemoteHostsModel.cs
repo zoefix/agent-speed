@@ -188,6 +188,10 @@ internal sealed class RemoteHostsModel
     public RemoteConnectionTest StartTest(RemoteHost host, Action<RemoteTestOutcome> completion) =>
         RemoteConnectionTest.Start(host, AppPaths.Version, outcome => _dispatcher.BeginInvoke(() => completion(outcome)));
 
+    /// <summary>The WSL distros the add sheet offers (DESIGN 13), delivered on the UI thread.</summary>
+    public RemoteWslList ListDistros(Action<RemoteWslListing> completion) =>
+        RemoteWslList.Start(listing => _dispatcher.BeginInvoke(() => completion(listing)));
+
     /// <summary>
     /// Developer capture only: shows the clock note and the history note on a host until its connection or the history
     /// reports again, so their layout can be checked without a skewed clock or a huge history.

@@ -4,7 +4,8 @@ Agent Speed can watch agents that run on other machines the user reaches with SS
 supported agent working on a remote Linux server (an SSH terminal session, or a desktop app such as Codex driving an
 app-server on the host). The desktop app starts a small read-only program on the host, the **relay**, over the user's
 own `ssh`. The relay reads that host's transcripts with exactly the rules of `spec/METRICS.md` and streams normalized
-numbers back: responses, agent states and daily history. Conversation content never leaves the host.
+numbers back: responses, agent states and daily history. Conversation content never leaves the host. On Windows a host
+can also be a WSL distro of the same computer, reached with `wsl.exe` instead of `ssh` (section 12).
 
 This document is the contract between the relay (`linux/relay`, C++ on the Linux core) and the desktop apps. The UI is
 DESIGN 13. Status: implemented by the macOS, Windows and Linux desktop apps; platform differences are noted inline.
@@ -52,8 +53,8 @@ JSON text as a string in the `[General]` group of the app's QSettings file):
 | `name` | Display name, 1–32 characters after trimming; `null` = automatic: the host part of `destination` (without `ssh://`, user and port). |
 | `enabled` | Off: no connection; the host's history stays visible. |
 | `relayFolder` | Folder on the host for the relay and its cache; `null` = `~/.cache/agent-speed`. Must be `~/…` or absolute, 1–200 bytes of `[A-Za-z0-9._/~-]`, contain no `..` component and no `//`. Anything else is refused like `destination`. |
-
 | `quotaClaudeCli` | The host's Claude Code status line bridge (11.3); absent = false. |
+| `wslDistro` | Windows only: the host is this WSL distro (section 12) and `destination` is written as `""` and ignored; absent or `null` = an SSH host. |
 
 At most **8** hosts. Unknown fields from a newer version are kept. Duplicated destinations are allowed (two users on
 one machine) but get distinct automatic names (`name (2)`).
@@ -72,7 +73,9 @@ removed from settings keeps its id in the history store with the name it had (2.
 ### 2.3 Master switch
 
 The network master switch (`spec/NETWORK.md`) also governs SSH: while it is off no `ssh` process runs, every host shows
-`networkOff`, and the hosts' agents leave the live views (their responses keep counting in today's totals).
+`networkOff`, and the hosts' agents leave the live views (their responses keep counting in today's totals). A WSL
+distro host (12) opens no network connection, so the switch does not stop it; only its relay's quota requests follow
+the switch (11.4).
 
 ### 2.4 Removing a host
 
@@ -211,6 +214,8 @@ a `Permission denied` / `cannot execute` message → `notExecutable` (a `noexec`
 | `protocolError` | 5.6 | retrying |
 | `exited` | anything else, with the exit status | retrying |
 | `sshMissing` | `/usr/bin/ssh` absent | needs the user |
+| `wslMissing`, `distroMissing` | Windows, a WSL host: 12.5 | needs the user |
+| `distroStopped` | Windows, a WSL host whose distro is not running: 12.3 | waiting (hollow), checked every 15 s |
 | `networkOff`, `disabled` | 2.3, 2.1 | — |
 
 ## 5. Protocol
@@ -432,6 +437,9 @@ deduplicate, 7).
   itself but cannot reach files, commands or other hosts' data on the Mac.
 - Nothing about hosts goes to any other service: live reporting sends the same aggregate fields as for local agents
   (METRICS 11), never a host name, destination or path.
+- A WSL distro host (12) adds no socket either: `wsl.exe` runs with an argument vector whose only interpolated values
+  are the validated distro name and the same fixed remote commands, and the relay runs as the distro's default user,
+  whose agents it reads.
 
 ## 11. Quotas
 
@@ -528,6 +536,102 @@ The relay lists `/proc` every 15 s while `sources` is not empty: each process's 
 - **Budget**: the relay stays below 3.4's 1 % of one core. A request is a few kilobytes every 5 minutes per running
   agent.
 
+## 12. WSL distros (Windows)
+
+On Windows a host can be a WSL distro of the same computer (issue #106; user's choice 2026-12-09). A distro's folder
+added as a location (`\\wsl$\…`, `\\wsl.localhost\…`, METRICS 2.1) shows finished work but no live speed: Windows gets
+no change notifications for files inside WSL over that share (9P), and SQLite WAL databases written inside the distro
+cannot be read reliably across it. As a host, the same relay runs inside the distro and reads every source there
+natively. Sections 1–11 apply unless this section says otherwise. macOS and Linux have no WSL hosts.
+
+### 12.1 Settings and identity
+
+- A host whose `wslDistro` is a string is a WSL host (2.1). The name is the distro's as `wsl.exe --list --quiet` prints
+  it: 1–64 characters of `[A-Za-z0-9._-]` (the characters WSL accepts), not starting with `-`. Anything else is
+  refused by the editor and, read from settings, disables the host (`invalidDestination`), as 2.1 does for
+  `destination`.
+- `destination` is written as `""`. An older Windows build, or a macOS or Linux build should one ever read the entry
+  (their settings stores are their own, so they never do), keeps `wslDistro` as an unknown field and shows
+  `invalidDestination` instead of connecting anywhere.
+- `name` `null` = automatic: the distro name. `enabled`, `relayFolder` (a folder in the distro's file system, default
+  `~/.cache/agent-speed` of the distro's default user) and `quotaClaudeCli` are as in 2.1; WSL hosts count toward the
+  8 hosts. Two hosts may name the same distro, as two SSH hosts may name the same machine.
+- Identity is 2.2's: the agent id prefix stays `ssh://<host id>/` (it names the host id, not the transport), so live
+  ingestion (7), history (8.3), orb and board selections and live reporting treat a WSL host like any host.
+
+### 12.2 Transport
+
+The app runs `%SystemRoot%\System32\wsl.exe` with an argument vector, never a shell, started like `ssh.exe` (4.1:
+`CreateProcessW`, no window, three pipes, ended by closing stdin, then `TerminateProcess` after 2 s). The pipes' ends
+in the child are synchronous, as cmd.exe and .NET give them (only Windows' OpenSSH needs overlapped ones).
+
+```
+wsl.exe --distribution <distro> --exec sh -c <remote command>
+```
+
+`<remote command>` is exactly the string 4.1 gives `ssh` (`sh -c '<script>' agent-speed <arguments>`, the probe,
+upload and run of 4.2 and 4.3 unchanged). `--exec` starts that `sh` without the user's login shell; it plays the remote
+login shell's part and expands the `~` of the folder. The process environment is the app's plus `LC_ALL=C` and
+`WSL_UTF8=1` (wsl.exe's own messages in UTF-8 where it supports that). The command runs as the distro's default user
+with the environment WSL gives a command (`HOME` of that user, the variables `WSLENV` passes); shell start-up files are
+not read, so 3.3's roots come from that environment. No configuration hook exists (4.1's `AGENT_SPEED_SSH_CONFIG` is
+SSH only).
+
+### 12.3 Distro state
+
+Agent Speed never starts a stopped distro by itself (a WSL 2 distro boots a virtual machine that holds memory):
+
+1. Every attempt starts with `wsl.exe --list --running --quiet`. A distro in the list (names compared without case) goes
+   on to 4.2. The host shows nothing new during this check (no `connecting` flash every 15 s).
+2. Otherwise `wsl.exe --list --quiet`: listed → `distroStopped`, and step 1 runs again every 15 s (no back-off, no
+   count-down, no *Retry now*); not listed → `distroMissing`.
+3. A probe or run that ends by itself with a status that would retry (`exited`) runs step 1 first: a distro stopped
+   meanwhile (`wsl --shutdown`, `wsl --terminate`) shows `distroStopped` instead of a failure; a running one reports the
+   failure with its back-off.
+
+While the relay runs, WSL keeps the distro running (a command started by `wsl.exe` holds it). Turning the host off,
+removing it or quitting the app ends the relay, and WSL stops the distro by its own idle rules. *Test Connection* (DESIGN
+13) runs the same steps before its probe, so it never starts a distro either.
+
+**Listing output.** Inbox `wsl.exe` prints UTF-16LE (with or without a byte-order mark); newer releases print UTF-8 with
+`WSL_UTF8`. The output (at most 64 KiB) is UTF-16LE when it starts with `FF FE` or has a zero byte at an odd offset
+among its first 64 bytes, else UTF-8. NUL characters are dropped, lines split at `\r\n` or `\n` and trimmed, empty
+lines skipped and a leading `* ` (the default marker of `--verbose`) removed; a line that is not a valid name (12.1) is
+skipped, so a message such as *There are no running distributions.* or its translation never reads as a distro. The
+exit status is ignored (it is non-zero for an empty list). A listing still running after 30 s is ended and the attempt
+fails as `unreachable`, with back-off.
+
+### 12.4 Install and architecture
+
+4.2 and 4.3 unchanged: the probe, the upload with the relay's bytes streamed through `wsl.exe`'s stdin, the hash
+checks, the folder mode and owner checks. A distro's architecture normally equals Windows' (x64 → `x86_64`, ARM64 →
+`aarch64`); the probe's `uname -s -m` confirms it as for any host. The relay is a static executable that needs nothing
+from the distro but `sh`, `uname`, a hash tool and the shell utilities of 4.2, so it runs on WSL 1 and WSL 2 alike.
+
+### 12.5 Status
+
+| Status | When |
+| --- | --- |
+| `wslMissing` | `wsl.exe` absent (the WSL optional component is not installed) |
+| `distroMissing` | 12.3 step 2, or `WSL_E_DISTRO_NOT_FOUND` in wsl.exe's output at any stage |
+| `distroStopped` | 12.3 |
+| `notExecutable` | the run exits 126 or says `Permission denied` / `cannot execute` (4.3) |
+| `cannotVerify`, `uploadFailed` | the upload exits 5, or any other non-zero status (4.2) |
+| `unsupportedSystem` | 4.2's probe verdict, or `execvpe` in wsl.exe's output (WSL could not start `sh`: a distro without a shell), shown with the system `no sh` |
+| `exited` | anything else, with back-off (after 12.3 step 3) |
+
+wsl.exe's output is decoded as the listings are. SSH's exit 255 rules, `authFailed`, `hostKeyUnknown` and `sshMissing`
+do not apply. Silence (4.4) still ends a connection as `unreachable`.
+
+### 12.6 The same as SSH
+
+The protocol (5), the clock (6; a WSL 2 clock that drifted while Windows slept shows as skew and is corrected), live
+ingestion (7), history (8: the relay's cache lives in the distro, the app's rows under the host id), quotas (11: the
+relay reads the distro's command-line routes, the Claude Code bridge edits the distro's settings file, requests leave
+from the distro's network under the app's `network` flag), the life cycle (4.4: back-off, *Retry now*, wake,
+silence), removing (2.4) and the limits (3.4, 5.6) are those of an SSH host. The network master switch does not stop a
+WSL host (2.3).
+
 ## 10. Tests
 
 - **Relay**: protocol encoding unit tests; the quota fixtures of QUOTAS 11 through the relay's readers, its helper
@@ -537,6 +641,10 @@ The relay lists `/proc` every 15 s while `sources` is not empty: each process's 
 - **App**: decoder validation (every rule of 5.6), clock estimation (6), ingestion (prefixing, cross-host
   deduplication, seeding without events, reconnect without double counting, disconnect to idle), history merge (8.3)
   and host subsets (DESIGN 13), all with a scripted relay transcript instead of `ssh`.
+- **WSL (Windows)**: with a fake `wsl.exe` transport: the argument vectors of 12.2, the distro checks of 12.3 (running,
+  stopped, missing, a distro stopped under a run), install through stdin, the status mapping of 12.5, the listing
+  decoder (UTF-16LE with and without a byte-order mark, UTF-8, messages and the default marker skipped), the settings
+  round trip of 12.1 and the location caption rule (DESIGN 13). A real distro (WSL 1 and WSL 2) is checked by hand.
 - **End to end**: a Linux container with `sshd` and fixture transcripts appended in real time, reached with a key
   from a test `ssh_config`: the Mac's probe (`AgentSpeedProbe --remote <destination> --watch N`) shows the host's
   agents and speed; killing the connection and reconnecting leaves today's totals unchanged.

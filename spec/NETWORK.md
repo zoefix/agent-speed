@@ -244,7 +244,9 @@ Only for hosts the user added in Settings → 遠端主機 (`spec/REMOTE.md`). T
 contacts no other machine for this feature.
 
 - **When**: while the host is enabled and the app runs: one long-lived SSH session per host, reconnecting with
-  back-off after failures (REMOTE 4.4). Nothing while the master switch `networkEnabled` is off (REMOTE 2.3).
+  back-off after failures (REMOTE 4.4). Nothing while the master switch `networkEnabled` is off (REMOTE 2.3). A WSL
+  distro host on Windows (REMOTE 12) is reached with `wsl.exe` on the same computer, not over the network, so the
+  switch does not stop it; its relay's quota requests still follow the switch.
 - **What is sent to the host**: the relay executable when the host does not have this version yet (REMOTE 4.2), the
   enabled source keys, today's start time, the Mac's time zone (IANA id and TZif data) and the current public price
   table (REMOTE 5.3). Nothing else about the Mac or its other hosts.

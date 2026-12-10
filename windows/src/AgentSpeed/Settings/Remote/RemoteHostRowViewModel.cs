@@ -6,8 +6,8 @@ using AgentSpeed.Presentation.Remote;
 namespace AgentSpeed.Settings.Remote;
 
 /// <summary>
-/// One host of Settings → 遠端主機 (DESIGN 13): dot, name and destination, the status line with its notes and tooltip, the
-/// switch and the actions.
+/// One host of Settings → 遠端主機 (DESIGN 13): dot, name and destination (<c>WSL</c> for a distro), the status line with its
+/// notes and tooltip, the switch and the actions.
 /// </summary>
 internal sealed class RemoteHostRowViewModel(string id, Action<string, bool> setEnabled) : ObservableObject
 {
@@ -35,10 +35,14 @@ internal sealed class RemoteHostRowViewModel(string id, Action<string, bool> set
 
     public string Name { get => _name; private set => Set(ref _name, value); }
 
+    /// <summary>The destination, or <c>WSL</c> (with the distro when it is not the name) for a WSL host.</summary>
     public string Destination { get => _destination; private set => Set(ref _destination, value); }
 
-    /// <summary>The destination follows the name unless they read the same.</summary>
+    /// <summary>The destination follows the name unless they read the same; a WSL host always says <c>WSL</c>.</summary>
     public bool ShowsDestination { get => _showsDestination; private set => Set(ref _showsDestination, value); }
+
+    /// <summary>A WSL distro (REMOTE 12): no SSH command to copy.</summary>
+    public bool IsWsl => Host?.IsWsl == true;
 
     public RemoteDotKind Dot { get => _dot; private set => Set(ref _dot, value); }
 
@@ -108,8 +112,9 @@ internal sealed class RemoteHostRowViewModel(string id, Action<string, bool> set
     {
         Host = host;
         Name = name;
-        Destination = host.Destination;
-        ShowsDestination = !string.Equals(name, host.Destination, StringComparison.Ordinal);
+        var secondary = RemoteHostLabel.Secondary(host, name);
+        Destination = secondary ?? host.Destination;
+        ShowsDestination = secondary is not null;
         Dot = RemoteDots.Of(status.Status);
         StatusText = RemoteStatusText.Sentence(status, host.Destination, sessions, now, loc);
         StatusTooltip = RemoteStatusText.Tooltip(status, now, loc);
@@ -132,7 +137,7 @@ internal sealed class RemoteHostRowViewModel(string id, Action<string, bool> set
         var parts = new List<string> { name };
         if (ShowsDestination)
         {
-            parts.Add(host.Destination);
+            parts.Add(Destination);
         }
 
         parts.Add(StatusText);

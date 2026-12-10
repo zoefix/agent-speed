@@ -38,7 +38,7 @@ internal sealed class RemoteHub
 
     /// <summary>
     /// Applies the settings: starts the connections of enabled, valid hosts and stops the others (removed or disabled hosts;
-    /// every host while the master switch is off). A host whose destination or folder changed reconnects, and every host
+    /// every SSH host while the master switch is off). A host whose destination, distro or folder changed reconnects, and every host
     /// does when the enabled sources change. A new price table goes to the running relays without a reconnect;
     /// <paramref name="priceTable"/> is the current table's JSON (an invalid one keeps the previous, else the bundled, table).
     /// <paramref name="quota"/> holds the app's quota switches (none on when null): each host's config adds its own Claude Code
@@ -58,7 +58,8 @@ internal sealed class RemoteHub
         var ids = valid.Select(h => h.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var id in _connections.Keys.Where(id => !ids.Contains(id)).ToList())
         {
-            if (networkEnabled && _connectedHosts.GetValueOrDefault(id)?.QuotaClaudeCli == true && _connections.Remove(id, out var leaving))
+            if (_connectedHosts.GetValueOrDefault(id) is { QuotaClaudeCli: true } made && (networkEnabled || made.IsWsl)
+                && _connections.Remove(id, out var leaving))
             {
                 _connectedHosts.Remove(id);
                 Retire(id, leaving);
@@ -76,7 +77,8 @@ internal sealed class RemoteHub
 
         foreach (var host in valid)
         {
-            RemoteStatus? idle = !networkEnabled ? RemoteStatus.NetworkOff
+            // A WSL distro is this computer, not the network: the master switch leaves it alone (REMOTE 2.3, 12.6).
+            RemoteStatus? idle = !networkEnabled && !host.IsWsl ? RemoteStatus.NetworkOff
                 : !host.Enabled ? RemoteStatus.Disabled
                 : !host.IsConnectable ? RemoteStatus.InvalidDestination
                 : null;

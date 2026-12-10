@@ -2,6 +2,7 @@ using System.Windows.Media;
 using AgentSpeed.Controls;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Presentation.Localization;
+using AgentSpeed.Presentation.Remote;
 using AgentSpeed.Presentation.Settings.Locations;
 
 namespace AgentSpeed.Settings.Sources;
@@ -20,8 +21,8 @@ internal sealed class LocationLineViewModel(LocationLine line, bool showsBadge, 
 }
 
 /// <summary>
-/// One entry of a source's location list (DESIGN 5): icon, path(s), the 預設 badge, the missing state, Show in File Explorer
-/// and Remove with their accessible names.
+/// One entry of a source's location list (DESIGN 5): icon, path(s), the 預設 badge, the missing state, the WSL caption (DESIGN
+/// 13), Show in File Explorer and Remove with their accessible names.
 /// </summary>
 internal sealed class LocationRowViewModel : ObservableObject
 {
@@ -104,6 +105,11 @@ internal sealed class LocationRowViewModel : ObservableObject
 
     public string MissingText { get; private set; } = string.Empty;
 
+    /// <summary><c>win.settings.sources.wslHint</c> for a user location on a WSL share; null otherwise.</summary>
+    public string? WslText { get; private set; }
+
+    public bool HasWslText => WslText is not null;
+
     public string BadgeText { get; private set; } = string.Empty;
 
     /// <summary>The path column as one element: the folder, valued with its paths, then 預設, then the missing state.</summary>
@@ -124,6 +130,7 @@ internal sealed class LocationRowViewModel : ObservableObject
         RemoveName = loc.Format("settings.sources.removeLocation", first);
         RevealName = $"{RevealText}, {first}";
         MissingText = loc["source.folderMissing"];
+        WslText = WslLocationCaption.Text(Entry.Location, loc);
         BadgeText = loc["settings.sources.default"];
         var parts = Lines.Select(l => l.Display).ToList();
         if (IsDefault)
@@ -134,6 +141,11 @@ internal sealed class LocationRowViewModel : ObservableObject
         if (IsMissing)
         {
             parts.Add(MissingText);
+        }
+
+        if (WslText is { } wsl)
+        {
+            parts.Add(wsl);
         }
 
         AccessibleName = $"{loc["win.settings.sources.folder"]}: {string.Join(", ", parts)}";

@@ -8,7 +8,7 @@ namespace AgentSpeed.Settings.Remote;
 
 /// <summary>
 /// Add / Edit a remote host (DESIGN 13) as a Fluent dialog: Return saves when every field is valid, Esc cancels and stops a
-/// running test. The destination has focus (its text selected while editing).
+/// running test. The destination has focus (its text selected while editing); an edited WSL host focuses its distro.
 /// </summary>
 internal sealed partial class RemoteHostDialog : Window
 {
@@ -32,6 +32,12 @@ internal sealed partial class RemoteHostDialog : Window
             ShowTestResult();
             ShowBridgeMark();
             TurnChevron(animate: false);
+            if (model.IsWsl)
+            {
+                DistroBox.Focus();
+                return;
+            }
+
             DestinationBox.Focus();
             DestinationBox.SelectAll();
         };

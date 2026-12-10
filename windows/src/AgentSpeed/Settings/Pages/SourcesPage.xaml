@@ -291,6 +291,12 @@
                                                   Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                             <TextBlock Text="{Binding MissingText}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" />
                         </StackPanel>
+                        <!-- A user location on a WSL share: add the distro as a host instead (DESIGN 13). -->
+                        <DockPanel Margin="0,3,0,1" Visibility="{Binding HasWslText, Converter={StaticResource Visible}}">
+                            <controls:SymbolGlyph Style="{StaticResource SymbolIcon}" Text="&#xE946;" FontSize="12" Margin="0,2,6,0" VerticalAlignment="Top"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding WslText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" LineHeight="17" />
+                        </DockPanel>
                     </sources:LocationPathPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource RowIconButton}" Command="{Binding RevealCommand}" ToolTip="{Binding RevealText}"

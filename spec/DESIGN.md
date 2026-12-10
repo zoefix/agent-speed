@@ -2878,6 +2878,7 @@ with Mica). Sections:
     `settings.sources.default` (預設; caption weight, secondary on a faint capsule, an outline with increased
     contrast); a user location has no badge. When nothing the entry reads exists, its icon and path are dimmed and a
     second line `⚠ source.folderMissing` follows (an automatic entry with several folders dims only the missing ones).
+    Windows: a user location on a WSL share adds the line `win.settings.sources.wslHint` (section 13, WSL distros).
     Trailing: Show in Finder (magnifying glass; disabled when nothing exists) and Remove (minus circle; tooltip
     `settings.sources.remove`, accessibility label `settings.sources.removeLocation` with the path; disabled on the
     only entry, with the tooltip `settings.sources.keepOne`). The row's context menu repeats both. Accessibility: the
@@ -4696,6 +4697,34 @@ disabled while a field is invalid. Saving an enabled host connects it at once.
 
 **Remove** — a confirmation alert `remote.remove.confirm` (name), with a checkbox `remote.remove.deleteHistory`
 (off by default) and the informative text `remote.remove.files` (where the relay files stay on the host).
+
+**WSL distros (Windows; REMOTE 12, issue #106)** — a host can be a WSL distro of the same computer. Strings:
+`win.remote.*` and `win.settings.sources.wslHint` in the Windows table.
+
+- **Add sheet**: while adding, a first card `win.remote.kind` (連線方式) with the segmented control `SSH` | `WSL`
+  (product names, not translated), SSH selected, laid out as the kind card of the local network target sheet
+  (section 14). WSL swaps the body for `win.remote.wsl.body` and the destination field for `win.remote.wsl.distro`
+  (WSL 發行版): a drop-down of the installed distros from `wsl.exe --list --quiet` (REMOTE 12.3's decoder) in WSL's
+  order, the default distro first, the first one not added yet preselected, the internal distros of Docker Desktop and
+  Rancher Desktop (`docker-desktop`, `docker-desktop-data`, `rancher-desktop`, `rancher-desktop-data`) left out.
+  While the list loads, the drop-down is disabled and a small progress ring with `win.remote.wsl.loading` sits under it
+  (as *Test Connection* shows its run); with no distro, or without `wsl.exe`, the field's error line reads
+  `win.remote.wsl.none` and Save stays disabled. The name (placeholder: the
+  distro), *Advanced*, the Claude Code bridge and *Test Connection* are unchanged; the test runs REMOTE 12.3 before the
+  probe, so a stopped distro answers with its status sentence instead of being started. Editing keeps the kind: a WSL
+  host opens without the kind card and with its distro selected, listed even when it is no longer installed.
+- **Row**: the name, then `WSL` where an SSH host shows its destination (`WSL · <distro>` when the name is not the
+  distro). The actions leave out *Copy SSH command*.
+- **Status line**: `win.remote.status.wslMissing` and `win.remote.status.distroMissing` (needs the user, red), and
+  `win.remote.status.distroStopped` (未執行 — 這個發行版啟動後會自動連線) with a hollow dot like `disabled`, no count-down
+  and no *Retry now*; its short word (dashboard, pickers, menus) is `win.remote.word.stopped`. The network master
+  switch leaves a WSL host's status, connection and *Test Connection* alone (REMOTE 2.3).
+- **Empty state**: Windows shows `win.remote.empty.hint` (an SSH host or a WSL distro) in place of
+  `remote.empty.hint.computer`.
+- **Location caption** (Settings → 資料來源, section 5): a user location on a WSL share (`\\wsl$\<distro>\…` or
+  `\\wsl.localhost\<distro>\…`, either slash, any case) adds a line to its entry row, after `source.folderMissing` when
+  both show: an info symbol in the secondary color and `win.settings.sources.wslHint` with the distro's name, wrapped
+  in the path column. The path column's accessibility value ends with it. The automatic entry never shows it.
 
 ### Orbs and boards
 

@@ -10,7 +10,7 @@ namespace AgentSpeed.Settings.Remote;
 
 /// <summary>
 /// A host row's actions (DESIGN 13), for its context menu and its ellipsis button: <i>Edit…</i>, <i>Retry now</i> (only while
-/// it is failing), <i>Copy SSH command</i> and <i>Remove…</i>, in the app's aligned Fluent menu.
+/// it is failing), <i>Copy SSH command</i> (not for a WSL distro) and <i>Remove…</i>, in the app's aligned Fluent menu.
 /// </summary>
 internal static class RemoteHostActionsMenu
 {
@@ -28,7 +28,11 @@ internal static class RemoteHostActionsMenu
             menu.Items.Add(Item(loc["remote.retry"], "", () => pane.RetryCommand.Execute(row)));
         }
 
-        menu.Items.Add(Item(loc["remote.copyCommand"], "", () => pane.CopyCommand.Execute(row)));
+        if (!row.IsWsl)
+        {
+            menu.Items.Add(Item(loc["remote.copyCommand"], "", () => pane.CopyCommand.Execute(row)));
+        }
+
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(loc["remote.remove"], "", () => pane.RemoveCommand.Execute(row)));
     }

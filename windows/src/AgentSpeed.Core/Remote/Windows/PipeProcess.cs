@@ -10,7 +10,7 @@ namespace AgentSpeed.Core.Remote.Windows;
 /// A process on three overlapped named pipes, started with <c>CreateProcessW</c> (REMOTE 4.1, Windows). Windows' OpenSSH
 /// client stalls on synchronous pipes such as the anonymous ones <see cref="System.Diagnostics.Process"/> creates (its
 /// output stops after the first write and it never exits), so both ends of each pipe are overlapped, as its own
-/// <c>sshd</c> gives them. The child inherits exactly its three pipe ends (<c>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</c>), gets
+/// <c>sshd</c> gives them; <c>wsl.exe</c> gets synchronous child ends, as cmd.exe and .NET give them (REMOTE 12.2). The child inherits exactly its three pipe ends (<c>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</c>), gets
 /// no window and no shell; the argument vector is quoted with the rules the C runtime parses.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -33,9 +33,10 @@ internal sealed class PipeProcess : IRemoteProcess
     public static unsafe PipeProcess Start(RemoteProcessRequest request, RemoteProcessHandlers handlers)
     {
         var name = $@"\\.\pipe\agent-speed-remote-{Environment.ProcessId}-{Guid.NewGuid():N}";
-        var (stdinServer, stdinChild) = Pipe(name + "-in", childReads: true);
-        var (stdoutServer, stdoutChild) = Pipe(name + "-out", childReads: false);
-        var (stderrServer, stderrChild) = Pipe(name + "-err", childReads: false);
+        var overlapped = request.OverlappedPipes;
+        var (stdinServer, stdinChild) = Pipe(name + "-in", childReads: true, overlapped);
+        var (stdoutServer, stdoutChild) = Pipe(name + "-out", childReads: false, overlapped);
+        var (stderrServer, stderrChild) = Pipe(name + "-err", childReads: false, overlapped);
         try
         {
             var process = Create(request, stdinChild, stdoutChild, stderrChild);
@@ -111,8 +112,8 @@ internal sealed class PipeProcess : IRemoteProcess
         }
     }
 
-    /// <summary>A pipe with both ends overlapped; the child end is inheritable.</summary>
-    private static unsafe (SafeFileHandle Server, SafeFileHandle Child) Pipe(string name, bool childReads)
+    /// <summary>A pipe with an overlapped server end; the child end is inheritable, overlapped when <paramref name="childOverlapped"/>.</summary>
+    private static unsafe (SafeFileHandle Server, SafeFileHandle Child) Pipe(string name, bool childReads, bool childOverlapped)
     {
         var server = CreateNamedPipe(
             name,
@@ -130,7 +131,7 @@ internal sealed class PipeProcess : IRemoteProcess
 
         var security = new SecurityAttributes { Length = (uint)sizeof(SecurityAttributes), InheritHandle = 1 };
         var access = childReads ? GenericRead | FileWriteAttributes : GenericWrite | FileReadAttributes;
-        var child = CreateFile(name, access, 0, &security, OpenExisting, FileFlagOverlapped, 0);
+        var child = CreateFile(name, access, 0, &security, OpenExisting, childOverlapped ? FileFlagOverlapped : 0, 0);
         if (child.IsInvalid)
         {
             var error = Marshal.GetLastPInvokeError();

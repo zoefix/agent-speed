@@ -16,7 +16,7 @@
         FontFamily="{DynamicResource AppFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         AutomationProperties.Name="{Binding Title}"
-        AutomationProperties.HelpText="{loc:Loc remote.sheet.body}">
+        AutomationProperties.HelpText="{Binding Body}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
         <controls:TextToVisibilityConverter x:Key="HasText" />
@@ -40,6 +40,13 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Style>
+
+        <!-- The segmented kind control, as in the local network target sheet. -->
+        <Style x:Key="KindItem" TargetType="RadioButton" BasedOn="{StaticResource SegmentedItem}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="68" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
 
         <!-- A field's problem right under it: a small red mark and the sentence, wrapping in the field's column. -->
@@ -72,22 +79,67 @@
                 <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource SubtitleText}" TextWrapping="Wrap" VerticalAlignment="Center"
                            AutomationProperties.HeadingLevel="Level1" />
             </Grid>
-            <TextBlock Text="{loc:Loc remote.sheet.body}" Style="{StaticResource CaptionText}" FontSize="13" LineHeight="19" Margin="0,12,0,0" />
+            <TextBlock Text="{Binding Body}" Style="{StaticResource CaptionText}" FontSize="13" LineHeight="19" Margin="0,12,0,0" />
 
-            <!-- Destination and name -->
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,14,16,16">
+            <!-- While adding: an SSH host or a WSL distro of this computer (REMOTE 12) -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,12,16,12" Visibility="{Binding ShowsKind, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <controls:SegmentedGroup DockPanel.Dock="Right" Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center"
+                                             AutomationProperties.Name="{loc:Loc win.remote.kind}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="KindSshButton" Style="{StaticResource KindItem}" GroupName="HostKind" Content="SSH"
+                                         IsChecked="{Binding IsSsh, Mode=TwoWay}" AutomationProperties.Name="SSH"
+                                         AutomationProperties.HelpText="{loc:Loc remote.sheet.body}" />
+                            <RadioButton x:Name="KindWslButton" Style="{StaticResource KindItem}" GroupName="HostKind" Content="WSL"
+                                         IsChecked="{Binding IsWsl, Mode=TwoWay}" AutomationProperties.Name="WSL"
+                                         AutomationProperties.HelpText="{loc:Loc win.remote.wsl.body}" />
+                        </StackPanel>
+                    </controls:SegmentedGroup>
+                    <TextBlock Text="{loc:Loc win.remote.kind}" Style="{StaticResource BodyText}" FontSize="13" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Destination (or distro) and name: 8 below the kind card, or 16 below the body while editing -->
+            <Border x:Name="TargetCard" Padding="16,14,16,16">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Margin" Value="0,8,0,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowsKind}" Value="False">
+                                <Setter Property="Margin" Value="0,16,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
-                    <TextBlock Text="{loc:Loc remote.destination}" Style="{StaticResource FieldLabel}" />
-                    <Grid>
-                        <TextBox x:Name="DestinationBox" Text="{Binding Destination, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="255"
-                                 FontFamily="{x:Static theme:AppFonts.Monospace}" FontSize="13"
-                                 AutomationProperties.Name="{loc:Loc remote.destination}" AutomationProperties.HelpText="{Binding DestinationPlaceholder}"
-                                 AutomationProperties.ItemStatus="{Binding DestinationError}" />
-                        <TextBlock Text="{Binding DestinationPlaceholder}" Style="{StaticResource Placeholder}" FontFamily="{x:Static theme:AppFonts.Monospace}"
-                                   FontSize="13" Visibility="{Binding Text, ElementName=DestinationBox, Converter={StaticResource HasText}, ConverterParameter=invert}" />
-                    </Grid>
-                    <ContentControl Focusable="False" IsTabStop="False" Content="{Binding DestinationError}" ContentTemplate="{StaticResource FieldError}"
-                                      Visibility="{Binding DestinationError, Converter={StaticResource HasText}}" />
+                    <StackPanel Visibility="{Binding IsSsh, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{loc:Loc remote.destination}" Style="{StaticResource FieldLabel}" />
+                        <Grid>
+                            <TextBox x:Name="DestinationBox" Text="{Binding Destination, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="255"
+                                     FontFamily="{x:Static theme:AppFonts.Monospace}" FontSize="13"
+                                     AutomationProperties.Name="{loc:Loc remote.destination}" AutomationProperties.HelpText="{Binding DestinationPlaceholder}"
+                                     AutomationProperties.ItemStatus="{Binding DestinationError}" />
+                            <TextBlock Text="{Binding DestinationPlaceholder}" Style="{StaticResource Placeholder}" FontFamily="{x:Static theme:AppFonts.Monospace}"
+                                       FontSize="13" Visibility="{Binding Text, ElementName=DestinationBox, Converter={StaticResource HasText}, ConverterParameter=invert}" />
+                        </Grid>
+                        <ContentControl Focusable="False" IsTabStop="False" Content="{Binding DestinationError}" ContentTemplate="{StaticResource FieldError}"
+                                          Visibility="{Binding DestinationError, Converter={StaticResource HasText}}" />
+                    </StackPanel>
+
+                    <!-- The installed distros; a small ring while they load, the reason when there is none -->
+                    <StackPanel Visibility="{Binding IsWsl, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{loc:Loc win.remote.wsl.distro}" Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="DistroBox" ItemsSource="{Binding Distros}" SelectedItem="{Binding SelectedDistro, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanPickDistro}" HorizontalAlignment="Stretch" FontFamily="{x:Static theme:AppFonts.Monospace}" FontSize="13"
+                                  AutomationProperties.Name="{loc:Loc win.remote.wsl.distro}" AutomationProperties.ItemStatus="{Binding DistroError}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding IsLoadingDistros, Converter={StaticResource Visible}}">
+                            <controls:ProgressRing Width="14" Height="14" Thickness="2" Foreground="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DistroLoadingText}" Style="{StaticResource CaptionText}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                        <ContentControl Focusable="False" IsTabStop="False" Content="{Binding DistroError}" ContentTemplate="{StaticResource FieldError}"
+                                          Visibility="{Binding DistroError, Converter={StaticResource HasText}}" />
+                    </StackPanel>
 
                     <TextBlock Text="{loc:Loc remote.name}" Style="{StaticResource FieldLabel}" Margin="0,14,0,6" />
                     <Grid>

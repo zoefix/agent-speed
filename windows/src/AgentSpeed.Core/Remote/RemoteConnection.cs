@@ -1,8 +1,9 @@
 namespace AgentSpeed.Core.Remote;
 
 /// <summary>
-/// One host's connection (REMOTE 4.2–4.4): probe → (upload) → run over the system <c>ssh</c>, then the protocol of section 5
-/// on the relay's stdin and stdout, with pings, the silence rule, back-off and the history schedule. Events go to
+/// One host's connection (REMOTE 4.2–4.4): probe → (upload) → run over the system <c>ssh</c> (a WSL host: its distro's state
+/// first, then the same over <c>wsl.exe</c>, REMOTE 12), then the protocol of section 5 on the relay's stdin and stdout, with
+/// pings, the silence rule, back-off and the history schedule. Events go to
 /// <c>onEvent</c> in order, on the event queue. Every mutable field is only touched on the connection's queue.
 /// </summary>
 internal sealed partial class RemoteConnection
@@ -22,6 +23,7 @@ internal sealed partial class RemoteConnection
     private static int _attempts;
 
     private readonly RemoteEnvironment _environment;
+    private readonly RemoteLaunch _launch;
     private readonly RemoteQueue _eventQueue;
     private readonly Action<RemoteHostEvent> _onEvent;
     private readonly Dictionary<TimerSlot, IRemoteScheduledWork> _timers = [];
@@ -41,6 +43,9 @@ internal sealed partial class RemoteConnection
 
     /// <summary>Why this side ended the running process (silence, protocol error, version); null when ssh ended by itself.</summary>
     private RemoteStatus? _endReason;
+
+    /// <summary>A WSL host's failure held back while its distro is checked (REMOTE 12.3 step 3).</summary>
+    private RemoteStatus? _pendingFailure;
     private RemoteHostStatus? _lastStatus;
     private DateTimeOffset? _lastErrorAt;
     private MemoryStream _stdout = new();
@@ -58,6 +63,7 @@ internal sealed partial class RemoteConnection
         Host = host;
         _settings = settings;
         _environment = environment;
+        _launch = RemoteLaunch.For(host, environment);
         _eventQueue = eventQueue;
         _onEvent = onEvent;
         Queue = new RemoteQueue("remote.connection");
@@ -66,6 +72,12 @@ internal sealed partial class RemoteConnection
     private enum Stage
     {
         Idle,
+
+        /// <summary>A WSL host: <c>wsl.exe --list --running --quiet</c> (REMOTE 12.3 step 1).</summary>
+        ListRunning,
+
+        /// <summary>A WSL host: <c>wsl.exe --list --quiet</c> (REMOTE 12.3 step 2).</summary>
+        ListInstalled,
         Probe,
         Upload,
         Run,
@@ -230,6 +242,7 @@ internal sealed partial class RemoteConnection
         _attempt = NextAttempt();
         _stage = Stage.Idle;
         _endReason = null;
+        _pendingFailure = null;
         _relay = null;
         _session = new RemoteSessionState(Host.Id);
         if (!Host.IsConnectable)
@@ -238,12 +251,24 @@ internal sealed partial class RemoteConnection
             return;
         }
 
-        if (!_environment.Transport.IsAvailable(_environment.SshExecutable))
+        if (!_launch.IsAvailable)
         {
-            Fail(RemoteStatus.SshMissing);
+            Fail(_launch.MissingStatus);
             return;
         }
 
+        // A WSL host looks at its distro first and reports nothing new until it runs (REMOTE 12.3).
+        if (_launch.IsWsl)
+        {
+            Start(Stage.ListRunning, _launch.List(running: true));
+            return;
+        }
+
+        Probe();
+    }
+
+    private void Probe()
+    {
         Report(RemoteStatus.Connecting);
         if (RemoteCommand.Probe(Host.EffectiveRelayFolder) is not { } command)
         {
@@ -256,13 +281,17 @@ internal sealed partial class RemoteConnection
 
     private void Launch(Stage next, string command)
     {
-        var configFile = RemoteSsh.DevelopmentConfigFile(_environment.ProcessEnvironment);
-        if (RemoteSsh.Arguments(Host.Destination, command, configFile) is not { } arguments)
+        if (_launch.Command(command) is not { } request)
         {
             Fail(RemoteStatus.InvalidDestination);
             return;
         }
 
+        Start(next, request);
+    }
+
+    private void Start(Stage next, RemoteProcessRequest request)
+    {
         var token = ++_processToken;
         _stdout = new MemoryStream();
         _stderr = new MemoryStream();
@@ -270,7 +299,6 @@ internal sealed partial class RemoteConnection
             data => Queue.Post(() => ReceivedStdout(data, token)),
             data => Queue.Post(() => ReceivedStderr(data, token)),
             status => Queue.Post(() => Exited(status, token)));
-        var request = new RemoteProcessRequest(_environment.SshExecutable, arguments, RemoteSsh.Environment(_environment.ProcessEnvironment));
         try
         {
             _process = _environment.Transport.Launch(request, handlers);
@@ -278,13 +306,17 @@ internal sealed partial class RemoteConnection
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             _process = null;
-            Fail(_environment.Transport.IsAvailable(_environment.SshExecutable) ? RemoteStatus.Exited(127) : RemoteStatus.SshMissing);
+            Fail(_launch.IsAvailable ? RemoteStatus.Exited(127) : _launch.MissingStatus);
             return;
         }
 
         _stage = next;
         switch (next)
         {
+            case Stage.ListRunning or Stage.ListInstalled:
+                _process.CloseInput();
+                Schedule(TimerSlot.StageLimit, RemoteWsl.ListLimit, () => EndProcess(RemoteStatus.Unreachable));
+                break;
             case Stage.Probe:
                 // The probe reads nothing; Windows' OpenSSH client would otherwise keep waiting for the end of its input.
                 _process.CloseInput();
@@ -308,7 +340,7 @@ internal sealed partial class RemoteConnection
 
         switch (_stage)
         {
-            case Stage.Probe or Stage.Upload when _stdout.Length < RemoteProbeResult.MaxOutputBytes:
+            case Stage.ListRunning or Stage.ListInstalled or Stage.Probe or Stage.Upload when _stdout.Length < RemoteProbeResult.MaxOutputBytes:
                 _stdout.Write(data, 0, (int)Math.Min(data.Length, RemoteProbeResult.MaxOutputBytes - _stdout.Length));
                 break;
             case Stage.Run:
@@ -364,6 +396,12 @@ internal sealed partial class RemoteConnection
 
         switch (ended)
         {
+            case Stage.ListRunning:
+                ListedRunning();
+                break;
+            case Stage.ListInstalled:
+                ListedInstalled();
+                break;
             case Stage.Probe:
                 ProbeFinished(status);
                 break;
@@ -371,9 +409,59 @@ internal sealed partial class RemoteConnection
                 UploadFinished(status);
                 break;
             case Stage.Run:
-                Fail(RemoteStatusClassifier.Classify(status, Stderr, RemoteStage.Run));
+                FailOrCheck(_launch.Classify(status, Stderr, RemoteStage.Run));
                 break;
         }
+    }
+
+    /// <summary>REMOTE 12.3 step 1: a running distro goes on to the probe (or reports the failure held back); else step 2.</summary>
+    private void ListedRunning()
+    {
+        if (RemoteWsl.Lists(RemoteWsl.ParseDistros(Stdout), Host.WslDistro ?? string.Empty))
+        {
+            if (_pendingFailure is { } failure)
+            {
+                Fail(failure);
+            }
+            else
+            {
+                Probe();
+            }
+
+            return;
+        }
+
+        Start(Stage.ListInstalled, _launch.List(running: false));
+    }
+
+    /// <summary>REMOTE 12.3 step 2: an installed distro that is not running is looked at again in 15 s; otherwise it is missing.</summary>
+    private void ListedInstalled()
+    {
+        if (!RemoteWsl.Lists(RemoteWsl.ParseDistros(Stdout), Host.WslDistro ?? string.Empty))
+        {
+            Fail(RemoteStatus.DistroMissing);
+            return;
+        }
+
+        CancelTimers();
+        _backoff.Reset();
+        RemoteLog.Write("Remote host waits for its WSL distro to start");
+        Report(RemoteStatus.DistroStopped);
+        Schedule(TimerSlot.Retry, RemoteWsl.StoppedInterval, Begin);
+    }
+
+    /// <summary>A WSL host whose probe or run ended by itself checks its distro before a failure that would retry (REMOTE 12.3 step 3).</summary>
+    private void FailOrCheck(RemoteStatus status)
+    {
+        if (_launch.IsWsl && status.IsRetrying && _pendingFailure is null)
+        {
+            CancelTimers();
+            _pendingFailure = status;
+            Start(Stage.ListRunning, _launch.List(running: true));
+            return;
+        }
+
+        Fail(status);
     }
 
     private ReadOnlySpan<byte> Stderr => _stderr.GetBuffer().AsSpan(0, (int)_stderr.Length);
@@ -384,7 +472,7 @@ internal sealed partial class RemoteConnection
     {
         if (status != 0)
         {
-            Fail(RemoteStatusClassifier.Classify(status, Stderr, RemoteStage.Probe));
+            FailOrCheck(_launch.Classify(status, Stderr, RemoteStage.Probe));
             return;
         }
 
@@ -393,7 +481,7 @@ internal sealed partial class RemoteConnection
         switch (verdict.Kind)
         {
             case RemoteProbeVerdictKind.Malformed:
-                Fail(RemoteStatus.Exited(status));
+                FailOrCheck(RemoteStatus.Exited(status));
                 return;
             case RemoteProbeVerdictKind.UnsupportedSystem:
                 Fail(RemoteStatus.UnsupportedSystem(verdict.System));
@@ -430,7 +518,7 @@ internal sealed partial class RemoteConnection
     {
         if (status != 0)
         {
-            Fail(RemoteStatusClassifier.Classify(status, Stderr, RemoteStage.Upload));
+            Fail(_launch.Classify(status, Stderr, RemoteStage.Upload));
             return;
         }
 

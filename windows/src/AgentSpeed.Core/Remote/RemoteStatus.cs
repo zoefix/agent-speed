@@ -28,6 +28,15 @@ public enum RemoteStatusKind
     InvalidDestination,
     NetworkOff,
     Disabled,
+
+    /// <summary>A WSL host: <c>wsl.exe</c> is absent (REMOTE 12.5).</summary>
+    WslMissing,
+
+    /// <summary>A WSL host: the distro is not installed (REMOTE 12.3).</summary>
+    DistroMissing,
+
+    /// <summary>A WSL host: the distro is not running; looked at again every 15 s (REMOTE 12.3).</summary>
+    DistroStopped,
 }
 
 /// <summary>A host's connection status (REMOTE 4.5) with its facts.</summary>
@@ -64,6 +73,12 @@ public readonly record struct RemoteStatus(
 
     public static RemoteStatus Disabled => new(RemoteStatusKind.Disabled);
 
+    public static RemoteStatus WslMissing => new(RemoteStatusKind.WslMissing);
+
+    public static RemoteStatus DistroMissing => new(RemoteStatusKind.DistroMissing);
+
+    public static RemoteStatus DistroStopped => new(RemoteStatusKind.DistroStopped);
+
     public static RemoteStatus Installing(double fraction) => new(RemoteStatusKind.Installing, fraction);
 
     public static RemoteStatus Seeding(double fraction) => new(RemoteStatusKind.Seeding, fraction);
@@ -94,6 +109,9 @@ public readonly record struct RemoteStatus(
         RemoteStatusKind.SshMissing => "sshMissing",
         RemoteStatusKind.InvalidDestination => "invalidDestination",
         RemoteStatusKind.NetworkOff => "networkOff",
+        RemoteStatusKind.WslMissing => "wslMissing",
+        RemoteStatusKind.DistroMissing => "distroMissing",
+        RemoteStatusKind.DistroStopped => "distroStopped",
         _ => "disabled",
     };
 
@@ -105,7 +123,8 @@ public readonly record struct RemoteStatus(
     /// <summary>Errors that need the user (REMOTE 4.4): retried every 5 minutes, at once on <i>Retry</i> or an edit.</summary>
     public bool NeedsUser => Kind is RemoteStatusKind.AuthFailed or RemoteStatusKind.HostKeyUnknown or RemoteStatusKind.UnsupportedSystem
         or RemoteStatusKind.NotExecutable or RemoteStatusKind.CannotVerify or RemoteStatusKind.InvalidDestination
-        or RemoteStatusKind.SshMissing or RemoteStatusKind.UploadFailed or RemoteStatusKind.VersionMismatch;
+        or RemoteStatusKind.SshMissing or RemoteStatusKind.UploadFailed or RemoteStatusKind.VersionMismatch
+        or RemoteStatusKind.WslMissing or RemoteStatusKind.DistroMissing;
 
     /// <summary>Failures retried with the normal back-off (REMOTE 4.4).</summary>
     public bool IsRetrying => Kind is RemoteStatusKind.Unreachable or RemoteStatusKind.ProtocolError or RemoteStatusKind.Exited;
