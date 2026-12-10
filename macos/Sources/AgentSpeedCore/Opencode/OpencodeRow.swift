@@ -92,6 +92,10 @@ enum OpencodeDataExtractor {
             if let effort = ExecutionModeAdapters.effort(variant, evidence: .recorded, scope: .request) {
                 data.modes.insert(effort)
             }
+            if data.provider == "openai",
+               let tier = ExecutionModeAdapters.opencodeModel(data.model, evidence: .recorded, scope: .request) {
+                data.modes.insert(tier)
+            }
             if ["openai", "azure"].contains(data.provider ?? "") {
                 data.modes = data.modes.merging(ExecutionModeAdapters.openAI(tier, evidence: .served, scope: .response))
             }

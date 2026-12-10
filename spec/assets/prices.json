@@ -1,8 +1,8 @@
 {
-  "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py. Apps sync this file from main daily (spec/NETWORK.md).",
+  "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 12,
-  "updated": "2026-12-02",
+  "version": 13,
+  "updated": "2026-12-09",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -706,8 +706,8 @@
         ]
       },
       "source": "https://developers.openai.com/api/docs/pricing",
-      "checked": "2026-11-17",
-      "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes. Ultrafast mode (its own prices, a promotion through 2027-02-28) is not recorded in logs."
+      "checked": "2026-12-09",
+      "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes. Ultrafast costs 3x the standard rate through 2027-02-28 and 6x from 2027-03-01 (Pacific time)."
     },
     {
       "id": "gpt-6.2-sol",
@@ -747,8 +747,8 @@
         ]
       },
       "source": "https://developers.openai.com/api/docs/pricing",
-      "checked": "2026-11-17",
-      "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes. Ultrafast mode (its own prices, a promotion through 2027-02-28) is not recorded in logs."
+      "checked": "2026-12-09",
+      "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes. Ultrafast costs 3x the standard rate through 2027-02-28 and 6x from 2027-03-01 (Pacific time)."
     },
     {
       "id": "gpt-6-astra",
@@ -788,7 +788,7 @@
         ]
       },
       "source": "https://developers.openai.com/api/docs/pricing",
-      "checked": "2026-10-22",
+      "checked": "2026-12-09",
       "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes."
     },
     {
@@ -829,7 +829,7 @@
         ]
       },
       "source": "https://developers.openai.com/api/docs/pricing",
-      "checked": "2026-10-22"
+      "checked": "2026-12-09"
     },
     {
       "id": "gpt-6.1-terra",
@@ -4755,6 +4755,10 @@
     {
       "model": "gpt-6.2-sol-fast",
       "expect": "gpt-6.2-sol fast"
+    },
+    {
+      "model": "gpt-5.5-ultrafast",
+      "expect": "unknown"
     },
     {
       "model": "gpt-6.1-terra",

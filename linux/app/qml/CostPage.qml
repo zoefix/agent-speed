@@ -96,7 +96,7 @@ SettingsPage {
             caption: network.priceResult.length > 0 ? network.priceResult : network.priceLine
             LinkButton {
                 text: S.tr2(S.rev, "prices.viewSource") + " ↗"
-                onClicked: catalog.openUrl("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices.json")
+                onClicked: catalog.openUrl("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices-schema-2.json")
             }
             PillButton {
                 enabled: prefs.networkEnabled && !network.priceChecking

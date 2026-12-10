@@ -94,6 +94,24 @@ public static class ExecutionModeNative
             : null);
     }
 
+    /// <summary>
+    /// The <c>opencodeModel</c> adapter: OpenCode's ids of OpenAI's tiers, a model's id followed by exactly <c>-fast</c> or
+    /// <c>-ultrafast</c>.
+    /// </summary>
+    public static ExecutionModes OpenCodeModel(string? model)
+    {
+        foreach (var suffix in (ReadOnlySpan<string>)["-fast", "-ultrafast"])
+        {
+            if (model is not null && model.Length > suffix.Length && model.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                var fact = ExecutionModeFact.Create(ExecutionModeKind.ServiceTier, model, ExecutionModeEvidence.Recorded, "openai", ExecutionModeScope.Request);
+                return ExecutionModes.Of(fact is null ? null : fact with { Value = suffix[1..] });
+            }
+        }
+
+        return ExecutionModes.Empty;
+    }
+
     /// <summary>The <c>hermesEffort</c> adapter: anything but Hermes's own levels gives no fact, as Hermes ignores it too.</summary>
     public static ExecutionModes HermesEffort(string? raw, ExecutionModeEvidence evidence, ExecutionModeScope scope)
     {

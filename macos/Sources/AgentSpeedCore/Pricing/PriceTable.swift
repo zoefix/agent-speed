@@ -76,6 +76,25 @@ public struct PricePeriod: Equatable, Sendable {
     }
 }
 
+/// The speed mode a response is priced in (METRICS 9.1): the one its id selects (9.2), else fast for a fast response.
+public enum SpeedMode: String, Sendable {
+    case standard, fast, ultrafast
+
+    func applying(fast: Bool) -> SpeedMode {
+        self == .standard && fast ? .fast : self
+    }
+}
+
+/// The prices of a speed mode, with the periods that replace them (METRICS 9.1; no off-peak hours).
+public struct ModePricing: Equatable, Sendable {
+    public var base: TieredPrices
+    public var periods: [PricePeriod]
+
+    func applied(endMs: Int64?) -> TieredPrices {
+        endMs.flatMap { at in periods.first { $0.covers(at) } }?.pricing.base ?? base
+    }
+}
+
 public struct PriceModel: Equatable, Sendable, Identifiable {
     public var id: String
     public var provider: String
@@ -86,22 +105,32 @@ public struct PriceModel: Equatable, Sendable, Identifiable {
     /// Nil exactly when the model is free.
     public var pricing: ModelPricing?
     public var periods: [PricePeriod]
-    public var fast: TieredPrices?
+    public var fast: ModePricing?
+    public var ultrafast: ModePricing?
     public var aliases: [String]
     public var source: String
     public var checked: String
     public var note: String?
 
-    /// The prices for one response (METRICS 9.1, 9.3): fast prices for a fast response, else the period covering
-    /// `endMs`, then its off-peak prices when `endMs` is off-peak. Nil when a fast response has no fast price.
-    public func pricing(endMs: Int64?, fast: Bool) -> TieredPrices? {
-        if fast { return self.fast }
+    /// The prices for one response (METRICS 9.1, 9.3): its speed mode's prices, else the period covering `endMs`,
+    /// then its off-peak prices when `endMs` is off-peak. Nil when the model has no prices in that mode.
+    public func pricing(endMs: Int64?, mode: SpeedMode) -> TieredPrices? {
+        if mode != .standard { return prices(of: mode)?.applied(endMs: endMs) }
         guard var applied = pricing else { return nil }
         if let endMs {
             if let period = periods.first(where: { $0.covers(endMs) }) { applied = period.pricing }
             if let rule = applied.offPeak, rule.isOffPeak(atMs: endMs) { return rule.pricing }
         }
         return applied.base
+    }
+
+    /// The prices of a speed mode; nil for standard.
+    func prices(of mode: SpeedMode) -> ModePricing? {
+        switch mode {
+        case .standard: nil
+        case .fast: fast
+        case .ultrafast: ultrafast
+        }
     }
 }
 
@@ -129,6 +158,7 @@ public struct PriceNormalization: Equatable, Sendable {
     public var freeSuffixes: [String]
     public var variantSuffixes: [String]
     public var fastSuffixes: [String]
+    public var ultrafastSuffixes: [String]
     public var rewrites: [Rewrite]
     public var dateSuffixPrefixes: [String]
     public var modifierSuffixes: [Modifier]
@@ -151,10 +181,12 @@ public struct PriceTableTest: Equatable, Sendable {
 
 /// A validated price table (METRICS 9.1). Build one with `PriceTable.load`.
 public struct PriceTable: Sendable {
-    public static let supportedSchema = 1
+    /// The schemas this build reads (METRICS 9.1): 2, and 1 for stored copies of older tables.
+    public static let schemas = 1...2
     /// Downloads and stored copies above this size are rejected (NETWORK 3).
     public static let maxBytes = 1 << 20
 
+    public let schema: Int
     public let version: Int
     public let updated: String
     public let providers: [String: PriceProvider]
@@ -167,9 +199,10 @@ public struct PriceTable: Sendable {
     public let resolver: ModelResolver
 
     init(
-        version: Int, updated: String, providers: [String: PriceProvider], normalize: PriceNormalization,
+        schema: Int, version: Int, updated: String, providers: [String: PriceProvider], normalize: PriceNormalization,
         models: [PriceModel], unknown: [UnknownModelRule], tests: [PriceTableTest], data: Data
     ) {
+        self.schema = schema
         self.version = version
         self.updated = updated
         self.providers = providers
@@ -181,6 +214,10 @@ public struct PriceTable: Sendable {
         resolver = ModelResolver(normalize: normalize, models: models, unknown: unknown)
     }
 
+    /// Version and schema: what tells the tables a build holds apart, and what the history store keeps of the table it
+    /// last priced with (METRICS 9.1, 9.7).
+    public var identity: String { "\(version) schema \(schema)" }
+
     /// Integer micro-USD of one response, or nil when its price is unknown (METRICS 9.3). Free models cost 0.
     public func cost(model: String?, provider: String?, usage: TokenUsage, endMs: Int64?, fast: Bool) -> Int64? {
         switch resolver.resolve(model: model, provider: provider) {
@@ -188,8 +225,8 @@ public struct PriceTable: Sendable {
             return 0
         case .unknown:
             return nil
-        case .priced(let index, let fastByName):
-            guard let pricing = models[index].pricing(endMs: endMs, fast: fastByName || fast) else { return nil }
+        case .priced(let index, let mode):
+            guard let pricing = models[index].pricing(endMs: endMs, mode: mode.applying(fast: fast)) else { return nil }
             return ResponseCost.microUsd(ResponseCost.picoUsd(usage: usage, pricing: pricing).pico)
         }
     }

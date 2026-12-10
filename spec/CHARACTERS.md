@@ -664,10 +664,10 @@ outvote it. A pose without `torsoLength` (packs built before it) is scaled by th
 Per orb, the setting `character` is `auto` (default) or a pack id.
 
 - Locked to an id: that character while it is installed; if it is removed, Auto.
-- Auto: group the orb's live responses by model vendor (the `providers` key of `prices.json` that the model resolves
-  to, METRICS 4; a model the table does not name a vendor for, or one a reseller sells, takes the vendor of its
-  family below, else the vendor of its source); a vendor's speed is the sum of its live rates (like the orb's own
-  value). Show the installed
+- Auto: group the orb's live responses by model vendor (the `providers` key of the `prices.json` entry the model
+  names, as METRICS 11.3 reports it; a model the table does not name a vendor for, or one a reseller sells, takes the
+  vendor of its family below, else the vendor of its source); a vendor's speed is the sum of its live rates (like the
+  orb's own value). Show the installed
   character of the fastest vendor that has one; if none of the live vendors has one, keep the character shown last;
   at launch, the character of the vendor seen most recently in the orb's history, else the first installed pack in
   catalog order.

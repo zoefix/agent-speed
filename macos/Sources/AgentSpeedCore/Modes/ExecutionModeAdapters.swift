@@ -19,6 +19,8 @@ enum ExecutionModeAdapters {
         return tiers
     }()
 
+    /// OpenCode's ids of OpenAI's service tiers: a model's id followed by the tier's name (EXECUTION-MODES, OpenCode).
+    private static let opencodeTiers = [(suffix: "-fast", value: "fast"), (suffix: "-ultrafast", value: "ultrafast")]
     private static let kimiHighspeedModels: Set<String> = ["k3.1-pro-highspeed", "kimi-for-coding-highspeed"]
     private static let zcodeHighspeedModels: Set<String> = [
         "GLM-5.1-Highspeed", "MiniMax-M2.7-highspeed", "MiniMax-M2.5-highspeed", "kimi-k2.7-code-highspeed",
@@ -59,6 +61,8 @@ enum ExecutionModeAdapters {
                               provider: provider, scope: scope)
         case "droidModel":
             return droidModel(raw, evidence: evidence, scope: scope)
+        case "opencodeModel":
+            return opencodeModel(raw, evidence: evidence, scope: scope)
         case "ompTier":
             return ompTier(raw, provider: provider, evidence: evidence, scope: scope)
         case "hermesEffort":
@@ -127,6 +131,14 @@ enum ExecutionModeAdapters {
     static func droidModel(_ model: String?, evidence: ExecutionModeEvidence, scope: ExecutionModeScope) -> ExecutionModeFact? {
         guard let model, let tier = droidTiers[model] else { return nil }
         return ExecutionModeFact(kind: .serviceTier, rawValue: model, evidence: evidence, provider: tier.provider, scope: scope)?
+            .withCanonicalValue(tier.value)
+    }
+
+    static func opencodeModel(_ model: String?, evidence: ExecutionModeEvidence, scope: ExecutionModeScope) -> ExecutionModeFact? {
+        guard let model, let tier = opencodeTiers.first(where: { model.hasSuffix($0.suffix) && model.count > $0.suffix.count }) else {
+            return nil
+        }
+        return ExecutionModeFact(kind: .serviceTier, rawValue: model, evidence: evidence, provider: "openai", scope: scope)?
             .withCanonicalValue(tier.value)
     }
 

@@ -100,7 +100,7 @@ struct VendorReading {
     std::vector<std::string> vendorsByRate() const;
 };
 
-// The model vendor a source stands for when its model id does not resolve to a priced vendor (CHARACTERS 7).
+// The model vendor a source stands for when its model id names no price table entry (CHARACTERS 7).
 namespace vendors {
 struct Resolved {
     std::optional<std::string> vendor, name;

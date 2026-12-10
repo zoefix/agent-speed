@@ -246,6 +246,22 @@ public sealed class HistoryCostTests : IDisposable
     }
 
     [Fact]
+    public void TheEngineRepricesWhenItsVersionArrivesInAHigherSchema()
+    {
+        var (_, v2) = Tables();
+        var book = new PriceBook([PriceTableTests.Fixture("prices/v2-schema-1.json")]);
+        var engine = new SpeedEngine(DayStart, book, TimeZoneInfo.Utc);
+        const long end = 1_792_490_405_000;
+        engine.Upsert(Response("a", SourceKind.OpenCode, "gpt-6.1-sol-ultrafast", end - 4000, end, new TokenCounts(Input: 5000, Output: 500)),
+            isCompletion: true, seeded: true);
+        Assert.Equal(new CostTally(0, 1), engine.Compute(end + 1000, DayStart, observeLive: true).TodayCost);
+
+        Assert.True(book.Add(v2));
+        Assert.Equal(new CostTally(54_000, 0), engine.Compute(end + 1500, DayStart, observeLive: true).TodayCost);
+        Assert.Equal(2, book.BoundVersion(Day));
+    }
+
+    [Fact]
     public void TheEngineRepricesUnpricedResponsesOlderThanItsRetention()
     {
         var (v1, v2) = Tables();

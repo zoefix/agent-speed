@@ -45,8 +45,8 @@ internal sealed class SpeedEngine
     private readonly PriceBook? _pricing;
     private readonly DayLabeler _dayLabeler;
 
-    /// <summary>The current table version the stored responses were last priced with.</summary>
-    private int? _pricedVersion;
+    /// <summary>The current table the stored responses were last priced with.</summary>
+    private PriceTable? _pricedTable;
     private ParsedResponse? _last;
     private double _liveMaxOutput;
     private double _liveMaxTotal;
@@ -73,7 +73,7 @@ internal sealed class SpeedEngine
     {
         _today = new TodayLedger(todayStartMs);
         _pricing = pricing;
-        _pricedVersion = pricing?.CurrentVersion;
+        _pricedTable = pricing?.Current;
         _dayLabeler = new DayLabeler(zone ?? TimeZoneInfo.Local);
         _perfLedger = new ReportPerfLedger(_reportLedger.Counters) { Epoch = ReportEpoch };
     }
@@ -641,12 +641,12 @@ internal sealed class SpeedEngine
     /// </summary>
     private void RepriceIfNeeded()
     {
-        if (_pricing is null || _pricing.CurrentVersion == _pricedVersion)
+        if (_pricing?.Current is not { } current || ReferenceEquals(current, _pricedTable))
         {
             return;
         }
 
-        _pricedVersion = _pricing.CurrentVersion;
+        _pricedTable = current;
         var pending = new Dictionary<string, ParsedResponse>(StringComparer.Ordinal);
         foreach (var response in _today.UnpricedResponses)
         {

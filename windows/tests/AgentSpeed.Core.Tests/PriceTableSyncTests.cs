@@ -22,17 +22,17 @@ public sealed class PriceTableSyncTests
     {
         Assert.Equal(
             [
-                "https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices.json",
-                "https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices.json",
+                "https://raw.githubusercontent.com/zoefix/agent-speed/main/spec/assets/prices-schema-2.json",
+                "https://cdn.jsdelivr.net/gh/zoefix/agent-speed@main/spec/assets/prices-schema-2.json",
             ],
             PriceTableSync.Urls.Select(u => u.AbsoluteUri));
         Assert.True(PriceTableSync.AllowedHosts.SetEquals(["raw.githubusercontent.com", "cdn.jsdelivr.net"]));
-        Assert.Equal("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices.json", PriceTableSync.SourcePage.AbsoluteUri);
+        Assert.Equal("https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices-schema-2.json", PriceTableSync.SourcePage.AbsoluteUri);
     }
 
     [Fact]
     public void TheEmbeddedPriceTableIsTheSpecAsset() =>
-        Assert.Equal(File.ReadAllBytes(RepoSpec.PathOf("assets/prices.json")), RepoSpec.Embedded("AgentSpeed.Prices.json"));
+        Assert.Equal(File.ReadAllBytes(RepoSpec.PathOf("assets/prices-schema-2.json")), RepoSpec.Embedded("AgentSpeed.Prices.json"));
 
     [Fact]
     public async Task ANewerTableIsStoredAndDelivered()
@@ -72,6 +72,21 @@ public sealed class PriceTableSyncTests
         Assert.Equal(new PriceSyncOutcome.UpToDate(), older.Outcome);
         Assert.Null(older.Table);
         Assert.Equal(2, harness.Store.LoadTable()?.Version);
+    }
+
+    [Fact]
+    public async Task OfTheCurrentVersionOnlyAHigherSchemaIsAnUpdate()
+    {
+        using var harness = new Harness();
+        harness.Transport.Reply(Raw, body: Table(version: 9));
+        var same = await harness.Sync.RunAsync(currentVersion: 9, currentSchema: 2);
+        Assert.Equal((new PriceSyncOutcome.UpToDate(), (PriceTable?)null), (same.Outcome, same.Table));
+        Assert.Null(harness.Store.LoadTable());
+
+        var higher = await harness.Sync.RunAsync(currentVersion: 9, currentSchema: 1);
+        Assert.Equal(new PriceSyncOutcome.Updated(9), higher.Outcome);
+        Assert.Equal((9, 2), (higher.Table?.Version, higher.Table?.Schema));
+        Assert.Equal((9, 2), (harness.Store.LoadTable()?.Version, harness.Store.LoadTable()?.Schema));
     }
 
     [Fact]
@@ -141,8 +156,8 @@ public sealed class PriceTableSyncTests
     public async Task ANewerSchemaIsNotAnError()
     {
         using var harness = new Harness();
-        harness.Transport.Reply(Raw, body: Table(version: 9, schema: 2));
-        harness.Transport.Reply(Mirror, body: Table(version: 9, schema: 2));
+        harness.Transport.Reply(Raw, body: Table(version: 9, schema: 3));
+        harness.Transport.Reply(Mirror, body: Table(version: 9, schema: 3));
         var result = await harness.Sync.RunAsync(currentVersion: 1);
         Assert.Equal(new PriceSyncOutcome.NewerSchema(), result.Outcome);
         Assert.Equal(0, harness.Store.LoadState().Failures);
@@ -153,7 +168,7 @@ public sealed class PriceTableSyncTests
     public async Task ALaggingMirrorStillServesTheCurrentSchema()
     {
         using var harness = new Harness();
-        harness.Transport.Reply(Raw, body: Table(version: 9, schema: 2));
+        harness.Transport.Reply(Raw, body: Table(version: 9, schema: 3));
         harness.Transport.Reply(Mirror, body: Table(version: 4));
         Assert.Equal(new PriceSyncOutcome.Updated(4), (await harness.Sync.RunAsync(currentVersion: 1)).Outcome);
     }
@@ -290,7 +305,7 @@ public sealed class PriceTableSyncTests
     }
 
     /// <summary>The bundled contents with explicit test metadata, independent of future bundled-table updates.</summary>
-    private static byte[] Table(int version, int schema = 1, string? updated = null)
+    private static byte[] Table(int version, int schema = PriceTable.SupportedSchema, string? updated = null)
     {
         var table = JsonNode.Parse(Bundled.Value)!.AsObject();
         var date = updated ?? Noon.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

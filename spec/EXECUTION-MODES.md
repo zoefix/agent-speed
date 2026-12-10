@@ -43,8 +43,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Claude Code/Desktop: retain explicit `message.usage.speed` `fast` and `standard` as served service-tier facts.
   Reasoning effort and ultracode: see *Reasoning effort and speed*.
   Missing speed is not Standard. Preserve the existing pricing fast flag's compatibility behavior.
-- OpenCode: `session_message.data.native.serviceTier` is served OpenAI tier metadata for supported versions.
-  Reasoning effort: see *Reasoning effort and speed*.
+- OpenCode: `session_message.data.native.serviceTier` is served OpenAI tier metadata for supported versions; an
+  OpenAI model id that names a tier (`-fast`, `-ultrafast`) is the tier the request asked for. Reasoning effort: see
+  *Reasoning effort and speed*.
   Native provider IDs `openai` and `azure` use the `openai` semantic namespace. Other provider IDs require their
   own mapping; custom names and variant names alone are not speed evidence.
 - omp: `service_tier_change.serviceTier` is a provider-family map on the native journal branch; selections are
@@ -163,9 +164,13 @@ facts, and one that names no effort has no effort facts.
   - Current: the context. Settings are not inherited by sub-agent rollouts.
 - **OpenCode**: every assistant row (in flight or not) and every compaction row carries `data.model.variant`
   (adapter `effort`, evidence `recorded`, scope `request`; `default` gives no fact) and, for providers `openai` and
-  `azure`, `data.native.serviceTier` (served, as above). A response's facts are its row's. Current: the facts of the
-  session's latest assistant row (fork copies, METRICS 4.5, are skipped), so an in-flight request already shows its
-  effort.
+  `azure`, `data.native.serviceTier` (served, as above). For provider `openai`, `data.model.id` also gives the tier it
+  names (adapter `opencodeModel`, evidence `recorded`, scope `request`, provider `openai`): OpenCode offers OpenAI's
+  Fast and Ultrafast tiers as model ids of their own, a model's id followed by exactly `-fast` (it sends `priority`)
+  or `-ultrafast` (`ultrafast`), so `gpt-6.2-sol-fast` is `fast` and `gpt-6.2-sol-ultrafast` is `ultrafast`; any other
+  id gives no fact. A served tier on the same row decides (*Local aggregates*). A response's facts are its row's.
+  Current: the facts of the session's latest assistant row (fork copies, METRICS 4.5, are skipped), so an in-flight
+  request already shows its effort.
 - **Pi** (per session file; entries METRICS 4.13 skips contribute nothing): the context holds one effort fact. A
   `thinking_level_change` entry's `thinkingLevel` (adapter `effort`, evidence `selected`, scope `session`) replaces
   it; an accepted assistant message's `thinkingLevel` (adapter `effort`, evidence `recorded`, scope `request`; Pi's
@@ -220,7 +225,7 @@ facts, and one that names no effort has no effort facts.
   the catalog entries below (adapter `droidModel`, evidence `recorded`, scope `request`), or removes it: `/fast` moves
   the session to one of these ids, which are written as the message's model and change the request. A `speed` value
   only comes from `serviceTier`, `accelerator` and `highspeed` model variants, so a `modelVariant:fast` would never
-  show. Pricing is untouched (9.2 prices `-fast` by its suffix).
+  show. Pricing is untouched (9.2 prices `-fast` and `-ultrafast` by their suffix).
 
   | Exact `message.modelId` | Value | Provider |
   | --- | --- | --- |
@@ -375,7 +380,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | --- | --- | --- | --- |
 | Claude Code, Claude Desktop | recorded per request; `ultracode` | served `usage.speed` | no |
 | Codex | selected and recorded per turn | selected, recorded; configured `service_tier` | no |
-| OpenCode | recorded per request | served, OpenAI providers only | no |
+| OpenCode | recorded per request | served; recorded from `-fast` and `-ultrafast` model ids; OpenAI providers only | tier ids: yes |
 | DeepSeek Harness | recorded per request | no local data | no |
 | Factory Droid | recorded per request | recorded, exact model ids | speed: yes; effort: public recordings |
 | Pi | selected, recorded per request | no local data | yes |
@@ -475,8 +480,9 @@ A late or ambiguous fact may therefore remain unknown in already-reported data; 
 ## Acceptance
 
 Shared fixtures must cover explicit Standard, missing/null/auto, OpenAI and Google aliases, unknown future tiers,
-Anthropic capacity-vs-speed, recorded-vs-served omp evidence, Kimi, ZCode and Droid exact IDs, Antigravity's exact
-suffixes, routing/workflow separation, unsafe strings, the fallback order of current values and the ledger rule.
+Anthropic capacity-vs-speed, recorded-vs-served omp evidence, Kimi, ZCode and Droid exact IDs, OpenCode's tier ids,
+Antigravity's exact suffixes, routing/workflow separation, unsafe strings, the fallback order of current values and
+the ledger rule.
 Native adapter tests cover turn changes, parallel sessions, parent/child scope, fallback, streaming upserts and
 restart/history migration. All platforms must agree with the independent reference. Report checks cover exact
 capability negotiation, complete per-kind conservation, body bounds, zero-request growth, late metadata, disabled

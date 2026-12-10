@@ -81,16 +81,11 @@ std::string_view reasonId(Reason reason) {
 
 std::optional<Diagnosis> diagnose(const pricing::PriceTable& table, const std::optional<std::string>& model,
                                   const std::optional<std::string>& provider, bool fast) {
-    const auto& resolver = table.resolver();
-    const auto outcome = resolver.walk(model, provider);
-    switch (outcome.resolution.kind) {
-        case pricing::ResolutionKind::Free:
-            return std::nullopt;
-        case pricing::ResolutionKind::Priced:
-            if ((outcome.resolution.fast || fast) && !resolver.hasFast(outcome.resolution.index)) return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
-            return std::nullopt;
-        case pricing::ResolutionKind::Unknown:
-            break;
+    const auto outcome = table.resolver().walk(model, provider);
+    if (outcome.resolution.kind == pricing::ResolutionKind::Free) return std::nullopt;
+    if (const auto* entry = table.entryOf(outcome.resolution)) {
+        if (!entry->schedule(outcome.resolution.speedMode(fast))) return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
+        return std::nullopt;
     }
     switch (outcome.miss) {
         case pricing::Miss::NoModel: return Diagnosis{Reason::NoModel, std::nullopt, std::nullopt};
@@ -98,7 +93,6 @@ std::optional<Diagnosis> diagnose(const pricing::PriceTable& table, const std::o
             const auto exact = pricing::ModelResolver::exactKey(model.value_or(""));
             return Diagnosis{Reason::NotInTable, exact.empty() ? std::nullopt : std::optional<std::string>(exact), std::nullopt};
         }
-        case pricing::Miss::NoFastPrice: return Diagnosis{Reason::NoFastPrice, outcome.key, std::nullopt};
         default: return Diagnosis{Reason::Unpriceable, outcome.key, outcome.rule};
     }
 }

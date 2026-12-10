@@ -68,6 +68,46 @@ public sealed record ModelPricing(TieredPrices Base, OffPeakRule? OffPeak);
 public sealed record PricePeriod(long? FromMs, long? ToMs, ModelPricing Pricing)
 {
     public bool Covers(long ms) => (FromMs is not { } from || from <= ms) && (ToMs is not { } to || ms < to);
+
+    /// <summary>The first of <paramref name="periods"/> that covers <paramref name="ms"/>, or null.</summary>
+    internal static PricePeriod? Covering(IReadOnlyList<PricePeriod> periods, long ms)
+    {
+        foreach (var period in periods)
+        {
+            if (period.Covers(ms))
+            {
+                return period;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>The speed modes of METRICS 9.1: standard, or a faster service tier that a model may have prices for.</summary>
+public enum SpeedMode : byte
+{
+    Standard,
+    Fast,
+    Ultrafast,
+}
+
+public static class SpeedModes
+{
+    /// <summary>The mode's key in the price table: <c>fast</c> or <c>ultrafast</c>; empty for standard.</summary>
+    public static string Key(this SpeedMode mode) => mode switch
+    {
+        SpeedMode.Fast => "fast",
+        SpeedMode.Ultrafast => "ultrafast",
+        _ => string.Empty,
+    };
+}
+
+/// <summary>The prices of a speed mode, with the periods that replace them (METRICS 9.1; no off-peak hours).</summary>
+public sealed record ModePricing(TieredPrices Base, IReadOnlyList<PricePeriod> Periods)
+{
+    public TieredPrices At(long? endMs) =>
+        endMs is { } at && PricePeriod.Covering(Periods, at) is { } period ? period.Pricing.Base : Base;
 }
 
 /// <param name="Pricing">Null exactly when the model is free.</param>
@@ -79,21 +119,22 @@ public sealed record PriceModel(
     bool IsFree,
     ModelPricing? Pricing,
     IReadOnlyList<PricePeriod> Periods,
-    TieredPrices? Fast,
+    ModePricing? Fast,
+    ModePricing? Ultrafast,
     IReadOnlyList<string> Aliases,
     string Source,
     string Checked,
     string? Note)
 {
     /// <summary>
-    /// The prices for one response (METRICS 9.1, 9.3): fast prices for a fast response, else the period covering
-    /// <paramref name="endMs"/>, then its off-peak prices when it is off-peak. Null when a fast response has no fast price.
+    /// The prices for one response (METRICS 9.1, 9.3): its speed mode's prices, else the period covering
+    /// <paramref name="endMs"/>, then its off-peak prices when it is off-peak. Null when the model has no prices in that mode.
     /// </summary>
-    public TieredPrices? PricingFor(long? endMs, bool fast)
+    public TieredPrices? PricingFor(long? endMs, SpeedMode mode)
     {
-        if (fast)
+        if (mode != SpeedMode.Standard)
         {
-            return Fast;
+            return PricesIn(mode)?.At(endMs);
         }
 
         if (Pricing is not { } applied)
@@ -103,15 +144,7 @@ public sealed record PriceModel(
 
         if (endMs is { } at)
         {
-            foreach (var period in Periods)
-            {
-                if (period.Covers(at))
-                {
-                    applied = period.Pricing;
-                    break;
-                }
-            }
-
+            applied = PricePeriod.Covering(Periods, at)?.Pricing ?? applied;
             if (applied.OffPeak is { } rule && rule.IsOffPeak(at))
             {
                 return rule.Pricing;
@@ -120,6 +153,14 @@ public sealed record PriceModel(
 
         return applied.Base;
     }
+
+    /// <summary>The prices of a speed mode; null for standard.</summary>
+    internal ModePricing? PricesIn(SpeedMode mode) => mode switch
+    {
+        SpeedMode.Fast => Fast,
+        SpeedMode.Ultrafast => Ultrafast,
+        _ => null,
+    };
 }
 
 public sealed record PriceProvider(string Name, string Url);
@@ -133,6 +174,7 @@ public sealed record PriceNormalization(
     IReadOnlyList<string> FreeSuffixes,
     IReadOnlyList<string> VariantSuffixes,
     IReadOnlyList<string> FastSuffixes,
+    IReadOnlyList<string> UltrafastSuffixes,
     IReadOnlyList<(string Prefix, string To)> Rewrites,
     IReadOnlyList<string> DateSuffixPrefixes,
     IReadOnlyList<(string Prefix, IReadOnlyList<string> Suffixes)> ModifierSuffixes,
@@ -174,12 +216,17 @@ public readonly record struct PriceTableLoadResult(PriceTable? Table, PriceTable
 /// <summary>A validated price table (METRICS 9.1). Build one with <see cref="Load"/>.</summary>
 public sealed class PriceTable
 {
-    public const int SupportedSchema = 1;
+    /// <summary>
+    /// The newest table format this build reads (METRICS 9.1). It reads schema 1 too: stored copies of tables before
+    /// version 13, and a copy an older build synced.
+    /// </summary>
+    public const int SupportedSchema = 2;
 
     /// <summary>Downloads and stored copies above this size are rejected (NETWORK 3).</summary>
     public const int MaxBytes = 1 << 20;
 
     internal PriceTable(
+        int schema,
         int version,
         string updated,
         IReadOnlyDictionary<string, PriceProvider> providers,
@@ -189,6 +236,7 @@ public sealed class PriceTable
         IReadOnlyList<PriceTableTest> tests,
         byte[] data)
     {
+        Schema = schema;
         Version = version;
         Updated = updated;
         Providers = providers;
@@ -199,6 +247,9 @@ public sealed class PriceTable
         Data = data;
         Resolver = new ModelResolver(normalize, models, unknown);
     }
+
+    /// <summary>The table's format (1 or 2); of two tables of one version, the higher schema is used (METRICS 9.1).</summary>
+    public int Schema { get; }
 
     public int Version { get; }
 
@@ -233,7 +284,7 @@ public sealed class PriceTable
         }
 
         var schema = document["schema"]?.Int64;
-        if (schema != SupportedSchema)
+        if (schema is not (>= 1 and <= SupportedSchema))
         {
             int? reported = schema is { } s && s is >= int.MinValue and <= int.MaxValue ? (int)s : null;
             return new(null, new PriceTableError(PriceTableErrorKind.UnsupportedSchema, reported, []));
@@ -242,7 +293,7 @@ public sealed class PriceTable
         var validator = new PriceTableValidator();
         var table = validator.Validate(document, utf8.ToArray());
         return table is null
-            ? new(null, new PriceTableError(PriceTableErrorKind.Invalid, SupportedSchema, validator.Errors))
+            ? new(null, new PriceTableError(PriceTableErrorKind.Invalid, (int)schema, validator.Errors))
             : new(table, null);
     }
 
@@ -258,7 +309,7 @@ public sealed class PriceTable
                 return null;
         }
 
-        var pricing = Models[resolution.Index].PricingFor(endMs, resolution.Fast || fast);
+        var pricing = Models[resolution.Index].PricingFor(endMs, resolution.ModeFor(fast));
         return pricing is null ? null : ResponseCost.MicroUsd(ResponseCost.PicoUsd(tokens, pricing).Pico);
     }
 
@@ -266,26 +317,34 @@ public sealed class PriceTable
         Cost(response.Model, response.Provider, response.Tokens, response.EndMs, response.Fast);
 
     /// <summary>
-    /// The id a response's model is reported as (METRICS 11.3): a hit on a table entry (priced or free) is that entry's id, a
-    /// local runtime (<c>freeProviders</c>) is <c>local</c>, everything else is <c>unknown</c>. Raw names never leave the app.
+    /// The entry a model names (METRICS 11.3): the one it resolves to, priced or free, or unknown for want of its speed
+    /// mode's prices. Null when it names none.
+    /// </summary>
+    public PriceModel? Entry(string? model, string? provider)
+    {
+        var index = Resolver.Resolve(model, provider).Index;
+        return index >= 0 ? Models[index] : null;
+    }
+
+    /// <summary>
+    /// The id a response's model is reported as (METRICS 11.3): the id of the entry it names, <c>local</c> for a local
+    /// runtime (<c>freeProviders</c>), everything else <c>unknown</c>. Raw names never leave the app.
     /// </summary>
     public string ReportModelId(string? model, string? provider)
     {
-        var resolution = Resolver.Resolve(model, provider);
-        string? id = resolution.Kind switch
-        {
-            ResolutionKind.Priced => Models[resolution.Index].Id,
-            ResolutionKind.Free when resolution.Index >= 0 => Models[resolution.Index].Id,
-            ResolutionKind.Free when Resolver.IsLocalProvider(model, provider) => Reporting.ReportModelIds.Local,
-            _ => null,
-        };
+        var id = Entry(model, provider)?.Id ?? (Resolver.IsLocalProvider(model, provider) ? Reporting.ReportModelIds.Local : null);
         return id is not null && Reporting.ReportModelIds.IsValid(id) ? id : Reporting.ReportModelIds.Unknown;
     }
 
-    /// <summary><c>Resolution.label</c> of <c>prices.py</c>: the model id (with <c> fast</c>), <c>free</c> or <c>unknown</c>.</summary>
+    /// <summary>
+    /// <c>Resolution.label</c> of <c>prices.py</c>: the model id (with <c> fast</c> or <c> ultrafast</c>), <c>free</c> or
+    /// <c>unknown</c>.
+    /// </summary>
     public string Label(ModelResolution resolution) => resolution.Kind switch
     {
-        ResolutionKind.Priced => Models[resolution.Index].Id + (resolution.Fast ? " fast" : string.Empty),
+        ResolutionKind.Priced => resolution.Mode == SpeedMode.Standard
+            ? Models[resolution.Index].Id
+            : Models[resolution.Index].Id + " " + resolution.Mode.Key(),
         ResolutionKind.Free => "free",
         _ => "unknown",
     };

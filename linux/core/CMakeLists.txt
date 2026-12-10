@@ -19,7 +19,7 @@ add_library(agentspeed_json STATIC
 )
 target_include_directories(agentspeed_json PUBLIC include)
 
-set(AGENTSPEED_PRICES "${CMAKE_CURRENT_SOURCE_DIR}/../../spec/assets/prices.json")
+set(AGENTSPEED_PRICES "${CMAKE_CURRENT_SOURCE_DIR}/../../spec/assets/prices-schema-2.json")
 set(AGENTSPEED_PRICES_CPP "${CMAKE_CURRENT_BINARY_DIR}/bundled_prices.cpp")
 add_custom_command(
     OUTPUT "${AGENTSPEED_PRICES_CPP}"

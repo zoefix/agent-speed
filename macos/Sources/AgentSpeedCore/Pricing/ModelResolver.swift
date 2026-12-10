@@ -3,8 +3,8 @@ import os
 
 /// What a response's model resolves to (METRICS 9.2).
 public enum ModelResolution: Equatable, Sendable {
-    /// A priced entry (its index in `PriceTable.models`); `fast` when the id itself selects fast mode.
-    case priced(index: Int, fast: Bool)
+    /// A priced entry (its index in `PriceTable.models`) and the speed mode the id itself selects.
+    case priced(index: Int, mode: SpeedMode)
     case free
     case unknown(reason: String)
 }
@@ -18,7 +18,7 @@ public struct ModelResolver: Sendable {
     struct Candidate: Equatable {
         var step: String
         var key: String?
-        var fast: Bool
+        var mode: SpeedMode
     }
 
     /// A resolution with the key that decided it and, when unknown, which rule left it so.
@@ -41,7 +41,8 @@ public struct ModelResolver: Sendable {
     private let normalize: PriceNormalization
     private let byKey: [String: Int]
     private let freeModels: Set<Int>
-    private let fastModels: Set<Int>
+    /// Per entry, the speed modes it has prices for.
+    private let speedModes: [Set<SpeedMode>]
     private let unknownExact: [String: String]
     private let unknownPrefixes: [(Key, String)]
     private let cache = ResolutionCache()
@@ -54,7 +55,7 @@ public struct ModelResolver: Sendable {
         }
         self.byKey = byKey
         freeModels = Set(models.indices.filter { models[$0].isFree })
-        fastModels = Set(models.indices.filter { models[$0].fast != nil })
+        speedModes = models.map { model in Set([SpeedMode.fast, .ultrafast].filter { model.prices(of: $0) != nil }) }
         var exact: [String: String] = [:]
         var prefixes: [(Key, String)] = []
         for rule in unknown {
@@ -72,10 +73,15 @@ public struct ModelResolver: Sendable {
         outcome(model: model, provider: provider).resolution
     }
 
-    /// The resolution and the candidate key that decided it (nil when no lookup decided).
-    public func resolveWithKey(model: String?, provider: String?) -> (resolution: ModelResolution, key: String?) {
+    /// The table entry a model names (METRICS 11.3): the one it resolves to, also when its id selects a speed mode the
+    /// entry has no prices for; nil when it names none.
+    public func entryIndex(model: String?, provider: String?) -> Int? {
         let result = outcome(model: model, provider: provider)
-        return (result.resolution, result.key)
+        switch (result.resolution, result.cause) {
+        case (.priced(let index, _), _): return index
+        case (.free, _), (.unknown, .noFastPrice?): return result.key.flatMap { byKey[$0] }
+        case (.unknown, _): return nil
+        }
     }
 
     /// Why a response with these facts has no price (METRICS 9.10), or nil when it is priced or free: `Index.diagnose`
@@ -85,8 +91,9 @@ public struct ModelResolver: Sendable {
         switch (result.resolution, result.cause) {
         case (.free, _):
             return nil
-        case (.priced(let index, let fastByName), _):
-            guard fastByName || fast, !fastModels.contains(index) else { return nil }
+        case (.priced(let index, let byName), _):
+            let mode = byName.applying(fast: fast)
+            guard mode != .standard, !speedModes[index].contains(mode) else { return nil }
             return UnpricedDiagnosis(reason: .noFastPrice, canonical: result.key)
         case (.unknown, .noModel?):
             return UnpricedDiagnosis(reason: .noModel)
@@ -114,11 +121,6 @@ public struct ModelResolver: Sendable {
         return result
     }
 
-    /// The table entry an id or alias names.
-    func entryIndex(forKey key: String) -> Int? {
-        byKey[key]
-    }
-
     /// Step 1 of METRICS 9.2: a local runtime's provider with a model that does not run in its cloud.
     func isLocalProvider(model: String?, provider: String?) -> Bool {
         guard let provider, normalize.freeProviders.contains(Self.lowercasedText(Self.strip(Array(provider.unicodeScalars)))) else {
@@ -136,19 +138,19 @@ public struct ModelResolver: Sendable {
         var seen: Set<String> = []
         for candidate in candidates(model) {
             guard let key = candidate.key else { return Outcome(.free) }
-            guard !key.isEmpty, seen.insert((candidate.fast ? "1" : "0") + key).inserted else { continue }
-            if let hit = lookup(key, fast: candidate.fast) { return hit }
+            guard !key.isEmpty, seen.insert(candidate.mode.rawValue + "\u{0}" + key).inserted else { continue }
+            if let hit = lookup(key, mode: candidate.mode) { return hit }
         }
         return Outcome(.unknown(reason: "not in table"), cause: .notInTable)
     }
 
-    private func lookup(_ key: String, fast: Bool) -> Outcome? {
+    private func lookup(_ key: String, mode: SpeedMode) -> Outcome? {
         if let index = byKey[key] {
             if freeModels.contains(index) { return Outcome(.free, key: key) }
-            if fast, !fastModels.contains(index) {
-                return Outcome(.unknown(reason: "no fast-mode price"), key: key, cause: .noFastPrice)
+            if mode != .standard, !speedModes[index].contains(mode) {
+                return Outcome(.unknown(reason: "no \(mode.rawValue)-mode price"), key: key, cause: .noFastPrice)
             }
-            return Outcome(.priced(index: index, fast: fast), key: key)
+            return Outcome(.priced(index: index, mode: mode), key: key)
         }
         if let reason = unknownExact[key] { return Outcome(.unknown(reason: reason), key: key, cause: .rule) }
         let scalars = Array(key.unicodeScalars)
@@ -161,8 +163,8 @@ public struct ModelResolver: Sendable {
     /// The normalization steps of METRICS 9.2, in order.
     func candidates(_ model: String) -> [Candidate] {
         var out: [Candidate] = []
-        func yield(_ step: String, _ key: Key, _ fast: Bool = false) {
-            out.append(Candidate(step: step, key: String(String.UnicodeScalarView(key)), fast: fast))
+        func yield(_ step: String, _ key: Key, _ mode: SpeedMode = .standard) {
+            out.append(Candidate(step: step, key: String(String.UnicodeScalarView(key)), mode: mode))
         }
         var k = Self.lowercasedKey(Self.strip(Self.collapseWhitespace(Self.removeBrackets(Array(model.unicodeScalars)))))
         yield("exact", k)
@@ -193,7 +195,7 @@ public struct ModelResolver: Sendable {
         k = Self.removeVertexTag(Self.vertexDate(k))
         yield("cloud", k)
         if normalize.freeSuffixes.contains(where: { Self.hasSuffix(k, $0) && k.count > $0.unicodeScalars.count }) {
-            out.append(Candidate(step: "free", key: nil, fast: false))
+            out.append(Candidate(step: "free", key: nil, mode: .standard))
             return out
         }
         var stripped = true
@@ -213,17 +215,20 @@ public struct ModelResolver: Sendable {
             }
         }
         yield("rewrite", k)
-        var fast = false
-        for suffix in normalize.fastSuffixes where Self.hasSuffix(k, suffix) && k.count > suffix.unicodeScalars.count {
+        var mode = SpeedMode.standard
+        for (selected, suffixes) in [(SpeedMode.fast, normalize.fastSuffixes), (.ultrafast, normalize.ultrafastSuffixes)] {
+            guard let suffix = suffixes.first(where: { Self.hasSuffix(k, $0) && k.count > $0.unicodeScalars.count }) else {
+                continue
+            }
             k.removeLast(suffix.unicodeScalars.count)
-            fast = true
+            mode = selected
+            yield("speed", k, mode)
             break
         }
-        if fast { yield("fast", k, true) }
         if normalize.dateSuffixPrefixes.contains(where: { k.starts(with: Array($0.unicodeScalars)) }) {
             k = Self.removeDateSuffix(k)
         }
-        yield("date", k, fast)
+        yield("date", k, mode)
         for rule in normalize.modifierSuffixes {
             let prefixLength = rule.prefix.unicodeScalars.count
             guard k.starts(with: Array(rule.prefix.unicodeScalars)) else { continue }
@@ -238,11 +243,11 @@ public struct ModelResolver: Sendable {
             }
             break
         }
-        yield("modifier", k, fast)
+        yield("modifier", k, mode)
         if normalize.dotHyphenPrefixes.contains(where: { k.starts(with: Array($0.unicodeScalars)) }) {
             k = k.map { $0 == "." ? "-" : $0 }
         }
-        yield("dotHyphen", k, fast)
+        yield("dotHyphen", k, mode)
         return out
     }
 

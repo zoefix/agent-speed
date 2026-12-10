@@ -1,6 +1,6 @@
 {
   "_comment": "Fixture price table (fictional prices) for spec/fixtures/price-cases.json, engine cases and history-expected.json. Never edit by hand: spec/tools/generate_fixtures.py.",
-  "schema": 1,
+  "schema": 2,
   "version": 2,
   "updated": "2026-10-15",
   "currency": "USD",
@@ -129,6 +129,9 @@
     ],
     "dotHyphenPrefixes": [
       "claude-"
+    ],
+    "ultrafastSuffixes": [
+      "-ultrafast"
     ]
   },
   "models": [
@@ -268,6 +271,39 @@
           "output": 24
         }
       ],
+      "ultrafast": {
+        "prices": {
+          "input": 12,
+          "cachedInput": 1.2,
+          "output": 96
+        },
+        "tiers": [
+          {
+            "above": 272000,
+            "input": 24,
+            "cachedInput": 2.4,
+            "output": 144
+          }
+        ],
+        "periods": [
+          {
+            "to": "2026-11-01",
+            "prices": {
+              "input": 6,
+              "cachedInput": 0.6,
+              "output": 48
+            },
+            "tiers": [
+              {
+                "above": 272000,
+                "input": 12,
+                "cachedInput": 1.2,
+                "output": 72
+              }
+            ]
+          }
+        ]
+      },
       "source": "https://example.com/fixture-prices",
       "checked": "2026-10-01"
     },

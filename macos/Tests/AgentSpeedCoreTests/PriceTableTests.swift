@@ -32,7 +32,7 @@ struct PriceTableTests {
     @Test func bundledTableValidatesWithItsOwnTests() throws {
         let table = PriceBook.bundled
         let spec = try JSONSerialization.jsonObject(
-            with: Data(contentsOf: Fixtures.root.deletingLastPathComponent().appendingPathComponent("assets/prices.json"))
+            with: Data(contentsOf: Fixtures.root.deletingLastPathComponent().appendingPathComponent("assets/prices-schema-2.json"))
         ) as? [String: Any]
         #expect(table.version == spec?.int("version"))
         #expect(table.models.count == (spec?["models"] as? [Any])?.count)
@@ -42,7 +42,7 @@ struct PriceTableTests {
 
     @Test func embeddedAssetsMatchTheSpecFiles() throws {
         let assets = Fixtures.root.deletingLastPathComponent().appendingPathComponent("assets")
-        for (name, embedded) in [("prices", BundledPriceAssets.prices), ("currencies", BundledPriceAssets.currencies)] {
+        for (name, embedded) in [("prices-schema-2", BundledPriceAssets.prices), ("currencies", BundledPriceAssets.currencies)] {
             var text = try String(contentsOf: assets.appendingPathComponent("\(name).json"), encoding: .utf8)
             if text.hasSuffix("\n") { text.removeLast() }
             #expect(embedded == text, "BundledPriceAssets.swift is stale: run macos/scripts/sync-prices.py")
@@ -53,9 +53,10 @@ struct PriceTableTests {
 
     @Test func fixtureTablesValidate() throws {
         let tables = try Self.tables()
-        #expect(tables.count == 2)
-        #expect(tables["v1"]?.version == 1)
-        #expect(tables["v2"]?.version == 2)
+        #expect(tables.count == 3)
+        #expect(tables["v1"]?.version == 1 && tables["v1"]?.schema == 1)
+        #expect(tables["v2"]?.version == 2 && tables["v2"]?.schema == 2)
+        #expect(tables["v2-schema-1"]?.version == 2 && tables["v2-schema-1"]?.schema == 1)
     }
 
     @Test func resolveCases() throws {
@@ -81,7 +82,7 @@ struct PriceTableTests {
         let resolution = table.resolver.resolve(model: model, provider: provider)
         switch resolution {
         case .priced(let index, let byName):
-            if let pricing = table.models[index].pricing(endMs: at, fast: byName || fast) {
+            if let pricing = table.models[index].pricing(endMs: at, mode: byName.applying(fast: fast)) {
                 (pico, tier) = ResponseCost.picoUsd(usage: usage, pricing: pricing)
             }
         case .free:
@@ -154,10 +155,10 @@ struct PriceTableTests {
 
     @Test func aNewerSchemaIsReportedAsSuch() throws {
         var table = try Self.bundledJSON()
-        table["schema"] = 2
+        table["schema"] = 3
         let result = try Self.load(table)
         guard case .failure(let error) = result else {
-            Issue.record("schema 2 was accepted")
+            Issue.record("schema 3 was accepted")
             return
         }
         #expect(error.isNewerSchema)
@@ -246,6 +247,48 @@ struct PriceTableTests {
         #expect(Self.errors(try Self.load(table)).contains { $0.contains("overlaps another period") })
     }
 
+    /// Schema 1, the format of builds before schema 2, has no ultrafast mode and no periods in fast prices; schema 2
+    /// names its ultrafast suffixes.
+    @Test func eachSchemaHoldsItsOwnFields() throws {
+        let legacy = try PriceTable.load(Data(contentsOf: Fixtures.root.deletingLastPathComponent()
+            .appendingPathComponent("assets/prices.json"))).get()
+        #expect(legacy.version == PriceBook.bundled.version && legacy.normalize.ultrafastSuffixes.isEmpty)
+        var table = try Fixtures.json("prices/v2.json")
+        var normalize = try #require(table["normalize"] as? [String: Any])
+        normalize["ultrafastSuffixes"] = nil
+        table["normalize"] = normalize
+        #expect(Self.errors(try Self.load(table)).contains { $0.hasPrefix("normalize must have exactly") })
+        table["schema"] = 1
+        #expect(Self.errors(try Self.load(table)).contains { $0.hasSuffix("gpt-6.1-sol: unknown field ultrafast") })
+        var models = try #require(table["models"] as? [[String: Any]])
+        let sol = try #require(models.firstIndex { $0["id"] as? String == "gpt-6.1-sol" })
+        let ultrafast = try #require(models[sol].removeValue(forKey: "ultrafast") as? [String: Any])
+        table["models"] = models
+        let older = try Self.load(table).get()
+        #expect(older.label(of: older.resolver.resolve(model: "gpt-6.1-sol-ultrafast", provider: nil)) == "unknown")
+        models[sol]["fast"] = ultrafast
+        table["models"] = models
+        #expect(Self.errors(try Self.load(table)).contains { $0.hasSuffix("gpt-6.1-sol.fast: unknown field periods") })
+    }
+
+    @Test func speedModePeriodsHaveNoOffPeakAndNeverOverlap() throws {
+        var table = try Self.bundledJSON()
+        var models = try #require(table["models"] as? [[String: Any]])
+        let index = try #require(models.firstIndex { $0["id"] as? String == "gpt-6.2-sol" })
+        var ultrafast = try #require(models[index]["ultrafast"] as? [String: Any])
+        let periods = try #require(ultrafast["periods"] as? [[String: Any]])
+        func rejections(_ changed: [[String: Any]]) throws -> [String] {
+            ultrafast["periods"] = changed
+            models[index]["ultrafast"] = ultrafast
+            table["models"] = models
+            return Self.errors(try Self.load(table))
+        }
+        #expect(try rejections(periods + periods).contains { $0.hasSuffix("ultrafast.periods[1]: overlaps another period") })
+        var offPeak = periods
+        offPeak[0]["offPeak"] = ["peakUtc": ["01:00-04:00"], "peakWeekdays": [1], "prices": periods[0]["prices"] as Any]
+        #expect(try rejections(offPeak).contains { $0.hasSuffix("ultrafast.periods[0]: unknown field offPeak") })
+    }
+
     // MARK: - Rules
 
     @Test func offPeakFollowsUTCWindowsWeekdaysAndHolidays() throws {
@@ -282,6 +325,18 @@ struct PriceTableTests {
         #expect(pico == 2 * ResponseCost.maxClassTokens * 10_000_000_000)
         #expect(ResponseCost.microUsd(499_999) == 0)
         #expect(ResponseCost.microUsd(500_000) == 1)
+    }
+
+    @Test func ofOneVersionTheHigherSchemaIsUsed() throws {
+        let tables = try Self.tables()
+        let (v1, v2, legacy) = (try #require(tables["v1"]), try #require(tables["v2"]), try #require(tables["v2-schema-1"]))
+        for order in [[legacy, v2], [v2, legacy]] {
+            #expect(PriceBook(tables: order).current.schema == 2)
+        }
+        let book = PriceBook(tables: [v1, legacy])
+        #expect(book.add(v2), "the same version in a higher schema becomes current")
+        #expect(!book.add(legacy))
+        #expect(book.current.schema == 2)
     }
 
     @Test func bindingsKeepTheirTableAndRepairMissingOnes() throws {

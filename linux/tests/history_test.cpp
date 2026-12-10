@@ -224,3 +224,37 @@ TEST(History, OverAllFixturesMatchesTheExpectation) {
     for (std::size_t i = 0; i < days.size(); ++i) EXPECT_EQ(reread[i].totals.modes.size(), days[i].totals.modes.size()) << days[i].key.day;
     fs::remove_all(temp);
 }
+
+// METRICS 9.7 Re-analysis: the current version in a higher schema is a new current table, so a file with unpriced
+// responses is read again (gpt-6.1-sol-ultrafast has no price in schema 1).
+TEST(History, TheCurrentVersionInAHigherSchemaRepricesUnpricedFiles) {
+    const auto temp = makeTemp();
+    const auto transcript = temp / "claude" / "projects" / "-tmp-p" / "s-schema.jsonl";
+    fs::create_directories(transcript.parent_path());
+    std::ofstream(transcript)
+        << R"({"cwd":"/tmp/p","sessionId":"s-schema","version":"2.1.300","entrypoint":"cli","type":"user","uuid":"u-1",)"
+           R"("message":{"role":"user","content":"go"},"timestamp":"2026-10-20T12:00:00.000Z"})" "\n"
+        << R"({"cwd":"/tmp/p","sessionId":"s-schema","version":"2.1.300","entrypoint":"cli","type":"assistant","requestId":"req_1",)"
+           R"("uuid":"a-1","message":{"id":"msg_1","type":"message","role":"assistant","model":"gpt-6.1-sol-ultrafast",)"
+           R"("content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":50}},)"
+           R"("timestamp":"2026-10-20T12:00:02.000Z"})" "\n";
+    const auto table = [](const char* name) { return pricing::PriceTable::load(fixtures::readText(fixtures::fixtureDir() / "prices" / name)); };
+    const auto prices = std::make_shared<pricing::PriceBook>(std::vector{table("v2-schema-1.json")});
+    auto store = Store::open((temp / "store" / "history.sqlite").string());
+    Analyzer analyzer(*store, prices);
+    SourceLocations locations;
+    locations.claudeRoots = {fsx::normalize((temp / "claude" / "projects").string())};
+    const std::set<SourceKind> enabled{SourceKind::ClaudeCode};
+    EXPECT_EQ(analyzer.run(locations, enabled, TimeZone::utc(), "UTC").filesAnalyzed, 1);
+    ASSERT_EQ(analyzer.days().size(), 1u);
+    EXPECT_EQ(analyzer.days()[0].totals.unpricedRequests, 1);
+
+    EXPECT_TRUE(prices->add(table("v2.json")));
+    EXPECT_EQ(analyzer.run(locations, enabled, TimeZone::utc(), "UTC").filesAnalyzed, 1);
+    const auto days = analyzer.days();
+    ASSERT_EQ(days.size(), 1u);
+    EXPECT_EQ(days[0].totals.unpricedRequests, 0);
+    EXPECT_EQ(days[0].totals.costMicroUsd, 3000);
+    EXPECT_EQ(analyzer.run(locations, enabled, TimeZone::utc(), "UTC").filesPlanned, 0) << "once";
+    fs::remove_all(temp);
+}

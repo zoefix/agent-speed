@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install zstd and brotli
         run: (command -v zstd && command -v brotli) || (sudo apt-get update && sudo apt-get install -y zstd brotli)
+      - name: Check the price tables (the schema 1 copy must be generated from the schema 2 table)
+        run: python3 spec/tools/prices.py
       - name: Check fixtures with the reference implementation
         run: python3 spec/tools/reference.py --check-fixtures
       - name: Check reporting and profile contracts

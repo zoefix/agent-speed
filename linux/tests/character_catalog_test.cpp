@@ -370,6 +370,18 @@ TEST(CharacterVendors, RatesSumPerVendorAndTheFastestModelIsNamed) {
     EXPECT_NE(*reading.fastestModel, "gpt-5.1-codex");
 }
 
+// The vendor and name are those of the entry a model names (METRICS 11.3), priced or not.
+TEST(CharacterVendors, TheEntryAModelNamesGivesItsVendor) {
+    const auto prices = pricing::PriceBook::bundled();
+    EXPECT_EQ(prices->reportModelId(std::string("gpt-5.5-ultrafast"), std::nullopt), "gpt-5.5");
+    const auto ultrafast = vendors::resolve("gpt-5.5-ultrafast", SourceKind::OpenCode, prices.get());
+    EXPECT_EQ(ultrafast.vendor, "openai");
+    EXPECT_EQ(ultrafast.name, "GPT-5.5");
+    const auto free = vendors::resolve("glm-4.7-flash", SourceKind::OpenCode, prices.get());
+    EXPECT_EQ(free.vendor, "zhipu");
+    EXPECT_EQ(free.name, "GLM-4.7-Flash");
+}
+
 TEST(CharacterVendors, ModelFamiliesNameTheirVendor) {
     const std::vector<std::pair<std::optional<std::string>, std::optional<std::string>>> cases = {
         {"doubao-seed-1.6", "bytedance"}, {"seed-oss-36b", "bytedance"}, {"bytedance/UI-TARS-1.5-7B", "bytedance"},

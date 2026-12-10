@@ -13,13 +13,19 @@ public enum ResolutionKind : byte
 }
 
 /// <summary>What a response's model resolves to (METRICS 9.2).</summary>
-/// <param name="Index">The entry in <see cref="PriceTable.Models"/> that decided (priced, or free by its entry); -1 otherwise.</param>
-/// <param name="Fast">The id itself selects fast mode.</param>
-public readonly record struct ModelResolution(ResolutionKind Kind, int Index = -1, bool Fast = false, string? Reason = null)
+/// <param name="Index">
+/// The entry in <see cref="PriceTable.Models"/> the model names (METRICS 11.3): priced, free by its entry, or unknown because
+/// it has no prices in <paramref name="Mode"/>; -1 otherwise.
+/// </param>
+/// <param name="Mode">The speed mode the id itself selects.</param>
+public readonly record struct ModelResolution(ResolutionKind Kind, int Index = -1, SpeedMode Mode = SpeedMode.Standard, string? Reason = null)
 {
     public static ModelResolution Free(int index = -1) => new(ResolutionKind.Free, index);
 
     public static ModelResolution UnknownBecause(string reason) => new(ResolutionKind.Unknown, Reason: reason);
+
+    /// <summary>The speed mode a response is priced in (METRICS 9.1): the one its id selects, else fast for a fast response.</summary>
+    public SpeedMode ModeFor(bool fast) => Mode == SpeedMode.Standard && fast ? SpeedMode.Fast : Mode;
 }
 
 /// <summary>
@@ -35,9 +41,8 @@ public sealed class ModelResolver
     private const string CustomPrefix = "custom:";
 
     private readonly PriceNormalization _normalize;
+    private readonly IReadOnlyList<PriceModel> _models;
     private readonly Dictionary<string, int> _byKey = new(StringComparer.Ordinal);
-    private readonly bool[] _free;
-    private readonly bool[] _hasFast;
     private readonly Dictionary<string, string> _unknownExact = new(StringComparer.Ordinal);
     private readonly List<(string Prefix, string Reason)> _unknownPrefixes = [];
     private readonly ConcurrentDictionary<(string? Provider, string? Model), ModelResolution> _cache = new();
@@ -45,8 +50,7 @@ public sealed class ModelResolver
     internal ModelResolver(PriceNormalization normalize, IReadOnlyList<PriceModel> models, IReadOnlyList<UnknownModelRule> unknown)
     {
         _normalize = normalize;
-        _free = new bool[models.Count];
-        _hasFast = new bool[models.Count];
+        _models = models;
         for (var i = 0; i < models.Count; i++)
         {
             _byKey[models[i].Id] = i;
@@ -54,9 +58,6 @@ public sealed class ModelResolver
             {
                 _byKey[alias] = i;
             }
-
-            _free[i] = models[i].IsFree;
-            _hasFast[i] = models[i].Fast is not null;
         }
 
         foreach (var rule in unknown)
@@ -103,19 +104,24 @@ public sealed class ModelResolver
     {
         var outcome = Walk(model, provider);
         var resolution = outcome.Resolution;
-        return resolution.Kind switch
+        if (resolution.Kind == ResolutionKind.Free)
         {
-            ResolutionKind.Free => null,
-            ResolutionKind.Priced => (resolution.Fast || fast) && !_hasFast[resolution.Index]
+            return null;
+        }
+
+        if (resolution.Index >= 0)
+        {
+            var mode = resolution.ModeFor(fast);
+            return mode != SpeedMode.Standard && _models[resolution.Index].PricesIn(mode) is null
                 ? new UnpricedDiagnosis(UnpricedReason.NoFastPrice, outcome.Key)
-                : null,
-            _ => outcome.Miss switch
-            {
-                Miss.NoModel => new UnpricedDiagnosis(UnpricedReason.NoModel),
-                Miss.NotInTable => new UnpricedDiagnosis(UnpricedReason.NotInTable, ExactKey(model!) is { Length: > 0 } key ? key : null),
-                Miss.NoFastPrice => new UnpricedDiagnosis(UnpricedReason.NoFastPrice, outcome.Key),
-                _ => new UnpricedDiagnosis(UnpricedReason.Unpriceable, outcome.Key, outcome.Rule),
-            },
+                : null;
+        }
+
+        return outcome.Miss switch
+        {
+            Miss.NoModel => new UnpricedDiagnosis(UnpricedReason.NoModel),
+            Miss.NotInTable => new UnpricedDiagnosis(UnpricedReason.NotInTable, ExactKey(model!) is { Length: > 0 } key ? key : null),
+            _ => new UnpricedDiagnosis(UnpricedReason.Unpriceable, outcome.Key, outcome.Rule),
         };
     }
 
@@ -136,20 +142,20 @@ public sealed class ModelResolver
             return new Outcome(ModelResolution.UnknownBecause("no model"), Miss: Miss.NoModel);
         }
 
-        var seen = new HashSet<(string, bool)>();
-        foreach (var (_, key, fast) in Candidates(model))
+        var seen = new HashSet<(string, SpeedMode)>();
+        foreach (var (_, key, mode) in Candidates(model))
         {
             if (key is null)
             {
                 return new Outcome(ModelResolution.Free());
             }
 
-            if (key.Length == 0 || !seen.Add((key, fast)))
+            if (key.Length == 0 || !seen.Add((key, mode)))
             {
                 continue;
             }
 
-            if (Lookup(key, fast) is { } found)
+            if (Lookup(key, mode) is { } found)
             {
                 return found;
             }
@@ -158,21 +164,21 @@ public sealed class ModelResolver
         return new Outcome(ModelResolution.UnknownBecause("not in table"), Miss: Miss.NotInTable);
     }
 
-    private Outcome? Lookup(string key, bool fast)
+    private Outcome? Lookup(string key, SpeedMode mode)
     {
         if (_byKey.TryGetValue(key, out var index))
         {
-            if (_free[index])
+            if (_models[index].IsFree)
             {
                 return new Outcome(ModelResolution.Free(index), key);
             }
 
-            if (fast && !_hasFast[index])
+            if (mode != SpeedMode.Standard && _models[index].PricesIn(mode) is null)
             {
-                return new Outcome(ModelResolution.UnknownBecause("no fast-mode price"), key, Miss.NoFastPrice);
+                return new Outcome(new ModelResolution(ResolutionKind.Unknown, index, mode, $"no {mode.Key()}-mode price"), key);
             }
 
-            return new Outcome(new ModelResolution(ResolutionKind.Priced, index, fast), key);
+            return new Outcome(new ModelResolution(ResolutionKind.Priced, index, mode), key);
         }
 
         if (_unknownExact.TryGetValue(key, out var reason))
@@ -209,22 +215,22 @@ public sealed class ModelResolver
     }
 
     /// <summary>The normalization steps of METRICS 9.2, in order; a null key is the <c>free</c> step.</summary>
-    internal IEnumerable<(string Step, string? Key, bool Fast)> Candidates(string model)
+    internal IEnumerable<(string Step, string? Key, SpeedMode Mode)> Candidates(string model)
     {
         var n = _normalize;
         var k = ExactKey(model);
-        yield return ("exact", k, false);
+        yield return ("exact", k, SpeedMode.Standard);
         if (k.StartsWith(CustomPrefix, StringComparison.Ordinal))
         {
             k = CustomKey(k);
-            yield return ("custom", k, false);
+            yield return ("custom", k, SpeedMode.Standard);
         }
 
         var slash = k.LastIndexOf('/');
         if (slash >= 0)
         {
             k = k[(slash + 1)..];
-            yield return ("route", k, false);
+            yield return ("route", k, SpeedMode.Standard);
         }
 
         foreach (var region in n.BedrockRegions)
@@ -254,12 +260,12 @@ public sealed class ModelResolver
         }
 
         k = RemoveVertexTag(VertexDate(k));
-        yield return ("cloud", k, false);
+        yield return ("cloud", k, SpeedMode.Standard);
         foreach (var suffix in n.FreeSuffixes)
         {
             if (k.Length > suffix.Length && k.EndsWith(suffix, StringComparison.Ordinal))
             {
-                yield return ("free", null, false);
+                yield return ("free", null, SpeedMode.Standard);
                 yield break;
             }
         }
@@ -278,7 +284,7 @@ public sealed class ModelResolver
             }
         }
 
-        yield return ("variant", k, false);
+        yield return ("variant", k, SpeedMode.Standard);
         foreach (var (prefix, to) in n.Rewrites)
         {
             if (k.StartsWith(prefix, StringComparison.Ordinal))
@@ -288,21 +294,20 @@ public sealed class ModelResolver
             }
         }
 
-        yield return ("rewrite", k, false);
-        var fast = false;
-        foreach (var suffix in n.FastSuffixes)
+        yield return ("rewrite", k, SpeedMode.Standard);
+        var mode = SpeedMode.Standard;
+        if (WithoutSuffix(k, n.FastSuffixes) is { } fast)
         {
-            if (k.Length > suffix.Length && k.EndsWith(suffix, StringComparison.Ordinal))
-            {
-                k = k[..^suffix.Length];
-                fast = true;
-                break;
-            }
+            (k, mode) = (fast, SpeedMode.Fast);
+        }
+        else if (WithoutSuffix(k, n.UltrafastSuffixes) is { } ultrafast)
+        {
+            (k, mode) = (ultrafast, SpeedMode.Ultrafast);
         }
 
-        if (fast)
+        if (mode != SpeedMode.Standard)
         {
-            yield return ("fast", k, true);
+            yield return ("speed", k, mode);
         }
 
         if (n.DateSuffixPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)))
@@ -310,7 +315,7 @@ public sealed class ModelResolver
             k = RemoveDateSuffix(k);
         }
 
-        yield return ("date", k, fast);
+        yield return ("date", k, mode);
         foreach (var (prefix, suffixes) in n.ModifierSuffixes)
         {
             if (!k.StartsWith(prefix, StringComparison.Ordinal))
@@ -335,13 +340,13 @@ public sealed class ModelResolver
             break;
         }
 
-        yield return ("modifier", k, fast);
+        yield return ("modifier", k, mode);
         if (n.DotHyphenPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)))
         {
             k = k.Replace('.', '-');
         }
 
-        yield return ("dotHyphen", k, fast);
+        yield return ("dotHyphen", k, mode);
     }
 
     // Python string semantics.
@@ -382,6 +387,20 @@ public sealed class ModelResolver
         }
 
         return false;
+    }
+
+    /// <summary><paramref name="key"/> without the first of <paramref name="suffixes"/> it ends with and is longer than, or null.</summary>
+    private static string? WithoutSuffix(string key, IReadOnlyList<string> suffixes)
+    {
+        foreach (var suffix in suffixes)
+        {
+            if (key.Length > suffix.Length && key.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return key[..^suffix.Length];
+            }
+        }
+
+        return null;
     }
 
     private static bool EndsWithAny(string text, IReadOnlyList<string> suffixes)
@@ -597,7 +616,6 @@ public sealed class ModelResolver
         None,
         NoModel,
         NotInTable,
-        NoFastPrice,
         Rule,
     }
 

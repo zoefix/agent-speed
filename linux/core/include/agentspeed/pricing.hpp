@@ -51,23 +51,34 @@ struct PricePeriod {
     bool covers(std::int64_t ms) const { return (!fromMs || *fromMs <= ms) && (!toMs || ms < *toMs); }
 };
 
+// The prices of a model or of one of its speed modes, with their periods (a speed mode's have no off-peak rule).
+struct PriceSchedule {
+    ModelPricing pricing;
+    std::vector<PricePeriod> periods;
+    // The period covering endMs, else the schedule's own prices, then their off-peak prices.
+    const TieredPrices& at(std::optional<std::int64_t> endMs) const;
+};
+
+// A service tier a model may have prices of its own for (9.1).
+enum class SpeedMode { Standard, Fast, Ultrafast };
+std::string_view speedModeName(SpeedMode mode);
+
 struct PriceModel {
     std::string id, provider, name, status;
     bool isFree = false;
-    std::optional<ModelPricing> pricing;  // nullopt exactly when free
-    std::vector<PricePeriod> periods;
-    std::optional<TieredPrices> fast;
+    std::optional<PriceSchedule> standard;  // nullopt exactly when free
+    std::optional<PriceSchedule> fast, ultrafast;
     std::vector<std::string> aliases;
     std::string source, checked;
     std::optional<std::string> note;
-    // Fast prices for a fast response, else the period covering endMs, then its off-peak prices; nullopt when a fast
-    // response has no fast price.
-    const TieredPrices* pricingFor(std::optional<std::int64_t> endMs, bool fast) const;
+    // The prices of a speed mode, and those that apply at endMs; nullptr when the model has none in that mode.
+    const PriceSchedule* schedule(SpeedMode mode) const;
+    const TieredPrices* pricingFor(std::optional<std::int64_t> endMs, SpeedMode mode) const;
 };
 
 struct Normalization {
     std::vector<std::string> freeProviders, cloudSuffixes, bedrockRegions, bedrockVendors, freeSuffixes, variantSuffixes,
-        fastSuffixes;
+        fastSuffixes, ultrafastSuffixes;
     std::vector<std::pair<std::string, std::string>> rewrites;
     std::vector<std::string> dateSuffixPrefixes;
     std::vector<std::pair<std::string, std::vector<std::string>>> modifierSuffixes;
@@ -83,14 +94,18 @@ enum class ResolutionKind { Priced, Free, Unknown };
 
 struct Resolution {
     ResolutionKind kind = ResolutionKind::Unknown;
+    // The entry the model names (METRICS 11.3): priced, free by an entry, or unknown for want of the prices of the
+    // speed mode its id selects; -1 for none.
     int index = -1;
-    bool fast = false;
+    SpeedMode mode = SpeedMode::Standard;
     std::optional<std::string> reason;
+    // The mode a response is priced in: the one its id selects, else fast for a fast response.
+    SpeedMode speedMode(bool fast) const { return mode == SpeedMode::Standard && fast ? SpeedMode::Fast : mode; }
 };
 
-enum class Miss { None, NoModel, NotInTable, NoFastPrice, Rule };
+enum class Miss { None, NoModel, NotInTable, Rule };
 
-// What a walk through the candidate keys found: the resolution, the key that hit and why it missed.
+// What a walk through the candidate keys found: the resolution, the key that hit and, when it names no entry, why.
 struct Outcome {
     Resolution resolution;
     std::optional<std::string> key;
@@ -104,22 +119,21 @@ public:
     Resolution resolve(const std::optional<std::string>& model, const std::optional<std::string>& provider) const;
     Outcome walk(const std::optional<std::string>& model, const std::optional<std::string>& provider) const;
     bool isLocalProvider(const std::optional<std::string>& model, const std::optional<std::string>& provider) const;
-    bool hasFast(int index) const { return hasFast_[static_cast<std::size_t>(index)]; }
 
     struct Candidate {
         const char* step;
         std::optional<std::string> key;  // nullopt: the free step
-        bool fast;
+        SpeedMode mode;
     };
     std::vector<Candidate> candidates(const std::string& model) const;
     static std::string exactKey(const std::string& model);
 
 private:
-    std::optional<Outcome> lookup(const std::string& key, bool fast) const;
+    std::optional<Outcome> lookup(const std::string& key, SpeedMode mode) const;
 
     const Normalization& normalize_;
+    const std::vector<PriceModel>& models_;
     std::unordered_map<std::string, int> byKey_;
-    std::vector<bool> free_, hasFast_;
     std::unordered_map<std::string, std::string> unknownExact_;
     std::vector<std::pair<std::string, std::string>> unknownPrefixes_;
     mutable std::map<std::pair<std::optional<std::string>, std::optional<std::string>>, Resolution> cache_;
@@ -148,13 +162,17 @@ struct TableError {
 
 class PriceTable {
 public:
-    static constexpr int kSupportedSchema = 1;
+    // Schemas 1 (before ultrafast prices) and 2 are read.
+    static constexpr int kNewestSchema = 2;
     static constexpr std::size_t kMaxBytes = 1 << 20;
 
     // Parses and validates exactly like spec/tools/prices.py (NETWORK 3 checks 1–4).
     static std::shared_ptr<const PriceTable> load(std::string_view utf8, TableError* error = nullptr);
 
     int version() const { return version_; }
+    int schema() const { return schema_; }
+    // A higher version, or the same version in a higher schema (METRICS 9.1, NETWORK 3 step 5).
+    bool supersedes(const PriceTable& other) const { return std::pair(version_, schema_) > std::pair(other.version_, other.schema_); }
     const std::string& updated() const { return updated_; }
     const std::vector<PriceModel>& models() const { return models_; }
     const std::map<std::string, std::pair<std::string, std::string>>& providers() const { return providers_; }
@@ -164,8 +182,11 @@ public:
     // Integer micro-USD of one response; nullopt when its price is unknown. Free models cost 0.
     std::optional<std::int64_t> cost(const std::optional<std::string>& model, const std::optional<std::string>& provider,
                                      const TokenCounts& tokens, std::optional<std::int64_t> endMs, bool fast) const;
-    // `Resolution.label` of prices.py: the model id (with " fast"), "free" or "unknown".
+    // `Resolution.label` of prices.py: the model id (with " fast" or " ultrafast"), "free" or "unknown".
     std::string label(const Resolution& resolution) const;
+    // The entry a model names (Resolution::index); nullptr for none.
+    const PriceModel* entryOf(const Resolution& resolution) const;
+    const PriceModel* entryOf(const std::optional<std::string>& model, const std::optional<std::string>& provider) const;
     // The id a response's model is reported as (METRICS 11.3).
     std::string reportModelId(const std::optional<std::string>& model, const std::optional<std::string>& provider) const;
 
@@ -175,6 +196,7 @@ private:
     void finish();
 
     int version_ = 0;
+    int schema_ = 0;
     std::string updated_;
     std::map<std::string, std::pair<std::string, std::string>> providers_;  // key → name, url
     Normalization normalize_;

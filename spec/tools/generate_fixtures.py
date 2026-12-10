@@ -1044,7 +1044,7 @@ with open(os.path.join(ROOT, "parser-expected.json"), "w", encoding="utf-8") as 
     f.write("\n")
 
 # --- Price tables and cost cases (METRICS 9) ----------------------------------
-# Fictional, stable prices: tests never change when the real table (spec/assets/prices.json) changes.
+# Fictional, stable prices: tests never change when the real table (spec/assets/prices-schema-2.json) changes.
 NORMALIZE = {
     "freeProviders": ["ollama", "lmstudio", "lm-studio", "llama.cpp", "llamacpp", "vllm", "local"],
     "cloudSuffixes": ["-cloud", ":cloud"],
@@ -1067,7 +1067,7 @@ FIXTURE_URL = "https://example.com/fixture-prices"
 
 
 def price_model(mid, provider, prices=None, tiers=None, aliases=None, free=False, periods=None, fast=None,
-                off_peak=None):
+                off_peak=None, ultrafast=None):
     m = {"id": mid, "provider": provider, "name": mid, "status": "current"}
     if free:
         m["free"] = True
@@ -1081,6 +1081,8 @@ def price_model(mid, provider, prices=None, tiers=None, aliases=None, free=False
             m["periods"] = periods
         if fast:
             m["fast"] = {"prices": fast}
+        if ultrafast:
+            m["ultrafast"] = ultrafast
     if aliases:
         m["aliases"] = aliases
     m.update(source=FIXTURE_URL, checked="2026-10-01")
@@ -1101,7 +1103,11 @@ DEEPSEEK_PEAK = {"peakUtc": ["01:00-04:00", "06:00-10:00"], "peakWeekdays": [1, 
                  "offPeakDates": ["2026-10-01"]}
 
 
-def price_table(version, updated, opus, opus_tier, opus_fast, pro31_out, extra=()):
+def price_table(version, updated, opus, opus_tier, opus_fast, pro31_out, extra=(), sol_ultrafast=None):
+    """`sol_ultrafast`: GPT-6.1 Sol's ultrafast prices, in a schema 2 table (v1 keeps schema 1, as stored copies of
+    tables before version 13 do)."""
+    schema = 2 if sol_ultrafast else 1
+    normalize = dict(NORMALIZE, ultrafastSuffixes=["-ultrafast"]) if schema == 2 else NORMALIZE
     models = [
         price_model("claude-opus-5-5", "anthropic", opus, [opus_tier], fast=opus_fast),
         price_model("claude-sonnet-5-5", "anthropic", pr(3, 0.3, 3.75, 6, 15)),
@@ -1110,7 +1116,8 @@ def price_table(version, updated, opus, opus_tier, opus_fast, pro31_out, extra=(
         price_model("claude-haiku-5", "anthropic", pr(1, 0.1, 1.25, 2, 5)),
         price_model("gpt-5.5", "openai", pr(1.25, 0.125, out=10), aliases=["gpt5.5"]),
         price_model("gpt-5.5-mini", "openai", pr(0.25, 0.025, out=2)),
-        price_model("gpt-6.1-sol", "openai", pr(2, 0.2, out=16), [pr(4, 0.4, out=24, above=272_000)]),
+        price_model("gpt-6.1-sol", "openai", pr(2, 0.2, out=16), [pr(4, 0.4, out=24, above=272_000)],
+                    ultrafast=sol_ultrafast),
         price_model("deepseek-flash", "deepseek", pr(0.28, 0.028, out=0.42),
                     periods=[{"to": "2026-09-01", "prices": pr(0.5, 0.05, out=1)}]),
         price_model("deepseek-pro", "deepseek", pr(0.6, 0.06, out=2.4),
@@ -1130,10 +1137,10 @@ def price_table(version, updated, opus, opus_tier, opus_fast, pro31_out, extra=(
     ] + list(extra)
     return {"_comment": "Fixture price table (fictional prices) for spec/fixtures/price-cases.json, engine cases "
                         "and history-expected.json. Never edit by hand: spec/tools/generate_fixtures.py.",
-            "schema": 1, "version": version, "updated": updated, "currency": "USD", "unit": "perMillionTokens",
+            "schema": schema, "version": version, "updated": updated, "currency": "USD", "unit": "perMillionTokens",
             "providers": {k: {"name": k, "url": FIXTURE_URL} for k in
                           ("anthropic", "openai", "google", "deepseek", "xiaomi", "fixture")},
-            "normalize": NORMALIZE,
+            "normalize": normalize,
             "models": models,
             "unknown": [{"match": "prefix", "value": "neko-model-", "reason": "opaque local router alias"},
                         {"match": "exact", "value": "codex-auto-review", "reason": "internal model, no public price"}],
@@ -1144,12 +1151,18 @@ def price_table(version, updated, opus, opus_tier, opus_fast, pro31_out, extra=(
 
 price_v1 = price_table(1, "2026-10-01", pr(5, 0.5, 6.25, 10, 25), pr(10, 1, 12.5, 20, 37.5, above=200_000),
                        pr(10, 1, 12.5, 20, 50), 12)
-price_v2 = price_table(2, "2026-10-15", pr(4, 0.4, 5, 8, 20), pr(8, 0.8, 10, 16, 30, above=200_000),
-                       pr(8, 0.8, 10, 16, 40), 10, [price_model("gpt-6.1-sol-mini", "openai", pr(0.4, 0.04, out=3.2)),
-                                                    price_model("mimo-v2.6-pro", "xiaomi", pr(0.435, 0.0036, 0, out=0.87))])
+V2 = (2, "2026-10-15", pr(4, 0.4, 5, 8, 20), pr(8, 0.8, 10, 16, 30, above=200_000), pr(8, 0.8, 10, 16, 40), 10,
+      [price_model("gpt-6.1-sol-mini", "openai", pr(0.4, 0.04, out=3.2)),
+       price_model("mimo-v2.6-pro", "xiaomi", pr(0.435, 0.0036, 0, out=0.87))])
+price_v2 = price_table(*V2, sol_ultrafast={"prices": pr(12, 1.2, out=96),
+                                           "tiers": [pr(24, 2.4, out=144, above=272_000)],
+                                           "periods": [{"to": "2026-11-01", "prices": pr(6, 0.6, out=48),
+                                                        "tiers": [pr(12, 1.2, out=72, above=272_000)]}]})
+# Version 2 as a build before schema 2 synced it: the same table in schema 1 (METRICS 9.1, NETWORK 3).
+price_v2_schema_1 = price_table(*V2)
 os.makedirs(os.path.join(ROOT, "prices"), exist_ok=True)
-for table in (price_v1, price_v2):
-    with open(os.path.join(ROOT, "prices", "v%d.json" % table["version"]), "w", encoding="utf-8") as f:
+for name, table in (("v1", price_v1), ("v2", price_v2), ("v2-schema-1", price_v2_schema_1)):
+    with open(os.path.join(ROOT, "prices", name + ".json"), "w", encoding="utf-8") as f:
         json.dump(table, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
@@ -1226,19 +1239,33 @@ cost_cases = [
               pico((300, 8), (600, 0.8), (100, 10), (50, 40))),
     dict(cost_case("fast mode without a fast price is unknown", "v2", "claude-sonnet-5-5", tk(1000, 0, 0, 0, 50),
                    None), fast=True),
+    dict(cost_case("an -ultrafast id uses the ultrafast prices of the period that covers it", "v2",
+                   "gpt-6.1-sol-ultrafast", tk(1000, 600, 0, 0, 50), pico((400, 6), (600, 0.6), (50, 48))),
+         at="2026-10-31T23:59Z"),
+    dict(cost_case("from the ultrafast period's `to` instant the ultrafast mode's own prices apply", "v2",
+                   "gpt-6.1-sol-ultrafast", tk(1000, 600, 0, 0, 50), pico((400, 12), (600, 1.2), (50, 96))),
+         at="2026-11-01"),
+    dict(cost_case("the ultrafast long-context tier prices the whole response", "v2", "openai/gpt-6.1-sol-ultrafast",
+                   tk(272_001, 200_000, 0, 0, 100), pico((72_001, 24), (200_000, 2.4), (100, 144)), tier=0),
+         at="2026-11-01"),
+    dict(cost_case("the mode an id selects decides over the response's fast flag", "v2", "gpt-6.1-sol-ultrafast",
+                   tk(1000, 600, 0, 0, 50), pico((400, 12), (600, 1.2), (50, 96))), at="2026-11-01", fast=True),
+    cost_case("an -ultrafast id of a model without ultrafast prices is unknown", "v2", "gpt-5.5-ultrafast",
+              tk(1000, 0, 0, 0, 50), None),
     cost_case("an explicit zero cache-write price is free, not the input price", "v2", "mimo-v2.6-pro",
               tk(10_000, 6000, 3000, 0, 400), pico((1000, 0.435), (6000, 0.0036), (400, 0.87)), provider="custom"),
     cost_case("a model added by a newer table has no price in the older one", "v1", "mimo-v2.6-pro",
               tk(10_000, 6000, 3000, 0, 400), None, provider="custom"),
 ]
-# Real prices of spec/assets/prices.json, pinned to an instant: a later price change adds a period and keeps them valid.
+# Real prices of spec/assets/prices-schema-2.json, pinned to an instant: a later price change adds a period and
+# keeps them valid.
 BUNDLED_AT = "2026-10-28T12:00Z"
 
 
-def bundled_case(name, model, tokens, pico_usd, tier=None, fast=False):
+def bundled_case(name, model, tokens, pico_usd, tier=None, fast=False, at=BUNDLED_AT):
     case = cost_case(name, None, model, tokens, pico_usd, tier)
     del case["table"]
-    case["at"] = BUNDLED_AT
+    case["at"] = at
     if fast:
         case["fast"] = True
     return case
@@ -1261,6 +1288,15 @@ bundled_cost_cases = [
                  pico((51_991, 4), (200_010, 0.2), (20_000, 5), (4000, 15)), tier=0),
     bundled_case("GPT-5.6 Terra keeps its own prices", "gpt-5.6-terra", tk(10_000, 6000, 1000, 0, 500),
                  pico((3000, 2), (6000, 0.2), (1000, 2.5), (500, 12))),
+    bundled_case("a -ultrafast GPT-6.1 Sol id above 272 000 input tokens uses the long-context ultrafast prices",
+                 "gpt-6.1-sol-ultrafast", tk(272_001, 200_010, 20_000, 0, 4000),
+                 pico((51_991, 24), (200_010, 1.2), (20_000, 30), (4000, 90)), tier=0, at="2026-12-09T12:00Z"),
+    bundled_case("GPT-6.2 Sol Ultrafast costs 3x the standard rate through 2027-02-28, Pacific time",
+                 "gpt-6.2-sol-ultrafast", tk(10_000, 6000, 1000, 0, 500),
+                 pico((3000, 6), (6000, 0.3), (1000, 7.5), (500, 30)), at="2027-03-01T07:59Z"),
+    bundled_case("GPT-6.2 Sol Ultrafast costs 6x the standard rate from 2027-03-01, Pacific time",
+                 "gpt-6.2-sol-ultrafast", tk(10_000, 6000, 1000, 0, 500),
+                 pico((3000, 12), (6000, 0.6), (1000, 15), (500, 60)), at="2027-03-01T08:00Z"),
 ]
 day_cases = [
     {"name": "a bound day keeps its table", "bindings": {"2026-10-20": 1}, "date": "2026-10-20",
@@ -1278,6 +1314,10 @@ day_cases = [
     {"name": "late pricing reaches a custom provider's model added later (issue #20)", "bindings": {"2026-10-20": 1},
      "date": "2026-10-20", "model": "mimo-v2.6-pro", "provider": "custom", "tokens": tk(10_000, 6000, 3000, 0, 400),
      "version": 1, "costMicroUsd": (pico((1000, 0.435), (6000, 0.0036), (400, 0.87)) + 500_000) // 1_000_000},
+    {"name": "of two tables of one version the higher schema is used, whichever is loaded last",
+     "bindings": {"2026-10-20": 2}, "date": "2026-10-20", "at": "2026-10-20T12:00Z", "model": "gpt-6.1-sol-ultrafast",
+     "tokens": tk(1000, 600, 0, 0, 50), "version": 2,
+     "costMicroUsd": (pico((400, 6), (600, 0.6), (50, 48)) + 500_000) // 1_000_000},
     {"name": "unknown in every table stays unknown", "bindings": {}, "date": "2026-10-20",
      "model": "neko-model-f1097c63", "tokens": tk(5000, 0, 0, 0, 500), "version": 2, "costMicroUsd": None},
 ]
@@ -1301,6 +1341,11 @@ resolve_cases = [{"table": t, "model": m, "provider": p, "expect": e} for t, m, 
     ("v2", "claude-opus-5-5-fast", None, "claude-opus-5-5 fast"),
     ("v2", "anthropic/claude-opus-5.5-fast", None, "claude-opus-5-5 fast"),
     ("v2", "claude-sonnet-5-5-fast", None, "unknown"),
+    ("v2", "gpt-6.1-sol-ultrafast", None, "gpt-6.1-sol ultrafast"),
+    ("v2", "openai/gpt-6.1-sol-ultrafast", None, "gpt-6.1-sol ultrafast"),
+    ("v1", "gpt-6.1-sol-ultrafast", None, "unknown"),
+    ("v2-schema-1", "gpt-6.1-sol-ultrafast", None, "unknown"),
+    ("v2", "gpt-5.5-ultrafast", None, "unknown"),
     ("v2", "claude-opus-5.5", None, "claude-opus-5-5"),
     ("v2", "claude-opus-5-5-latest", None, "unknown"),
     ("v2", "gpt-5.5-2026-04-23", None, "unknown"),
@@ -1349,13 +1394,14 @@ with open(os.path.join(ROOT, "price-cases.json"), "w", encoding="utf-8") as f:
                            "the rounded micro-USD (null = unknown price) and the index of the tier used (null = the "
                            "base prices); `at` (UTC, YYYY-MM-DD or YYYY-MM-DDTHH:MMZ) is the response's endMs for "
                            "periods and off-peak rules (absent = none applies); `fast` marks a fast-mode response. "
-                           "`resolve.expect` adds ` fast` when the id itself selects fast mode. Tokens are "
-                           "normalized usage (METRICS 3.2). `days` (9.7): all tables "
-                           "loaded, the highest version current, `bindings` stored; `version` is the date's binding "
-                           "afterwards. `bundled.cost`: cost cases against spec/assets/prices.json, the real table "
-                           "every build bundles; each has an `at`, so a later price change (a new period) keeps it "
-                           "valid.",
-               "tables": {"v1": "prices/v1.json", "v2": "prices/v2.json"},
+                           "`resolve.expect` adds ` fast` or ` ultrafast` when the id itself selects that mode "
+                           "(v1 is schema 1, without ultrafast; v2-schema-1 is v2 in schema 1). Tokens are "
+                           "normalized usage (METRICS 3.2). `days` (9.7): all tables loaded in the listed order, the "
+                           "highest version current, of two tables of one version the higher schema, `bindings` "
+                           "stored; `version` is the date's binding afterwards. `bundled.cost`: cost cases against "
+                           "spec/assets/prices-schema-2.json, the real table every build bundles; each has an `at`, "
+                           "so a later price change (a new period) keeps it valid.",
+               "tables": {"v1": "prices/v1.json", "v2": "prices/v2.json", "v2-schema-1": "prices/v2-schema-1.json"},
                "resolve": resolve_cases, "cost": cost_cases, "days": day_cases,
                "bundled": {"cost": bundled_cost_cases}}, f, indent=2, ensure_ascii=False)
     f.write("\n")

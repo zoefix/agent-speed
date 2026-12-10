@@ -77,8 +77,8 @@ internal sealed partial class HistoryAnalyzer
     private const string ZoneMeta = "timeZone";
 
     /// <summary>
-    /// The current price table version of the last complete run; when it changes, files with unpriced responses are
-    /// analysed again (METRICS 9.7).
+    /// The current price table (version and schema) of the last complete run; when it changes, files with unpriced
+    /// responses are analysed again (METRICS 9.7).
     /// </summary>
     private const string PriceVersionMeta = "priceTableVersion";
 
@@ -211,7 +211,8 @@ internal sealed partial class HistoryAnalyzer
         var startedMs = _options.NowMs();
         var zoneId = zone.Id;
         var zoneChanged = _entries.Count > 0 && !string.Equals(_store.Meta(ZoneMeta), zoneId, StringComparison.Ordinal);
-        var priceVersion = Pricing.CurrentVersion.ToString(CultureInfo.InvariantCulture);
+        var current = Pricing.Current;
+        var priceVersion = string.Create(CultureInfo.InvariantCulture, $"{current.Version} schema {current.Schema}");
         var repricing = _entries.Count > 0 && !string.Equals(_store.Meta(PriceVersionMeta), priceVersion, StringComparison.Ordinal);
         var plan = BuildPlan(locations, enabled, zoneChanged, repricing, zoneId, startedMs, cancellationToken);
         PlanHermes(plan, locations, enabled, zoneChanged, repricing, zone);

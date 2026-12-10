@@ -47,7 +47,7 @@ public final class PriceBook: Sendable {
     private let state: OSAllocatedUnfairLock<State>
     private let observer = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
 
-    /// The table bundled with this build (`spec/assets/prices.json`).
+    /// The table bundled with this build (`spec/assets/prices-schema-2.json`).
     public static let bundled: PriceTable = {
         guard case .success(let table) = PriceTable.load(Data(BundledPriceAssets.prices.utf8)) else {
             fatalError("The bundled price table does not validate; run python3 spec/tools/prices.py")
@@ -55,11 +55,14 @@ public final class PriceBook: Sendable {
         return table
     }()
 
-    /// `tables` must not be empty; the highest version is current.
+    /// `tables` must not be empty; the highest version is current, and of two tables of one version the higher schema
+    /// is kept (METRICS 9.1).
     public init(tables: [PriceTable], bindings: [String: Int] = [:]) {
         precondition(!tables.isEmpty)
         var byVersion: [Int: PriceTable] = [:]
-        for table in tables { byVersion[table.version] = table }
+        for table in tables where byVersion[table.version].map({ $0.schema < table.schema }) ?? true {
+            byVersion[table.version] = table
+        }
         state = OSAllocatedUnfairLock(initialState: State(tables: byVersion, current: byVersion.keys.max()!, bindings: bindings))
     }
 
@@ -77,12 +80,14 @@ public final class PriceBook: Sendable {
     /// Every known table, by version.
     public var tables: [Int: PriceTable] { state.withLock { $0.tables } }
 
-    /// Adds a table (a synced download or a stored copy). Returns true when it became the current table.
+    /// Adds a table (a synced download or a stored copy) unless the book has its version in the same or a higher
+    /// schema (METRICS 9.1). Returns true when it became the current table.
     @discardableResult
     public func add(_ table: PriceTable) -> Bool {
         state.withLock { state in
-            if state.tables[table.version] == nil { state.tables[table.version] = table }
-            guard table.version > state.current else { return false }
+            guard state.tables[table.version].map({ $0.schema < table.schema }) ?? true else { return false }
+            state.tables[table.version] = table
+            guard table.version >= state.current else { return false }
             state.current = table.version
             return true
         }

@@ -962,6 +962,68 @@
       "expected": null
     },
     {
+      "id": "opencode-fast",
+      "adapter": "opencodeModel",
+      "rawValue": "gpt-6.2-sol-fast",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": {
+        "kind": "serviceTier",
+        "value": "fast",
+        "rawValue": "gpt-6.2-sol-fast",
+        "evidence": "recorded",
+        "scope": "request",
+        "provider": "openai"
+      }
+    },
+    {
+      "id": "opencode-ultrafast",
+      "adapter": "opencodeModel",
+      "rawValue": "gpt-6.2-sol-ultrafast",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": {
+        "kind": "serviceTier",
+        "value": "ultrafast",
+        "rawValue": "gpt-6.2-sol-ultrafast",
+        "evidence": "recorded",
+        "scope": "request",
+        "provider": "openai"
+      }
+    },
+    {
+      "id": "opencode-plain-model",
+      "adapter": "opencodeModel",
+      "rawValue": "gpt-6.2-sol",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": null
+    },
+    {
+      "id": "opencode-pro-is-a-model",
+      "adapter": "opencodeModel",
+      "rawValue": "gpt-5.5-pro",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": null
+    },
+    {
+      "id": "opencode-flex-is-not-named",
+      "adapter": "opencodeModel",
+      "rawValue": "gpt-5.5-flex",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": null
+    },
+    {
+      "id": "opencode-case-matters",
+      "adapter": "opencodeModel",
+      "rawValue": "GPT-6.2-SOL-FAST",
+      "evidence": "recorded",
+      "scope": "request",
+      "expected": null
+    },
+    {
       "id": "omp-anthropic-priority",
       "adapter": "ompTier",
       "rawValue": "priority",

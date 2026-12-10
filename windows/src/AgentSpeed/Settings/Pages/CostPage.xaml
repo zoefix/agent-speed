@@ -176,7 +176,7 @@
                         <TextBlock Text="{loc:Loc settings.network.offHint}" Style="{StaticResource CaptionText}" />
                     </StackPanel>
                     <Button Style="{StaticResource LinkButton}" Command="{Binding ViewPriceSourceCommand}" FontSize="12" Height="26" Margin="-4,4,0,-4"
-                            ToolTip="https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices.json"
+                            ToolTip="https://github.com/zoefix/agent-speed/blob/main/spec/assets/prices-schema-2.json"
                             AutomationProperties.Name="{loc:Loc prices.viewSource}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{loc:Loc prices.viewSource}" VerticalAlignment="Center" />

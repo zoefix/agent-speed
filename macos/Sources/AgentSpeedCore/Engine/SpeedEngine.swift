@@ -29,8 +29,8 @@ struct SpeedEngine: Sendable {
     private var lastNewPeakMs: Int64?
     /// Prices responses as they arrive (METRICS 9.3, 9.7); without it, records keep the cost they carry.
     private var pricing: PriceBook?
-    /// The current table version the stored responses were last priced with.
-    private var pricedVersion: Int?
+    /// The current table (`PriceTable.identity`) the stored responses were last priced with.
+    private var pricedTable: String?
     private var dayLabeler = DayLabeler(timeZone: .current)
     /// What live reporting counts (METRICS 11.4); fed whatever reporting does, so nothing depends on its settings.
     private var reportLedger = ReportLedger()
@@ -56,7 +56,7 @@ struct SpeedEngine: Sendable {
 
     init(pricing: PriceBook? = nil) {
         self.pricing = pricing
-        pricedVersion = pricing?.currentVersion
+        pricedTable = pricing?.current.identity
     }
 
     // MARK: - Inputs
@@ -383,8 +383,8 @@ struct SpeedEngine: Sendable {
     /// A new current price table prices the responses no table could price before (METRICS 9.7); a day's bound
     /// table, and so every known cost, stays as it was.
     private mutating func repriceIfNeeded() {
-        guard let pricing, pricing.currentVersion != pricedVersion else { return }
-        pricedVersion = pricing.currentVersion
+        guard let pricing, pricing.current.identity != pricedTable else { return }
+        pricedTable = pricing.current.identity
         for (key, record) in responses where record.costMicroUsd == nil {
             guard DayLabeler.hasDay(record.endMs),
                   let cost = pricing.cost(of: record, day: dayLabeler.label(forMs: record.endMs)) else { continue }

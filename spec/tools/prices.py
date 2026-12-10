@@ -2,13 +2,15 @@
 """Validate the API price table and the currency table, and price responses with them (METRICS section 9).
 
   python3 spec/tools/prices.py                                         # validate everything (below)
+  python3 spec/tools/prices.py --write-legacy                          # regenerate spec/assets/prices.json
   python3 spec/tools/prices.py --resolve MODEL [--provider P] [--table PATH]
   python3 spec/tools/prices.py --report HISTORY.jsonl [--table PATH]   # models of a --dump-history output
 
-Validation covers spec/assets/prices.json (schema, prices, aliases, normalization lists, its own `tests`),
-spec/assets/currencies.json (codes, digits, symbols, fallback rates, names in spec/strings.json) and the stable
-fixture tables in spec/fixtures/prices/ with spec/fixtures/price-cases.json (its `bundled` cases price the real
-table). Only the Python standard library is used; reference.py imports this module.
+Validation covers spec/assets/prices-schema-2.json (schema, prices, aliases, normalization lists, its own `tests`),
+spec/assets/prices.json (the schema 1 copy for builds before schema 2: valid by the schema 1 rules and generated
+from the schema 2 table), spec/assets/currencies.json (codes, digits, symbols, fallback rates, names in
+spec/strings.json) and the stable fixture tables in spec/fixtures/prices/ with spec/fixtures/price-cases.json (its
+`bundled` cases price the real table). Only the Python standard library is used; reference.py imports this module.
 """
 import argparse
 import json
@@ -20,20 +22,28 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 SPEC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLE = os.path.join(SPEC, "assets", "prices.json")
+TABLE = os.path.join(SPEC, "assets", "prices-schema-2.json")
+LEGACY_TABLE = os.path.join(SPEC, "assets", "prices.json")
 CURRENCIES = os.path.join(SPEC, "assets", "currencies.json")
 STRINGS = os.path.join(SPEC, "strings.json")
 FIXTURES = os.path.join(SPEC, "fixtures")
 
-SCHEMA = 1
+SCHEMA = 2
+LEGACY_SCHEMA = 1  # the format of builds before schema 2, which keep syncing spec/assets/prices.json
+LEGACY_COMMENT = ("Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by "
+                  "hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily "
+                  "(spec/NETWORK.md 3).")
 PRICE_FIELDS = ("input", "cachedInput", "cacheWrite", "cacheWrite1h", "output")
 REQUIRED_PRICES = ("input", "output")
 STATUSES = {"current", "preview", "legacy", "deprecated", "retired"}
 NORMALIZE_LISTS = ("freeProviders", "cloudSuffixes", "bedrockRegions", "bedrockVendors", "freeSuffixes",
-                   "variantSuffixes", "fastSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes")
-NORMALIZE_KEYS = set(NORMALIZE_LISTS) | {"rewrites", "modifierSuffixes"}
-MODEL_KEYS = {"id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "fast", "aliases",
-              "source", "checked", "note"}
+                   "variantSuffixes", "dateSuffixPrefixes", "dotHyphenPrefixes")
+SPEED_MODES = (("fast", "fastSuffixes"), ("ultrafast", "ultrafastSuffixes"))  # mode, the suffixes that select it
+# Per schema: its speed modes and the fields of a speed mode's prices. Schema 1 has no ultrafast mode and no periods
+# in a speed mode (METRICS 9.1).
+FORMATS = {1: (SPEED_MODES[:1], {"prices", "tiers"}), 2: (SPEED_MODES, {"prices", "tiers", "periods"})}
+MODEL_KEYS = {"id", "provider", "name", "status", "free", "prices", "tiers", "offPeak", "periods", "aliases", "source",
+              "checked", "note"}
 MAX_PRICE = Decimal(10000)
 MAX_CLASS_TOKENS = 100_000_000
 MAX_MODELS = 2000
@@ -88,14 +98,18 @@ def is_off_peak(rule, at_ms):
     return True
 
 
-def pricing_of(entry, r, fast=False):
-    """The prices and tiers that apply to response `r` (METRICS 9.1, 9.3), or None when fast mode has no price."""
-    if fast:
-        return entry.get("fast")
+def speed_mode(res, fast):
+    """The speed mode a response is priced in (METRICS 9.1): the one its id selects, else `fast` for a fast response."""
+    return res.mode or ("fast" if fast is True else None)
+
+
+def pricing_of(entry, r, mode=None):
+    """The prices and tiers that apply to response `r` in speed mode `mode` (METRICS 9.1, 9.3), or None when the
+    model has no prices in that mode."""
+    source = entry.get(mode) if mode else entry
     at = r.get("endMs")
-    source = entry
-    if at is not None:
-        for period in entry.get("periods") or []:
+    if source is not None and at is not None:
+        for period in source.get("periods") or []:
             if ("from" not in period or instant_ms(period["from"]) <= at) and (
                     "to" not in period or at < instant_ms(period["to"])):
                 source = period
@@ -142,13 +156,16 @@ def round_micro(pico):
 
 
 class Resolution:
-    def __init__(self, kind, entry=None, candidate=None, reason=None, fast=False, rule=None):
-        self.kind, self.entry, self.candidate, self.reason, self.fast = kind, entry, candidate, reason, fast
+    """`entry` is the model the id names (METRICS 11.3): set when priced, when free by an entry, and when unknown
+    because the entry has no prices in the speed mode the id selects (`mode`, None for standard)."""
+
+    def __init__(self, kind, entry=None, candidate=None, reason=None, mode=None, rule=None):
+        self.kind, self.entry, self.candidate, self.reason, self.mode = kind, entry, candidate, reason, mode
         self.rule = rule
 
     @property
     def label(self):
-        return (self.entry["id"] + (" fast" if self.fast else "")) if self.kind == "priced" else self.kind
+        return (self.entry["id"] + (" " + self.mode if self.mode else "")) if self.kind == "priced" else self.kind
 
     def __repr__(self):
         return "Resolution(%s, %r)" % (self.label, self.candidate)
@@ -166,14 +183,14 @@ class Index:
         self.unknown_exact = {u["value"]: u for u in table.get("unknown") or [] if u["match"] == "exact"}
         self.unknown_prefix = [u for u in table.get("unknown") or [] if u["match"] == "prefix"]
 
-    def lookup(self, key, fast):
+    def lookup(self, key, mode):
         if key in self.by_key:
             m = self.by_key[key]
             if m.get("free"):
                 return Resolution("free", m, key)
-            if fast and "fast" not in m:
-                return Resolution("unknown", None, key, "no fast-mode price")
-            return Resolution("priced", m, key, fast=fast)
+            if mode and mode not in m:
+                return Resolution("unknown", m, key, "no %s-mode price" % mode, mode)
+            return Resolution("priced", m, key, mode=mode)
         if key in self.unknown_exact:
             rule = self.unknown_exact[key]
             return Resolution("unknown", None, key, rule["reason"], rule=rule)
@@ -188,16 +205,16 @@ class Index:
         return re.sub(r"\s+", " ", BRACKETS.sub(" ", model)).strip().lower()
 
     def candidates(self, model):
-        """The normalization steps of METRICS 9.2, in order; each yields (step, key, fast)."""
+        """The normalization steps of METRICS 9.2, in order; each yields (step, key, speed mode or None)."""
         n = self.norm
         k = self.exact_key(model)
-        yield "exact", k, False
+        yield "exact", k, None
         if k.startswith(CUSTOM_PREFIX):
             k = CUSTOM_INDEX.sub("", k[len(CUSTOM_PREFIX):]).strip(" -")
-            yield "custom", k, False
+            yield "custom", k, None
         if "/" in k:
             k = k.rsplit("/", 1)[1]
-            yield "route", k, False
+            yield "route", k, None
         for region in n["bedrockRegions"]:
             rest = k[len(region) + 1:]
             if k.startswith(region + ".") and any(rest.startswith(v + ".") for v in n["bedrockVendors"]):
@@ -208,9 +225,9 @@ class Index:
                 k = BEDROCK_VERSION.sub("", k[len(v) + 1:])
                 break
         k = VERTEX_TAG.sub("", VERTEX_DATE.sub(r"-\1", k))
-        yield "cloud", k, False
+        yield "cloud", k, None
         if any(k.endswith(s) and len(k) > len(s) for s in n["freeSuffixes"]):
-            yield "free", None, False
+            yield "free", None, None
             return
         stripped = True
         while stripped:
@@ -218,22 +235,22 @@ class Index:
             for s in n["variantSuffixes"]:
                 if k.endswith(s) and len(k) > len(s):
                     k, stripped = k[:-len(s)], True
-        yield "variant", k, False
+        yield "variant", k, None
         for rule in n["rewrites"]:
             if k.startswith(rule["prefix"]):
                 k = rule["to"] + k[len(rule["prefix"]):]
                 break
-        yield "rewrite", k, False
-        fast = False
-        for s in n["fastSuffixes"]:
-            if k.endswith(s) and len(k) > len(s):
-                k, fast = k[:-len(s)], True
+        yield "rewrite", k, None
+        mode = None
+        for name, suffixes in SPEED_MODES:
+            suffix = next((s for s in n.get(suffixes, ()) if k.endswith(s) and len(k) > len(s)), None)
+            if suffix:
+                k, mode = k[:-len(suffix)], name
+                yield "speed", k, mode
                 break
-        if fast:
-            yield "fast", k, True
         if any(k.startswith(p) for p in n["dateSuffixPrefixes"]):
             k = DATE_SUFFIX.sub("", k)
-        yield "date", k, fast
+        yield "date", k, mode
         for rule in n["modifierSuffixes"]:
             if k.startswith(rule["prefix"]):
                 stripped = True
@@ -243,10 +260,10 @@ class Index:
                         if k.endswith(s) and len(k) > len(rule["prefix"]) + len(s):
                             k, stripped = k[:-len(s)], True
                 break
-        yield "modifier", k, fast
+        yield "modifier", k, mode
         if any(k.startswith(p) for p in n["dotHyphenPrefixes"]):
             k = k.replace(".", "-")
-        yield "dotHyphen", k, fast
+        yield "dotHyphen", k, mode
 
     def resolve(self, model, provider=None):
         if isinstance(provider, str) and provider.strip().lower() in self.norm["freeProviders"] and not (
@@ -255,13 +272,13 @@ class Index:
         if not isinstance(model, str) or not model.strip():
             return Resolution("unknown", None, None, "no model")
         seen = set()
-        for step, key, fast in self.candidates(model):
+        for step, key, mode in self.candidates(model):
             if step == "free":
                 return Resolution("free", None, None, "free suffix")
-            if (key, fast) in seen or not key:
+            if (key, mode) in seen or not key:
                 continue
-            seen.add((key, fast))
-            hit = self.lookup(key, fast)
+            seen.add((key, mode))
+            hit = self.lookup(key, mode)
             if hit is not None:
                 return hit
         return Resolution("unknown", None, None, "not in table")
@@ -273,16 +290,15 @@ class Index:
         res = self.resolve(model, provider)
         if res.kind == "free":
             return None
-        if res.kind == "priced":
-            if (res.fast or fast is True) and "fast" not in res.entry:
+        if res.entry is not None:
+            mode = speed_mode(res, fast)
+            if mode and mode not in res.entry:
                 return dict(reason="noFastPrice", canonical=res.candidate, rule=None)
             return None
         if res.reason == "no model":
             return dict(reason="noModel", canonical=None, rule=None)
         if res.reason == "not in table":
             return dict(reason="notInTable", canonical=self.exact_key(model) or None, rule=None)
-        if res.reason == "no fast-mode price":
-            return dict(reason="noFastPrice", canonical=res.candidate, rule=None)
         return dict(reason="unpriceable", canonical=res.candidate, rule=res.rule)
 
     def price(self, r):
@@ -292,7 +308,7 @@ class Index:
             return 0
         if res.kind == "unknown":
             return None
-        pricing = pricing_of(res.entry, r, res.fast or r.get("fast") is True)
+        pricing = pricing_of(res.entry, r, speed_mode(res, r.get("fast")))
         return None if pricing is None else round_micro(cost_pico(pricing, r)[0])
 
 
@@ -300,7 +316,8 @@ class DayPricing:
     """Day -> price table version bindings (METRICS 9.7): a day keeps the table it was first priced with."""
 
     def __init__(self, tables, bindings=None):
-        self.indexes = {t["version"]: Index(t) for t in tables}
+        # Of two tables of one version the higher schema is used (METRICS 9.1).
+        self.indexes = {t["version"]: Index(t) for t in sorted(tables, key=lambda t: t["schema"])}
         self.current = max(self.indexes)
         self.bindings = dict(bindings or {})
 
@@ -563,13 +580,42 @@ def check_pricing(p, where, errors, allowed, off_peak=True):
             errors.append("%s.offPeakDates: YYYY-MM-DD dates" % ow)
 
 
+def check_periods(p, where, errors, off_peak):
+    """`periods` of a model or of a speed mode (9.1): each with at least one UTC bound, none overlapping."""
+    periods = p.get("periods", [])
+    if not isinstance(periods, list):
+        errors.append("%s: periods must be a list" % where)
+        periods = []
+    spans = []
+    for j, period in enumerate(periods):
+        pw = "%s.periods[%d]" % (where, j)
+        if not isinstance(period, dict) or ("from" not in period and "to" not in period) or any(
+                not isinstance(period.get(k), str) or not INSTANT.match(period[k]) for k in ("from", "to")
+                if k in period):
+            errors.append("%s: needs from and/or to (YYYY-MM-DD or YYYY-MM-DDTHH:MMZ, UTC)" % pw)
+            continue
+        lo = instant_ms(period["from"]) if "from" in period else -2 ** 63
+        hi = instant_ms(period["to"]) if "to" in period else 2 ** 63
+        if lo >= hi:
+            errors.append("%s: from must be before to" % pw)
+        if any(lo < b and a < hi for a, b in spans):
+            errors.append("%s: overlaps another period" % pw)
+        spans.append((lo, hi))
+        allowed = {"from", "to", "prices", "tiers", "note"} | ({"offPeak"} if off_peak else set())
+        check_pricing(period, pw, errors, allowed, off_peak)
+
+
 def validate_table(t, run_tests=True):
     """Returns the list of problems of a price table (empty = valid). Apps apply the same rules (NETWORK 3)."""
     errors = []
     if not isinstance(t, dict):
         return ["table is not an object"]
-    if t.get("schema") != SCHEMA:
-        errors.append("schema must be %d" % SCHEMA)
+    schema = t.get("schema")
+    if type(schema) is not int or schema not in FORMATS:
+        errors.append("schema must be %s" % " or ".join(str(k) for k in sorted(FORMATS)))
+        schema = SCHEMA
+    modes, mode_keys = FORMATS[schema]
+    lists = NORMALIZE_LISTS + tuple(suffixes for _, suffixes in modes)
     if not isinstance(t.get("version"), int) or isinstance(t.get("version"), bool) or t["version"] < 1:
         errors.append("version must be a positive integer")
     if not isinstance(t.get("updated"), str) or not DATE.match(t["updated"]):
@@ -585,15 +631,15 @@ def validate_table(t, run_tests=True):
                 "https://"):
             errors.append("provider %s: needs name and an https url" % key)
     norm = t.get("normalize")
-    if not isinstance(norm, dict) or set(norm) != NORMALIZE_KEYS:
-        errors.append("normalize must have exactly %s" % sorted(NORMALIZE_KEYS))
+    if not isinstance(norm, dict) or set(norm) != set(lists) | {"rewrites", "modifierSuffixes"}:
+        errors.append("normalize must have exactly %s" % sorted(set(lists) | {"rewrites", "modifierSuffixes"}))
         return errors
 
     def lowercase_list(values):
         return isinstance(values, list) and all(isinstance(v, str) and v and v == v.strip().lower()
                                                 for v in values) and len(set(values)) == len(values)
 
-    for k in NORMALIZE_LISTS:
+    for k in lists:
         if not lowercase_list(norm[k]):
             errors.append("normalize.%s must be unique lowercase strings" % k)
     rewrites = norm["rewrites"]
@@ -639,29 +685,13 @@ def validate_table(t, run_tests=True):
         elif "free" in m:
             errors.append("%s: free must be true or absent" % where)
         else:
-            check_pricing(m, where, errors, MODEL_KEYS)
-            if "fast" in m:
-                check_pricing(m["fast"], where + ".fast", errors, {"prices", "tiers"}, False)
-            periods = m.get("periods", [])
-            if not isinstance(periods, list):
-                errors.append("%s: periods must be a list" % where)
-                periods = []
-            spans = []
-            for j, period in enumerate(periods):
-                pw = "%s.periods[%d]" % (where, j)
-                if not isinstance(period, dict) or ("from" not in period and "to" not in period) or any(
-                        not isinstance(period.get(k), str) or not INSTANT.match(period[k]) for k in ("from", "to")
-                        if k in period):
-                    errors.append("%s: needs from and/or to (YYYY-MM-DD or YYYY-MM-DDTHH:MMZ, UTC)" % pw)
-                    continue
-                lo = instant_ms(period["from"]) if "from" in period else -2 ** 63
-                hi = instant_ms(period["to"]) if "to" in period else 2 ** 63
-                if lo >= hi:
-                    errors.append("%s: from must be before to" % pw)
-                if any(lo < b and a < hi for a, b in spans):
-                    errors.append("%s: overlaps another period" % pw)
-                spans.append((lo, hi))
-                check_pricing(period, pw, errors, {"from", "to", "prices", "tiers", "offPeak", "note"})
+            check_pricing(m, where, errors, MODEL_KEYS | {mode for mode, _ in modes})
+            check_periods(m, where, errors, off_peak=True)
+            for mode, _ in modes:
+                if mode in m:
+                    check_pricing(m[mode], "%s.%s" % (where, mode), errors, mode_keys, False)
+                    if "periods" in mode_keys and isinstance(m[mode], dict):
+                        check_periods(m[mode], "%s.%s" % (where, mode), errors, off_peak=False)
         aliases = m.get("aliases", [])
         if not isinstance(aliases, list) or any(not isinstance(a, str) or not a or a != a.strip().lower()
                                                 for a in aliases):
@@ -692,7 +722,7 @@ def validate_table(t, run_tests=True):
         for k in [m["id"]] + list(m.get("aliases") or []):
             res = index.resolve(k)
             want = "free" if m.get("free") else "priced"
-            if res.kind != want or res.entry is not m or res.fast:
+            if res.kind != want or res.entry is not m or res.mode:
                 errors.append("%r does not resolve to %s (got %s)" % (k, m["id"], res.label))
     tests = t.get("tests", [])
     if not isinstance(tests, list):
@@ -713,6 +743,38 @@ def run_resolve_tests(index, tests, where):
         if got != case["expect"]:
             errors.append("%s[%d]: %r (provider %r) expected %s got %s" % (
                 where, i, case["model"], case.get("provider"), case["expect"], got))
+    return errors
+
+
+def dumps(table):
+    """The text of a table file: two-space indentation, UTF-8, a final newline."""
+    return json.dumps(table, indent=2, ensure_ascii=False) + "\n"
+
+
+def legacy_table(t):
+    """spec/assets/prices.json for builds before schema 2 (NETWORK 3): table `t` in schema 1, without what schema 1
+    cannot express (the ultrafast mode) and without the `tests` those builds would resolve differently."""
+    legacy = json.loads(json.dumps(t), object_pairs_hook=OrderedDict)
+    legacy["_comment"] = LEGACY_COMMENT
+    legacy["schema"] = LEGACY_SCHEMA
+    del legacy["normalize"]["ultrafastSuffixes"]
+    for m in legacy["models"]:
+        m.pop("ultrafast", None)
+        if "periods" in m.get("fast", {}):
+            raise SpecError("%s: schema 1 has no periods in fast prices" % m["id"])
+    index = Index(legacy)
+    legacy["tests"] = [c for c in legacy["tests"] if index.resolve(c["model"], c.get("provider")).label == c["expect"]]
+    return legacy
+
+
+def check_legacy(table):
+    """spec/assets/prices.json is valid by the schema 1 rules and exactly what --write-legacy writes from `table`."""
+    with open(LEGACY_TABLE, encoding="utf-8") as f:
+        text = f.read()
+    errors = ["prices.json: " + e for e in validate_table(json.loads(text, object_pairs_hook=OrderedDict))]
+    if text != dumps(legacy_table(table)):
+        errors.append("prices.json: not generated from prices-schema-2.json: run python3 spec/tools/prices.py "
+                      "--write-legacy")
     return errors
 
 
@@ -788,7 +850,7 @@ def check_cost_case(label, idx, case):
     r = dict(case["tokens"], model=case["model"], provider=case.get("provider"), endMs=at_ms(case),
              fast=case.get("fast", False))
     res = idx.resolve(r["model"], r["provider"])
-    pricing = pricing_of(res.entry, r, res.fast or r["fast"]) if res.kind == "priced" else None
+    pricing = pricing_of(res.entry, r, speed_mode(res, r["fast"])) if res.kind == "priced" else None
     if pricing is not None:
         pico, tier = cost_pico(pricing, r)
         got = dict(costPicoUsd=pico, costMicroUsd=round_micro(pico), tier=tier)
@@ -873,14 +935,17 @@ def main():
     parser.add_argument("--resolve", metavar="MODEL")
     parser.add_argument("--provider", default=None)
     parser.add_argument("--report", metavar="HISTORY_JSONL")
+    parser.add_argument("--write-legacy", action="store_true", help="regenerate spec/assets/prices.json")
     args = parser.parse_args()
+    if args.write_legacy and args.table != TABLE:
+        parser.error("--write-legacy writes spec/assets/prices.json from spec/assets/prices-schema-2.json only")
     table = load(args.table)
     if args.resolve is not None:
         res = Index(table).resolve(args.resolve, args.provider)
         e = res.entry or {}
         print(json.dumps({"model": args.resolve, "provider": args.provider, "result": res.label,
                           "matchedKey": res.candidate, "reason": res.reason,
-                          "pricing": e.get("fast") if res.fast else {k: e[k] for k in
+                          "pricing": e.get(res.mode) if res.mode else {k: e[k] for k in
                                                                      ("prices", "tiers", "offPeak", "periods")
                                                                      if k in e}}, ensure_ascii=False))
         return 0
@@ -895,7 +960,21 @@ def main():
             res = idx.resolve(model)
             print("%8d  %-40s %s%s" % (n, repr(model), res.label, "  (%s)" % res.reason if res.reason else ""))
         return 0
-    errors = ["prices.json: " + e for e in validate_table(table)]
+    name = os.path.basename(args.table)
+    errors = ["%s: %s" % (name, e) for e in validate_table(table)]
+    if args.table == TABLE and not errors:
+        try:
+            if table["schema"] != SCHEMA:
+                errors.append("%s: schema must be %d" % (name, SCHEMA))
+            elif args.write_legacy:
+                with open(LEGACY_TABLE, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(dumps(legacy_table(table)))
+                print("wrote spec/assets/prices.json (schema %d, v%d)" % (LEGACY_SCHEMA, table["version"]))
+                return 0
+            else:
+                errors += check_legacy(table)
+        except SpecError as e:
+            errors.append("prices.json: %s" % e)
     strings = load(STRINGS) if os.path.exists(STRINGS) else None
     if os.path.exists(CURRENCIES):
         errors += ["currencies.json: " + e for e in validate_currencies(load(CURRENCIES), strings)]
@@ -906,9 +985,10 @@ def main():
     if errors:
         print("\n".join("error: " + e for e in errors), file=sys.stderr)
         return 1
-    print("ok: prices.json v%d (%s, %d models, %d tests), currencies.json (%d currencies), price-cases.json, "
+    print("ok: %s v%d (%s, %d models, %d tests)%s, currencies.json (%d currencies), price-cases.json, "
           "money-format.json, rates-cases.json" % (
-        table["version"], table["updated"], len(table["models"]), len(table.get("tests", [])),
+        name, table["version"], table["updated"], len(table["models"]), len(table.get("tests", [])),
+        ", prices.json (schema %d, generated)" % LEGACY_SCHEMA if args.table == TABLE else "",
         len(load(CURRENCIES)["currencies"])))
     return 0
 

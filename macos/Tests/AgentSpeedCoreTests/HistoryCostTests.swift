@@ -79,6 +79,17 @@ struct HistoryCostTests {
         #expect(settled.filesAnalyzed == 0)
     }
 
+    @Test func theSameVersionInAHigherSchemaReanalysesUnpricedFiles() throws {
+        let scratch = try Scratch()
+        try scratch.directory.write("claude/p/a.jsonl", Self.claude([("r1", "gpt-6.1-sol-ultrafast", 500)]))
+        let (_, first, _) = try scratch.run([try PriceTableTests.table("prices/v2-schema-1.json")])
+        #expect(first[0].cost?.unpricedRequests == 1, "schema 1 has no ultrafast prices")
+        let (repriced, second, _) = try scratch.run([try Self.tables().v2])
+        #expect(repriced.filesAnalyzed == 1)
+        #expect(second[0].priceVersion == 2)
+        #expect(second[0].cost?.unpricedRequests == 0)
+    }
+
     @Test func aMissingTableCopyRebindsToTheCurrentTable() throws {
         let (v1, v2) = try Self.tables()
         let scratch = try Scratch()
@@ -166,6 +177,24 @@ struct HistoryCostTests {
         #expect(after.todayCost == CostTally(costMicroUsd: 3600, unpricedRequests: 0))
         #expect(after.todayCostBySource[.codex] == CostTally(costMicroUsd: 3600, unpricedRequests: 0))
         #expect(after.liveCost.microUsdPerSecond > 0)
+    }
+
+    /// The schema 2 table replacing the same version that an older build synced is a new current table (METRICS 9.7).
+    @Test func theEngineRepricesWhenItsVersionArrivesInAHigherSchema() throws {
+        let book = PriceBook(tables: [try PriceTableTests.table("prices/v2-schema-1.json")])
+        var engine = SpeedEngine(pricing: book)
+        let end: Int64 = 1_792_490_405_000
+        engine.upsert(
+            ResponseRecord(key: "a", source: .opencode, agentId: "x", model: "gpt-6.1-sol-ultrafast", startMs: end - 4000,
+                           endMs: end, usage: TokenUsage(input: 1000, cachedInput: 600, output: 50)),
+            project: "p", isCompletion: true, emitsEvents: false
+        )
+        let todayStart: Int64 = 1_792_454_400_000
+        let before = engine.advance(nowMs: end + 1000, todayStartMs: todayStart, emitsEvents: false)
+        #expect(before.todayCost == CostTally(costMicroUsd: 0, unpricedRequests: 1))
+        #expect(book.add(try Self.tables().v2))
+        let after = engine.advance(nowMs: end + 1500, todayStartMs: todayStart, emitsEvents: false)
+        #expect(after.todayCost == CostTally(costMicroUsd: 5160, unpricedRequests: 0))
     }
 
     @Test func theEnginePricesWithTheDaysBoundTable() throws {

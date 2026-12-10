@@ -621,6 +621,13 @@ public class VendorReadingTests
     }
 
     [Theory]
+    [InlineData("gpt-5.5-ultrafast", "openai", "GPT-5.5")]
+    [InlineData("claude-sonnet-5-5-fast", "anthropic", "Claude Sonnet 5.5")]
+    [InlineData("glm-4.7-flash", "zhipu", "GLM-4.7-Flash")]
+    public void EveryEntryAnIdNamesGivesItsVendorPricedOrNot(string model, string vendor, string name) =>
+        Assert.Equal((vendor, name), CharacterVendors.Resolve(model, SourceKind.OpenCode, PriceBook.Bundled));
+
+    [Theory]
     [InlineData("doubao-seed-1.6", "bytedance")]
     [InlineData("seed-oss-36b", "bytedance")]
     [InlineData("bytedance/UI-TARS-1.5-7B", "bytedance")]

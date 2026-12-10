@@ -19,7 +19,7 @@ evaluated at `--now` or the capture time); `--dump-history` ends with one `perf`
 history records of METRICS 6.11).
 `--dump-unpriced` prints the copied diagnostics text of METRICS 9.10 (model ids, providers and counts only) over the
 daily history, or with `--live` over today's engine responses.
-Costs (METRICS 9) use spec/assets/prices.json unless --prices names another table; prices.py does the pricing.
+Costs (METRICS 9) use spec/assets/prices-schema-2.json unless --prices names another table; prices.py does the pricing.
 """
 import argparse
 import math
@@ -1013,11 +1013,14 @@ def opencode_states(db_path, dedupe):
 
 
 def opencode_facts(d, provider):
-    """An assistant row's effort variant (recorded) and, for OpenAI providers, its served tier."""
+    """An assistant row's effort variant (recorded) and, for OpenAI providers, its served tier and the tier its model
+    id names (recorded)."""
     facts = []
     model = d.get("model") if isinstance(d.get("model"), dict) else {}
     if isinstance(model.get("variant"), str):
         facts = modes.put(facts, modes.normalize("effort", model["variant"], None, "recorded", "request"))
+    if provider == "openai" and isinstance(model.get("id"), str):
+        facts = modes.put(facts, modes.normalize("opencodeModel", model["id"], None, "recorded", "request"))
     native = d.get("native") if isinstance(d.get("native"), dict) else {}
     if provider in ("openai", "azure") and isinstance(native.get("serviceTier"), str):
         facts = modes.put(facts, modes.normalize("serviceTier", native["serviceTier"], "openai", "served", "response"))

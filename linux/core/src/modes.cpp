@@ -298,6 +298,17 @@ ExecutionModes droidModel(const std::optional<std::string>& model, ModeEvidence 
     return {};
 }
 
+ExecutionModes opencodeModel(const std::optional<std::string>& model, ModeEvidence evidence, ModeScope scope) {
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 2> kTiers = {{{"-fast", "fast"}, {"-ultrafast", "ultrafast"}}};
+    if (!model || !ExecutionModes::isIdentifier(*model, 64)) return {};
+    for (const auto& [suffix, tier] : kTiers) {
+        if (model->size() > suffix.size() && model->ends_with(suffix)) {
+            return ExecutionModes::of(ModeFact{ModeKind::ServiceTier, std::string(tier), *model, evidence, std::string("openai"), scope});
+        }
+    }
+    return {};
+}
+
 ExecutionModes hermesEffort(const std::optional<std::string>& raw, ModeEvidence evidence, ModeScope scope) {
     if (!raw || !ExecutionModes::isIdentifier(*raw, 64)) return {};
     const auto token = lower(*raw);
