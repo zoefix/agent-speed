@@ -70,8 +70,8 @@ struct EngineAgent: Equatable, Sendable {
 
     /// Project name from the transcript location when the transcript never named a working directory. Gemini CLI
     /// sessions (`<project>/chats/[<dir>/]<file>`) use the project folder, Antigravity conversations without a
-    /// workspace (`<store>/conversations/<id>.db`) their store, OpenClaw windows (`<…>/<agentId>/agent/
-    /// openclaw-agent.sqlite#<session>`) their OpenClaw agent.
+    /// workspace (`<store>/conversations/<id>.db`) their store, or `orca` in a slot of Orca's session folder, OpenClaw
+    /// windows (`<…>/<agentId>/agent/openclaw-agent.sqlite#<session>`) their OpenClaw agent.
     static func fallbackProject(for path: String) -> String {
         if let database = OpenClawSource.databasePath(ofAgent: path) {
             let folder = (database as NSString).deletingLastPathComponent
@@ -87,17 +87,9 @@ struct EngineAgent: Equatable, Sendable {
         if TranscriptNames.isConversationDatabase((path as NSString).lastPathComponent),
            (parent as NSString).lastPathComponent == "conversations" {
             let storePath = (parent as NSString).deletingLastPathComponent
+            if TranscriptLocations.isOrcaSlot(storePath) { return "orca" }
             let store = (storePath as NSString).lastPathComponent
-            if !store.isEmpty {
-                let storeParent = (storePath as NSString).deletingLastPathComponent
-                let storeParentName = (storeParent as NSString).lastPathComponent.lowercased()
-                if storeParentName == "agy-sessions" { return "orca" }
-                if storeParentName == "sessions",
-                   (((storeParent as NSString).deletingLastPathComponent as NSString).lastPathComponent.lowercased() == ".gemini") {
-                    return "orca"
-                }
-                return store
-            }
+            if !store.isEmpty { return store }
         }
         let name = (parent as NSString).lastPathComponent
         return name.isEmpty ? (path as NSString).lastPathComponent : name

@@ -56,7 +56,7 @@ extension MonitorConfiguration {
     func automaticRoots(of family: TranscriptFamily) -> [URL] {
         let replaced = automaticRoots[family].map { urls in
             switch family {
-            case .antigravity: urls.map(TranscriptLocations.antigravityConversations)
+            case .antigravity: urls.map(TranscriptLocations.antigravityRoot)
             case .workbuddy, .workbuddyAi, .codebuddyCode: urls.map(TranscriptLocations.workbuddyProjects)
             case .kimi, .grokBuild: urls.map(TranscriptLocations.sessionsFolder)
             case .qoderCli: urls.map(QoderPaths.cliProjectsFolder)
@@ -242,7 +242,6 @@ extension MonitorConfiguration {
     func requiresRescan(comparedTo other: MonitorConfiguration) -> Bool {
         enabledSources != other.enabledSources
             || TranscriptFamily.allCases.contains { resolvedRoots(for: $0) != other.resolvedRoots(for: $0) }
-            || locations[.antigravity].contains(.automatic) != other.locations[.antigravity].contains(.automatic)
             || resolvedGeminiSettings != other.resolvedGeminiSettings
             || resolvedOpencodeRoots != other.resolvedOpencodeRoots
             || resolvedZcodeRoots != other.resolvedZcodeRoots

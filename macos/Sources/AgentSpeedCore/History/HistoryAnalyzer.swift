@@ -238,7 +238,7 @@ final class HistoryAnalyzer {
         for (family, root) in Self.roots(configuration) {
             guard TranscriptDiscovery.isAvailable(root: root) else { continue }
             // The daily history has no file-count limit (METRICS 8).
-            var index = indexes[root] ?? DirectoryIndex(root: root, names: family.names, maxCandidates: .max)
+            var index = indexes[root] ?? DirectoryIndex(root: root, names: family.names(ofRoot: root), maxCandidates: .max)
             let paths = index.scan()
             indexes[root] = index
             for path in paths where seen.insert(path).inserted {
@@ -507,7 +507,8 @@ final class HistoryAnalyzer {
     }
 
     /// Transcript roots of the enabled sources (both Gemini CLI roots, every omp root that is not Pi's, every readable
-    /// Antigravity store, every Pi root); Codex also contributes its `archived_sessions` sibling.
+    /// Antigravity store and Orca's session folder, every Pi root); Codex also contributes its `archived_sessions`
+    /// sibling.
     static func roots(_ configuration: MonitorConfiguration) -> [(TranscriptFamily, String)] {
         var roots: [(TranscriptFamily, String)] = []
         for root in configuration.allRoots() where configuration.reads(root.family) {

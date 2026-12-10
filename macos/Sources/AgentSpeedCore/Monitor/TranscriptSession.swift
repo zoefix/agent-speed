@@ -62,6 +62,8 @@ final class TranscriptSession {
         var family: TranscriptFamily
         var path: String
         var canonicalPath: String
+        /// The layout of its transcripts: its family's, or for Orca's session folder that of its slots (METRICS 4.8).
+        var names: TranscriptNames
         var enabled: Bool
         var available: Bool
         /// False for roots that are never read (an Antigravity `*-backup` store).
@@ -146,8 +148,6 @@ final class TranscriptSession {
     /// When set, live whole-file reads are handed here instead of running on the session queue; the owner performs
     /// them and returns the result through `completeWholeFileRead`. Without it they run inline.
     var wholeFileReads: ((WholeFileRead) -> Void)?
-    /// Antigravity's automatic stores as rediscovery reads them again (METRICS 4.8); tests replace it.
-    var automaticAntigravityStores: (() -> [URL])?
 
     init(
         configuration: MonitorConfiguration,
@@ -164,8 +164,8 @@ final class TranscriptSession {
         engine = SpeedEngine(pricing: pricing)
         engine.spendSink = spendSink
         roots = configuration.allRoots().map { family, path, readable in
-            Root(family: family, path: path, canonicalPath: path, enabled: configuration.reads(family), available: false,
-                 readable: readable,
+            Root(family: family, path: path, canonicalPath: path, names: family.names(ofRoot: path),
+                 enabled: configuration.reads(family), available: false, readable: readable,
                  detectionPath: family.isWorkBuddy ? TranscriptLocations.workbuddyDataFolder(ofRoot: path) : nil)
         }
         opencode = configuration.readsOpencode ? OpencodeSourceSet(roots: configuration.resolvedOpencodeRoots) : nil
@@ -555,33 +555,10 @@ final class TranscriptSession {
     /// Full rediscovery: new files are read from offset 0, vanished files are dropped, and tracked files are re-checked
     /// in case the watcher missed a change: recently changed ones every round, the others in turns (never by calendar
     /// day, so a session that resumes after midnight is noticed like any other).
-    /// Adds newly created automatic Antigravity stores (Orca slots, T3 Code instances) on rediscovery (METRICS 4.8).
-    @discardableResult
-    func addNewAntigravityRoots() -> Bool {
-        guard configuration.reads(.antigravity), configuration.locations[.antigravity].contains(.automatic) else { return false }
-        let candidates: [String]
-        if let provider = automaticAntigravityStores {
-            candidates = LocationPaths.unique(provider().map { TranscriptLocations.antigravityConversations($0).path })
-        } else {
-            candidates = configuration.resolvedRoots(for: .antigravity)
-        }
-        var known = Set(roots.filter { $0.family == .antigravity }.map(\.path))
-        var added = false
-        for path in candidates where known.insert(path).inserted {
-            let readable = MonitorConfiguration.isReadable(root: path, family: .antigravity)
-            roots.append(Root(family: .antigravity, path: path, canonicalPath: path, enabled: true, available: false,
-                              readable: readable, detectionPath: nil))
-            if readable { modeContext.addAntigravityRoot(path) }
-            added = true
-        }
-        return added
-    }
-
     @discardableResult
     func rediscover(todayStartMs: Int64) -> Bool {
         self.todayStartMs = todayStartMs
-        var changed = addNewAntigravityRoots()
-        changed = refreshAvailability() || changed
+        var changed = refreshAvailability()
         var seen: Set<String> = []
         var fresh: [(DiscoveredFile, Root)] = []
         let recentSince = clock() - Self.recheckWindowMs
@@ -696,7 +673,7 @@ final class TranscriptSession {
     }
 
     private func scan(_ root: Root) -> [String] {
-        var index = indexes[root.path] ?? DirectoryIndex(root: root.path, names: root.family.names)
+        var index = indexes[root.path] ?? DirectoryIndex(root: root.path, names: root.names)
         let paths = index.scan()
         indexes[root.path] = index
         return paths
@@ -1144,12 +1121,12 @@ final class TranscriptSession {
     private func localPath(forCanonical changed: String) -> (String, Root)? {
         for root in roots where root.enabled && root.available {
             let path = root.family.transcriptPath(forChanged: changed)
-            guard root.family.names.matches((path as NSString).lastPathComponent) else { continue }
+            guard root.names.matches((path as NSString).lastPathComponent) else { continue }
             let prefix = root.canonicalPath == "/" ? "/" : root.canonicalPath + "/"
             guard path.hasPrefix(prefix) else { continue }
             let relative = path.dropFirst(prefix.count)
             let components = relative.split(separator: "/", omittingEmptySubsequences: true)
-            guard !components.isEmpty, root.family.names.accepts(relativeComponents: components),
+            guard !components.isEmpty, root.names.accepts(relativeComponents: components),
                   !relative.contains("/../") else { return nil }
             let localPrefix = root.path == "/" ? "/" : root.path + "/"
             return (localPrefix + relative, root)

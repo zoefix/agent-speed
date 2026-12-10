@@ -134,7 +134,6 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
     private func retryBootstrap() {
         guard let session, !isLive else { return }
         if session.piRootsChanged || session.openclawRootsChanged { return restart() }
-        session.addNewAntigravityRoots()
         session.refreshAvailability()
         guard session.hasAvailableRoot || remoteFeed?.hasHosts == true else { return }
         cancelTimers()
