@@ -104,6 +104,16 @@ Agent Speed 只读取 agent 本来就写在你电脑上的记录：
 | ZCode | `~/.zcode/cli/db/db.sqlite`（或 `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（或 `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（或 `$GROK_HOME/sessions`） |
+| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（或 `$PI_CODING_AGENT_DIR/sessions`），以及 Pi 自定义的会话文件夹 |
+| OpenClaw（在这台电脑上的 Gateway） | 代理数据库 `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`，每个配置文件夹 `~/.openclaw-<配置>` 也包含在内（或 `$OPENCLAW_STATE_DIR`） |
+| Hermes Agent | `~/.hermes/logs` 与每个配置的 `logs`（Windows 为 `%LOCALAPPDATA%\hermes`；或 `$HERMES_HOME`） |
+| Factory Droid（`droid`、Factory Desktop） | `~/.factory/sessions` |
+| Devin CLI | `~/.local/share/devin/cli/sessions.db`（Windows 为 `%APPDATA%\devin\cli\sessions.db`；或 `$XDG_DATA_HOME`、`$CHISEL_SESSION_DB`） |
+| Qoder IDE（国际版与中国版） | `Qoder` 与 `QoderCN` 应用数据文件夹里的 `SharedClientCache/cache/db/local.db`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`） |
+| Qoder CLI（`qodercli`、`qoderclicn`） | `~/.qoder/projects` 与 `~/.qoder-cn/projects`（或 `$QODER_CONFIG_DIR`、`$QODERCN_CONFIG_DIR`） |
+| CodeBuddy Code（`codebuddy`、`cbc`） | `~/.codebuddy/projects`（或 `$CODEBUDDY_CONFIG_DIR/projects`） |
+| OpenBitFun（桌面版与 `openbitfun`） | 应用数据文件夹里的账本 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`；或 `$OPENBITFUN_USER_ROOT`），以及 `~/.openbitfun`（或 `$OPENBITFUN_HOME`） |
+| Command Code（`cmd`、`cmdc`；CLI 与 VS Code 扩展） | `~/.commandcode/projects`（设置了 `HOME` 时为 `$HOME/.commandcode/projects`，Windows 也一样） |
 
 Grok Build 提供每回合、每模型的原生批次记录：Token、API 耗时与实际调用数交给同一套速度引擎计算。子 agent 用量已合并在父会话中，因此只计算一次，仍会显示子 agent 的活动状态；上游未保存每次调用的独立时间线，无法重建批次内的并行速度。
 

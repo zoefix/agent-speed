@@ -109,6 +109,16 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | ZCode | `~/.zcode/cli/db/db.sqlite` (or `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`) |
 | Kimi Code CLI (TypeScript v2) | `~/.kimi-code/sessions` (or `$KIMI_CODE_HOME/sessions`) |
 | Grok Build | `~/.grok/sessions` (or `$GROK_HOME/sessions`) |
+| Pi (Pi Coding Agent) | `~/.pi/agent/sessions` (or `$PI_CODING_AGENT_DIR/sessions`), plus Pi's own custom session folder when one is set |
+| OpenClaw (a Gateway on this computer) | the agent databases `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`, in every profile folder `~/.openclaw-<profile>` too (or `$OPENCLAW_STATE_DIR`) |
+| Hermes Agent | `~/.hermes/logs` and each profile's `logs` (Windows `%LOCALAPPDATA%\hermes`; or `$HERMES_HOME`) |
+| Factory Droid (`droid`, Factory Desktop) | `~/.factory/sessions` |
+| Devin CLI | `~/.local/share/devin/cli/sessions.db` (Windows `%APPDATA%\devin\cli\sessions.db`; or `$XDG_DATA_HOME`, `$CHISEL_SESSION_DB`) |
+| Qoder IDE (international and China editions) | `SharedClientCache/cache/db/local.db` in the `Qoder` and `QoderCN` app data folders (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`) |
+| Qoder CLI (`qodercli`, `qoderclicn`) | `~/.qoder/projects` and `~/.qoder-cn/projects` (or `$QODER_CONFIG_DIR`, `$QODERCN_CONFIG_DIR`) |
+| CodeBuddy Code (`codebuddy`, `cbc`) | `~/.codebuddy/projects` (or `$CODEBUDDY_CONFIG_DIR/projects`) |
+| OpenBitFun (desktop app and `openbitfun`) | the ledger `openbitfun/data/token_usage/records` in the app data folder (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`; or `$OPENBITFUN_USER_ROOT`) and `~/.openbitfun` (or `$OPENBITFUN_HOME`) |
+| Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
 
 Grok Build supplies native per-turn model batches: token counts, API duration and the actual number of model calls enter the same speed engine. Child usage is already included in its parent and is counted once; child activity remains visible. Its individual-call timeline is not stored, so intra-batch concurrency cannot be reconstructed.
 

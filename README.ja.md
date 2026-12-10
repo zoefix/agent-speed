@@ -104,6 +104,16 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | ZCode | `~/.zcode/cli/db/db.sqlite`（または `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（または `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（または `$GROK_HOME/sessions`） |
+| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（または `$PI_CODING_AGENT_DIR/sessions`）と、設定されていれば Pi 独自のセッションフォルダー |
+| OpenClaw（このコンピューター上の Gateway） | エージェントのデータベース `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`。各プロファイルフォルダー `~/.openclaw-<プロファイル>` も含む（または `$OPENCLAW_STATE_DIR`） |
+| Hermes Agent | `~/.hermes/logs` と各プロファイルの `logs`（Windows は `%LOCALAPPDATA%\hermes`。または `$HERMES_HOME`） |
+| Factory Droid（`droid`・Factory Desktop） | `~/.factory/sessions` |
+| Devin CLI | `~/.local/share/devin/cli/sessions.db`（Windows は `%APPDATA%\devin\cli\sessions.db`。または `$XDG_DATA_HOME`・`$CHISEL_SESSION_DB`） |
+| Qoder IDE（国際版・中国版） | `Qoder` と `QoderCN` のアプリデータフォルダー内の `SharedClientCache/cache/db/local.db`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`） |
+| Qoder CLI（`qodercli`・`qoderclicn`） | `~/.qoder/projects` と `~/.qoder-cn/projects`（または `$QODER_CONFIG_DIR`・`$QODERCN_CONFIG_DIR`） |
+| CodeBuddy Code（`codebuddy`・`cbc`） | `~/.codebuddy/projects`（または `$CODEBUDDY_CONFIG_DIR/projects`） |
+| OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
+| Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
 
 Grok Build のターン別・モデル別バッチに保存されたトークン数、API 所要時間、実際の呼び出し回数を、既存の速度エンジンで計算します。サブエージェントの使用量は親に集約されるため一度だけ計上し、子の動作状態も表示します。個々の呼び出しのタイムラインは保存されないため、バッチ内の並列実行速度は復元できません。
 
