@@ -173,6 +173,7 @@ internal sealed class AntigravityFetch(QuotaFingerprint credential, IReadOnlyLis
     {
         var result = new FetchResult(Route, Credential, QuotaCadence.Outcome.Failure);
         var denied = false;
+        int? deniedStatus = null;
         foreach (var server in servers)
         {
             foreach (var endpoint in server.Endpoints)
@@ -192,10 +193,15 @@ internal sealed class AntigravityFetch(QuotaFingerprint credential, IReadOnlyLis
                 }
 
                 using var body = answer.Body;
-                result.StatusCode = answer.Status;
+                if (answer.Status is { } statusCode)
+                {
+                    result.StatusCode = statusCode;
+                }
+
                 if (answer.Outcome == QuotaCadence.Outcome.Denied)
                 {
                     denied = true;
+                    deniedStatus ??= answer.Status;
                     if (endpoint.Token is not null)
                     {
                         result.ForgetTokens.Add(server.Pid);
@@ -234,6 +240,7 @@ internal sealed class AntigravityFetch(QuotaFingerprint credential, IReadOnlyLis
         if (denied)
         {
             result.Outcome = QuotaCadence.Outcome.Denied;
+            result.StatusCode = deniedStatus ?? result.StatusCode;
         }
 
         return result;

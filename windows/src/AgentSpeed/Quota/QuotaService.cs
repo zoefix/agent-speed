@@ -673,8 +673,9 @@ internal sealed class QuotaService : IDisposable
     }
 
     /// <summary>
-    /// QUOTAS 4.1 on Windows: <c>%APPDATA%\Claude</c>, and the Microsoft Store build's packaged copy (unverified). The
-    /// developer variable <c>AGENT_SPEED_CLAUDE_CACHE_DIR</c> (a fully qualified local folder) replaces them for a test session.
+    /// QUOTAS 4.1 on Windows: <c>%APPDATA%\Claude</c>, the Microsoft Store build's <c>%LOCALAPPDATA%\Claude-Data\claude_*</c>
+    /// cache, and the older packaged <c>Packages\Claude_*</c> path. The developer variable
+    /// <c>AGENT_SPEED_CLAUDE_CACHE_DIR</c> (a fully qualified local folder) replaces them for a test session.
     /// </summary>
     private static IReadOnlyList<string> DesktopCacheFolders()
     {
@@ -684,13 +685,21 @@ internal sealed class QuotaService : IDisposable
             return [test];
         }
 
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var folders = new List<string>
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude", "Cache", "Cache_Data"),
         };
         try
         {
-            var packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+            var data = Path.Combine(local, "Claude-Data");
+            if (Directory.Exists(data))
+            {
+                folders.AddRange(Directory.EnumerateDirectories(data, "claude_*")
+                    .Select(p => Path.Combine(p, "Cache", "Cache_Data")));
+            }
+
+            var packages = Path.Combine(local, "Packages");
             if (Directory.Exists(packages))
             {
                 folders.AddRange(Directory.EnumerateDirectories(packages, "Claude_*")
@@ -699,7 +708,7 @@ internal sealed class QuotaService : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Only the classic folder then.
+            // Keep the classic folder then.
         }
 
         return folders;

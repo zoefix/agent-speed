@@ -132,9 +132,9 @@ extension QuotaVendorService {
     // MARK: Antigravity (QUOTAS 9.4)
 
     /// The servers are looked for only when a request could go out: the agent runs (or the dashboard is open, or the
-    /// menu bar shows Antigravity), the network is on and the last request is old enough. agy's usage report backs
-    /// them while a user's agy runs or the source is shown that way and an agy binary exists; such a round is not
-    /// stopped by a server's refusal.
+    /// menu bar shows Antigravity), the network is on and the last request is old enough. When an `agy` binary exists,
+    /// its usage report backs the servers in any such round (QUOTAS 9.4, issue #103), so a server's refusal stops
+    /// nothing while the binary is available.
     private func antigravityPlan(_ round: QuotaVendorRound, _ state: inout RouteState) -> FetchPlan? {
         guard round.networkEnabled else {
             state.reading.status = .networkOff
@@ -153,8 +153,7 @@ extension QuotaVendorService {
         var servers = scan.servers
         antigravityRuns = !servers.isEmpty || scan.agyRuns
         forgottenTokens.formIntersection(servers.map(\.pid))
-        let reportable = scan.agyRuns || round.shows([.antigravity])
-        let report = reportable && environment.antigravityReport.available() ? environment.antigravityReport : nil
+        let report = environment.antigravityReport.available() ? environment.antigravityReport : nil
         guard !servers.isEmpty || report != nil else {
             state.reading.status = .notRunning
             state.reading.signedIn = false
@@ -165,9 +164,20 @@ extension QuotaVendorService {
         }
         let identity = servers.map { server in
             "\(server.pid):" + server.endpoints.map { "\($0.scheme)\($0.port)\($0.token ?? "")" }.joined(separator: ",")
-        }.joined(separator: ";") + (report == nil ? "" : ";report")
+        }.joined(separator: ";")
         let fingerprint = QuotaFingerprint(identity)
-        guard gate(.antigravity, round, credential: fingerprint, state: &state) else { return nil }
+        if report == nil {
+            guard gate(.antigravity, round, credential: fingerprint, state: &state) else { return nil }
+        } else {
+            if let account = state.account, account != fingerprint {
+                state.reading.snapshot = nil
+                state.reading.status = nil
+            }
+            state.account = fingerprint
+            state.reading.host = QuotaRoute.antigravity.host(region: round.zaiRegion, site: nil)
+            guard state.cadence.isDue(nowMs: round.nowMs, credential: fingerprint)
+                || state.cadence.isDenied(fingerprint) else { return nil }
+        }
         return FetchPlan(route: .antigravity, credential: fingerprint,
                          kind: .antigravity(servers, userAgent: environment.userAgent, report: report))
     }
@@ -278,6 +288,7 @@ extension FetchPlan {
                              _ transport: any QuotaHTTPTransport, now: @Sendable () -> Int64) async -> FetchResult {
         var result = FetchResult(route: route, credential: credential, outcome: .failure)
         var denied = false
+        var deniedStatus: Int?
         for server in servers {
             for endpoint in server.endpoints {
                 guard let summary = QuotaRequests.antigravity(.summary, scheme: endpoint.scheme, port: endpoint.port,
@@ -289,9 +300,10 @@ extension FetchPlan {
                     answer = await Self.ask(status, transport, now: now)
                     call = .status
                 }
-                result.statusCode = answer.status
+                if let status = answer.status { result.statusCode = status }
                 if answer.outcome == .denied {
                     denied = true
+                    deniedStatus = deniedStatus ?? answer.status
                     if endpoint.token != nil { result.forgetTokens.insert(server.pid) }
                     continue
                 }
@@ -315,7 +327,10 @@ extension FetchPlan {
             }
             return result
         }
-        if denied { result.outcome = .denied }
+        if denied {
+            result.outcome = .denied
+            if let deniedStatus { result.statusCode = deniedStatus }
+        }
         return result
     }
 
