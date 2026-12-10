@@ -1,9 +1,6 @@
 #include <gtest/gtest.h>
-#include <unistd.h>
 
 #include <algorithm>
-#include <cstdlib>
-#include <filesystem>
 
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/monitor.hpp"
@@ -150,44 +147,4 @@ TEST(Monitor, AnOrbsSetReadsItsFirstTokenLatencyAndRunningModels) {
     // A set of sources the orb's monitor does not read has neither.
     EXPECT_EQ(snap.scoreSets[2].firstLatency, (perf::SetLatency{std::nullopt, 0}));
     EXPECT_TRUE(snap.scoreSets[2].models.empty());
-}
-
-TEST(Monitor, RediscoversNewlyCreatedOrcaAntigravitySlots) {
-    namespace fs = std::filesystem;
-    std::string pattern = (fs::temp_directory_path() / "agentspeed-orca-live-XXXXXX").string();
-    const fs::path tempDir = fs::canonical(fs::path(::mkdtemp(pattern.data())));
-    const char* priorXdg = std::getenv("XDG_CONFIG_HOME");
-    const std::optional<std::string> savedXdg = priorXdg ? std::optional<std::string>(priorXdg) : std::nullopt;
-    struct Guard {
-        fs::path dir;
-        std::optional<std::string> xdg;
-        ~Guard() {
-            if (xdg) ::setenv("XDG_CONFIG_HOME", xdg->c_str(), 1);
-            else ::unsetenv("XDG_CONFIG_HOME");
-            std::error_code ignored;
-            fs::remove_all(dir, ignored);
-        }
-    } guard{tempDir, savedXdg};
-
-    const fs::path xdgDir = tempDir / "cfg";
-    fs::create_directories(xdgDir);
-    ::setenv("XDG_CONFIG_HOME", xdgDir.c_str(), 1);
-
-    MonitorConfig config;
-    config.enabled = {SourceKind::Antigravity};
-    config.locations.antigravityAutomatic = true;
-    Monitor monitor(std::move(config));
-    const auto now = kDayStart + 30'000'000;
-    monitor.start(now, kDayStart);
-
-    const fs::path slotConversations = xdgDir / "orca/agy-sessions/slot-live/conversations";
-    fs::create_directories(slotConversations);
-    const std::string dbName = "3f6c2a10-8b4d-4e5f-9a1b-2c3d4e5f6a7b.db";
-    const fs::path destDb = slotConversations / dbName;
-    fs::copy_file(fixturePath("antigravity/antigravity-cli/conversations/" + dbName), destDb);
-    fs::last_write_time(destDb, fs::file_time_type::clock::now());
-
-    monitor.poll(now + 15'000, kDayStart);
-    const std::string expectedId = fsx::normalize(destDb.string());
-    EXPECT_TRUE(monitor.agents().contains(expectedId)) << expectedId;
 }

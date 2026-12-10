@@ -169,6 +169,7 @@ private:
         RootFamily family;
         std::string path;
         std::string detectionPath;
+        RootLayout layout = RootLayout::Family;
         bool enabled = false;
         bool available = false;
         bool seeded = false;
@@ -217,7 +218,6 @@ private:
     void addNewOmpRoots();
     void addNewPiRoots();
     void addNewCodexHomeRoots();
-    void addNewAntigravityRoots();
     // Detection and the duplicate rule for every root; true when any changed.
     bool refreshAvailability();
 

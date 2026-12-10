@@ -51,14 +51,16 @@ std::string workBuddyProjectsOf(const std::string& dataOrProjects);
 std::string workBuddyDataFolderOf(const std::string& dataOrProjects);
 
 std::vector<std::string> antigravityStores(const std::string& geminiFolder, const std::optional<std::string>& setting);
-// The automatic entry's stores (METRICS 2, 4.8): the native stores of `<home>/.gemini`, then T3 Code's, then Orca's
-// per-chat session slots.
+// The automatic entry's stores (METRICS 2, 4.8): the native stores of `<home>/.gemini`, then T3 Code's.
 std::vector<std::string> antigravityAutomaticStores(const Environment& environment, const std::string& home);
 // T3 Code's base folder `<t3>` (METRICS 4.8): $T3CODE_HOME trimmed, `~` expanded, when absolute (else nullopt); unset or
 // blank, `~/.t3`.
 std::optional<std::string> t3CodeHome(const Environment& environment, const std::string& home);
-// Orca's `<data>` folder (METRICS 2, 4.8): `$XDG_CONFIG_HOME` when non-empty, else `~/.config`.
+// Orca's `<data>` folder (METRICS 2, 4.8): `$XDG_CONFIG_HOME` trimmed when not blank, else `~/.config`.
 std::string orcaDataFolder(const Environment& environment, const std::string& home);
+// Orca's session folder `<data>/orca/agy-sessions` (METRICS 2, 4.8): the automatic entry's root after the stores, whether
+// or not it exists, whose slots are stores.
+std::string orcaSessionFolder(const Environment& environment, const std::string& home);
 std::string antigravityConversationsOf(const std::string& storeOrFolder);
 bool isAntigravityBackupStore(const std::string& storeOrFolder);
 bool isAntigravityDatabaseName(std::string_view name);
@@ -81,7 +83,7 @@ using HermesRoot = hermes::Root;
 
 // What the location lists read now (METRICS 2.1): per source the union of its entries' roots, in list order, each once.
 struct SourceLocations {
-    std::vector<std::string> codexRoots, claudeRoots, dshRoots, geminiRoots, ompRoots, antigravityStores, workBuddyRoots,
+    std::vector<std::string> codexRoots, claudeRoots, dshRoots, geminiRoots, ompRoots, antigravityRoots, workBuddyRoots,
         workBuddyAiRoots, kimiRoots, grokBuildRoots, piRoots, droidRoots, qoderCliRoots, codeBuddyCodeRoots;
     // One root per database: a root naming the database file of an earlier root is left out.
     std::vector<std::string> openCodeRoots, zcodeRoots;
@@ -96,9 +98,13 @@ struct SourceLocations {
     std::vector<openbitfun::Root> openBitFunRoots;
     // Gemini CLI's `settings.json` of each root (EXECUTION-MODES, Configured values).
     std::map<std::string, std::string> geminiSettings;
+    // Orca's session folder (METRICS 4.8), one of the Antigravity roots while that list holds the automatic entry, and
+    // agy's own `~/.gemini/config/config.json`, whose configured value its chats take (Orca passes no `--gemini-dir`);
+    // both empty otherwise.
+    std::string orcaSessions, orcaConfig;
     // The list holds the automatic entry, so roots it finds later (omp profiles, Pi's custom session folder, OpenClaw's
-    // state folders, agent-scoped Codex homes and Antigravity Orca slots / T3 Code instances) are read too.
-    bool codexAutomatic = true, ompAutomatic = true, piAutomatic = true, openClawAutomatic = true, antigravityAutomatic = true;
+    // state folders and agent-scoped Codex homes) are read too.
+    bool codexAutomatic = true, ompAutomatic = true, piAutomatic = true, openClawAutomatic = true;
 
     static SourceLocations resolve(const LocationLists& lists, const Environment& environment, const std::string& home);
     // The default location as Settings names it (WorkBuddy: the data folder; OpenCode, ZCode, Devin, Qoder IDE: the
@@ -108,6 +114,8 @@ struct SourceLocations {
     // Transcript roots in family order and list order, each path once per family; an omp root under a Pi root is Pi's.
     // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now.
     std::vector<std::pair<RootFamily, std::string>> fileRoots() const;
+    // How a root of fileRoots() holds its files: Orca's session folder as stores, one per slot.
+    RootLayout layoutOf(RootFamily family, const std::string& root) const;
     // OpenClaw's roots now: the state folders found while the list holds the automatic entry, then the user locations.
     std::vector<std::string> openClawRootsNow(const Environment& environment, const std::string& home) const;
     std::vector<std::string> hermesFolders() const;

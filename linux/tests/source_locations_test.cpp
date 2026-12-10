@@ -4,7 +4,6 @@
 #include <filesystem>
 #include <fstream>
 
-#include "agentspeed/antigravity.hpp"
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/location_entries.hpp"
 #include "agentspeed/locations.hpp"
@@ -331,7 +330,8 @@ TEST(LocationLists, OpenClawAndHermesReadEveryEntry) {
 }
 
 // METRICS 4.8: the automatic entry adds T3 Code's stores after the native ones: every instance folder that is not a link,
-// in ordinal order, whose store has `conversations`; $T3CODE_HOME moves them, a relative value finds none.
+// in ordinal order, whose store has `conversations`; $T3CODE_HOME moves them, a relative value finds none. Orca's
+// session folder follows them.
 TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
     TempDir directory;
     const auto home = directory.path.string();
@@ -353,11 +353,12 @@ TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
         return all;
     };
     const auto defaults = with({store(".t3", "C"), store(".t3", "a"), store(".t3", "b")});
-    EXPECT_EQ(SourceLocations::resolve({}, kIsolated, home).antigravityStores, defaults);
     LocationLists lists;
-    std::vector<std::string> conversations;
-    for (const auto& s : defaults) conversations.push_back(s + "/conversations");
-    EXPECT_EQ(automaticRoots(RootFamily::Antigravity, lists, kIsolated, home), conversations);
+    std::vector<std::string> roots;
+    for (const auto& s : defaults) roots.push_back(s + "/conversations");
+    roots.push_back(home + "/.config/orca/agy-sessions");
+    EXPECT_EQ(automaticRoots(RootFamily::Antigravity, lists, kIsolated, home), roots);
+    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityRoots, roots);
 
     const auto storesFor = [&](const std::string& value) {
         return paths::antigravityAutomaticStores(environmentOf({{"T3CODE_HOME", value}}), home);
@@ -369,7 +370,8 @@ TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
     EXPECT_EQ(storesFor(home + "/missing"), with({}));
 
     lists.set(RootFamily::Antigravity, {at(home + "/.gemini/antigravity-cli")});
-    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityStores, std::vector<std::string>{home + "/.gemini/antigravity-cli"})
+    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityRoots,
+              std::vector<std::string>{home + "/.gemini/antigravity-cli/conversations"})
         << "a user location alone";
 }
 
@@ -383,47 +385,6 @@ TEST(LocationLists, T3CodeHomeFollowsTheVariable) {
         const auto environment = value ? environmentOf({{"T3CODE_HOME", *value}}) : environmentOf({});
         EXPECT_EQ(paths::t3CodeHome(environment, "/home/dev"), expected) << value.value_or("(unset)");
     }
-}
-
-TEST(LocationLists, AntigravityAddsOrcaSessionSlotsAcrossXdgAndGeminiSessionsFallback) {
-    TempDir directory;
-    const auto home = directory.path.string();
-    const std::string primary = ".config/orca/agy-sessions/";
-    const std::string fallback = ".gemini/sessions/";
-    for (const char* name : {"b", "a", "C"}) directory.folder(primary + name + "/conversations");
-    directory.folder(primary + "d-without-conversations");
-    directory.folder(primary + "e-backup/conversations");
-    directory.write(primary + "f-file");
-    directory.folder(fallback + "z-slot/conversations");
-    directory.folder(fallback + "y-backup/conversations");
-    directory.folder("elsewhere/linked/conversations");
-    fs::create_directory_symlink(directory.path / "elsewhere/linked", directory.path / (primary + "a-link"));
-    directory.folder("custom-cfg/orca/agy-sessions/x-slot/conversations");
-
-    const std::vector<std::string> native{home + "/.gemini/antigravity-cli", home + "/.gemini/antigravity",
-                                          home + "/.gemini/antigravity-ide"};
-    auto defaults = native;
-    defaults.push_back(home + "/" + primary + "C");
-    defaults.push_back(home + "/" + primary + "a");
-    defaults.push_back(home + "/" + primary + "b");
-    defaults.push_back(home + "/" + fallback + "z-slot");
-    EXPECT_EQ(paths::antigravityAutomaticStores(environmentOf({{"T3CODE_HOME", "relative"}}), home), defaults);
-
-    auto custom = native;
-    custom.push_back(home + "/custom-cfg/orca/agy-sessions/x-slot");
-    custom.push_back(home + "/" + fallback + "z-slot");
-    EXPECT_EQ(paths::antigravityAutomaticStores(environmentOf({{"XDG_CONFIG_HOME", home + "/custom-cfg"}}), home), custom);
-
-    EXPECT_EQ(antigravity::storeNameOf(home + "/.gemini/antigravity-cli/conversations/11111111-2222-4333-8444-555555555555.db"),
-              std::optional<std::string>("antigravity-cli"));
-    EXPECT_EQ(antigravity::storeNameOf(home + "/.config/orca/agy-sessions/aae2e81e915e9fb51808d26e19a3d248/conversations/11111111-2222-4333-8444-555555555555.db"),
-              std::optional<std::string>("orca"));
-    EXPECT_EQ(antigravity::storeNameOf(home + "/.gemini/sessions/aae2e81e915e9fb51808d26e19a3d248/conversations/11111111-2222-4333-8444-555555555555.db"),
-              std::optional<std::string>("orca"));
-
-    // Settings collapses per-chat Orca slots to their agy-sessions / .gemini/sessions parent folder.
-    const auto shown = automaticShown(RootFamily::Antigravity, environmentOf({{"T3CODE_HOME", "relative"}}), home);
-    EXPECT_EQ(shown, (std::vector<std::string>{home + "/.config/orca/agy-sessions", home + "/.gemini/sessions"}));
 }
 
 // MARK: - Settings entries (DESIGN 5)

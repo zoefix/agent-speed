@@ -55,7 +55,12 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
     switch (list) {
         case RootFamily::Omp: return paths::ompRoots(environment, home);
         case RootFamily::Pi: return paths::piRoots(environment, home);
-        case RootFamily::Antigravity: return paths::antigravityAutomaticStores(environment, home);
+        // The stores, then Orca's session folder.
+        case RootFamily::Antigravity: {
+            auto folders = paths::antigravityAutomaticStores(environment, home);
+            folders.push_back(paths::orcaSessionFolder(environment, home));
+            return folders;
+        }
         case RootFamily::OpenClaw: return paths::openClawStateFolders(environment, home);
         // Each edition's database folder, the international edition first.
         case RootFamily::Qoder: {
@@ -80,42 +85,15 @@ std::vector<std::string> automaticShown(RootFamily list, const Environment& envi
     switch (list) {
         case RootFamily::Omp: return {paths::ompDefaultRoot(environment, home)};
         case RootFamily::Pi: return {paths::piDefaultRoot(environment, home)};
-        case RootFamily::Antigravity: {
-            const auto defaults = defaultLocations(list, environment, home);
-            auto collapse = [](const std::vector<std::string>& paths) {
-                auto lowerAscii = [](std::string text) {
-                    for (char& c : text) {
-                        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-                    }
-                    return text;
-                };
-                std::vector<std::string> out;
-                for (const auto& p : paths) {
-                    auto store = fsx::trimTrailing(p);
-                    if (lowerAscii(path_text::basename(store)) == "conversations") store = fsx::parentOf(store);
-                    const auto parent = fsx::parentOf(store);
-                    const auto parentName = lowerAscii(path_text::basename(parent));
-                    const bool isOrcaSlot =
-                        !parent.empty()
-                        && (parentName == "agy-sessions"
-                            || (parentName == "sessions" && lowerAscii(path_text::basename(fsx::parentOf(parent))) == ".gemini"));
-                    const std::string shown = isOrcaSlot ? parent : fsx::trimTrailing(p);
-                    if (std::find(out.begin(), out.end(), shown) == out.end()) out.push_back(shown);
-                }
-                return out;
-            };
-            std::vector<std::string> found;
-            std::copy_if(defaults.begin(), defaults.end(), std::back_inserter(found),
-                         [&](const std::string& path) { return isReadableLocation(list, path); });
-            return collapse(found.empty() ? defaults : found);
-        }
+        case RootFamily::Antigravity:
         case RootFamily::OpenClaw: {
             const auto defaults = defaultLocations(list, environment, home);
             std::vector<std::string> found;
             std::copy_if(defaults.begin(), defaults.end(), std::back_inserter(found),
                          [&](const std::string& path) { return isReadableLocation(list, path); });
             if (!found.empty()) return found;
-            if (!defaults.empty()) return {defaults.front()};
+            if (list == RootFamily::OpenClaw && !defaults.empty()) return {defaults.front()};
+            if (list == RootFamily::Antigravity) return paths::antigravityStores(home + "/.gemini", std::nullopt);
             return defaults;
         }
         default: return defaultLocations(list, environment, home);
