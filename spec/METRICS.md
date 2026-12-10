@@ -276,13 +276,13 @@ Source: the first line that has `entrypoint` decides: a value starting with `cla
 `isSubagent` = path contains a `subagents` directory component, or any line has `"isSidechain": true`.
 `project` = basename of the latest `cwd`.
 
-State: `pendingStartMs` (nullable), `preciseStart` (bool), `phase`.
+State: `pendingStartMs` (nullable), `preciseStart` (bool), `turnEndMs` (nullable), `phase`.
 
 | Line | Action |
 | --- | --- |
 | `type == "api-request"` | `pendingStartMs = ts`, `preciseStart = true`, phase `generating` (`inFlightStartMs = ts`) |
-| `type == "user"`, content contains a text block (or string content) starting with `[Request interrupted by user` | phase `idle`, `pendingStartMs = null`, `preciseStart = false` |
-| `type == "user"` with `toolEndsTurn == true` (the result of a tool that ends the agent's run, such as a sub-agent's `StructuredOutput` or `SubagentHandback`; no request follows) | phase `idle`, `pendingStartMs = null`, `preciseStart = false` |
+| `type == "user"`, content contains a text block (or string content) starting with `[Request interrupted by user` | phase `idle`, `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts` |
+| `type == "user"` with `toolEndsTurn == true` (the result of a tool that ends the agent's run, such as a sub-agent's `StructuredOutput` or `SubagentHandback`; no request follows) | phase `idle`, `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts` |
 | other `type == "user"` | if not `preciseStart`: `pendingStartMs = ts`; phase `generating` (`inFlightStartMs = pendingStartMs`) |
 | `type == "system"` with `subtype == "api_error"` (an attempt failed and Claude Code waits `retryInMs` before the next one, which starts with its own `api-request` line) | if the phase is `generating`: `inFlightStartMs = null` (no output is produced until the next attempt); nothing else changes |
 | `type == "assistant"` | see below |
@@ -292,8 +292,8 @@ Assistant line:
 1. `key = message.id`, else `requestId`, else `uuid`. A line with `message.model == "<synthetic>"` creates no response
    and is skipped; when it also has `isApiErrorMessage == true` (Claude Code gave up on the request: a rate limit, an
    overload after its retries, an authentication or request error) it first ends the turn: phase `idle`,
-   `pendingStartMs = null`, `preciseStart = false`. Other synthetic lines (such as the one that closes a resumed
-   interrupted turn) change nothing.
+   `pendingStartMs = null`, `preciseStart = false`, `turnEndMs = ts`. Other synthetic lines (such as the one that
+   closes a resumed interrupted turn) change nothing.
 2. If `key` was first seen in another file: ignore the line entirely.
 3. If `key` is new: create the response with `startMs = pendingStartMs` (may be null) and `firstMs = ts` (the line
    that created it), then `pendingStartMs = null`, `preciseStart = false`.
@@ -303,12 +303,13 @@ Assistant line:
 6. Phase from `message.stop_reason`: `"tool_use"` → `tools`; `null`/missing → `tools` when the line's
    `message.content` contains a block of type `tool_use`, otherwise `generating`; `"pause_turn"` → `generating`
    (`inFlightStartMs` = the response start, or `ts` if unknown); any other value → `idle`.
-   Skipped for a replay: a line whose response was already final before it (step 5) and whose `ts` is not later than
-   that response's `endMs` before step 4. Claude Code can append an earlier line of a finished message again, with
-   its original timestamp (issue #79: an older snapshot with `stop_reason` null after the message's `end_turn`). A
-   replay merges as above but changes neither the phase nor `inFlightStartMs`, also when the next request has
-   already started. A message's lines before its first `stop_reason` (its other content blocks, such as parallel tool
-   calls) and lines with a later timestamp are no replays.
+   Skipped for a replay: a line whose `ts` is not later than its response's `endMs` before step 4, when that response
+   had ended before the line: it was final (step 5), or a line ended the turn after it (`endMs` not later than
+   `turnEndMs`). Claude Code can append an earlier line of a message again, with its original timestamp: an older
+   snapshot with `stop_reason` null after the message's `end_turn` (issue #79), or after the interruption that cut
+   the message off (issue #101). A replay merges as above but changes neither the phase nor `inFlightStartMs`, also
+   when the next request has already started. A message's lines before its first `stop_reason` while its turn runs
+   (its other content blocks, such as parallel tool calls) and lines with a later timestamp are no replays.
 
 ### 4.2 Codex
 

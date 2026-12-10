@@ -23,6 +23,8 @@ struct ClaudeParser: Sendable {
     private var sourceDecided = false
     private var pendingStartMs: Int64?
     private var preciseStart = false
+    /// The time of the latest line that ended the turn: the responses before it ended too.
+    private var turnEndMs: Int64?
     private var responses: [String: ResponseRecord] = [:]
     private var responseOrder: [String] = []
     /// Qoder CLI keys this file claimed with a line that had no usage (no response yet).
@@ -114,9 +116,7 @@ struct ClaudeParser: Sendable {
         case .user:
             state.actions.recordResults(tools, at: timestamp)
             if line.isInterrupt || line.toolEndsTurn {
-                state.setPhase(.idle, at: timestamp)
-                pendingStartMs = nil
-                preciseStart = false
+                endTurn(at: timestamp)
             } else {
                 if !preciseStart { pendingStartMs = timestamp }
                 state.setPhase(.generating, at: timestamp, inFlightStartMs: pendingStartMs)
@@ -141,9 +141,15 @@ struct ClaudeParser: Sendable {
     /// A synthetic line creates no response; Claude Code's API error message also ends the turn (METRICS 4.1).
     private mutating func consumeSynthetic(_ line: ClaudeLine, at timestamp: Int64) {
         guard line.isApiError else { return }
+        endTurn(at: timestamp)
+    }
+
+    /// An interruption, a run-ending tool result or an API error message ends the turn (METRICS 4.1).
+    private mutating func endTurn(at timestamp: Int64) {
         state.setPhase(.idle, at: timestamp)
         pendingStartMs = nil
         preciseStart = false
+        turnEndMs = timestamp
     }
 
     private var ultracodeFact: ExecutionModeFact? {
@@ -177,8 +183,9 @@ struct ClaudeParser: Sendable {
         let record: ResponseRecord
         var replay = false
         if claim == .sameFile, var existing = responses[key] {
-            // An earlier line of a finished message appended again keeps the phase (METRICS 4.1, assistant step 6).
-            replay = existing.isFinal && timestamp <= existing.endMs
+            // An earlier line of a message that had ended, final or cut off by the turn's end, appended again keeps
+            // the phase (METRICS 4.1, assistant step 6).
+            replay = timestamp <= existing.endMs && (existing.isFinal || existing.endMs <= turnEndMs ?? .min)
             existing.endMs = max(existing.endMs, timestamp)
             existing.firstMs = min(existing.firstMs ?? timestamp, timestamp)
             existing.usage = existing.usage.merged(with: line.usage)
@@ -248,9 +255,7 @@ struct ClaudeParser: Sendable {
         switch line.type {
         case .user:
             if line.isInterrupt || line.toolEndsTurn {
-                state.setPhase(.idle, at: timestamp)
-                pendingStartMs = nil
-                preciseStart = false
+                endTurn(at: timestamp)
             } else {
                 if !preciseStart { pendingStartMs = timestamp }
                 state.setPhase(.generating, at: timestamp, inFlightStartMs: pendingStartMs)

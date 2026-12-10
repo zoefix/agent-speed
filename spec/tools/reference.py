@@ -228,6 +228,7 @@ class FileState:
         self.prev_legacy = None
         # claude, qoder cli (METRICS 4.19: its source never changes)
         self.precise = False
+        self.turn_end = None
         self.qoder_starts = {}  # qoder cli: the start a key's first usage-less line consumed (issue #73)
         if source == "qoderCli":
             self.source_decided = True
@@ -538,7 +539,7 @@ def claude_line(state, obj, dedupe):
         state.pending, state.precise, state.phase, state.in_flight = ts, True, "generating", ts
     elif kind == "user":
         if is_interrupt(obj.get("message")) or obj.get("toolEndsTurn") is True:
-            state.phase, state.pending, state.precise, state.in_flight = "idle", None, False, None
+            end_turn(state, ts)
         else:
             if not state.precise:
                 state.pending = ts
@@ -551,7 +552,7 @@ def claude_line(state, obj, dedupe):
     elif kind == "assistant":
         message = obj.get("message") if isinstance(obj.get("message"), dict) else {}
         if message.get("model") == "<synthetic>":
-            claude_api_error(state, obj)
+            claude_api_error(state, obj, ts)
             return
         key = message.get("id") or obj.get("requestId") or obj.get("uuid")
         if not isinstance(key, str) or not key:
@@ -564,8 +565,9 @@ def claude_line(state, obj, dedupe):
         fast = usage.get("speed") == "fast"
         stop = message.get("stop_reason")
         resp = state.responses.get(key)
-        # A finished response's own snapshot appended again (METRICS 4.1, assistant step 6).
-        replay = resp is not None and resp["final"] and ts <= resp["endMs"]
+        # An earlier line of a response that had ended, appended again (METRICS 4.1, assistant step 6).
+        replay = resp is not None and ts <= resp["endMs"] and (
+            resp["final"] or state.turn_end is not None and resp["endMs"] <= state.turn_end)
         if resp is None:
             dedupe.claim(key, state.path)
             emit(state, key, state.pending, ts, tokens, message.get("model"), stop is not None, fast=fast, first=ts)
@@ -602,10 +604,15 @@ def claude_line(state, obj, dedupe):
             state.phase, state.in_flight = "idle", None
 
 
-def claude_api_error(state, obj):
+def end_turn(state, ts):
+    """An interruption, a run-ending tool result or an API error message ends the turn (METRICS 4.1)."""
+    state.phase, state.pending, state.precise, state.in_flight, state.turn_end = "idle", None, False, None, ts
+
+
+def claude_api_error(state, obj, ts):
     """A synthetic assistant line with `isApiErrorMessage` ends the turn (METRICS 4.1, assistant step 1)."""
     if obj.get("isApiErrorMessage") is True:
-        state.phase, state.pending, state.precise, state.in_flight = "idle", None, False, None
+        end_turn(state, ts)
 
 
 def qoder_cli_tokens(usage):
@@ -622,7 +629,7 @@ def qoder_cli_assistant(state, obj, dedupe, ts):
     effort or speed facts, `firstMs` null (one line per call, written when the call ends)."""
     message = obj.get("message") if isinstance(obj.get("message"), dict) else {}
     if message.get("model") == "<synthetic>":
-        claude_api_error(state, obj)
+        claude_api_error(state, obj, ts)
         return
     raw = message.get("id") or obj.get("uuid")
     if not isinstance(raw, str) or not raw:

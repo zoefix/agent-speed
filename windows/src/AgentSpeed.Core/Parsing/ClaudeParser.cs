@@ -31,6 +31,9 @@ internal sealed class ClaudeParser : TranscriptParser<ClaudeLine>
     private long? _pendingStartMs;
     private bool _preciseStart;
 
+    /// <summary>The time of the latest line that ended the turn: the responses before it ended too.</summary>
+    private long? _turnEndMs;
+
     // Reasoning effort (EXECUTION-MODES, Claude Code): ultracode switches, the latest response's facts and line effort.
     private bool _ultraSession;
     private bool _ultraTurn;
@@ -66,6 +69,7 @@ internal sealed class ClaudeParser : TranscriptParser<ClaudeLine>
         _claimedStarts.Clear();
         _pendingStartMs = null;
         _preciseStart = false;
+        _turnEndMs = null;
         _ultraSession = false;
         _ultraTurn = false;
         _latestModes = ExecutionModes.Empty;
@@ -117,9 +121,7 @@ internal sealed class ClaudeParser : TranscriptParser<ClaudeLine>
                 SetPhase(AgentPhase.Generating, ts, ts);
                 break;
             case ClaudeLineKind.User when line.IsInterrupt || line.ToolEndsTurn:
-                _pendingStartMs = null;
-                _preciseStart = false;
-                SetPhase(AgentPhase.Idle, ts, null);
+                EndTurn(ts);
                 break;
             case ClaudeLineKind.User:
                 if (!_preciseStart)
@@ -150,13 +152,18 @@ internal sealed class ClaudeParser : TranscriptParser<ClaudeLine>
     /// <summary>A synthetic line creates no response; Claude Code's API error message also ends the turn (METRICS 4.1).</summary>
     private void ApplySynthetic(in ClaudeLine line, long ts)
     {
-        if (!line.IsApiError)
+        if (line.IsApiError)
         {
-            return;
+            EndTurn(ts);
         }
+    }
 
+    /// <summary>An interruption, a run-ending tool result or an API error message ends the turn (METRICS 4.1).</summary>
+    private void EndTurn(long ts)
+    {
         _pendingStartMs = null;
         _preciseStart = false;
+        _turnEndMs = ts;
         SetPhase(AgentPhase.Idle, ts, null);
     }
 
@@ -185,8 +192,9 @@ internal sealed class ClaudeParser : TranscriptParser<ClaudeLine>
         }
         else if (_recent.TryGetValue(key, out var previous))
         {
-            // An earlier line of a finished message appended again keeps the phase (METRICS 4.1, assistant step 6).
-            replay = previous.Final && ts <= previous.EndMs;
+            // An earlier line of a message that had ended, final or cut off by the turn's end, appended again keeps the
+            // phase (METRICS 4.1, assistant step 6).
+            replay = ts <= previous.EndMs && (previous.Final || previous.EndMs <= _turnEndMs);
             response = previous with
             {
                 EndMs = Math.Max(previous.EndMs, ts),

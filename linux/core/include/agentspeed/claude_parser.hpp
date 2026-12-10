@@ -32,11 +32,15 @@ private:
     void makeRoom();
     bool ultracode() const { return ultraSession_ || ultraTurn_; }
     void refreshModes();
+    // An interruption, a run-ending tool result or an API error message ends the turn (METRICS 4.1).
+    void endTurn(std::int64_t ts);
 
     Variant variant_;
     bool pathIsSubagent_;
     std::optional<std::int64_t> pendingStartMs_;
     bool preciseStart_ = false;
+    // The time of the latest line that ended the turn: the responses before it ended too.
+    std::optional<std::int64_t> turnEndMs_;
     std::unordered_map<std::string, ParsedResponse> recent_;
     // Qoder CLI keys this file claimed with a line without usage (no response yet), each with the start its first line
     // consumed: the line of that key that carries usage takes it (METRICS 4.19; issue #73's split calls).

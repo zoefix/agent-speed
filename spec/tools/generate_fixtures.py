@@ -544,7 +544,7 @@ expect(rel, source="claudeCode", project="nova", model=None, isSubagent=False, p
        phase="generating", inFlightStartMs=None, lastLineMs=at(4, 31), malformedLines=0,
        responses=[], effort=None, speed=None, responseModes={})
 
-# --- Claude Code: an older snapshot of a finished message appended again (4.1 step 6, issue #79) -------------------
+# --- Claude Code: an older snapshot of an ended message appended again (4.1 step 6, issues #79 and #101) -----------
 # The replayed lines keep their original timestamps: they merge into msg_P but leave the phase as it was.
 rel = "claude/projects/-Users-dev-projects-nova/s-replay.jsonl"
 k = dict(session="s-replay")
@@ -581,6 +581,41 @@ expect(rel, source="claudeCode", project="nova", model="claude-opus-5-5", isSuba
        phase="generating", inFlightStartMs=at(4, 58, 50), lastLineMs=at(4, 58, 50), malformedLines=0,
        responses=[resp("msg_N", at(4, 50, 50), at(4, 54), 4003, 4000, 0, 180, 0, "claude-opus-5-5",
                        first=at(4, 52))])
+
+# A message that an interruption cut off has no stop_reason: its older snapshot, appended again after the interruption
+# (issue #101), merges into msg_I but leaves the turn ended.
+rel = "claude/projects/-Users-dev-projects-nova/s-replay-interrupted.jsonl"
+k = dict(session="s-replay-interrupted")
+partial = assistant(at(5, 2), "msg_I", ["text"], cl_usage(3, 0, 4000, 10), None, **k)
+write_jsonl(rel, [
+    user(at(5, 0), "Write the notes", **k),
+    claude("api-request", at(5, 0, 50), id="api-I1", **k),
+    partial,
+    user(at(5, 4), [{"type": "text", "text": "[Request interrupted by user]"}], **k),
+    partial,
+])
+expect(rel, source="claudeCode", project="nova", model="claude-opus-5-5", isSubagent=False, parentFile=None,
+       phase="idle", inFlightStartMs=None, lastLineMs=at(5, 4), malformedLines=0,
+       responses=[resp("msg_I", at(5, 0, 50), at(5, 2), 4003, 4000, 0, 10, 0, "claude-opus-5-5", final=False,
+                       first=at(5, 2))])
+
+# Appended again after the next request has started, it does not move that request's in-flight start back to msg_J's.
+rel = "claude/projects/-Users-dev-projects-nova/s-replay-interrupted-next.jsonl"
+k = dict(session="s-replay-interrupted-next")
+partial = assistant(at(5, 12), "msg_J", ["text"], cl_usage(3, 0, 4000, 10), None, **k)
+write_jsonl(rel, [
+    user(at(5, 10), "Write the notes", **k),
+    claude("api-request", at(5, 10, 50), id="api-J1", **k),
+    partial,
+    user(at(5, 14), [{"type": "text", "text": "[Request interrupted by user]"}], **k),
+    user(at(5, 16), "Only the summary", **k),
+    claude("api-request", at(5, 16, 50), id="api-J2", **k),
+    partial,
+])
+expect(rel, source="claudeCode", project="nova", model="claude-opus-5-5", isSubagent=False, parentFile=None,
+       phase="generating", inFlightStartMs=at(5, 16, 50), lastLineMs=at(5, 16, 50), malformedLines=0,
+       responses=[resp("msg_J", at(5, 10, 50), at(5, 12), 4003, 4000, 0, 10, 0, "claude-opus-5-5", final=False,
+                       first=at(5, 12))])
 
 
 # --- DeepSeek Harness (dsh): zstd frame streams ------------------------------
