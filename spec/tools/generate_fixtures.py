@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import antigravity_fixtures  # noqa: E402
+import commandcode_fixtures  # noqa: E402
 import droid_fixtures  # noqa: E402
 import gemini_fixtures  # noqa: E402
 import hermes_fixtures  # noqa: E402
@@ -986,6 +987,13 @@ order += codebuddy["order"]
 files.update(codebuddy["files"])
 mtimes.update(codebuddy["mtimes"])
 
+# --- Command Code: version 3 transcript trees in its own folder (commandcode_fixtures.py) --------------------------
+commandcode = commandcode_fixtures.write_fixtures(ROOT)
+assert min(commandcode["mtimes"].values()) > max(mtimes.values())
+order += commandcode["order"]
+files.update(commandcode["files"])
+mtimes.update(commandcode["mtimes"])
+
 with open(os.path.join(ROOT, "parser-expected.json"), "w", encoding="utf-8") as f:
     json.dump({"_comment": "Process files in `order` with one shared dedupe set, then the OpenCode database, then the "
                            "Antigravity databases in `antigravity.order` (same dedupe set). Paths are relative to this "
@@ -1019,7 +1027,10 @@ with open(os.path.join(ROOT, "parser-expected.json"), "w", encoding="utf-8") as 
                            "work like the omp ones (spec/tools/qoder_fixtures.py; its day totals are in "
                            "qoder-expected.json `cli.history`). CodeBuddy Code: the folder `codebuddy` plays a config "
                            "folder (~/.codebuddy), so its root is codebuddy/projects; `codebuddyCode.discover` lists "
-                           "what discovery finds there and its `traces` work like the omp ones. Every "
+                           "what discovery finds there and its `traces` work like the omp ones. Command Code: the "
+                           "folder `commandcode` plays a config folder (~/.commandcode), so its root is "
+                           "commandcode/projects; `commandCode.discover` lists what discovery finds there and its "
+                           "`traces` and `tailReads` work like the omp ones. Every "
                            "agent's `effort` and `speed` are the current values of EXECUTION-MODES, so they follow the "
                            "files the fixture folders play: codex/config.toml, gemini/settings.json, "
                            "antigravity/config/config.json, workbuddy/*/workbuddy.db and settings.json, "
@@ -1039,7 +1050,9 @@ with open(os.path.join(ROOT, "parser-expected.json"), "w", encoding="utf-8") as 
                "hermes": hermes,
                "droid": dict(droid["droid"], traces=traces_droid),
                "qoderCli": {"discover": qoder_cli["discover"], "traces": qoder_cli["traces"]},
-               "codebuddyCode": {"discover": codebuddy["discover"], "traces": codebuddy["traces"]}},
+               "codebuddyCode": {"discover": codebuddy["discover"], "traces": codebuddy["traces"]},
+               "commandCode": {"discover": commandcode["discover"], "traces": commandcode["traces"],
+                               "tailReads": commandcode["tailReads"]}},
               f, indent=2, ensure_ascii=False)
     f.write("\n")
 

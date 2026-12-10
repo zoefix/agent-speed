@@ -50,7 +50,7 @@ public struct IntelligenceSums: Equatable, Sendable {
 }
 
 extension SourceKind {
-    /// DeepSeek Harness counts reasoning inside its output (METRICS 4.3): its tokens add their weight but nothing to the
-    /// thinking share.
-    public var recordsReasoningApart: Bool { self != .deepseek }
+    /// DeepSeek Harness and Command Code count reasoning inside their output (METRICS 4.3, 4.22): their tokens add their
+    /// weight but nothing to the thinking share.
+    public var recordsReasoningApart: Bool { self != .deepseek && self != .commandCode }
 }

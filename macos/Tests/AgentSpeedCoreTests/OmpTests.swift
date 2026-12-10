@@ -72,7 +72,11 @@ struct OmpTests {
     }
 
     @Test func tailReadsTakeTheHeaderFirst() throws {
-        let reads = try #require(try Self.ompFixtures["tailReads"] as? [[String: Any]])
+        try Self.expectTailReads(try #require(try Self.ompFixtures["tailReads"] as? [[String: Any]]))
+    }
+
+    /// `tailReads` of `parser-expected.json`: a read from an offset takes the file's header first (METRICS 4.7, 4.22).
+    static func expectTailReads(_ reads: [[String: Any]]) throws {
         #expect(!reads.isEmpty)
         for read in reads {
             let file = try #require(read.string("file"))
@@ -81,7 +85,7 @@ struct OmpTests {
             var parser = ParserFixtureTests.parser(for: file, fileID: 999)
             var keys: [String] = []
             var reader = TranscriptReader(path: Fixtures.root.appendingPathComponent(file).path, start: .end(offset),
-                                          readsHeaderFirst: true)
+                                          headerLines: ParserFixtureTests.family(of: file).headerLines)
             let result = reader.read { bytes in
                 parser.consume(rawLine: bytes, deduper: &deduper) { upsert in
                     if !keys.contains(upsert.record.key) { keys.append(upsert.record.key) }
@@ -648,7 +652,7 @@ struct OmpTests {
         // A file that starts being read at its end still knows its header.
         let size = try #require(FileStat.lstat(path)?.size)
         var tail = TranscriptParser(family: .omp, agentId: path, fileID: 2, root: directory.file("sessions").path)
-        var tailReader = TranscriptReader(path: path, start: .end(size), readsHeaderFirst: true)
+        var tailReader = TranscriptReader(path: path, start: .end(size), headerLines: TranscriptFamily.omp.headerLines)
         var tailDeduper = Deduper()
         var tailUpserts: [ResponseUpsert] = []
         func readTail() {

@@ -47,6 +47,8 @@ add_library(agentspeed_base STATIC
     src/claude_parser.cpp
     src/codebuddy_paths.cpp
     src/codex_parser.cpp
+    src/commandcode_parser.cpp
+    src/commandcode_paths.cpp
     src/configured_modes.cpp
     src/dedupe.cpp
     src/devin_database.cpp

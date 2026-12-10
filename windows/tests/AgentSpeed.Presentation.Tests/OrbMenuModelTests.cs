@@ -177,7 +177,8 @@ public class OrbMenuModelTests
         Assert.Equal(new MenuAction.SetOrbAllSources("a"), sources.Rows.First().Action);
         Assert.IsType<MenuSeparator>(sources.Entries[1]);
         Assert.Equal(Enum.GetValues<SourceKind>().Select(k => En[DisplayText.SourceKey(k)]), sources.Rows.Skip(1).Select(r => r.Label));
-        Assert.Equal(["Devin", "Qoder IDE", "Qoder CLI", "CodeBuddy Code", "OpenBitFun"], sources.Rows.TakeLast(5).Select(r => r.Label));
+        Assert.Equal(["Devin", "Qoder IDE", "Qoder CLI", "CodeBuddy Code", "OpenBitFun", "Command Code"],
+            sources.Rows.TakeLast(6).Select(r => r.Label));
 
         foreach (var kind in Enum.GetValues<SourceKind>())
         {

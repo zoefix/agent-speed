@@ -594,6 +594,12 @@
     "en": "Choose OpenBitFun's openbitfun user folder, its data/token_usage folder, or the .openbitfun folder",
     "ja": "OpenBitFun の openbitfun ユーザーフォルダ、その data/token_usage フォルダ、または .openbitfun フォルダを選択"
   },
+  "mac.settings.sources.chooseCommandCode": {
+    "zh-Hant": "選擇 Command Code 的 .commandcode 資料夾或 projects 資料夾",
+    "zh-Hans": "选择 Command Code 的 .commandcode 文件夹或 projects 文件夹",
+    "en": "Choose Command Code's .commandcode folder or its projects folder",
+    "ja": "Command Code の .commandcode フォルダまたは projects フォルダを選択"
+  },
   "mac.update.relaunching": {
     "zh-Hant": "正在重新啟動…",
     "zh-Hans": "正在重新启动…",

@@ -65,7 +65,8 @@ public sealed class BackgroundReadTests : IDisposable
             _temp.Combine("opencode"), _temp.Combine("gemini", "tmp"), _temp.Combine("omp", "sessions"), _temp.Combine("antigravity-cli"),
             _temp.Combine(".workbuddy"), _temp.Combine(".workbuddy-ai"), HermesRoot: _temp.Combine(".hermes"),
             DroidRoot: _temp.Combine(".factory"), QoderRoot: _temp.Combine("Qoder"), QoderCliRoot: _temp.Combine(".qoder"),
-            CodeBuddyCodeRoot: _temp.Combine(".codebuddy"), OpenBitFunRoot: _temp.Combine(".openbitfun")))
+            CodeBuddyCodeRoot: _temp.Combine(".codebuddy"), OpenBitFunRoot: _temp.Combine(".openbitfun"),
+            CommandCodeRoot: _temp.Combine(".commandcode")))
         {
             BeforeBackgroundRead = _ => gate.Wait(TimeSpan.FromSeconds(20)),
         };

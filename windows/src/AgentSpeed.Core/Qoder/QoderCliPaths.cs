@@ -25,12 +25,5 @@ internal static class QoderCliPaths
     public static string RootOf(string location) => RootOf(location, OperatingSystem.IsWindows());
 
     /// <summary>Pure string rules of the given platform; Windows compares the name case-insensitively, like its file system.</summary>
-    public static string RootOf(string location, bool windows)
-    {
-        var trimmed = location.TrimEnd('/', '\\');
-        var folder = trimmed.Length > 0 ? trimmed : location;
-        var name = folder[(folder.LastIndexOfAny(['/', '\\']) + 1)..];
-        var comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return string.Equals(name, ProjectsFolder, comparison) ? folder : QoderPaths.Join(windows, folder, ProjectsFolder);
-    }
+    public static string RootOf(string location, bool windows) => Locations.LocationPaths.ProjectsOf(location, windows);
 }

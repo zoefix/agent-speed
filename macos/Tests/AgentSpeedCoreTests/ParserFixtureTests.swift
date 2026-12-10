@@ -21,6 +21,7 @@ struct ParserFixtureTests {
         if relative.hasPrefix("droid/") { return .droid }
         if relative.hasPrefix("qoder-cli/") { return .qoderCli }
         if relative.hasPrefix("codebuddy/") { return .codebuddyCode }
+        if relative.hasPrefix("commandcode/") { return .commandCode }
         return relative.hasPrefix("dsh/") ? .dsh : .claude
     }
 

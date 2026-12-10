@@ -168,11 +168,21 @@ enum TranscriptLocations {
     }
 
     static func codebuddyCodeConfigFolder(environment: [String: String], home: URL) -> URL {
-        if let value = environment["CODEBUDDY_CONFIG_DIR"],
-           value.unicodeScalars.contains(where: { !JSONScanner.isPythonWhitespace($0.value) }) {
+        if let value = visibleValue(environment["CODEBUDDY_CONFIG_DIR"]) {
             return URL(fileURLWithPath: value, isDirectory: true)
         }
         return home.appendingPathComponent(".codebuddy", isDirectory: true)
+    }
+
+    /// Command Code's `projects` folder (METRICS 4.22): `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it
+    /// is not blank, used as it is, else the home folder. No variable of Command Code's own moves it.
+    static var defaultCommandCodeRoot: URL {
+        commandCodeRoot(environment: ProcessInfo.processInfo.environment, home: home)
+    }
+
+    static func commandCodeRoot(environment: [String: String], home: URL) -> URL {
+        let base = visibleValue(environment["HOME"]).map { URL(fileURLWithPath: $0, isDirectory: true) } ?? home
+        return base.appendingPathComponent(".commandcode/projects", isDirectory: true)
     }
 
     /// The data folder whose `projects` folder is `root`: a WorkBuddy source is detected when it exists.
@@ -249,6 +259,7 @@ enum TranscriptLocations {
         case .droid: [defaultDroidRoot]
         case .qoderCli: defaultQoderCliRoots
         case .codebuddyCode: [defaultCodebuddyCodeConfigFolder.appendingPathComponent("projects", isDirectory: true)]
+        case .commandCode: [defaultCommandCodeRoot]
         }
     }
 
@@ -256,6 +267,14 @@ enum TranscriptLocations {
 
     private static func environment(_ name: String) -> String? {
         guard let value = ProcessInfo.processInfo.environment[name], !value.isEmpty else { return nil }
+        return value
+    }
+
+    /// A variable's value unless it is unset or blank (METRICS 4.9 *Blank*).
+    private static func visibleValue(_ value: String?) -> String? {
+        guard let value, value.unicodeScalars.contains(where: { !JSONScanner.isPythonWhitespace($0.value) }) else {
+            return nil
+        }
         return value
     }
 

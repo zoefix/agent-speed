@@ -10,17 +10,21 @@ struct TranscriptReader: Sendable {
     private var compressed: CompressedStreamReader?
     private var document: DocumentReader?
     private var database: AntigravityReader?
-    /// omp and Pi: the first read delivers the file's session header before the lines at its start offset (METRICS 4.7).
+    /// omp, Pi and Command Code: the first read delivers the file's session header before the lines at its start offset
+    /// (METRICS 4.7, 4.22).
     private var headerPending: Bool
+    private let headerLines: Int
 
-    /// `readsHeaderFirst`: an omp or Pi file that starts being read past its beginning.
+    /// `headerLines`: how many first lines of the file may hold its session header (`TranscriptFamily.headerLines`),
+    /// taken first when reading starts past the beginning.
     init(
         path: String,
         start: FileTailer.Start = .beginning,
         maxLineBytes: Int = FileTailer.defaultMaxLineBytes,
-        readsHeaderFirst: Bool = false
+        headerLines: Int = 0
     ) {
-        headerPending = readsHeaderFirst && start != .beginning
+        self.headerLines = headerLines
+        headerPending = headerLines > 0 && start != .beginning
         if Self.isDatabase(path) {
             database = AntigravityReader(path: path, start: start)
         } else if Self.isFrameStream(path) {
@@ -92,7 +96,7 @@ struct TranscriptReader: Sendable {
         if headerPending {
             headerPending = false
             let path = plain!.path
-            if let header = OmpHeader.headerLine(atPath: path, maxLineBytes: plain!.maxLineBytes) {
+            if let header = OmpHeader.headerLine(atPath: path, maxLineBytes: plain!.maxLineBytes, among: headerLines) {
                 header.withUnsafeBytes { onLine($0) }
             }
         }

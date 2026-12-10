@@ -6,6 +6,8 @@
 #include <set>
 #include <tuple>
 
+#include "agentspeed/perf.hpp"
+
 namespace agentspeed::engine {
 
 namespace {
@@ -362,7 +364,7 @@ double setPeak(const std::vector<Response>& responses, const std::function<bool(
 
 void ThinkingWindow::add(SourceKind source, double w, double r) {
     weight += w;
-    if (source != SourceKind::Deepseek) {
+    if (perf::recordsReasoning(source)) {
         reasoning += r;
         reasoningWeight += w;
     }

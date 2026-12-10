@@ -303,6 +303,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Qoder CLI | `#7E61B6` heather |
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
+| Command Code | `#B675C6` mauve |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -354,6 +355,18 @@ of them is the bright magenta between Antigravity's pink and Pi's violet: fuchsi
 IDE's orchid and farther from the rest and the slate, and reads on both appearances (contrast against `#1E1E1E`: 5.4;
 against white: 3.1). Like every source it has no icon and no short name: its dot and `source.openbitfun` "OpenBitFun",
 in source order (METRICS 1) after CodeBuddy Code.
+
+Command Code takes mauve `#B675C6` (OKLCH L 0.66, C 0.14, h 320°). Its interface's accents are lavender and violet:
+`#E4CCFF` and `#A599E9` are too light on white, and `#A599E9` is 0.039 (OKLab) from Claude Desktop's lilac; the tool
+badge `#5945B1` is too dark on `#1E1E1E` and 0.097 from Qoder CLI's heather. With twenty-two colors taken, no color
+that reads on both appearances is 0.12 from all of them and from the slate any more: the widest gap left is a gray
+teal (`#4D6F66`, 0.117), as close to the slate `#7C8798` of idle values as to Devin's fern, so it would read as idle.
+Mauve keeps the brand's purple and sits in the middle of the gap between the purples: 0.113 from Qoder CLI's heather,
+Claude Desktop's lilac and Pi's violet, 0.114 from Kimi rose, 0.122 from Grok Build's steel, 0.127 from Antigravity
+pink, 0.130 from the slate and farther from the rest — as close as coral and amber (0.110) or Codex mint and omp lime
+(0.111) — and reads on both appearances (contrast against `#1E1E1E`: 5.0; against white: 3.3). Like every source it
+has no icon and no short name: its dot and `source.commandCode` "Command Code", in source order (METRICS 1) after
+OpenBitFun.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -2435,6 +2448,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `qoderCli` | `qoder-cli` |
 | `codebuddyCode` | `codebuddy-code` |
 | `openbitfun` | `openbitfun` |
+| `commandCode` | `command-code` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2912,9 +2926,11 @@ with Mica). Sections:
     is not found; caption `settings.sources.codebuddyCodeHint`, which also says that the CodeBuddy IDE and plugins are
     not read and that the CLI deletes sessions after 30 days by default); OpenBitFun its sessions with a response today,
     sub-agents not counted (METRICS 4.21; caption `settings.sources.openbitfunHint`, which also says that only usage
-    numbers and times are read). Pi, OpenClaw,
-    Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code and OpenBitFun sit in source order after
-    Grok Build. Devin's
+    numbers and times are read); Command Code its session files (METRICS 4.22; a config folder without `projects` is
+    not found; caption `settings.sources.commandCodeHint`, which also says that sessions of the VS Code extension are
+    read too, that sub-agents and background tasks are not counted and that a round shows up after its tools ran).
+    Pi, OpenClaw, Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun and Command Code
+    sit in source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -2926,6 +2942,7 @@ with Mica). Sections:
     or its `projects` folder (`mac.settings.sources.chooseQoderCli`); CodeBuddy Code a config folder (`.codebuddy`) or
     its `projects` folder (`mac.settings.sources.chooseCodebuddyCode`); OpenBitFun its user data folder (`openbitfun`),
     that folder's `data/token_usage` folder or its home (`.openbitfun`) (`mac.settings.sources.chooseOpenbitfun`);
+    Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document

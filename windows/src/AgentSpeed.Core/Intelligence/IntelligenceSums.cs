@@ -40,7 +40,10 @@ public readonly record struct IntelligenceSums(double Output = 0, double Thinkin
     /// <summary>The supplying agent's score rests on fewer than ten responses (DESIGN 12).</summary>
     public bool Provisional => Score.Provisional;
 
-    /// <summary>DeepSeek Harness reports reasoning inside its output (METRICS 4.3): it adds its weight, not its share.</summary>
+    /// <summary>
+    /// DeepSeek Harness and Command Code report reasoning inside their output (METRICS 4.3, 4.22): they add their weight, not their
+    /// share.
+    /// </summary>
     public static bool RecordsReasoning(SourceKind source) => PerfSources.RecordsReasoning(source);
 
     /// <summary>Adds output <paramref name="weight"/> of which <paramref name="reasoning"/> is reasoning.</summary>

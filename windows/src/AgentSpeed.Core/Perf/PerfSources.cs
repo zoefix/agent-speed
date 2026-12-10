@@ -15,10 +15,10 @@ public static class PerfSources
     /// <summary>The sources whose tool calls are actions (METRICS 6.10).</summary>
     public static bool RecordsActions(SourceKind source) =>
         source is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop or SourceKind.Omp or SourceKind.Pi
-            or SourceKind.OpenClaw or SourceKind.Droid;
+            or SourceKind.OpenClaw or SourceKind.Droid or SourceKind.CommandCode;
 
-    /// <summary>DeepSeek Harness reports reasoning inside its output (METRICS 4.3).</summary>
-    public static bool RecordsReasoning(SourceKind source) => source != SourceKind.DeepSeek;
+    /// <summary>DeepSeek Harness and Command Code report reasoning inside their output (METRICS 4.3, 4.22).</summary>
+    public static bool RecordsReasoning(SourceKind source) => source is not (SourceKind.DeepSeek or SourceKind.CommandCode);
 
     /// <summary>Hermes Agent states a cache read only when the provider reported one (METRICS 4.15).</summary>
     public static bool RecordsCache(SourceKind source) => source != SourceKind.Hermes;

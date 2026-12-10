@@ -28,7 +28,7 @@ struct Action {
     std::uint64_t serial = 0;
 };
 
-// Claude (both), Codex, omp, Pi, OpenClaw and Factory Droid; other sources record no actions.
+// Claude (both), Codex, omp, Pi, OpenClaw, Factory Droid and Command Code; other sources record no actions.
 bool hasActions(SourceKind source);
 
 // A tool call or a tool result of one line, by call id, as the source writes it (no parser state).
@@ -91,6 +91,7 @@ private:
     Gate codex(const TranscriptParser& p, const json::Value& obj) const;
     Gate piFamily(const TranscriptParser& p, const json::Value& obj);
     Gate droid(const TranscriptParser& p, const json::Value& obj) const;
+    Gate commandCode(const TranscriptParser& p, const json::Value& obj) const;
     bool ownedByOther(const TranscriptParser& p, const std::string& key) const;
 
     std::string path_;

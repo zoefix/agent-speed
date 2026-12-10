@@ -36,6 +36,8 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case codebuddyCode
     /// OpenBitFun (desktop app and `openbitfun`): its usage ledger, timed by its session folders.
     case openbitfun
+    /// Command Code (`cmd`, Langbase): one transcript per session, from its CLI and its VS Code extension.
+    case commandCode
 
     public var id: String { rawValue }
 }
@@ -482,7 +484,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
         qoderRoot: URL? = nil,
         qoderCliRoot: URL? = nil,
         codebuddyCodeRoot: URL? = nil,
-        openbitfunRoot: URL? = nil
+        openbitfunRoot: URL? = nil,
+        commandCodeRoot: URL? = nil
     ) {
         self.enabledSources = enabledSources
         self.locations = locations
@@ -491,7 +494,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
             (.omp, ompRoot), (.antigravity, antigravityRoot), (.workbuddy, workbuddyRoot), (.workbuddyAi, workbuddyAiRoot),
             (.zcode, zcodeRoot), (.kimi, kimiRoot), (.grokBuild, grokBuildRoot), (.pi, piRoot), (.openclaw, openclawRoot),
             (.hermes, hermesRoot), (.droid, droidRoot), (.devin, devinRoot), (.qoder, qoderRoot), (.qoderCli, qoderCliRoot),
-            (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot),
+            (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot), (.commandCode, commandCodeRoot),
         ]
         for case let (folder, url?) in single { self.locations[folder] = [.path(url.path)] }
     }

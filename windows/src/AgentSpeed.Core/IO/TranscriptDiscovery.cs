@@ -54,6 +54,9 @@ internal enum TranscriptNaming
 
     /// <summary>OpenBitFun's ledger files and session documents below a ledger or a home's <c>projects</c> (METRICS 4.21); not enumerated.</summary>
     OpenBitFunFiles,
+
+    /// <summary><c>&lt;folder&gt;/&lt;session id&gt;.jsonl</c> exactly one folder below the root, nothing starting with <c>.</c> (Command Code, METRICS 4.22).</summary>
+    CommandCodeSession,
 }
 
 /// <summary>Recursive transcript enumeration that never follows reparse points or symlinks (METRICS 2).</summary>
@@ -82,6 +85,7 @@ internal static class TranscriptDiscovery
             TranscriptNaming.AntigravityDatabase => Antigravity.AntigravityPaths.IsDatabaseName(fileName),
             TranscriptNaming.WorkBuddySession => WorkBuddy.WorkBuddyDiscovery.IsSessionFileName(fileName),
             TranscriptNaming.DroidSession => Droid.DroidPaths.IsTranscriptName(fileName),
+            TranscriptNaming.CommandCodeSession => CommandCode.CommandCodePaths.IsTranscriptName(fileName),
             _ => fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase),
         };
 
@@ -148,6 +152,11 @@ internal static class TranscriptDiscovery
         if (naming == TranscriptNaming.DroidSession)
         {
             return Droid.DroidDiscovery.Enumerate(root, limit, cancellationToken);
+        }
+
+        if (naming == TranscriptNaming.CommandCodeSession)
+        {
+            return CommandCode.CommandCodeDiscovery.Enumerate(root, limit, cancellationToken);
         }
 
         var scanCap = limit == int.MaxValue ? int.MaxValue : MaxScannedEntries;
@@ -235,6 +244,11 @@ internal static class TranscriptDiscovery
         if (naming == TranscriptNaming.DroidSession)
         {
             return Droid.DroidDiscovery.IsSessionPath(root, path);
+        }
+
+        if (naming == TranscriptNaming.CommandCodeSession)
+        {
+            return CommandCode.CommandCodeDiscovery.IsSessionPath(root, path);
         }
 
         if (!IsTranscriptName(System.IO.Path.GetFileName(path.AsSpan()), naming))

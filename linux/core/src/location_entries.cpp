@@ -45,6 +45,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::Qoder: return SourceLocations::defaultRoot(SourceKind::Qoder, environment, home);
         case RootFamily::QoderCli: return SourceLocations::defaultRoot(SourceKind::QoderCli, environment, home);
         case RootFamily::CodeBuddyCode: return SourceLocations::defaultRoot(SourceKind::CodeBuddyCode, environment, home);
+        case RootFamily::CommandCode: return SourceLocations::defaultRoot(SourceKind::CommandCode, environment, home);
         default: return {};
     }
 }

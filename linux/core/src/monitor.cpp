@@ -49,7 +49,7 @@ std::int64_t nextEpoch() {
 
 std::set<SourceKind> MonitorConfig::allSources() {
     std::set<SourceKind> all;
-    for (int k = 0; k <= static_cast<int>(SourceKind::OpenBitFun); ++k) all.insert(static_cast<SourceKind>(k));
+    for (int k = 0; k <= static_cast<int>(SourceKind::CommandCode); ++k) all.insert(static_cast<SourceKind>(k));
     return all;
 }
 
@@ -104,6 +104,7 @@ bool Monitor::familyEnabled(RootFamily family) const {
         case RootFamily::QoderCli: return e.contains(SourceKind::QoderCli);
         case RootFamily::CodeBuddyCode: return e.contains(SourceKind::CodeBuddyCode);
         case RootFamily::OpenBitFun: return e.contains(SourceKind::OpenBitFun);
+        case RootFamily::CommandCode: return e.contains(SourceKind::CommandCode);
     }
     return false;
 }

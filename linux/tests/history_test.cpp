@@ -63,6 +63,7 @@ SourceLocations locationsIn(const std::string& copy) {
     l.droidRoots = {droid::defaultRoot(copy + "/droid")};
     l.qoderCliRoots = {qoder::cliProjectsOf(copy + "/qoder-cli")};
     l.codeBuddyCodeRoots = {codebuddy::projectsOf(copy + "/codebuddy")};
+    l.commandCodeRoots = {copy + "/commandcode/projects"};
     return l;
 }
 
@@ -132,7 +133,8 @@ TEST(History, OverAllFixturesMatchesTheExpectation) {
     ASSERT_TRUE(hermesZone);
     auto store = Store::open((temp / "store" / "history.sqlite").string());
     Analyzer analyzer(*store, std::make_shared<pricing::PriceBook>(tables, bindings), hermesZone);
-    auto enabled = std::set<SourceKind>{};
+    // The sources of history-expected.json; OpenBitFun's days are in openbitfun-expected.json.
+    auto enabled = std::set<SourceKind>{SourceKind::CommandCode};
     for (int k = 0; k <= static_cast<int>(SourceKind::CodeBuddyCode); ++k) enabled.insert(static_cast<SourceKind>(k));
     const auto report = analyzer.run(locationsIn(copy), enabled, TimeZone::utc(), "UTC");
     EXPECT_FALSE(report.cancelled);

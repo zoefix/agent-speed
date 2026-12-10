@@ -81,6 +81,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Qoder IDE and Qoder CLI: no effort and no speed are recorded (METRICS 4.18, 4.19). The IDE's rows and the CLI's
   assistant lines name the selected model tier (`auto`, `lite`, `efficient`, `performance`, `ultimate`), which is a
   routing choice, not a reasoning effort; the CLI's `runtime-config.reasoningEffort` was null in every observed run.
+- Command Code: each assistant entry's `effort` is the effort that call sent (METRICS 4.22); `effort_change` entries
+  are the `/effort` selections. No speed exists: the CLI has no service tier, and `-fast`, `-ultrafast` and
+  `-ultraspeed` ids are deployments of their own. See *Reasoning effort and speed*.
 
 ## Reasoning effort and speed
 
@@ -252,6 +255,15 @@ facts, and one that names no effort has no effort facts.
   `workbuddy.db`, so only the configured effort exists.
 - **OpenBitFun** (METRICS 4.21): no facts and no current or configured values. Its usage records name no effort or
   tier, and the model settings are in `config/app.json`, which also holds API keys and is never read.
+- **Command Code** (per transcript; entries METRICS 4.22 skips contribute nothing): the context holds one effort fact,
+  in file order (the tree is not followed). An `effort_change` entry replaces it with its `effort` (adapter `effort`,
+  evidence `selected`, scope `session`); an absent or unresolved value clears it. A `model_change` entry clears it:
+  Command Code keeps an effort per model, and the new model's is not written until a call or an `effort_change`. An
+  assistant entry that emits a response (METRICS 4.22 step 3) replaces it with the entry's `effort` (adapter `effort`,
+  evidence `recorded`, scope `request`), or clears it when the entry has none (the call was sent without an effort and
+  ran at the model's default); that fact, or none, is the response's only fact: a selection never reaches a response.
+  Tokens: `off`, `low`, `medium`, `high`, `xhigh`, `max`. No speed facts. Current: the context. No configured value is
+  read: the effort comes from per-model choices and layered `settings.json` files (the user's and the project's).
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -397,6 +409,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Devin | no local data | no local data | yes |
 | Qoder IDE, Qoder CLI | no local data | no local data | yes |
 | OpenBitFun | no local data | no local data | yes |
+| Command Code | selected, recorded per request | no local data | yes |
 
 What would settle the rules checked only against shipped code:
 
@@ -413,6 +426,7 @@ What would settle the rules checked only against shipped code:
 | OpenClaw `trace.metadata` | A real database: that compressed `trace.metadata` rows directly follow a plain `session.started`, how often `session.started` itself exceeds 1 KiB, and whether a `/think` inside an attempt changes what the row says. |
 | Droid `-fast` ids | A real session: that a `-fast` id reaches `message.modelId`. It is read from droid 1.0.0's bundled code. |
 | Hermes `reasoning_config` | A real `state.db`: that the log's session id is `sessions.id`, and how stale `reasoning_config` gets (the CLI writes it only when the row is created). |
+| Command Code `effort` | A real transcript with `/effort` changes and a model switch: that the assistant entry's `effort` follows them, and is absent for a model without efforts. |
 
 ## Local aggregates and history
 

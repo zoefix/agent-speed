@@ -41,6 +41,7 @@ public sealed class RemoteHistoryMergeTests : IDisposable
         {
             QoderCliRoots = [QoderCliFixture.RootIn(copy)],
             CodeBuddyCodeRoots = [CodeBuddyCodeFixture.RootIn(copy)],
+            CommandCodeRoots = [CommandCodeFixture.RootIn(copy)],
         };
         var document = JsonNode.Parse(File.ReadAllText(Path.Combine(FixtureLocator.FixturesDirectory, "history-expected.json")))!;
         var pricing = document["prices"]!;

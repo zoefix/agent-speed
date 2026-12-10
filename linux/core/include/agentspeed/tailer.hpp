@@ -55,7 +55,9 @@ protected:
 // Plain JSONL (also Factory Droid with its sidecar, Grok Build with summary.json).
 class LineTailer : public Tailer {
 public:
-    using Tailer::Tailer;
+    // `headerLines`: how many first lines may hold the session header, which a read that starts past the beginning
+    // takes first (omp and Pi: the first two, METRICS 4.7 and 4.13; Command Code: the first, 4.22).
+    explicit LineTailer(std::string path, int headerLines = 0) : Tailer(std::move(path)), headerLines_(headerLines) {}
     std::int64_t oversizedLines() const override { return lines_.oversizedLines(); }
     void startAt(std::int64_t offset, Alignment alignment) override;
     void startAtEnd(std::int64_t length, std::int64_t writeNs) override;
@@ -64,6 +66,8 @@ public:
 private:
     LineSplitter lines_;
     Alignment alignment_ = Alignment::None;
+    int headerLines_;
+    bool headerPending_ = false;
 };
 
 // DeepSeek Harness `.zstd`: independent frames appended over time (METRICS 5.1).

@@ -10,6 +10,7 @@
 #include "agentspeed/configured_modes.hpp"
 #include "agentspeed/claude_parser.hpp"
 #include "agentspeed/codex_parser.hpp"
+#include "agentspeed/commandcode_parser.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/dsh_parser.hpp"
 #include "agentspeed/file_reader.hpp"
@@ -120,6 +121,8 @@ std::unique_ptr<TranscriptParser> parserFor(const std::string& relative, const s
         return std::make_unique<WorkBuddyParser>(agentId, deduper, SourceKind::CodeBuddyCode, (fixtures::fixtureDir() / "codebuddy/projects").string());
     }
     if (relative.rfind("pi/", 0) == 0) return PiParser::forPath(agentId, deduper);
+    // The folder `commandcode` plays a Command Code config folder (`~/.commandcode`).
+    if (relative.rfind("commandcode/", 0) == 0) return std::make_unique<CommandCodeParser>(agentId, deduper);
     if (relative.rfind("droid/", 0) == 0) return std::make_unique<droid::Parser>(agentId, deduper);
     if (relative.rfind("omp/", 0) == 0) {
         // The folder `omp` plays ~/.omp: roots omp/agent/sessions and omp/profiles/*/agent/sessions.
@@ -228,7 +231,7 @@ TEST(ParserFixtures, ClaudeAndCodexMatchTheReference) {
         }
         ++checked;
     }
-    EXPECT_EQ(checked, 71);
+    EXPECT_EQ(checked, 79);
     std::map<std::string, std::string> gotParents;
     for (const auto& [id, parent] : parent_links::resolve(facts)) gotParents[id] = parent;
     EXPECT_EQ(gotParents, wantParents);

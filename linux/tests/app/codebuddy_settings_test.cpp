@@ -55,8 +55,8 @@ TEST_F(CodeBuddySettings, TheSourceSitsAfterQoderCliWithItsOwnListAndCaption) {
 
     SourceLocationsView view(prefs);
     const auto groups = view.groups();
-    ASSERT_GE(groups.size(), 2);
-    const auto group = groups[groups.size() - 2].toMap();
+    ASSERT_GE(groups.size(), 3);
+    const auto group = groups[groups.size() - 3].toMap();
     EXPECT_EQ(group.value(QStringLiteral("list")).toString(), QStringLiteral("codebuddyCode"));
     EXPECT_EQ(group.value(QStringLiteral("sources")).toStringList(), QStringList{QStringLiteral("codebuddyCode")});
     EXPECT_EQ(group.value(QStringLiteral("hint")).toString(), QStringLiteral("settings.sources.codebuddyCodeHint"));

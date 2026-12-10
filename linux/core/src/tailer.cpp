@@ -9,12 +9,14 @@
 
 #include "agentspeed/claude_parser.hpp"
 #include "agentspeed/codex_parser.hpp"
+#include "agentspeed/commandcode_parser.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/dsh_parser.hpp"
 #include "agentspeed/file_reader.hpp"
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/gemini_parser.hpp"
 #include "agentspeed/grok_parser.hpp"
+#include "agentspeed/json.hpp"
 #include "agentspeed/kimi_parser.hpp"
 #include "agentspeed/omp_parser.hpp"
 #include "agentspeed/pi_parser.hpp"
@@ -26,6 +28,7 @@ namespace agentspeed {
 namespace {
 
 constexpr std::size_t kChunkBytes = 1 << 20;
+constexpr std::size_t kHeaderChunkBytes = 64 << 10;
 
 // An open file descriptor with its fstat, closed on scope exit.
 class OpenFile {
@@ -61,6 +64,26 @@ private:
     int fd_ = -1;
 };
 
+// The first line of type `session` among the file's first `count` lines, split as the tailer splits lines.
+std::optional<std::string> headerLine(const OpenFile& file, int count) {
+    LineSplitter lines;
+    std::vector<char> buffer(kHeaderChunkBytes);
+    std::optional<std::string> header;
+    int seen = 0;
+    for (std::int64_t offset = 0; offset < file.length && seen < count && !header;) {
+        const auto want = static_cast<std::size_t>(std::min<std::int64_t>(static_cast<std::int64_t>(buffer.size()), file.length - offset));
+        const auto got = file.readAt(buffer.data(), want, offset);
+        if (got <= 0) break;
+        lines.feed(std::string_view(buffer.data(), static_cast<std::size_t>(got)), [&](std::string_view line) {
+            if (seen++ >= count || header) return;
+            json::Document doc;
+            if (doc.parse(line) && doc.root()["type"].equals("session")) header = std::string(line);
+        });
+        offset += got;
+    }
+    return header;
+}
+
 }  // namespace
 
 std::int64_t steadyMs() {
@@ -72,6 +95,7 @@ void Tailer::startAtEnd(std::int64_t length, std::int64_t) { startAt(length, Ali
 void LineTailer::startAt(std::int64_t offset, Alignment alignment) {
     offset_ = std::max<std::int64_t>(0, offset);
     alignment_ = offset_ > 0 ? alignment : Alignment::None;
+    headerPending_ = headerLines_ > 0 && offset_ > 0;
     lines_.reset();
     if (alignment_ == Alignment::SkipToNextLine) lines_.alignToNextLine();
 }
@@ -87,11 +111,16 @@ TailResult LineTailer::read(TranscriptParser& parser, ResponseSink& sink) {
     if (file.length < offset_ || (identity_ && *identity_ != identity)) {
         offset_ = 0;
         alignment_ = Alignment::None;
+        headerPending_ = false;
         lines_.reset();
         parser.reset();
         result.wasReset = true;
     }
     identity_ = identity;
+    if (headerPending_) {
+        headerPending_ = false;
+        if (const auto header = headerLine(file, headerLines_)) parser.feed(*header, sink);
+    }
     if (alignment_ == Alignment::SkipPartialLine && offset_ <= file.length) {
         char previous = 0;
         if (file.readAt(&previous, 1, offset_ - 1) != 1 || previous != '\n') lines_.alignToNextLine();
@@ -284,6 +313,7 @@ std::unique_ptr<TranscriptParser> makeParser(RootFamily family, const std::strin
         case RootFamily::Pi: return PiParser::forPath(path, deduper);
         case RootFamily::Droid: return std::make_unique<droid::Parser>(path, deduper);
         case RootFamily::QoderCli: return std::make_unique<ClaudeParser>(path, deduper, ClaudeParser::Variant::QoderCli);
+        case RootFamily::CommandCode: return std::make_unique<CommandCodeParser>(path, deduper);
         default: return std::make_unique<ClaudeParser>(path, deduper);
     }
 }

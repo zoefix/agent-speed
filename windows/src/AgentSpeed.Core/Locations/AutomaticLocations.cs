@@ -54,7 +54,8 @@ public static class AutomaticLocations
     /// <c>*-backup</c> store never is (METRICS 4.8); a Devin folder only while it holds the CLI's database (METRICS 4.17), a Qoder
     /// IDE folder only while it holds the chat database (METRICS 4.18), a CodeBuddy Code config folder only while it holds
     /// <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20), an OpenBitFun folder only while it is a ledger or
-    /// a home (the automatic home while it exists, METRICS 4.21).
+    /// a home (the automatic home while it exists, METRICS 4.21), a Command Code config folder only while it holds <c>projects</c>
+    /// (DESIGN 5).
     /// </summary>
     public static bool IsReadable(LocationFolder folder, string path)
     {
@@ -76,9 +77,9 @@ public static class AutomaticLocations
             return Qoder.QoderPaths.DatabaseOf(path) is not null;
         }
 
-        if (folder == LocationFolder.CodeBuddyCode)
+        if (folder is LocationFolder.CodeBuddyCode or LocationFolder.CommandCode)
         {
-            path = WorkBuddy.CodeBuddyCodePaths.RootOf(path);
+            path = LocationRoots.User(folder, path);
         }
 
         if (folder == LocationFolder.OpenBitFun)

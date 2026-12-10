@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from work_signals import codex_exit_code  # noqa: E402
 
-SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid")
+SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid", "commandCode")
 COPY_MS = 2000
 PI_FAMILY = ("omp", "pi", "openclaw")
 
@@ -153,6 +153,8 @@ class Reader:
             self.pi_family(state, obj, dedupe, raw)
         elif fam == "droid":
             self.droid(state, obj, dedupe, raw)
+        elif fam == "commandCode":
+            self.commandcode(state, obj, dedupe, raw)
 
     def claude(self, state, obj, dedupe, raw):
         ref = engine()
@@ -237,6 +239,31 @@ class Reader:
             if dedupe.owner("droid:" + obj["id"]) not in (None, self.path):
                 return
             self.calls_in(state, message.get("content"), "tool_use", "input", t, raw)
+
+    def commandcode(self, state, obj, dedupe, raw):
+        """METRICS 4.22: a call's time is the end of the response that issued it (the entry is written after its
+        tools ran); Command Code writes no error flag, so `failed` is unknown."""
+        ref = engine()
+        if obj.get("type") == "session" or not state.header_seen or state.cc_unsupported \
+                or not isinstance(obj.get("id"), str):
+            return
+        t = ref.parse_ts(obj.get("timestamp"))
+        message = obj.get("message")
+        if t is None or (state.file_created is not None and t < state.file_created - COPY_MS) \
+                or obj.get("type") != "message" or not isinstance(message, dict):
+            return
+        role = message.get("role")
+        if role == "user":
+            content = message.get("content")
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get("type") == "tool_result":
+                    self.result(block.get("tool_use_id"), t, None)
+        elif role == "assistant":
+            if dedupe.owner("commandcode:%s:%d" % (obj["id"], t)) not in (None, self.path):
+                return
+            created = ref.commandcode_created(message)
+            self.calls_in(state, message.get("content"), "tool_use", "input", created if created is not None else t,
+                          raw)
 
     def calls_in(self, state, content, block_type, field, t, raw):
         if not isinstance(content, list):

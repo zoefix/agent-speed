@@ -491,8 +491,9 @@ struct DroidTests {
     // MARK: - Source
 
     @Test func sourceOrderAndProcessRow() {
-        #expect(SourceKind.allCases.suffix(6) == [.droid, .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun],
-                "Devin, Qoder, CodeBuddy Code, then OpenBitFun, appended after Droid")
+        #expect(SourceKind.allCases.suffix(7) == [.droid, .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun,
+                                                  .commandCode],
+                "Devin, Qoder, CodeBuddy Code, OpenBitFun, then Command Code, appended after Droid")
         #expect(SourceKind.allCases.firstIndex(of: .droid) == SourceKind.allCases.firstIndex(of: .hermes)! + 1)
         #expect(SourceSet(.droid).rawValue == 1 << 16)
         #expect(TranscriptFamily(.droid) == .droid && TranscriptFamily.droid.sources == [.droid])

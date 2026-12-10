@@ -56,6 +56,9 @@ internal enum LinkKind : byte
 
     /// <summary>OpenBitFun: a sub-agent session names the agent of its <c>relationship.parentSessionId</c>, a tracked session (METRICS 4.21).</summary>
     OpenBitFunSession,
+
+    /// <summary>Command Code: no parent; forks and clones are sessions of their own (METRICS 4.22).</summary>
+    CommandCodeSession,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>
@@ -74,6 +77,7 @@ internal readonly record struct AgentLink(
         OmpParser omp => new AgentLink(omp.AgentId, LinkKind.OmpPath, null, omp.ParentPath, omp.HeaderMs),
         Pi.PiParser pi => new AgentLink(pi.AgentId, LinkKind.PiPath, null, pi.ParentPath, pi.HeaderMs),
         Droid.DroidParser droid => new AgentLink(droid.AgentId, LinkKind.DroidPath, null, droid.ParentPath, null),
+        CommandCode.CommandCodeParser commandCode => new AgentLink(commandCode.AgentId, LinkKind.CommandCodeSession, null, null, null),
         OpenClaw.OpenClawParser openClaw => new AgentLink(openClaw.AgentId, LinkKind.OpenClawWindow, openClaw.AgentId, openClaw.ParentId, openClaw.HeaderMs),
         AntigravityParser antigravity => new AgentLink(
             antigravity.AgentId,

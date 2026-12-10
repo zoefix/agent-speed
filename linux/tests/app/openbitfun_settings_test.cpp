@@ -39,7 +39,7 @@ protected:
 
 }  // namespace
 
-TEST_F(OpenBitFunSettings, TheSourceSitsLastWithItsOwnListAndCaption) {
+TEST_F(OpenBitFunSettings, TheSourceSitsAfterCodeBuddyCodeWithItsOwnListAndCaption) {
     {
         QSettings settings;
         settings.setValue(QStringLiteral("sources/disabled"), QStringList{QStringLiteral("hermes")});
@@ -54,7 +54,9 @@ TEST_F(OpenBitFunSettings, TheSourceSitsLastWithItsOwnListAndCaption) {
     EXPECT_TRUE(stored.contains(SourceKind::CodeBuddyCode)) << "its own switch";
 
     SourceLocationsView view(prefs);
-    const auto group = view.groups().back().toMap();
+    const auto groups = view.groups();
+    ASSERT_GE(groups.size(), 2);
+    const auto group = groups[groups.size() - 2].toMap();
     EXPECT_EQ(group.value(QStringLiteral("list")).toString(), QStringLiteral("openbitfun"));
     EXPECT_EQ(group.value(QStringLiteral("sources")).toStringList(), QStringList{QStringLiteral("openbitfun")});
     EXPECT_EQ(group.value(QStringLiteral("hint")).toString(), QStringLiteral("settings.sources.openbitfunHint"));

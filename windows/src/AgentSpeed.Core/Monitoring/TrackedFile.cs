@@ -56,6 +56,9 @@ internal enum RootFamily
 
     /// <summary>An OpenBitFun ledger or a home's <c>projects</c> folder read by <see cref="OpenBitFun.OpenBitFunSource"/>; watched only (METRICS 4.21).</summary>
     OpenBitFun,
+
+    /// <summary>A Command Code <c>projects</c> folder: one transcript per session, one folder below the root (METRICS 4.22).</summary>
+    CommandCode,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -66,7 +69,7 @@ internal static class Families
         [
             RootFamily.Codex, RootFamily.Claude, RootFamily.DeepSeek, RootFamily.Gemini, RootFamily.Omp, RootFamily.Antigravity,
             RootFamily.WorkBuddy, RootFamily.WorkBuddyAi, RootFamily.Kimi, RootFamily.GrokBuild, RootFamily.Pi, RootFamily.Droid,
-            RootFamily.QoderCli, RootFamily.CodeBuddyCode,
+            RootFamily.QoderCli, RootFamily.CodeBuddyCode, RootFamily.CommandCode,
         ];
 
     public static TranscriptNaming Naming(RootFamily family) => family switch
@@ -88,6 +91,7 @@ internal static class Families
         RootFamily.Devin => TranscriptNaming.DevinDatabase,
         RootFamily.Qoder => TranscriptNaming.QoderDatabase,
         RootFamily.OpenBitFun => TranscriptNaming.OpenBitFunFiles,
+        RootFamily.CommandCode => TranscriptNaming.CommandCodeSession,
         _ => TranscriptNaming.Jsonl,
     };
 
@@ -110,6 +114,7 @@ internal static class Families
         RootFamily.Droid => new Droid.DroidParser(path, deduper),
         RootFamily.QoderCli => ClaudeParser.ForQoderCli(path, deduper),
         RootFamily.CodeBuddyCode => new WorkBuddyParser(path, deduper, SourceKind.CodeBuddyCode, root),
+        RootFamily.CommandCode => new CommandCode.CommandCodeParser(path, deduper),
         _ => throw new ArgumentOutOfRangeException(nameof(family)),
     };
 
@@ -143,6 +148,7 @@ internal static class Families
         RootFamily.QoderCli => enabled.Contains(SourceKind.QoderCli),
         RootFamily.CodeBuddyCode => enabled.Contains(SourceKind.CodeBuddyCode),
         RootFamily.OpenBitFun => enabled.Contains(SourceKind.OpenBitFun),
+        RootFamily.CommandCode => enabled.Contains(SourceKind.CommandCode),
         _ => false,
     };
 
@@ -168,6 +174,7 @@ internal static class Families
         SourceKind.QoderCli => RootFamily.QoderCli,
         SourceKind.CodeBuddyCode => RootFamily.CodeBuddyCode,
         SourceKind.OpenBitFun => RootFamily.OpenBitFun,
+        SourceKind.CommandCode => RootFamily.CommandCode,
         _ => RootFamily.Claude,
     };
 }

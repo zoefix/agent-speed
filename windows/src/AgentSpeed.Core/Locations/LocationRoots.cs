@@ -15,7 +15,7 @@ internal static class LocationRoots
     /// The automatic roots of a folder as read: Antigravity's store folders, WorkBuddy's <c>projects</c> folders, OpenCode's and
     /// ZCode's data folders, OpenClaw's state folders, Hermes Agent's home, Devin's CLI database, Qoder IDE's database of each
     /// edition, Qoder CLI's <c>projects</c> folder of each edition, CodeBuddy Code's <c>projects</c> folder, OpenBitFun's ledger and
-    /// home. Codex's agent-scoped OpenClaw homes are not included.
+    /// home, Command Code's <c>projects</c> folder. Codex's agent-scoped OpenClaw homes are not included.
     /// </summary>
     public static IReadOnlyList<string> Automatic(LocationFolder folder) => folder switch
     {
@@ -40,13 +40,15 @@ internal static class LocationRoots
         LocationFolder.QoderCli => Qoder.QoderCliPaths.AutomaticRoots(),
         LocationFolder.CodeBuddyCode => [WorkBuddy.CodeBuddyCodePaths.AutomaticRoot()],
         LocationFolder.OpenBitFun => [LiveMonitor.DefaultOpenBitFunLedger, LiveMonitor.DefaultOpenBitFunHome],
+        LocationFolder.CommandCode => [LiveMonitor.DefaultCommandCodeRoot],
         _ => [],
     };
 
     /// <summary>
     /// The root a user location names: an Antigravity store as given (its <c>conversations</c> folder is read), a WorkBuddy data
     /// folder's <c>projects</c>, a Kimi Code CLI or Grok Build data directory's <c>sessions</c>, a <c>.factory</c> folder's
-    /// <c>sessions</c>, a Qoder CLI or CodeBuddy Code config folder's <c>projects</c>; any other location is the root itself.
+    /// <c>sessions</c>, a Qoder CLI, CodeBuddy Code or Command Code config folder's <c>projects</c>; any other location is the root
+    /// itself.
     /// </summary>
     public static string User(LocationFolder folder, string path) => folder switch
     {
@@ -55,6 +57,7 @@ internal static class LocationRoots
         LocationFolder.Droid => Droid.DroidPaths.RootOf(path),
         LocationFolder.QoderCli => Qoder.QoderCliPaths.RootOf(path),
         LocationFolder.CodeBuddyCode => WorkBuddy.CodeBuddyCodePaths.RootOf(path),
+        LocationFolder.CommandCode => CommandCode.CommandCodePaths.RootOf(path),
         _ => path,
     };
 

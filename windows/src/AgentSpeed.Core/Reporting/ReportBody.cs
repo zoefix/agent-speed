@@ -304,6 +304,7 @@ public static class ReportBody
         SourceKind.QoderCli => "qoderCli",
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.OpenBitFun => "openbitfun",
+        SourceKind.CommandCode => "commandCode",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

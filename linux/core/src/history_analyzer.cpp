@@ -61,6 +61,7 @@ const char* familyName(RootFamily family) {
         case RootFamily::QoderCli: return "QoderCli";
         case RootFamily::CodeBuddyCode: return "CodeBuddyCode";
         case RootFamily::OpenBitFun: return "OpenBitFun";
+        case RootFamily::CommandCode: return "CommandCode";
     }
     return "?";
 }

@@ -25,6 +25,8 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
     case qoderCli
     /// CodeBuddy Code: the WorkBuddy format in the standalone CLI's own folder (METRICS 4.20).
     case codebuddyCode
+    /// Command Code: one transcript of typed entries per session (METRICS 4.22).
+    case commandCode
 
     /// Nil for sources that are not read from transcript files: OpenCode, ZCode and OpenClaw keep databases
     /// (`OpencodeSource`, `ZcodeSource`, `OpenClawSource`); Hermes Agent's log sets share one state per folder
@@ -46,6 +48,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .droid: self = .droid
         case .qoderCli: self = .qoderCli
         case .codebuddyCode: self = .codebuddyCode
+        case .commandCode: self = .commandCode
         case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun: return nil
         }
     }
@@ -67,11 +70,12 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .droid: [.droid]
         case .qoderCli: [.qoderCli]
         case .codebuddyCode: [.codebuddyCode]
+        case .commandCode: [.commandCode]
         }
     }
 
-    /// File names (and for Gemini CLI, omp, Antigravity, WorkBuddy and Pi, folder layout) of this family's transcripts
-    /// (METRICS 2, 4.6 – 4.13).
+    /// File names (and for Gemini CLI, omp, Antigravity, WorkBuddy, Pi and Command Code, folder layout) of this
+    /// family's transcripts (METRICS 2, 4.6 – 4.22).
     var names: TranscriptNames {
         switch self {
         case .codex: .codexSession
@@ -85,6 +89,17 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .grokBuild: .grokBuildSession
         case .pi: .piSession
         case .droid: .droidSession
+        case .commandCode: .commandCodeSession
+        }
+    }
+
+    /// The first lines that may hold the session header, which a read starting past the beginning takes first: omp's
+    /// and Pi's first two, Command Code's first (METRICS 4.7, 4.22); none for the other families.
+    var headerLines: Int {
+        switch self {
+        case .omp, .pi: 2
+        case .commandCode: 1
+        default: 0
         }
     }
 
@@ -129,6 +144,7 @@ enum DecodedLine: Sendable {
     case grokBuild(LineExtraction<GrokBuildLine>)
     case pi(LineExtraction<PiLine>)
     case droid(DroidLineRead)
+    case commandCode(LineExtraction<CommandCodeLine>)
 }
 
 /// Lines decoded ahead of time (off the state-machine thread) so seeding can extract in parallel. An Antigravity read
@@ -146,6 +162,7 @@ enum DecodedLines: Sendable {
     case pi([LineExtraction<PiLine>])
     /// With where the reader began (METRICS 4.16 Allocation).
     case droid([DroidLineRead], start: Int64?)
+    case commandCode([LineExtraction<CommandCodeLine>])
 }
 
 /// A family-agnostic per-file parser. Exactly one of the machines is set.
@@ -163,6 +180,7 @@ struct TranscriptParser: Sendable {
     private var grokBuild: GrokBuildParser?
     private var pi: PiParser?
     private var droid: DroidParser?
+    private var commandCode: CommandCodeParser?
 
     /// `root` is the root folder the file was discovered under (omp and WorkBuddy derive `isSubagent` from it,
     /// METRICS 4.7, 4.9).
@@ -183,11 +201,12 @@ struct TranscriptParser: Sendable {
         case .grokBuild: grokBuild = GrokBuildParser(agentId: agentId, fileID: fileID)
         case .pi: pi = PiParser(agentId: agentId, fileID: fileID)
         case .droid: droid = DroidParser(agentId: agentId, fileID: fileID)
+        case .commandCode: commandCode = CommandCodeParser(agentId: agentId, fileID: fileID)
         }
     }
 
     var state: AgentState {
-        codex?.state ?? claude?.state ?? dsh?.state ?? gemini?.state ?? omp?.state ?? workbuddy?.state ?? kimi?.state ?? grokBuild?.state ?? pi?.state ?? droid?.state ?? antigravity!.state
+        codex?.state ?? claude?.state ?? dsh?.state ?? gemini?.state ?? omp?.state ?? workbuddy?.state ?? kimi?.state ?? grokBuild?.state ?? pi?.state ?? droid?.state ?? commandCode?.state ?? antigravity!.state
     }
 
     /// An Antigravity database without the expected tables (`unsupportedFormat`).
@@ -210,6 +229,7 @@ struct TranscriptParser: Sendable {
         case .grokBuild: .grokBuild(GrokBuildLine.extract(bytes))
         case .pi: .pi(PiLineExtractor.extract(bytes))
         case .droid: .droid(DroidLineRead(extraction: DroidLineExtractor.extract(bytes), offset: offset, length: bytes.count))
+        case .commandCode: .commandCode(CommandCodeLineExtractor.extract(bytes))
         }
     }
 
@@ -244,6 +264,7 @@ struct TranscriptParser: Sendable {
         grokBuild?.noteMalformedLine()
         pi?.noteMalformedLine()
         droid?.noteMalformedLine()
+        commandCode?.noteMalformedLine()
     }
 
     /// `tools`: the line's tool calls and results (METRICS 6.10).
@@ -259,6 +280,7 @@ struct TranscriptParser: Sendable {
         case .grokBuild(let extraction): grokBuild?.consume(extraction, deduper: &deduper, emit: emit)
         case .pi(let extraction): pi?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
         case .droid(let line): droid?.consume(line, tools: tools, deduper: &deduper)
+        case .commandCode(let extraction): commandCode?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
         }
     }
 
@@ -326,6 +348,11 @@ struct TranscriptParser: Sendable {
                 droid?.consume(line, tools: toolsOf(index), deduper: &deduper)
                 drainToolCompletions(onToolResult)
             }
+        case .commandCode(let extractions):
+            for (index, extraction) in extractions.enumerated() {
+                commandCode?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                drainToolCompletions(onToolResult)
+            }
         }
     }
 
@@ -338,6 +365,7 @@ struct TranscriptParser: Sendable {
         omp?.setSeeding(seeding)
         pi?.setSeeding(seeding)
         droid?.setSeeding(seeding)
+        commandCode?.setSeeding(seeding)
     }
 
     /// The history analysis keeps no stored actions, only the completions of whole files.
@@ -347,11 +375,12 @@ struct TranscriptParser: Sendable {
         omp?.keepCompletionsOnly()
         pi?.keepCompletionsOnly()
         droid?.keepCompletionsOnly()
+        commandCode?.keepCompletionsOnly()
     }
 
     private mutating func drainToolCompletions(_ body: (ToolCompletion) -> Void) {
         let completions = codex?.takeToolCompletions() ?? claude?.takeToolCompletions() ?? omp?.takeToolCompletions()
-            ?? pi?.takeToolCompletions() ?? droid?.takeToolCompletions() ?? []
+            ?? pi?.takeToolCompletions() ?? droid?.takeToolCompletions() ?? commandCode?.takeToolCompletions() ?? []
         for completion in completions { body(completion) }
     }
 
@@ -449,6 +478,9 @@ enum TranscriptDecoder {
                 }
             })
             return Output(lines: .droid(lines, start: read.startOffset), read: read, tools: toolLines)
+        case .commandCode:
+            return extract(CommandCodeLineExtractor.extract, reader: &reader, family: family, tools: readsTools,
+                           wrap: DecodedLines.commandCode)
         }
     }
 
