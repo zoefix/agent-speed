@@ -286,8 +286,8 @@ void VendorService::planZcode(const VendorInputs& in) {
 }
 
 // Antigravity: the servers are looked for only when a request could go out. When none gives windows, agy's usage
-// report runs instead (QUOTAS 9.4), where this service has one, while a user's agy runs or the dashboard is open and a
-// binary exists; without it, a round with no server asks nothing, as before.
+// report runs instead (QUOTAS 9.4, issue #103), where this service has one and a binary exists; without it, a round
+// with no server asks nothing, as before.
 void VendorService::planAntigravity(const VendorInputs& in) {
     auto& st = state(VendorRoute::Antigravity);
     if (!in.networkEnabled) {
@@ -308,7 +308,7 @@ void VendorService::planAntigravity(const VendorInputs& in) {
     for (const auto& server : servers) pids.insert(server.pid);
     for (auto it = forgottenTokens_.begin(); it != forgottenTokens_.end();) it = pids.count(*it) ? std::next(it) : forgottenTokens_.erase(it);
     std::shared_ptr<AgyReport> report;
-    if (options_.agyReport && (in.dashboardOpen || agyRuns) && options_.agyReport->available()) report = options_.agyReport;
+    if (options_.agyReport && options_.agyReport->available()) report = options_.agyReport;
     if (servers.empty() && !report) {
         st.reading.status = statusOf(VendorStatusKind::NotRunning);
         st.reading.signedIn = false;
@@ -327,11 +327,19 @@ void VendorService::planAntigravity(const VendorInputs& in) {
         }
         identity += ";";
     }
-    // A refusal recorded in a round that could not run the report does not stop one that can (QUOTAS 9.4).
-    if (report) identity += "|report";
     const CredentialId credential{fingerprintOf(identity), 0};
     wipe(identity);
-    if (!gate(VendorRoute::Antigravity, in, credential, st)) return;
+    if (!report) {
+        if (!gate(VendorRoute::Antigravity, in, credential, st)) return;
+    } else {
+        if (st.account && *st.account != credential.account) {
+            st.reading.snapshot.reset();
+            st.reading.status.reset();
+        }
+        st.account = credential.account;
+        st.reading.host = std::string(requests::hosts::kLoopback);
+        if (!st.cadence.isDue(in.nowMs, credential) && !st.cadence.isDenied(credential)) return;
+    }
     FetchResult base;
     base.route = VendorRoute::Antigravity;
     base.generation = generations_[VendorRoute::Antigravity];

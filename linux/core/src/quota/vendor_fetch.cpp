@@ -182,6 +182,7 @@ public:
             return;
         }
         base_.outcome = denied_ ? Outcome::Denied : Outcome::Failure;
+        if (denied_ && deniedStatus_ != 0) base_.status = deniedStatus_;
         deliver(context_, std::move(base_));
     }
 
@@ -202,9 +203,10 @@ private:
     void answered(Answer answer, requests::AntigravityCall call) {
         const auto& server = servers_[server_];
         const auto& endpoint = server.endpoints[endpoint_];
-        base_.status = answer.status;
+        if (answer.status != 0) base_.status = answer.status;
         if (answer.outcome == Outcome::Denied) {
             denied_ = true;
+            if (deniedStatus_ == 0) deniedStatus_ = answer.status;
             if (endpoint.token) base_.forgetTokens.insert(server.pid);
         }
         if (answer.outcome != Outcome::Success) {
@@ -227,6 +229,7 @@ private:
     std::size_t server_ = 0;
     std::size_t endpoint_ = 0;
     bool denied_ = false;
+    int deniedStatus_ = 0;
 };
 
 }  // namespace

@@ -615,13 +615,15 @@ token file, the keychain) is never read.
   - Reset: `resetTime` (ISO 8601 or epoch).
 - **GetUserStatus → windows**: `userStatus.cascadeModelConfigData.clientModelConfigs[].quotaInfo`
   (`remainingFraction`, `resetTime`) → `fiveHour` named by the config's `label`.
-- **CLI usage report** (CodexBar's route for agy 1.2.2 and later, 2026-11-14). A round in which no server answered
-  (none found, or every address failed or refused; an answer without windows is an answer) runs it, and its outcome
-  is the round's. It runs only while an `agy` process runs (METRICS 10.5, Agent Speed's own excepted), the dashboard
-  is open or the menu bar / taskbar shows Antigravity's quota (9.1), under the route's cadence (9.1: at most every 5
-  minutes, 15 after a failure) and its network rule (`networkEnabled`, the source and `quotaAntigravity` on): agy itself asks Google for the values with its own
-  sign-in. A refusal from the servers stops the route (9.1) only in a round that cannot run the report. Without an
-  agy binary there is no report, and the round keeps the servers' outcome (none found: not running).
+- **CLI usage report** (CodexBar's route for agy 1.2.2 and later, 2026-11-14; widened for Antigravity Desktop 2.38 in
+  issue #103). A round in which no server answered (none found, or every address failed or refused; an answer without
+  windows is an answer) runs it, and its outcome is the round's. It runs whenever the route may ask — Antigravity runs
+  (its desktop app, IDE, language server or `agy`, METRICS 10.5, Agent Speed's own excepted), the dashboard is open, or
+  the menu bar / taskbar shows Antigravity's quota (9.1) — under the route's cadence (9.1: at most every 5 minutes, 15
+  after a failure) and its network rule (`networkEnabled`, the source and `quotaAntigravity` on): agy itself asks Google
+  for the values with its own sign-in. A refusal from the servers stops the route (9.1) only when no agy binary is
+  available to run the report. Without an agy binary there is no report, and the round keeps the servers' outcome (none
+  found: not running).
   - **Binary**: `~/.local/bin/agy` (agy's installer), else the first `agy` on the app's `PATH`. Windows
     `%USERPROFILE%\.local\bin\agy.exe`, else `agy.exe` on `PATH`; Linux as macOS. Both are unverified. It must be a
     regular executable file.

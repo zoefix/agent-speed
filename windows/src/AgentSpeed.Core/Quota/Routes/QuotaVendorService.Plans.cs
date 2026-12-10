@@ -189,10 +189,9 @@ public sealed partial class QuotaVendorService
 
     /// <summary>
     /// The servers are looked for only when a request could go out: the agent runs (or the dashboard is open, or the quota
-    /// block shows Antigravity), the network is on and the last round is old enough. While a user's agy runs or the
-    /// dashboard is open (or the quota block shows Antigravity) and an agy binary is there, a round whose servers give no
-    /// windows runs agy's own usage report, whose outcome is the round's (QUOTAS 9.4): a refusal of the servers then stops
-    /// nothing. Without a binary the route is what it was without the report.
+    /// block shows Antigravity), the network is on and the last round is old enough. When an agy binary is there, any such
+    /// round whose servers give no windows runs agy's own usage report, whose outcome is the round's (QUOTAS 9.4, issue
+    /// #103): a refusal of the servers then stops nothing. Without a binary the route is what it was without the report.
     /// </summary>
     private FetchPlan? AntigravityPlan(QuotaVendorRound round, RouteState state, int generation)
     {
@@ -220,7 +219,7 @@ public sealed partial class QuotaVendorService
         var agyRuns = locator.AgyRuns;
         _antigravityRuns = servers.Count > 0 || agyRuns;
         _forgottenTokens.IntersectWith(servers.Select(s => s.Pid));
-        var report = (open || agyRuns) && _environment.AntigravityReport is { } cli && cli.CanRun() ? cli : null;
+        var report = _environment.AntigravityReport is { } cli && cli.CanRun() ? cli : null;
         if (servers.Count == 0 && report is null)
         {
             state.Status = QuotaRouteStatus.Of(QuotaStatusKind.NotRunning);

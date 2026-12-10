@@ -247,13 +247,55 @@ struct AntigravityReportTests {
         #expect(readings.routes[.antigravity]?.snapshot?.windows.isEmpty == true)
     }
 
-    @Test func theReportRunsOnlyWithAgyOrTheDashboard() async throws {
+    /// Issue #103: Antigravity Desktop's language server can refuse loopback requests too; any round that may ask
+    /// falls back to the report when an agy binary exists, and keeps the snapshot across dashboard toggles.
+    @Test func aRefusingDesktopServerFallsBackToTheReport() async throws {
         let home = try TempDirectory()
         let transport = ScriptedQuotaTransport()
+        transport.script(Self.summary, .status(401, ""))
+        let report = FixedReport(answer: Self.reported)
+        let desktop = AntigravityServer(pid: 77, endpoints: [.init(scheme: "http", port: 5000, token: nil)])
+        let service = QuotaVendorService(environment: .test(home: home.url, transport: transport, antigravity: [desktop],
+                                                            agyRuns: false, report: report))
+        var readings = await service.refresh(QuotaServiceTests.round([.antigravity], running: [.antigravity]))
+        #expect(transport.requests.count == 1)
+        #expect(report.reports == 1)
+        #expect(readings.routes[.antigravity]?.status == .ok(QuotaServiceTests.now))
+        #expect(readings.routes[.antigravity]?.snapshot?.windows.map { $0.label() } == ["Gemini 7d"])
+        // Opening and closing the dashboard keeps the same credential and snapshot.
+        readings = await service.refresh(QuotaServiceTests.round([.antigravity], at: QuotaServiceTests.now + 60_000,
+                                                                 running: [.antigravity], dashboard: true))
+        #expect(report.reports == 1)
+        #expect(readings.routes[.antigravity]?.snapshot?.windows.map { $0.label() } == ["Gemini 7d"])
+        readings = await service.refresh(QuotaServiceTests.round([.antigravity], at: QuotaServiceTests.now + 2 * 60_000,
+                                                                 running: [.antigravity], dashboard: false))
+        #expect(report.reports == 1)
+        #expect(readings.routes[.antigravity]?.snapshot?.windows.map { $0.label() } == ["Gemini 7d"])
+    }
+
+    @Test func aDeniedEndpointKeepsItsStatusCodeWhenALaterEndpointFails() async {
+        let transport = ScriptedQuotaTransport()
+        transport.script(Self.summary, .status(401, ""))
+        let server = AntigravityServer(pid: 77, endpoints: [
+            .init(scheme: "http", port: 5000, token: nil),
+            .init(scheme: "https", port: 5000, token: nil),
+        ])
+        let plan = FetchPlan(route: .antigravity, credential: QuotaFingerprint("77"),
+                             kind: .antigravity([server], userAgent: "AgentSpeed/9.9.9 (macOS)", report: nil))
+        let result = await plan.execute(transport, now: { QuotaServiceTests.now })
+        #expect(result.outcome == .denied)
+        #expect(result.statusCode == 401)
+    }
+
+    @Test func theReportRunsWhenTheRouteAsksAndABinaryExists() async throws {
+        let home = try TempDirectory()
+        let transport = ScriptedQuotaTransport()
+        transport.script(Self.summary, .status(401, ""))
         let report = FixedReport(answer: Self.reported)
         var service = QuotaVendorService(environment: .test(home: home.url, transport: transport, report: report))
-        var readings = await service.refresh(QuotaServiceTests.round([.antigravity], running: [.antigravity]))
-        #expect(report.reports == 0, "a language server's process alone, without agy or the dashboard")
+        var readings = await service.refresh(QuotaServiceTests.round([.antigravity]))
+        #expect(report.reports == 0, "neither Antigravity nor the dashboard")
+        #expect(readings.routes[.antigravity]?.status == .notRunning)
         readings = await service.refresh(QuotaServiceTests.round([.antigravity], dashboard: true))
         #expect(report.reports == 1)
         #expect(readings.routes[.antigravity]?.snapshot?.windows.count == 1)
@@ -261,12 +303,24 @@ struct AntigravityReportTests {
                                                                  network: false, dashboard: true))
         #expect(report.reports == 1, "nothing runs with the network off")
         #expect(readings.routes[.antigravity]?.status == .networkOff)
-        // Without a binary, nothing changes: no server is not running.
+        // Without a binary, nothing changes: no server is not running, and a refusing server stays denied until agy appears.
         let missing = FixedReport(binary: false, answer: Self.reported)
         service = QuotaVendorService(environment: .test(home: home.url, transport: transport, agyRuns: true, report: missing))
         readings = await service.refresh(QuotaServiceTests.round([.antigravity], running: [.antigravity]))
         #expect(missing.reports == 0)
         #expect(readings.routes[.antigravity]?.status == .notRunning)
         #expect(readings.antigravityRuns, "agy runs although it serves nothing")
+
+        let server = AntigravityServer(pid: 77, endpoints: [.init(scheme: "http", port: 5000, token: nil)])
+        let installable = FixedReport(binary: false, answer: Self.reported)
+        service = QuotaVendorService(environment: .test(home: home.url, transport: transport, antigravity: [server], report: installable))
+        readings = await service.refresh(QuotaServiceTests.round([.antigravity], running: [.antigravity]))
+        #expect(readings.routes[.antigravity]?.status == .denied(host: "127.0.0.1"))
+        #expect(installable.reports == 0)
+        installable.binary = true
+        readings = await service.refresh(QuotaServiceTests.round([.antigravity], at: QuotaServiceTests.now + 15 * 60_000,
+                                                                 running: [.antigravity]))
+        #expect(installable.reports == 1)
+        #expect(readings.routes[.antigravity]?.status == .ok(QuotaServiceTests.now))
     }
 }

@@ -403,19 +403,33 @@ TEST(QuotaAgyReport, AnOlderAgyIsAFailureWithoutAReport) {
     EXPECT_EQ(r.agy.count("report"), 0);
 }
 
-TEST(QuotaAgyReport, NoReportWithoutARunningAgyOrTheDashboardOrABinary) {
-    // A refusing language server with the dashboard closed and no agy: refused as before.
+TEST(QuotaAgyReport, RefusingDesktopServerFallsBackToTheReportAndMissingBinaryKeepsDenial) {
+    // Neither Antigravity nor the dashboard: nothing runs.
+    ReportFixture idle;
+    idle.in.running.clear();
+    auto readings = idle.settle();
+    EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::NotRunning);
+    EXPECT_FALSE(fs::exists(idle.agy.log()));
+
+    // A refusing language server with the dashboard closed and no agy (issue #103): the report takes over.
     ReportFixture r;
     r.f.vendors.statuses["127.0.0.1"] = 403;
-    auto readings = r.settle();
-    EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::Denied);
-    EXPECT_FALSE(fs::exists(r.agy.log()));
-    // Once the dashboard opens the report may run, and that refusal no longer stops the route.
-    r.in.dashboardOpen = true;
-    r.in.nowMs = kNow + 20 * kMinute;
     readings = r.settle();
     EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::Ok);
     EXPECT_EQ(r.agy.count("report"), 1);
+
+    // Without a binary, a refusing server stays denied until a binary appears.
+    ReportFixture missing;
+    fs::remove(missing.agy.home.file(".local/bin/agy"));
+    missing.f.vendors.statuses["127.0.0.1"] = 403;
+    readings = missing.settle();
+    EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::Denied);
+    EXPECT_FALSE(fs::exists(missing.agy.log()));
+    missing.agy.install("echo 1.5.9");
+    missing.in.nowMs = kNow + 20 * kMinute;
+    readings = missing.settle();
+    EXPECT_EQ(readings.status(VendorRoute::Antigravity)->kind, VendorStatusKind::Ok);
+    EXPECT_EQ(missing.agy.count("report"), 1);
 
     // No server, agy runs, but no binary to run: nothing is asked.
     ReportFixture bare;
