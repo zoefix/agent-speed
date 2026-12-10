@@ -1,3 +1,4 @@
+using AgentSpeed.Core.IO;
 using AgentSpeed.Core.WorkBuddy;
 
 namespace AgentSpeed.Core.Monitoring;
@@ -13,8 +14,17 @@ internal sealed partial class MonitorCore
 
     /// <summary>An agent takes the config files of the root it is read under (METRICS 2.1 Configured values).</summary>
     private ExecutionModes ConfiguredOf(TrackedFile tracked) =>
-        _configured.Of(tracked.Parser.Source, tracked.Root.Path, tracked.Parser.AgentId, tracked.Parser.Model,
-            tracked.Root.Family == RootFamily.Gemini ? _locations.GeminiSettingsOf(tracked.Root.Path) : null);
+        _configured.Of(tracked.Parser.Source, tracked.Root.Path, tracked.Parser.AgentId, tracked.Parser.Model, ConfigFileOf(tracked.Root));
+
+    /// <summary>
+    /// The config file a root's list entry names (METRICS 2.1): Gemini CLI's settings file, agy's own for an Orca session folder (4.8).
+    /// </summary>
+    private string? ConfigFileOf(SourceRoot root) => root switch
+    {
+        { Family: RootFamily.Gemini } => _locations.GeminiSettingsOf(root.Path),
+        { Naming: TranscriptNaming.AntigravitySlots } => _locations.OrcaConfig,
+        _ => null,
+    };
 
     /// <summary>Checks the files; every agent a change touches is pushed again. True when a value changed.</summary>
     private bool RefreshAgentContext()

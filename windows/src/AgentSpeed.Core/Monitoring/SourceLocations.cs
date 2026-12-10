@@ -1,3 +1,4 @@
+using AgentSpeed.Core.IO;
 using AgentSpeed.Core.Locations;
 
 namespace AgentSpeed.Core.Monitoring;
@@ -7,7 +8,9 @@ namespace AgentSpeed.Core.Monitoring;
 /// is the family's first root, the roots after it are in <c>SourceLocations.Lists.cs</c>; empty strings stand for "none".
 /// </summary>
 /// <param name="OmpRoots">omp <c>sessions</c> folders: the default root and every named profile, then the user locations.</param>
-/// <param name="AntigravityStores">Antigravity store folders (or <c>conversations</c> folders); never a <c>*-backup</c> store.</param>
+/// <param name="AntigravityRoots">
+/// Antigravity stores (or <c>conversations</c> folders) and Orca's session folders (METRICS 4.8); never a <c>*-backup</c> store.
+/// </param>
 /// <param name="OmpAutomatic">The list has the automatic entry, so profiles created later join.</param>
 /// <param name="WorkBuddyRoot">The first WorkBuddy <c>projects</c> folder; empty when none.</param>
 /// <param name="WorkBuddyAiRoot">The first WorkBuddy AI <c>projects</c> folder; empty when none.</param>
@@ -22,7 +25,6 @@ namespace AgentSpeed.Core.Monitoring;
 /// <param name="HermesRoot">The first Hermes root: the automatic home, or a user location (a home or a log folder).</param>
 /// <param name="HermesChosen">The first Hermes root is a user location (METRICS 4.15).</param>
 /// <param name="DroidRoot">The first Factory Droid sessions folder; empty when none.</param>
-/// <param name="AntigravityAutomatic">The list has the automatic entry, so newly created Orca slots and T3 Code instances join.</param>
 internal sealed partial record SourceLocations(
     string CodexRoot,
     string ClaudeRoot,
@@ -30,7 +32,7 @@ internal sealed partial record SourceLocations(
     string OpenCodeRoot,
     IReadOnlyList<string> GeminiRoots,
     IReadOnlyList<string>? OmpRoots = null,
-    IReadOnlyList<string>? AntigravityStores = null,
+    IReadOnlyList<Antigravity.AntigravityRoot>? AntigravityRoots = null,
     bool OmpAutomatic = false,
     string WorkBuddyRoot = "",
     string WorkBuddyAiRoot = "",
@@ -44,8 +46,7 @@ internal sealed partial record SourceLocations(
     bool CodexAutomatic = true,
     string HermesRoot = "",
     bool HermesChosen = false,
-    string DroidRoot = "",
-    bool AntigravityAutomatic = false)
+    string DroidRoot = "")
 {
     /// <summary>The roots of every source's location list, each list's union in list order (METRICS 2.1).</summary>
     public static SourceLocations Resolve(MonitorConfiguration configuration)
@@ -73,7 +74,7 @@ internal sealed partial record SourceLocations(
             First(openCode),
             Roots(LocationFolder.Gemini),
             Roots(LocationFolder.Omp),
-            [.. Roots(LocationFolder.Antigravity).Where(store => !Antigravity.AntigravityPaths.IsBackupStore(store))],
+            AntigravityRootsOf(configuration),
             OmpAutomatic: HasAutomatic(LocationFolder.Omp),
             WorkBuddyRoot: First(workBuddy),
             WorkBuddyAiRoot: First(workBuddyAi),
@@ -87,8 +88,7 @@ internal sealed partial record SourceLocations(
             CodexAutomatic: HasAutomatic(LocationFolder.Codex),
             HermesRoot: hermes.Count > 0 ? hermes[0].Path : string.Empty,
             HermesChosen: hermes.Count > 0 && hermes[0].Chosen,
-            DroidRoot: First(droid),
-            AntigravityAutomatic: HasAutomatic(LocationFolder.Antigravity))
+            DroidRoot: First(droid))
         {
             MoreCodexRoots = Rest(codex),
             MoreClaudeRoots = Rest(claude),
@@ -149,36 +149,37 @@ internal sealed partial record SourceLocations(
     }
 
     /// <summary>
-    /// Transcript roots in family order, each family's in list order (METRICS 2.1): Codex (with OpenClaw's agent-scoped Codex
-    /// homes after the automatic root), Gemini, omp, Pi and Qoder CLI may have several, Antigravity one <c>conversations</c> folder per
-    /// store, WorkBuddy and CodeBuddy Code their <c>projects</c> folders. A root named twice, or resolving to the folder of an earlier root of its
-    /// family, is returned once; an omp root that is a Pi root or lies inside one is Pi's only (METRICS 4.7).
+    /// Transcript roots in family order, each family's in list order, with the layout of their files (METRICS 2.1): Codex (with
+    /// OpenClaw's agent-scoped Codex homes after the automatic root), Gemini, omp, Pi and Qoder CLI may have several, Antigravity one
+    /// <c>conversations</c> folder per store and each Orca session folder, WorkBuddy and CodeBuddy Code their <c>projects</c> folders.
+    /// A root named twice, or resolving to the folder of an earlier root of its family, is returned once; an omp root that is a Pi
+    /// root or lies inside one is Pi's only (METRICS 4.7).
     /// </summary>
-    public IEnumerable<(RootFamily Family, string Path)> FileRoots()
+    public IEnumerable<(RootFamily Family, string Path, TranscriptNaming Naming)> FileRoots()
     {
         var piRoots = Distinct(PiRoots ?? []).ToList();
-        IEnumerable<(RootFamily, IEnumerable<string>)> families =
+        IEnumerable<(RootFamily, IEnumerable<(string, TranscriptNaming)>)> families =
         [
-            (RootFamily.Codex, [CodexRoot, .. CodexHomeRoots(), .. MoreCodexRoots]),
-            (RootFamily.Claude, [ClaudeRoot, .. MoreClaudeRoots]),
-            (RootFamily.DeepSeek, [DshRoot, .. MoreDshRoots]),
-            (RootFamily.Gemini, GeminiRoots),
-            (RootFamily.Omp, Pi.PiPaths.WithoutPi(OmpRoots ?? [], piRoots)),
-            (RootFamily.Antigravity, (AntigravityStores ?? []).Select(Antigravity.AntigravityPaths.ConversationsOf)),
-            (RootFamily.WorkBuddy, [WorkBuddyRoot, .. MoreWorkBuddyRoots]),
-            (RootFamily.WorkBuddyAi, [WorkBuddyAiRoot, .. MoreWorkBuddyAiRoots]),
-            (RootFamily.Kimi, [KimiRoot, .. MoreKimiRoots]),
-            (RootFamily.GrokBuild, [GrokBuildRoot, .. MoreGrokBuildRoots]),
-            (RootFamily.Pi, piRoots),
-            (RootFamily.Droid, [DroidRoot, .. MoreDroidRoots]),
-            (RootFamily.QoderCli, QoderCliRoots),
-            (RootFamily.CodeBuddyCode, CodeBuddyCodeRoots),
+            Of(RootFamily.Codex, [CodexRoot, .. CodexHomeRoots(), .. MoreCodexRoots]),
+            Of(RootFamily.Claude, [ClaudeRoot, .. MoreClaudeRoots]),
+            Of(RootFamily.DeepSeek, [DshRoot, .. MoreDshRoots]),
+            Of(RootFamily.Gemini, GeminiRoots),
+            Of(RootFamily.Omp, Pi.PiPaths.WithoutPi(OmpRoots ?? [], piRoots)),
+            (RootFamily.Antigravity, (AntigravityRoots ?? []).Select(root => (root.Folder, root.Naming))),
+            Of(RootFamily.WorkBuddy, [WorkBuddyRoot, .. MoreWorkBuddyRoots]),
+            Of(RootFamily.WorkBuddyAi, [WorkBuddyAiRoot, .. MoreWorkBuddyAiRoots]),
+            Of(RootFamily.Kimi, [KimiRoot, .. MoreKimiRoots]),
+            Of(RootFamily.GrokBuild, [GrokBuildRoot, .. MoreGrokBuildRoots]),
+            Of(RootFamily.Pi, piRoots),
+            Of(RootFamily.Droid, [DroidRoot, .. MoreDroidRoots]),
+            Of(RootFamily.QoderCli, QoderCliRoots),
+            Of(RootFamily.CodeBuddyCode, CodeBuddyCodeRoots),
         ];
         foreach (var (family, roots) in families)
         {
-            foreach (var root in Once(roots))
+            foreach (var (root, naming) in Once(roots))
             {
-                yield return (family, root);
+                yield return (family, root, naming);
             }
         }
     }
@@ -201,6 +202,10 @@ internal sealed partial record SourceLocations(
 
     internal static IReadOnlyList<string> NormalizeAll(IEnumerable<string> roots) =>
         [.. roots.Select(Normalize).Where(r => r.Length > 0)];
+
+    /// <summary>A family's roots, each with the layout of the family's files.</summary>
+    private static (RootFamily, IEnumerable<(string, TranscriptNaming)>) Of(RootFamily family, IEnumerable<string> roots) =>
+        (family, roots.Select(root => (root, Families.Naming(family))));
 
     private static IEnumerable<string> Distinct(IEnumerable<string> paths)
     {

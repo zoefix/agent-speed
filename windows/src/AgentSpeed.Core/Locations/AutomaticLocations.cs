@@ -9,7 +9,7 @@ public static class AutomaticLocations
     /// <summary>Every default location of the folder, in reading order.</summary>
     public static IReadOnlyList<string> All(LocationFolder folder) => folder switch
     {
-        LocationFolder.Antigravity => LiveMonitor.DefaultAntigravityStores,
+        LocationFolder.Antigravity => [.. LiveMonitor.AutomaticAntigravityRoots.Select(root => root.Path)],
         LocationFolder.WorkBuddy => [LiveMonitor.DefaultWorkBuddyFolder],
         LocationFolder.WorkBuddyAi => [LiveMonitor.DefaultWorkBuddyAiFolder],
         LocationFolder.Devin => [LiveMonitor.DefaultDevinRoot],
@@ -20,8 +20,8 @@ public static class AutomaticLocations
 
     /// <summary>
     /// What the automatic entry's row names (DESIGN 5): omp and Pi only their default root although profiles and Pi's custom
-    /// session folder are read too; Antigravity the stores found, or all three when none is; OpenClaw the state folders found,
-    /// or the default one when none is; every other source all of its defaults.
+    /// session folder are read too; Antigravity the stores and Orca session folders found, or the three native stores when none is;
+    /// OpenClaw the state folders found, or the default one when none is; every other source all of its defaults.
     /// </summary>
     public static IReadOnlyList<string> Shown(LocationFolder folder)
     {
@@ -33,9 +33,8 @@ public static class AutomaticLocations
                 return [LiveMonitor.DefaultPiRoot];
             case LocationFolder.Antigravity:
             {
-                var stores = All(folder);
-                var found = LocationPaths.Unique(stores.Where(store => IsReadable(folder, store)).Select(Antigravity.AntigravityPaths.DisplayStoreOf));
-                return found.Count > 0 ? found : LocationPaths.Unique(stores.Select(Antigravity.AntigravityPaths.DisplayStoreOf));
+                var found = All(folder).Where(root => IsReadable(folder, root)).ToList();
+                return found.Count > 0 ? found : [.. LiveMonitor.DefaultAntigravityStores.Take(Antigravity.AntigravityPaths.StoreNames.Length)];
             }
 
             case LocationFolder.OpenClaw:

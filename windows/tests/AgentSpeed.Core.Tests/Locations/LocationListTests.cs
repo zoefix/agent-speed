@@ -253,7 +253,8 @@ public sealed class LocationListTests : IDisposable
         Assert.Equal(LocationPaths.Resolved(LiveMonitor.DefaultHermesRoot), lists.AutomaticKeys(LocationFolder.Hermes)[0]);
         Assert.Equal(LocationPaths.Resolved(Path.Combine(LiveMonitor.DefaultOpenCodeRoot, "opencode.db")),
             lists.AutomaticKeys(LocationFolder.OpenCode)[0]);
-        Assert.All(lists.AutomaticKeys(LocationFolder.Antigravity), key => Assert.EndsWith("conversations", key, StringComparison.Ordinal));
+        Assert.All(lists.AutomaticKeys(LocationFolder.Antigravity),
+            key => Assert.Contains(Path.GetFileName(key), new[] { "conversations", "agy-sessions", "sessions" }));
         Assert.Equal(LocationPaths.Resolved(Path.Combine(LiveMonitor.DefaultWorkBuddyFolder, "projects")),
             lists.AutomaticKeys(LocationFolder.WorkBuddy)[0]);
     }

@@ -236,18 +236,26 @@ public sealed class LiveMonitor : IDisposable
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 
-    /// <summary>Native Antigravity stores, then T3 Code's, then Orca's session slots (METRICS 2, 4.8).</summary>
-    public static IReadOnlyList<string> DefaultAntigravityStores =>
-        AntigravityPaths.DefaultStores(Path.Combine(UserHome, ".gemini"), T3CodeHome, OrcaDataFolder, includeGeminiSessions: true);
+    /// <summary>Native Antigravity stores, then T3 Code's (METRICS 2, 4.8).</summary>
+    public static IReadOnlyList<string> DefaultAntigravityStores => AntigravityPaths.DefaultStores(AgyFolder, T3CodeHome);
 
     /// <summary>The Antigravity folders read for a setting (null: the default stores); a <c>*-backup</c> store is never read.</summary>
-    public static IReadOnlyList<string> AntigravityStores(string? setting) =>
-        AntigravityPaths.Stores(Path.Combine(UserHome, ".gemini"), setting, T3CodeHome, OrcaDataFolder, includeGeminiSessions: true);
+    public static IReadOnlyList<string> AntigravityStores(string? setting) => AntigravityPaths.Stores(AgyFolder, setting, T3CodeHome);
+
+    /// <summary>
+    /// The automatic Antigravity entry: the stores, then Orca's session folders, <c>%APPDATA%\orca\agy-sessions</c> and
+    /// <c>~\.gemini\sessions</c>, each one root whether or not it exists (METRICS 2, 4.8).
+    /// </summary>
+    internal static IReadOnlyList<AntigravityRoot> AutomaticAntigravityRoots => AntigravityPaths.AutomaticRoots(AgyFolder, T3CodeHome,
+        AntigravityPaths.OrcaSessionFolders(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserHome));
+
+    /// <summary>agy's own config file, the configured value of Orca's chats, which run without a <c>--gemini-dir</c> (METRICS 4.8).</summary>
+    internal static string OrcaConfig => ConfiguredValues.AntigravityConfigIn(AgyFolder);
+
+    /// <summary><c>~/.gemini</c>, agy's own folder (METRICS 4.8).</summary>
+    private static string AgyFolder => Path.Combine(UserHome, ".gemini");
 
     private static string? T3CodeHome => AntigravityPaths.T3CodeHome(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), UserHome);
-
-    private static string OrcaDataFolder => AntigravityPaths.OrcaDataFolder(
-        Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserHome);
 
     /// <summary>The WorkBuddy (China edition) data folder, <c>~/.workbuddy</c>; transcripts are in its <c>projects</c> folder (METRICS 4.9).</summary>
     public static string DefaultWorkBuddyFolder => WorkBuddyPaths.DefaultDataFolder(SourceKind.WorkBuddy, UserHome);
