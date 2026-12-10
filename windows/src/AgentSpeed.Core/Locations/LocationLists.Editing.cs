@@ -104,6 +104,7 @@ public sealed partial class LocationLists
             LocationFolder.Devin => LocationRoots.Automatic(folder).Select(root => Devin.DevinRoot.Database(root).LocationKey),
             LocationFolder.Qoder => LocationRoots.Automatic(folder).Select(root => Qoder.QoderRoot.Database(root).LocationKey),
             LocationFolder.OpenBitFun => OpenBitFun.OpenBitFunPaths.AutomaticRoots().Select(root => root.LocationKey),
+            LocationFolder.Antigravity => LiveMonitor.AutomaticAntigravityRoots.Select(root => root.Folder),
             _ => LocationRoots.Automatic(folder).Select(root => LocationRoots.Named(folder, root)),
         };
         if (folder == LocationFolder.Codex)

@@ -91,11 +91,29 @@ done:
     return files;
 }
 
-std::vector<DiscoveredFile> antigravity(const std::string& conversations, std::size_t limit) {
-    std::vector<DiscoveredFile> files;
+void addDatabases(const std::string& conversations, std::vector<DiscoveredFile>& files) {
     for (const auto& e : fsx::list(conversations)) {
         if (!e.stat.regular || !paths::isAntigravityDatabaseName(e.name)) continue;
         if (const auto stamp = sqlite::stampOf(e.path)) files.push_back({e.path, stamp->length(), stamp->lastWriteNs()});
+    }
+}
+
+std::vector<DiscoveredFile> antigravity(const std::string& conversations, std::size_t limit) {
+    std::vector<DiscoveredFile> files;
+    addDatabases(conversations, files);
+    keepNewest(files, limit);
+    return files;
+}
+
+// The databases of every slot of Orca's session folder that is a folder, not a link and not a `*-backup` store, in its
+// `conversations` folder when that is not a link either.
+std::vector<DiscoveredFile> orcaSlots(const std::string& sessions, std::size_t limit) {
+    std::vector<DiscoveredFile> files;
+    for (const auto& slot : fsx::list(sessions)) {
+        const auto conversations = fsx::join(slot.path, "conversations");
+        if (slot.stat.directory && !paths::isAntigravityBackupStore(slot.path) && fsx::isPlainDirectory(conversations)) {
+            addDatabases(conversations, files);
+        }
     }
     keepNewest(files, limit);
     return files;
@@ -284,6 +302,10 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
         [](const fsx::Entry&) { return true; });
     keepNewest(files, limit);
     return files;
+}
+
+std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family, RootLayout layout, std::size_t limit) {
+    return layout == RootLayout::OrcaSlots ? orcaSlots(root, limit) : enumerate(root, family, limit);
 }
 
 bool isAcceptablePath(const std::string& root, const std::string& path, RootFamily family) {

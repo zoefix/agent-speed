@@ -442,7 +442,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
     /// Every source's location list (METRICS 2.1); a source without one reads its automatic roots.
     public var locations: SourceLocations
     /// Tests: replaces the automatic roots of a family that are otherwise derived from the environment and the home
-    /// folder (omp `sessions` roots, Antigravity store folders, WorkBuddy data folders).
+    /// folder (omp `sessions` roots, Antigravity store folders and Orca's session folder, WorkBuddy data folders).
     var automaticRoots: [TranscriptFamily: [URL]] = [:]
     /// Tests: the environment and home folder Pi's automatic roots are derived from, instead of the process's own.
     var piHome: PiHome?

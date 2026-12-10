@@ -54,7 +54,9 @@ SourceLocations locationsIn(const std::string& copy) {
     l.openCodeRoots = {copy + "/opencode"};
     l.geminiRoots = {copy + "/gemini/tmp"};
     l.ompRoots = paths::ompRoots(only("PI_CONFIG_DIR", "omp"), copy);
-    l.antigravityStores = paths::antigravityStores(copy + "/antigravity", std::nullopt);
+    for (const auto& store : paths::antigravityStores(copy + "/antigravity", std::nullopt)) {
+        l.antigravityRoots.push_back(paths::antigravityConversationsOf(store));
+    }
     l.workBuddyRoots = {paths::workBuddyProjectsOf(copy + "/workbuddy/.workbuddy")};
     l.workBuddyAiRoots = {paths::workBuddyProjectsOf(copy + "/workbuddy/.workbuddy-ai")};
     l.piRoots = paths::piRoots(only("PI_CODING_AGENT_DIR", copy + "/pi/agent"), copy);

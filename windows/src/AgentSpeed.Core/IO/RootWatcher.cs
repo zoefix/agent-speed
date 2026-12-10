@@ -70,7 +70,7 @@ internal sealed class RootWatcher : IDisposable
         TranscriptNaming.OpenBitFunFiles => ["*.json"],
 
         // Never *-shm: readers touch it, so watching it would make every read trigger the next one.
-        TranscriptNaming.AntigravityDatabase => ["*.db", "*.db-wal"],
+        TranscriptNaming.AntigravityDatabase or TranscriptNaming.AntigravitySlots => ["*.db", "*.db-wal"],
         _ => ["*.jsonl"],
     };
 

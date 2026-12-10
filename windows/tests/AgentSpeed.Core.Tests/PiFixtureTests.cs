@@ -148,7 +148,7 @@ public sealed class PiFixtureTests : IDisposable
         var locations = new SourceLocations(string.Empty, string.Empty, string.Empty, string.Empty, [],
             OmpRoots: [pi, omp], PiRoots: [pi, pi]);
 
-        var roots = locations.FileRoots().Where(r => r.Family is RootFamily.Omp or RootFamily.Pi).ToList();
+        var roots = locations.FileRoots().Where(r => r.Family is RootFamily.Omp or RootFamily.Pi).Select(r => (r.Family, r.Path)).ToList();
 
         Assert.Equal([(RootFamily.Omp, omp), (RootFamily.Pi, pi)], roots);
     }

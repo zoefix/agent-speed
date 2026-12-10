@@ -424,9 +424,10 @@ void Analyzer::planFiles(const SourceLocations& locations, const std::set<Source
         if (family == RootFamily::Codex) {
             if (const auto parent = fsx::parentOf(root); !parent.empty()) roots.push_back(fsx::join(parent, "archived_sessions"));
         }
+        const auto layout = locations.layoutOf(family, root);
         for (const auto& folder : roots) {
             if (!fsx::isDirectory(folder)) continue;
-            for (const auto& file : discovery::enumerate(folder, family, discovery::kUnlimited)) {
+            for (const auto& file : discovery::enumerate(folder, family, layout, discovery::kUnlimited)) {
                 if (!seen.insert(file.path).second) continue;
                 ++report.filesDiscovered;
                 const auto modified = family == RootFamily::Droid ? droidIdentity(file) : file.writeNs;

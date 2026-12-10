@@ -20,12 +20,15 @@ internal sealed class ConfiguredValues
     public int Version { get; private set; }
 
     /// <param name="root">The folder the agent's transcript was found under.</param>
-    /// <param name="geminiSettings">Gemini CLI's settings file of that root (METRICS 2.1); null takes <see cref="GeminiSettingsPath"/>.</param>
-    public ExecutionModes Of(SourceKind source, string root, string agentId, string? model, string? geminiSettings = null) => source switch
+    /// <param name="configFile">
+    /// The config file of that root when its list entry names one (METRICS 2.1): Gemini CLI's settings file, agy's own config for
+    /// an Orca session folder (4.8); null takes <see cref="GeminiSettingsPath"/> or <see cref="AntigravityConfigPath"/>.
+    /// </param>
+    public ExecutionModes Of(SourceKind source, string root, string agentId, string? model, string? configFile = null) => source switch
     {
         SourceKind.Codex => Get(CodexConfiguredModes.ConfigPath(root), Codex).Modes,
-        SourceKind.Gemini => Get(geminiSettings ?? GeminiSettingsPath(root), Gemini).ByModel.GetValueOrDefault(model ?? string.Empty) ?? ExecutionModes.Empty,
-        SourceKind.Antigravity when AntigravityConfigPath(agentId) is { } path => Get(path, Antigravity).Modes,
+        SourceKind.Gemini => Get(configFile ?? GeminiSettingsPath(root), Gemini).ByModel.GetValueOrDefault(model ?? string.Empty) ?? ExecutionModes.Empty,
+        SourceKind.Antigravity when (configFile ?? AntigravityConfigPath(agentId)) is { } path => Get(path, Antigravity).Modes,
         SourceKind.WorkBuddy or SourceKind.WorkBuddyAi => Get(WorkBuddySettingsPath(root), WorkBuddy).Modes,
         SourceKind.CodeBuddyCode => Get(CodeBuddyCodePaths.SettingsPath(root), WorkBuddy).Modes,
         _ => ExecutionModes.Empty,
@@ -62,8 +65,11 @@ internal sealed class ConfiguredValues
         var conversations = Path.GetDirectoryName(databasePath);
         var store = string.IsNullOrEmpty(conversations) ? null : Path.GetDirectoryName(conversations);
         var folder = string.IsNullOrEmpty(store) ? null : Path.GetDirectoryName(store);
-        return string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, "config", "config.json");
+        return string.IsNullOrEmpty(folder) ? null : AntigravityConfigIn(folder);
     }
+
+    /// <summary>The config file of an agy folder (<c>~/.gemini</c>, a T3 Code instance folder): <c>config/config.json</c>.</summary>
+    public static string AntigravityConfigIn(string folder) => Path.Combine(folder, "config", "config.json");
 
     public static string WorkBuddySettingsPath(string root) => Path.Combine(WorkBuddyPaths.DataFolderOf(root), "settings.json");
 

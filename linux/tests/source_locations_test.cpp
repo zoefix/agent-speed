@@ -330,7 +330,8 @@ TEST(LocationLists, OpenClawAndHermesReadEveryEntry) {
 }
 
 // METRICS 4.8: the automatic entry adds T3 Code's stores after the native ones: every instance folder that is not a link,
-// in ordinal order, whose store has `conversations`; $T3CODE_HOME moves them, a relative value finds none.
+// in ordinal order, whose store has `conversations`; $T3CODE_HOME moves them, a relative value finds none. Orca's
+// session folder follows them.
 TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
     TempDir directory;
     const auto home = directory.path.string();
@@ -352,11 +353,12 @@ TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
         return all;
     };
     const auto defaults = with({store(".t3", "C"), store(".t3", "a"), store(".t3", "b")});
-    EXPECT_EQ(SourceLocations::resolve({}, kIsolated, home).antigravityStores, defaults);
     LocationLists lists;
-    std::vector<std::string> conversations;
-    for (const auto& s : defaults) conversations.push_back(s + "/conversations");
-    EXPECT_EQ(automaticRoots(RootFamily::Antigravity, lists, kIsolated, home), conversations);
+    std::vector<std::string> roots;
+    for (const auto& s : defaults) roots.push_back(s + "/conversations");
+    roots.push_back(home + "/.config/orca/agy-sessions");
+    EXPECT_EQ(automaticRoots(RootFamily::Antigravity, lists, kIsolated, home), roots);
+    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityRoots, roots);
 
     const auto storesFor = [&](const std::string& value) {
         return paths::antigravityAutomaticStores(environmentOf({{"T3CODE_HOME", value}}), home);
@@ -368,7 +370,8 @@ TEST(LocationLists, AntigravityAddsT3CodeStoresAfterTheNativeOnes) {
     EXPECT_EQ(storesFor(home + "/missing"), with({}));
 
     lists.set(RootFamily::Antigravity, {at(home + "/.gemini/antigravity-cli")});
-    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityStores, std::vector<std::string>{home + "/.gemini/antigravity-cli"})
+    EXPECT_EQ(SourceLocations::resolve(lists, kIsolated, home).antigravityRoots,
+              std::vector<std::string>{home + "/.gemini/antigravity-cli/conversations"})
         << "a user location alone";
 }
 

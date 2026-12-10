@@ -326,6 +326,15 @@ std::vector<std::string> antigravityAutomaticStores(const Environment& environme
     return stores;
 }
 
+std::string orcaDataFolder(const Environment& environment, const std::string& home) {
+    const auto data = trimSpaces(environment("XDG_CONFIG_HOME").value_or(""));
+    return data.empty() ? fsx::join(home, ".config") : data;
+}
+
+std::string orcaSessionFolder(const Environment& environment, const std::string& home) {
+    return fsx::join(orcaDataFolder(environment, home), "orca/agy-sessions");
+}
+
 std::string antigravityDatabaseOf(const std::string& path) {
     return fsx::endsWithNoCase(path, ".db-wal") ? path.substr(0, path.size() - 4) : path;
 }

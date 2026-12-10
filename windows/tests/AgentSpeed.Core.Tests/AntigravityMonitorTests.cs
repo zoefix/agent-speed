@@ -178,7 +178,7 @@ public sealed class AntigravityMonitorTests : IDisposable
         var before = Directory.GetFiles(Conversations).Order(StringComparer.Ordinal).ToList();
         using var store = HistoryStore.Open(_temp.Combine("store", "history.sqlite"));
         var analyzer = new HistoryAnalyzer(store);
-        var locations = new SourceLocations(string.Empty, string.Empty, string.Empty, string.Empty, [], AntigravityStores: [Store]);
+        var locations = new SourceLocations(string.Empty, string.Empty, string.Empty, string.Empty, [], AntigravityRoots: [AntigravityRoot.Store(Store)]);
         var enabled = new HashSet<SourceKind> { SourceKind.Antigravity };
 
         var report = analyzer.Run(locations, enabled, TimeZoneInfo.Utc, CancellationToken.None);
@@ -230,7 +230,7 @@ public sealed class AntigravityMonitorTests : IDisposable
 
     private MonitorCore Core(IResponseObserver? observer = null) => new(
         new MonitorConfiguration(new HashSet<SourceKind> { SourceKind.Antigravity }),
-        new SourceLocations(string.Empty, string.Empty, string.Empty, string.Empty, [], AntigravityStores: [Store]),
+        new SourceLocations(string.Empty, string.Empty, string.Empty, string.Empty, [], AntigravityRoots: [AntigravityRoot.Store(Store)]),
         _todayStart,
         observer);
 

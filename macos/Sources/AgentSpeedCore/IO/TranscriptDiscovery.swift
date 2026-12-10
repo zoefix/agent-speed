@@ -20,6 +20,9 @@ enum TranscriptNames: Sendable {
     case ompSession
     /// `<uuid>.db` directly in a `conversations` folder (Antigravity).
     case antigravityDatabase
+    /// `<uuid>.db` only at `<slot>/conversations/<file>`, where `<slot>` does not end in `-backup` (Orca's session
+    /// folder, whose slots are Antigravity stores).
+    case orcaSlotDatabase
     /// `*.jsonl` not starting with `.`, only at `<slug>/<file>` and `<slug>/<dir>/subagents/<file>`; `<slug>` and
     /// `<dir>` do not start with `.` and `<slug>` is not `cloud` (WorkBuddy).
     case workbuddySession
@@ -50,7 +53,7 @@ enum TranscriptNames: Sendable {
             guard name.hasSuffix(".jsonl") else { return false }
             let base = name.dropLast(".jsonl".count)
             return !base.isEmpty && !base.contains(".")
-        case .antigravityDatabase:
+        case .antigravityDatabase, .orcaSlotDatabase:
             return Self.isConversationDatabase(name)
         case .dshSession:
             let prefix = "session.v"
@@ -69,6 +72,7 @@ enum TranscriptNames: Sendable {
         case .geminiSession: depth == 2 || depth == 3
         case .ompSession: depth >= 1
         case .antigravityDatabase: depth == 0
+        case .orcaSlotDatabase: depth == 2
         case .workbuddySession: depth == 1 || depth == 3
         case .kimiSession: depth == 4
         case .grokBuildSession: depth == 2
@@ -91,6 +95,8 @@ enum TranscriptNames: Sendable {
             return !name.hasPrefix(".")
         case .antigravityDatabase:
             return false
+        case .orcaSlotDatabase:
+            return depth == 0 ? !name.hasSuffix("-backup") : depth == 1 && name == "conversations"
         case .workbuddySession:
             switch depth {
             case 0: return !name.hasPrefix(".") && name != "cloud"
@@ -120,6 +126,8 @@ enum TranscriptNames: Sendable {
                 && !components.contains { $0.hasPrefix(".") }
         case .antigravityDatabase:
             return components.count == 1
+        case .orcaSlotDatabase:
+            return components.count == 3 && components[1] == "conversations" && !components[0].hasSuffix("-backup")
         case .workbuddySession:
             let slug = components[0]
             guard !slug.hasPrefix("."), slug != "cloud" else { return false }

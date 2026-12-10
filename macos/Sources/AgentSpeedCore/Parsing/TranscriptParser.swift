@@ -103,6 +103,12 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         }
     }
 
+    /// The layout under one of this family's roots: Orca's session folder holds Antigravity stores, one per slot
+    /// (METRICS 4.8); every other root has the family's.
+    func names(ofRoot root: String) -> TranscriptNames {
+        self == .antigravity && TranscriptLocations.isOrcaSessions(root) ? .orcaSlotDatabase : names
+    }
+
     /// An Antigravity database is one SQLite file plus its `-wal`; every other family is a single file.
     var isDatabase: Bool { self == .antigravity }
 

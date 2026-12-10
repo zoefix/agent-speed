@@ -137,6 +137,7 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (const auto& store : paths::antigravityAutomaticStores(environment, home)) {
                 roots.push_back(paths::antigravityConversationsOf(store));
             }
+            roots.push_back(paths::orcaSessionFolder(environment, home));
             return roots;
         }
         case RootFamily::WorkBuddy:
@@ -197,13 +198,21 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.codeBuddyCodeRoots = rootsOf(RootFamily::CodeBuddyCode, codebuddy::projectsOf);
     l.commandCodeRoots = rootsOf(RootFamily::CommandCode, codebuddy::projectsOf);
 
-    std::vector<std::string> stores;
+    std::vector<std::string> antigravity;
     for (const auto& entry : lists[RootFamily::Antigravity]) {
-        auto found = entry.automatic ? paths::antigravityAutomaticStores(environment, home)
-                                     : paths::antigravityStores(home + "/.gemini", entry.path);
-        for (auto& store : found) stores.push_back(std::move(store));
+        if (entry.automatic) {
+            for (auto& root : automaticRoots(RootFamily::Antigravity, lists, environment, home)) antigravity.push_back(std::move(root));
+        } else {
+            for (const auto& store : paths::antigravityStores(home + "/.gemini", entry.path)) {
+                antigravity.push_back(paths::antigravityConversationsOf(store));
+            }
+        }
     }
-    l.antigravityStores = unique(stores);
+    l.antigravityRoots = unique(antigravity);
+    if (lists.hasAutomatic(RootFamily::Antigravity)) {
+        l.orcaSessions = paths::normalizeRoot(paths::orcaSessionFolder(environment, home));
+        l.orcaConfig = fsx::join(home, ".gemini/config/config.json");
+    }
 
     const auto databaseRoots = [&](RootFamily family) {
         std::vector<std::string> roots;
@@ -294,9 +303,7 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     add(RootFamily::DeepSeek, dshRoots);
     add(RootFamily::Gemini, geminiRoots);
     add(RootFamily::Omp, paths::withoutPi(unique(ompRoots), pis));
-    std::vector<std::string> conversations;
-    for (const auto& store : antigravityStores) conversations.push_back(paths::antigravityConversationsOf(store));
-    add(RootFamily::Antigravity, conversations);
+    add(RootFamily::Antigravity, antigravityRoots);
     add(RootFamily::WorkBuddy, workBuddyRoots);
     add(RootFamily::WorkBuddyAi, workBuddyAiRoots);
     add(RootFamily::Kimi, kimiRoots);
@@ -307,6 +314,10 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     add(RootFamily::CodeBuddyCode, codeBuddyCodeRoots);
     add(RootFamily::CommandCode, commandCodeRoots);
     return roots;
+}
+
+RootLayout SourceLocations::layoutOf(RootFamily family, const std::string& root) const {
+    return family == RootFamily::Antigravity && root == orcaSessions ? RootLayout::OrcaSlots : RootLayout::Family;
 }
 
 std::vector<std::string> SourceLocations::openClawRootsNow(const Environment& environment, const std::string& home) const {

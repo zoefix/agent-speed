@@ -108,7 +108,7 @@ public sealed class WorkBuddyFixtureTests
             (locations.WorkBuddyRoot, locations.WorkBuddyAiRoot));
         Assert.Equal(
             [(RootFamily.WorkBuddy, locations.WorkBuddyRoot), (RootFamily.WorkBuddyAi, locations.WorkBuddyAiRoot)],
-            locations.FileRoots().Where(r => r.Family is RootFamily.WorkBuddy or RootFamily.WorkBuddyAi));
+            locations.FileRoots().Where(r => r.Family is RootFamily.WorkBuddy or RootFamily.WorkBuddyAi).Select(r => (r.Family, r.Path)));
     }
 
     /// <summary>The app sets these only on itself and its children; the CLI's own variable also moves the standalone CLI.</summary>

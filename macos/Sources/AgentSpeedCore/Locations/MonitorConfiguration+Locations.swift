@@ -57,7 +57,7 @@ extension MonitorConfiguration {
     func automaticRoots(of family: TranscriptFamily) -> [URL] {
         let replaced = automaticRoots[family].map { urls in
             switch family {
-            case .antigravity: urls.map(TranscriptLocations.antigravityConversations)
+            case .antigravity: urls.map(TranscriptLocations.antigravityRoot)
             case .workbuddy, .workbuddyAi, .codebuddyCode, .commandCode: urls.map(TranscriptLocations.workbuddyProjects)
             case .kimi, .grokBuild: urls.map(TranscriptLocations.sessionsFolder)
             case .qoderCli: urls.map(QoderPaths.cliProjectsFolder)

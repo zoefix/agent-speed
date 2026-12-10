@@ -2886,8 +2886,8 @@ with Mica). Sections:
 
   - **Entry row**: folder icon (22 pt; a document icon for a database file), then the path abbreviated with `~`, one
     line, middle-truncated, selectable, the full path as tooltip. The automatic entry names its default folders as
-    before lists existed — Gemini CLI both `tmp` folders on two lines, Antigravity the stores found (all three when
-    none is), OpenClaw the state folders found (`~/.openclaw` when none is), omp and Pi only their default root
+    before lists existed — Gemini CLI both `tmp` folders on two lines, Antigravity the stores and Orca session folders
+    found (the three native stores when none is), OpenClaw the state folders found (`~/.openclaw` when none is), omp and Pi only their default root
     although profiles and Pi's custom session folder are read too — and its first line ends with the badge
     `settings.sources.default` (預設; caption weight, secondary on a faint capsule, an outline with increased
     contrast); a user location has no badge. When nothing the entry reads exists, its icon and path are dimmed and a
