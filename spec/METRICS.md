@@ -846,9 +846,12 @@ The database schema (`PRAGMA user_version = 1`, 7 tables) and the protobuf field
   - The automatic entry adds, after T3 Code's stores, each session folder as one root, whether or not it exists (like
     the native stores): new chats need no restart and no watcher of their own. A session folder's databases are
     `<sessions>/<slot>/conversations/<uuid>.db` for every direct folder `<slot>` that is not a symlink and whose name
-    does not end in `-backup`; the discovery rules below apply inside each `conversations` folder.
-  - A conversation of a slot that names no workspace shows `orca` where other stores show their folder name. Its
-    configured value (Metadata, below) comes from `~/.gemini/config/config.json`, as Orca passes no `--gemini-dir`.
+    does not end in `-backup`, in its `conversations` folder when that is not a symlink either; the discovery rules
+    below apply inside it.
+  - A conversation that names no workspace shows its store's folder name; one whose store lies directly in a folder
+    named `agy-sessions`, or in `sessions` inside `.gemini`, shows `orca` instead of the slot's hash, however its root
+    was given. A session folder's configured value (Metadata, below) comes from `~/.gemini/config/config.json`, as
+    Orca passes no `--gemini-dir`; a slot named as a user location is a store like any other.
   - Not read: Orca's own account homes (an agy `--gemini-dir` inside Orca's state folder) and development builds'
     `orca-dev`. User locations keep their meaning: a session folder named as one reads nothing, a slot is a store.
   - Evidence: Orca's `src/main/antigravity/antigravity-session-store.ts` (2026-12); the layout verified on Windows

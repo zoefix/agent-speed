@@ -3553,7 +3553,10 @@ def antigravity_stores(home=None, setting=None, gemini_dir=None, env=None, platf
 
 def discover_antigravity(store, limit=20_000):
     """The conversation databases of a store, or of every slot of an Orca session folder (METRICS 4.8)."""
-    stores = orca_slots(store) if isinstance(store, OrcaSessions) else [store]
+    if isinstance(store, OrcaSessions):
+        stores = [s for s in orca_slots(store) if not os.path.islink(os.path.join(s, "conversations"))]
+    else:
+        stores = [store]
     found = [p for s in stores for p in conversation_databases(s)]
     found.sort(key=ag_mtime, reverse=True)
     return found[:limit]
@@ -4523,6 +4526,11 @@ def check_orca_stores():
             open(path, "w").close()
             os.utime(path, (mtime, mtime))
         open(os.path.join(sessions, "a-file"), "w").close()
+        os.makedirs(os.path.join(sessions, "ee"))
+        try:
+            os.symlink(os.path.join(home, "elsewhere", "conversations"), os.path.join(sessions, "ee", "conversations"))
+        except OSError:
+            pass
         try:
             os.symlink(os.path.join(home, "elsewhere"), os.path.join(sessions, "ab-link"))
         except OSError:
