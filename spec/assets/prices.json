@@ -1,7 +1,7 @@
 {
   "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 14,
+  "version": 15,
   "updated": "2026-12-11",
   "currency": "USD",
   "unit": "perMillionTokens",
@@ -667,6 +667,47 @@
       "source": "https://www.anthropic.com/news/claude-3-family",
       "checked": "2026-10-22",
       "note": "Cache prices derived from the standard multipliers."
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "provider": "openai",
+      "name": "GPT-6.3 Astra",
+      "status": "current",
+      "prices": {
+        "input": 8,
+        "cachedInput": 0.4,
+        "cacheWrite": 10,
+        "output": 40
+      },
+      "tiers": [
+        {
+          "above": 272000,
+          "input": 16,
+          "cachedInput": 0.8,
+          "cacheWrite": 20,
+          "output": 60
+        }
+      ],
+      "fast": {
+        "prices": {
+          "input": 16,
+          "cachedInput": 0.8,
+          "cacheWrite": 20,
+          "output": 80
+        },
+        "tiers": [
+          {
+            "above": 272000,
+            "input": 32,
+            "cachedInput": 1.6,
+            "cacheWrite": 40,
+            "output": 120
+          }
+        ]
+      },
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "checked": "2026-12-11",
+      "note": "Cache writes (30-minute lifetime) cost 1.25x input; 12-hour writes (2.5x) are not separated in logs and are priced as 30-minute writes. No Ultrafast mode."
     },
     {
       "id": "gpt-6.2-astra",
@@ -4741,6 +4782,22 @@
     {
       "model": "gpt-6.1-sol",
       "expect": "gpt-6.1-sol"
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "expect": "gpt-6.3-astra"
+    },
+    {
+      "model": "openai/gpt-6.3-astra",
+      "expect": "gpt-6.3-astra"
+    },
+    {
+      "model": "gpt-6.3-astra-fast",
+      "expect": "gpt-6.3-astra fast"
+    },
+    {
+      "model": "gpt-6.3-astra-ultrafast",
+      "expect": "unknown"
     },
     {
       "model": "gpt-6.2-astra",
