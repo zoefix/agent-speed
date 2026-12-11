@@ -2319,7 +2319,9 @@ analysis of Qoder CLI 1.1.86 and two signed-in runs); fixtures: `spec/tools/qode
   variables have the prefix `QODERCN_`). A user location is a config folder or its `projects` folder, read as that
   `projects` folder. Discovery as Claude's (`*.jsonl`, depth 6). Sub-agents write
   `<project folder>/<session id>/subagents/agent-<id>.jsonl`, as Claude Code does. The Qoder desktop app (`com.qoder.app`,
-  `com.qodercn.app`) runs the same engine and writes its conversations here too, with the same usage rule.
+  `com.qodercn.app`) runs the same engine and writes its conversations here too, with the same usage rule; it has no
+  Qoder IDE database (4.18). The desktop app 0.6.6 (runtime 1.1.102) writes, for Qoder's own models, `usage` objects
+  whose token fields are all 0 (issue #111).
 - **Source**: every file is `qoderCli`; `entrypoint` (`cli`, …) is not used.
 - **Sub-agents**: as 4.1 (`subagents` path component, or `"isSidechain": true`).
 - **Lines**: Qoder writes no `api-request` lines; one would be *anything else*, like Qoder's own lines
@@ -2341,7 +2343,9 @@ analysis of Qoder CLI 1.1.86 and two signed-in runs); fixtures: `spec/tools/qode
   provider's own accounting). `firstMs` null (each call is one line, written when it ends); `fast` false.
 - **Replays**: step 6 always applies. The replay rule of 4.1 step 6 is Claude Code's: no Qoder CLI line was seen
   appended again, and a line without usage leaves no response to compare with.
-- **Model**: `message.model`: the tier (`auto`, …; price table `unknown`, 9.2) or the custom model id.
+- **Model**: `message.model`: the tier (`auto`, …), Qoder's own model key (`qmodel_latest`, the desktop app's; price
+  table `unknown` by the prefixes `qmodel_` and `qfmodel_`), or the custom model id. Tiers and Qoder's keys are
+  `unknown` entries (9.2).
 - **Effort**: none (EXECUTION-MODES); `runtime-config.reasoningEffort` was null in every run and is not read.
 - **Actions** (6.10): none. The lines carry `tool_use` and `tool_result` blocks, but Qoder's tool names were not
   observed beyond `Read` and `Bash`.
@@ -2349,9 +2353,14 @@ analysis of Qoder CLI 1.1.86 and two signed-in runs); fixtures: `spec/tools/qode
   contain `/@qoder-ai/qodercli/` or `/@qodercn-ai/qoderclicn/` (npm).
 - **Known approximations**: with Qoder's own models (the default) the source shows sessions, agents and phases but no
   tokens or speed unless the user runs the CLI with `QODER_EXPOSE_TOKEN_USAGE=1` (China edition:
-  `QODERCN_EXPOSE_TOKEN_USAGE=1`); Settings says so (`settings.sources.qoderCliHint`). Reasoning tokens are not stored
-  separately. Verified with the international CLI on macOS; the China edition's folder and variables are read from its
-  bundle, whose usage rule is the same code.
+  `QODERCN_EXPOSE_TOKEN_USAGE=1`); Settings says so (`settings.sources.qoderCliHint`). The desktop app's engine reads
+  the variable from the app's own environment, which an app opened from the Dock or Finder takes from the system, not
+  from a shell profile: macOS `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` (until logout) before Qoder is opened,
+  Windows a user environment variable; Settings says this too. Nothing else in Qoder's files times a call with its
+  output: compaction lines carry only the compaction call's usage, and the app's own database keeps per-turn totals
+  and credits. Reasoning tokens are not stored separately. Verified with the international CLI on macOS; the China
+  edition's folder and variables are read from its bundle, whose usage rule is the same code; the desktop app 0.6.6
+  from its code only (`spec/research/qoder.md`).
 
 ### 4.20 CodeBuddy Code
 

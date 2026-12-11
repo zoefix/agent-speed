@@ -2917,8 +2917,9 @@ with Mica). Sections:
     `settings.sources.droidHint`); Devin the CLI sessions with a row today (METRICS 4.17; caption
     `settings.sources.devinHint`); Qoder IDE the chat sessions with a row today (METRICS 4.18; caption
     `settings.sources.qoderHint`, which also says that tiers name no model, so no cost shows); Qoder CLI today's main
-    session files (METRICS 4.19; caption `settings.sources.qoderCliHint`, which also says that Qoder's own models keep
-    no token usage on disk unless `qodercli` runs with `QODER_EXPOSE_TOKEN_USAGE=1`); Antigravity conversation databases (a `*-backup` store is never read, METRICS 4.8,
+    session files (METRICS 4.19; caption `settings.sources.qoderCliHint`, which also says that the Qoder desktop app
+    writes there too and that Qoder's own models keep no token usage on disk unless `qodercli`, or the desktop app
+    through a system environment variable, runs with `QODER_EXPOSE_TOKEN_USAGE=1`); Antigravity conversation databases (a `*-backup` store is never read, METRICS 4.8,
     and as a user location shows `source.folderMissing`; caption `settings.sources.antigravityHint`); WorkBuddy and
     WorkBuddy AI main session files (a data folder without `projects` shows `source.sessions` with 0; captions
     `settings.sources.workbuddyHint` and `settings.sources.workbuddyAiHint`, which also say that cloud conversations are

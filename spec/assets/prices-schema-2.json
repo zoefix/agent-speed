@@ -1,8 +1,8 @@
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 13,
-  "updated": "2026-12-09",
+  "version": 14,
+  "updated": "2026-12-11",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -4820,6 +4820,16 @@
       "match": "exact",
       "value": "ultimate",
       "reason": "Qoder model tier; Qoder's service picks the model and its records do not name it."
+    },
+    {
+      "match": "prefix",
+      "value": "qmodel_",
+      "reason": "Qoder's own model (Qwen family), billed in Qoder credits; its records name no published model."
+    },
+    {
+      "match": "prefix",
+      "value": "qfmodel_",
+      "reason": "Qoder's own model (Qwen family), billed in Qoder credits; its records name no published model."
     }
   ],
   "tests": [
@@ -5370,6 +5380,10 @@
     },
     {
       "model": "kimi-for-coding",
+      "expect": "unknown"
+    },
+    {
+      "model": "qmodel_latest",
       "expect": "unknown"
     },
     {

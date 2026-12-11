@@ -1,8 +1,8 @@
 {
   "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 13,
-  "updated": "2026-12-09",
+  "version": 14,
+  "updated": "2026-12-11",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -4709,6 +4709,16 @@
       "match": "exact",
       "value": "ultimate",
       "reason": "Qoder model tier; Qoder's service picks the model and its records do not name it."
+    },
+    {
+      "match": "prefix",
+      "value": "qmodel_",
+      "reason": "Qoder's own model (Qwen family), billed in Qoder credits; its records name no published model."
+    },
+    {
+      "match": "prefix",
+      "value": "qfmodel_",
+      "reason": "Qoder's own model (Qwen family), billed in Qoder credits; its records name no published model."
     }
   ],
   "tests": [
@@ -5243,6 +5253,10 @@
     },
     {
       "model": "kimi-for-coding",
+      "expect": "unknown"
+    },
+    {
+      "model": "qmodel_latest",
       "expect": "unknown"
     },
     {

@@ -110,7 +110,7 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | Factory Droid（`droid`・Factory Desktop） | `~/.factory/sessions` |
 | Devin CLI | `~/.local/share/devin/cli/sessions.db`（Windows は `%APPDATA%\devin\cli\sessions.db`。または `$XDG_DATA_HOME`・`$CHISEL_SESSION_DB`） |
 | Qoder IDE（国際版・中国版） | `Qoder` と `QoderCN` のアプリデータフォルダー内の `SharedClientCache/cache/db/local.db`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`） |
-| Qoder CLI（`qodercli`・`qoderclicn`） | `~/.qoder/projects` と `~/.qoder-cn/projects`（または `$QODER_CONFIG_DIR`・`$QODERCN_CONFIG_DIR`） |
+| Qoder CLI（`qodercli`・`qoderclicn`）と Qoder デスクトップアプリ | `~/.qoder/projects` と `~/.qoder-cn/projects`（または `$QODER_CONFIG_DIR`・`$QODERCN_CONFIG_DIR`） |
 | CodeBuddy Code（`codebuddy`・`cbc`） | `~/.codebuddy/projects`（または `$CODEBUDDY_CONFIG_DIR/projects`） |
 | OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
@@ -122,6 +122,8 @@ Grok Build のターン別・モデル別バッチに保存されたトークン
 テスト可能な完全な仕様は [`spec/METRICS.md`](spec/METRICS.md) にあります。3 つのプラットフォームのアプリはすべて同じテストデータと独立した[リファレンス実装](spec/tools/reference.py)で相互検証されています。
 
 Claude Desktop の通常のチャット会話はローカルに保存されないため、計測できません。WorkBuddy でクラウド実行された会話も集計されません。
+
+Qoder CLI と Qoder デスクトップアプリは、Qoder 独自のモデルではトークン使用量をローカルに保存しません（記録の数値はすべて 0）。そのためセッションと状態だけが表示されます。`QODER_EXPOSE_TOKEN_USAGE=1`（中国版は `QODERCN_EXPOSE_TOKEN_USAGE=1`）を付けて `qodercli` を起動すると、トークンと速度が表示されます。デスクトップアプリでは、この環境変数をアプリ自体に設定してから開き直してください。Mac はターミナルで `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` を実行（ログアウトや再起動のたびに再実行）、Windows は同じ名前のユーザー環境変数を追加します。
 
 ## プライバシー
 

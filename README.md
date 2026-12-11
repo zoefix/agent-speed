@@ -115,7 +115,7 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | Factory Droid (`droid`, Factory Desktop) | `~/.factory/sessions` |
 | Devin CLI | `~/.local/share/devin/cli/sessions.db` (Windows `%APPDATA%\devin\cli\sessions.db`; or `$XDG_DATA_HOME`, `$CHISEL_SESSION_DB`) |
 | Qoder IDE (international and China editions) | `SharedClientCache/cache/db/local.db` in the `Qoder` and `QoderCN` app data folders (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`) |
-| Qoder CLI (`qodercli`, `qoderclicn`) | `~/.qoder/projects` and `~/.qoder-cn/projects` (or `$QODER_CONFIG_DIR`, `$QODERCN_CONFIG_DIR`) |
+| Qoder CLI (`qodercli`, `qoderclicn`) and the Qoder desktop app | `~/.qoder/projects` and `~/.qoder-cn/projects` (or `$QODER_CONFIG_DIR`, `$QODERCN_CONFIG_DIR`) |
 | CodeBuddy Code (`codebuddy`, `cbc`) | `~/.codebuddy/projects` (or `$CODEBUDDY_CONFIG_DIR/projects`) |
 | OpenBitFun (desktop app and `openbitfun`) | the ledger `openbitfun/data/token_usage/records` in the app data folder (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`; or `$OPENBITFUN_USER_ROOT`) and `~/.openbitfun` (or `$OPENBITFUN_HOME`) |
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
@@ -127,6 +127,8 @@ Grok Build supplies native per-turn model batches: token counts, API duration an
 The full, testable specification lives in [`spec/METRICS.md`](spec/METRICS.md). All three apps are verified against the same fixtures and an independent [reference implementation](spec/tools/reference.py).
 
 Ordinary Claude Desktop chat conversations are not stored on your computer, so they cannot be measured; WorkBuddy conversations that run in the cloud are not counted either.
+
+With Qoder's own models, Qoder CLI and the Qoder desktop app keep no token usage on your computer (every count in their records is 0), so only sessions and status show. Start `qodercli` with `QODER_EXPOSE_TOKEN_USAGE=1` (China edition: `QODERCN_EXPOSE_TOKEN_USAGE=1`) to get tokens and speed; for the desktop app, set the variable for the app itself and reopen it: on a Mac run `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` in Terminal (again after each logout or restart), on Windows add a user environment variable of that name.
 
 ## Privacy
 

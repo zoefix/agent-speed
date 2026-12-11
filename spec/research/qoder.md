@@ -127,7 +127,7 @@ Static analysis only (2026-11-10; nothing executed):
   hiding are character for character the international bundle's.
 - **Qoder desktop app 0.5.7** (`com.qoder.app`, China `com.qodercn.app`; the installer also installs the IDE): runs the
   CLI engine, config folder `~/.qoder` (`~/.qoder-cn`), and writes its conversations into the same `projects` folder
-  with the same usage hiding. They count under Qoder CLI; its own `main.sqlite` was not examined.
+  with the same usage hiding. They count under Qoder CLI. Version 0.6.6: see *Qoder desktop app 0.6.6* below.
 - **QoderWork 0.9.18** (`com.qoder.work`, a desktop assistant for non-coding work, announced to end service on
   2027-09-05): bundles CLI 1.1.26 with the config folder `~/.qoderwork` (China `~/.qoderworkcn`), which zeroes tokens
   unless `EXPOSE_TOKEN_USAGE` is set, and the app zeroes them again. No Go core, no `local.db`. Not supported.
@@ -137,6 +137,44 @@ agent-<agentId>.jsonl` (with `.meta.json` and `task-<taskId>.json` beside them),
 project folder name is `cwd.replace(/[^a-zA-Z0-9]/g, "-")`, cut to 200 characters plus a base-36 hash when longer
 (`C:\Users\me\proj` → `C--Users-me-proj`); readers scan `projects/*/` instead of encoding a path.
 
+## Qoder desktop app 0.6.6
+
+Static analysis of `Qoder.app` 0.6.6 (`com.qoder.app`, build `79a444a9`, 2026-12-08), requested in GitHub issue #111
+(a user of the desktop app alone saw no tokens). Nothing was run: no conversation was sent.
+
+- **Engine.** The app bundles `@qoder-ai/qoder-agent-sdk` 1.0.62-alpha.26 and its worker runtime
+  (`app.asar.unpacked/node_modules/@qoder-ai/qoder-agent-sdk/dist/_worker/qoder-worker-runtime.obf.mjs`,
+  `runtime-info.json`: `qodercli` 1.1.102-hotfix.6, obfuscated). The SDK starts it as a daemon (a worker of the app's
+  own executable with `ELECTRON_RUN_AS_NODE`, or a `qodercli` process). There is no Go core, so no
+  `SharedClientCache` and no `local.db`: the Qoder IDE source has nothing to read on a machine with the desktop app
+  alone. `~/Library/Application Support/Qoder` holds only the daemon's `qodercli/cache`.
+- **Transcripts.** The daemon writes `~/.qoder/projects/<encoded cwd>/<session>.jsonl` exactly as the CLI does. Every
+  path that hands on a call's usage (the transcript line builder, the SDK's assistant messages, the stream events)
+  passes it through one function that, unless the model source is custom or `QODER_EXPOSE_TOKEN_USAGE` is truthy (`1`,
+  `true`, `yes`), replaces every token field by 0 (`input_tokens`, `output_tokens`, both cache fields, the
+  `cache_creation.ephemeral_*` fields, `total_tokens`/`prompt_tokens`/`completion_tokens` when present). The
+  transcript builder keeps the object only for a custom model, with the variable, or when the usage carries billing
+  fields, as 1.1.86 did. The issue's samples (`"model": "qmodel_latest"`, every count 0, `"service_tier": "standard"`)
+  are such zeroed objects. METRICS 4.19 already reads a line whose input and output are 0 as one without usage.
+- **The variable.** The writer reads `process.env.QODER_EXPOSE_TOKEN_USAGE` each time it writes, nowhere else (no
+  setting, no server switch). The app builds the local daemon's environment from its own: `{...process.env, PATH from
+  the login shell, launch variables, the app's fixed QODER_* variables}`; the fixed ones (client type, business
+  product, session type, scene, storage) do not include the flag, and nothing removes it. So the flag works for the
+  desktop app when the app itself was started with it. An app opened from the Dock or Finder gets launchd's
+  environment, not the shell's: on macOS `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` (until logout) or
+  `open -a Qoder --env QODER_EXPOSE_TOKEN_USAGE=1`, after quitting Qoder; on Windows a user environment variable, then
+  restart Qoder. A daemon the app starts on a remote host over SSH receives only an allow-list of variables, which does
+  not name the flag.
+- **Model.** `qmodel_latest` is Qoder's own model key; the runtime treats keys matching `qwen`, `qmodel_` and
+  `qfmodel_` as its Qwen family. The price table lists the `qmodel_` and `qfmodel_` prefixes as `unknown` (billed in
+  credits, the record names no published model).
+- **Not usable for speed.** Compaction lines (`system`, `compact_boundary`) carry the compaction call's real usage
+  (`compactMetadata`, the issue's `compactUsage`), one per compaction, not read. The app's own
+  `~/Library/Application Support/com.qoder.app.stable/main.sqlite` has, per message, `turn_total_tokens` and
+  `turn_credits` (a turn's totals, input included) and per session a context-window snapshot
+  (`chat_session_context_usage`); neither times a model call nor separates output. Not read; their values were not
+  seen (the test machine had no conversation).
+
 ## Unverified
 
 - Whether `completion_tokens` (IDE) and `output_tokens` (CLI) include reasoning tokens.
@@ -144,3 +182,4 @@ project folder name is `cwd.replace(/[^a-zA-Z0-9]/g, "-")`, cut to 200 character
 - Windows and Linux paths of the IDE (VS Code's convention for the product names `Qoder` and `QoderCN`; not run).
 - The China editions with a real account (no signed-in run).
 - Custom-model rows of the CLI (no custom provider was configured).
+- The desktop app 0.6.6 with `QODER_EXPOSE_TOKEN_USAGE=1` (static analysis only; no conversation was sent).
