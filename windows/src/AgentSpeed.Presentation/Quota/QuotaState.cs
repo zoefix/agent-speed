@@ -234,6 +234,13 @@ public static class QuotaLines
             var tooltip = pace is { } p ? updated + "\n" + QuotaText.Pace(p, loc) : updated;
             var spoken = QuotaText.Spoken(w, nowMs, loc, zone);
             var (amount, cap) = QuotaEstimateText.Amount(estimate, cost, loc);
+            if (i == 0 && snapshot.AvailablePoints is not null)
+            {
+                amount = QuotaText.Points(snapshot, loc);
+                tooltip += "\n" + amount;
+                spoken += loc["list.separator"] + amount;
+            }
+
             lines[i] = new QuotaLine(w.Label, w.Percent, w.Bar / 100, QuotaLine.ToneOf(w.Percent), pace,
                 w.ResetsAtMs is { } reset ? QuotaText.ResetLong(reset, nowMs, loc, zone) : string.Empty,
                 w.ResetsAtMs is { } r ? QuotaText.ResetShort(r, nowMs, loc, zone) : string.Empty,

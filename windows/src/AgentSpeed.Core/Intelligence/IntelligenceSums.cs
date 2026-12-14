@@ -41,8 +41,7 @@ public readonly record struct IntelligenceSums(double Output = 0, double Thinkin
     public bool Provisional => Score.Provisional;
 
     /// <summary>
-    /// DeepSeek Harness and Command Code report reasoning inside their output (METRICS 4.3, 4.22): they add their weight, not their
-    /// share.
+    /// DSH, Command Code and Qianwen Go include reasoning in output. Only sources with a separate count contribute to the thinking share.
     /// </summary>
     public static bool RecordsReasoning(SourceKind source) => PerfSources.RecordsReasoning(source);
 

@@ -183,6 +183,17 @@ internal sealed class AgentProcessRules
         }
 
         var name = _platform.Name(executable);
+        // The browser and proxy also serve ordinary Qianwen chats. Only the dedicated Go host counts.
+        if (_platform.IsWindows && name is "agent_host" or "agent_node_launcher")
+        {
+            var path = _platform.Normalize(executable);
+            if (path.Contains("/qianwenapp/", StringComparison.Ordinal)
+                && path.EndsWith("/agent_host/" + name + ".exe", StringComparison.Ordinal))
+            {
+                return SourceKind.QianwenGo;
+            }
+        }
+
         if (name == "claude")
         {
             if (_platform.IsUnder(executable, _claudeDesktopCode) || ancestorExecutables.Any(IsClaudeDesktopApp))

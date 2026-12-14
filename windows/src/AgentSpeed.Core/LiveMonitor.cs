@@ -239,6 +239,10 @@ public sealed class LiveMonitor : IDisposable
     /// </summary>
     public static string DefaultCommandCodeRoot => CommandCode.CommandCodePaths.AutomaticRoot();
 
+    /// <summary>Qianwen Go desktop keeps one projects tree per account in this folder (METRICS 4.23).</summary>
+    public static string DefaultQianwenGoRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Qianwen", "User Data", "qwen-agent");
+
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 

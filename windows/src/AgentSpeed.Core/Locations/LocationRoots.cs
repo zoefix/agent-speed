@@ -41,6 +41,7 @@ internal static class LocationRoots
         LocationFolder.CodeBuddyCode => [WorkBuddy.CodeBuddyCodePaths.AutomaticRoot()],
         LocationFolder.OpenBitFun => [LiveMonitor.DefaultOpenBitFunLedger, LiveMonitor.DefaultOpenBitFunHome],
         LocationFolder.CommandCode => [LiveMonitor.DefaultCommandCodeRoot],
+        LocationFolder.QianwenGo => [LiveMonitor.DefaultQianwenGoRoot],
         _ => [],
     };
 

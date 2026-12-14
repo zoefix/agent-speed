@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- Pure managed zstd (MIT) for DeepSeek Harness frame streams; no native binaries. -->
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    <!-- Managed Snappy for the read-only Qianwen Go quota cache (LevelDB table blocks). -->
+    <PackageReference Include="Snappier" Version="1.3.3" />
   </ItemGroup>
   <ItemGroup>
     <!-- METRICS 9 / DESIGN 9: the bundled price table and currency list; spec/assets stays the single source of truth.

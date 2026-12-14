@@ -216,6 +216,7 @@ public sealed record AppSettings
     public bool OpenBitFunEnabled { get; init; } = true;
 
     public bool CommandCodeEnabled { get; init; } = true;
+    public bool QianwenGoEnabled { get; init; } = true;
 
     /// <summary>
     /// The stored <c>sourceLocations</c> value (DESIGN 5, METRICS 2.1); null while it is absent, and then the lists come from
@@ -356,6 +357,7 @@ public sealed record AppSettings
         SourceKind.CodeBuddyCode => CodeBuddyCodeEnabled,
         SourceKind.OpenBitFun => OpenBitFunEnabled,
         SourceKind.CommandCode => CommandCodeEnabled,
+        SourceKind.QianwenGo => QianwenGoEnabled,
         _ => false,
     };
 
@@ -399,6 +401,7 @@ public sealed record AppSettings
         SourceKind.CodeBuddyCode => this with { CodeBuddyCodeEnabled = enabled },
         SourceKind.OpenBitFun => this with { OpenBitFunEnabled = enabled },
         SourceKind.CommandCode => this with { CommandCodeEnabled = enabled },
+        SourceKind.QianwenGo => this with { QianwenGoEnabled = enabled },
         _ => this,
     };
 

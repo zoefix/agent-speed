@@ -59,6 +59,11 @@ internal sealed class SourcesPaneViewModel : ObservableObject
             switches.Add(new QuotaToggleViewModel(QuotaSwitch.Codex, loc, () => QuotaActions));
         }
 
+        if (sources.Contains(Core.SourceKind.QianwenGo))
+        {
+            switches.Add(new QuotaToggleViewModel(QuotaSwitch.QianwenGo, loc, () => QuotaActions));
+        }
+
         if (sources.Contains(Core.SourceKind.ClaudeDesktop) || sources.Contains(Core.SourceKind.ClaudeCode))
         {
             switches.Add(new QuotaToggleViewModel(QuotaSwitch.ClaudeDesktop, loc, () => QuotaActions));

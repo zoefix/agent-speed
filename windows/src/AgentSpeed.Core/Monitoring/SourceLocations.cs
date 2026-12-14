@@ -108,6 +108,7 @@ internal sealed partial record SourceLocations(
             QoderCliRoots = Roots(LocationFolder.QoderCli),
             CodeBuddyCodeRoots = Roots(LocationFolder.CodeBuddyCode),
             CommandCodeRoots = Roots(LocationFolder.CommandCode),
+            QianwenGoRoots = Roots(LocationFolder.QianwenGo),
             OpenBitFunRoots = OpenBitFunRootsOf(configuration),
         };
     }
@@ -176,6 +177,7 @@ internal sealed partial record SourceLocations(
             Of(RootFamily.QoderCli, QoderCliRoots),
             Of(RootFamily.CodeBuddyCode, CodeBuddyCodeRoots),
             Of(RootFamily.CommandCode, CommandCodeRoots),
+            Of(RootFamily.QianwenGo, QianwenGoRoots),
         ];
         foreach (var (family, roots) in families)
         {

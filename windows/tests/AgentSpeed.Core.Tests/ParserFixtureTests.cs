@@ -167,6 +167,7 @@ public sealed class ParserFixtureTests
         SourceKind.QoderCli => "qoderCli",
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.CommandCode => "commandCode",
+        SourceKind.QianwenGo => "qianwenGo",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 

@@ -114,6 +114,9 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | CodeBuddy Code（`codebuddy`・`cbc`） | `~/.codebuddy/projects`（または `$CODEBUDDY_CONFIG_DIR/projects`） |
 | OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
+| 千問 Go!（Windows デスクトップ版のローカルタスク） | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` または単一アカウントの `projects` フォルダ |
+
+千問 Go! はモデルの呼び出しが完了するたびに使用量を記録します。生成中は直近の速度から推定し、並列ツールの最後の結果が返ると計測を再開します。ポイント残高、5 時間枠、7 日間枠はセッションとは別のローカルキャッシュから読み取ります。千問 Go! の利用枠パネルを開くと更新されます。「設定 → データソース」で読み取りを個別に無効にできます。クラウドタスクや通常のチャットは対象外です。
 
 Grok Build のターン別・モデル別バッチに保存されたトークン数、API 所要時間、実際の呼び出し回数を、既存の速度エンジンで計算します。サブエージェントの使用量は親に集約されるため一度だけ計上し、子の動作状態も表示します。個々の呼び出しのタイムラインは保存されないため、バッチ内の並列実行速度は復元できません。
 

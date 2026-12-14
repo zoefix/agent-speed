@@ -8,6 +8,7 @@ internal enum QuotaSwitch
 {
     Codex,
     ClaudeDesktop,
+    QianwenGo,
     ClaudeCli,
 }
 

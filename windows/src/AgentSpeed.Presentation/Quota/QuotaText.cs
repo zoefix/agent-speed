@@ -11,6 +11,9 @@ public static class QuotaText
     private const long HourMs = 60 * MinuteMs;
     private const long DayMs = 24 * HourMs;
 
+    public static string Points(QuotaSnapshot snapshot, Localizer loc) =>
+        snapshot.AvailablePoints is { } count ? loc.Format("quota.qianwenGo.points", count.ToString(CultureInfo.InvariantCulture)) : string.Empty;
+
     public static QuotaLabels Labels(Localizer loc)
     {
         ArgumentNullException.ThrowIfNull(loc);

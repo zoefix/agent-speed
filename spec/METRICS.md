@@ -8,7 +8,7 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code). This is the append-only *source order*. |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, Windows). This is the append-only *source order*. |
 | Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
@@ -44,6 +44,7 @@ from cumulative session counters (4.16).
 | CodeBuddy Code (`codebuddy`, `cbc`: interactive, `-p`, ACP, Web UI) | `$CODEBUDDY_CONFIG_DIR/projects` when the variable is not blank, else `~/.codebuddy/projects` (4.20) | a config folder or its `projects` folder: that `projects` folder |
 | OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
 | Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
+| Qianwen Go (千问 Go!, Windows desktop) | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` (4.23) | the data root or one account’s `projects` folder |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -71,9 +72,9 @@ response today, sub-agents not counted (4.21).
 ### 2.1 Location lists
 
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
-one, every other source has its own. The twenty-two lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
+one, every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode`.
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode` and, on Windows, `qianwenGo`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
@@ -2775,6 +2776,32 @@ used: cost follows section 9.
 - Derived from the code of 1.96.1 (`spec/research/commandcode.md`); not yet verified against real transcripts.
   Verification target: per session, the token sums against Command Code's `/usage`, and `inputTokens ≥
   cacheReadTokens + cacheWriteTokens` on every line.
+
+### 4.23 Qianwen Go (Windows)
+
+Tested with the desktop app's local tasks (5.4.2.326, thread log schema 2). This is separate from Qwen Code
+and Qoder. Read only `<account>/projects/<project>/sessions/<session>/thread-events.jsonl` under the data
+root, or `<project>/sessions/<session>/thread-events.jsonl` under a selected account's `projects`.
+Ignore dot folders, reparse points, shell logs, snapshots, media, preferences and tool decisions. Each file
+is one agent. The probe accepts `--qianwen-go PATH`. No cloud retrieval.
+
+- Only top-level events with a valid timestamp count. `session_meta.payload.session` supplies the basename of
+  `cwd`, model and selected effort. `turn_started` starts generation at `payload.createdAt` or the event time.
+  `turn_completed` ends it, including an interruption.
+- A response is one `canonical_item` with `payload.item.kind = usage` and `usageSource = provider`.
+  The key is `qianwenGo:` plus `llmId`, falling back to `reqId`. Item ids and step numbers repeat across
+  prompts. Ignore `compact-snapshot`, nested history replacements and repeats. Use the call's model.
+- Input is the sum of `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` (3.2),
+  with the latter two also recorded as cache reads and writes. Use `output_tokens` as written. There is no
+  separate reasoning count. Zero-usage rows add no requests.
+- `finishedAt` or the event time ends the call. Its `createdAt` is also the completion time. The start is
+  the turn boundary or the last outstanding tool's result within the same turn. Without a valid start, keep
+  usage without a speed. Add `first_content_ms` to the start for latency when it fits inside this interval.
+- The original `tool-call` (revision zero or absent) records an action by `callId`, tool name and input digest
+  (6.10). Match the first `tool-output` and its `isError` flag. Wait for all parallel results before generating.
+  Tool approval updates and auxiliary execution events add no actions.
+- For traffic, match the dedicated `agent_host.exe` and `agent_node_launcher.exe` inside
+  `QianwenApp/<version>/agent_host`. Exclude the shared browser and proxy. For points and limits see QUOTAS 5.7.
 
 ## 5. Reading files
 

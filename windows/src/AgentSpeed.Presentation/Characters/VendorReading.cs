@@ -104,6 +104,7 @@ public static class CharacterVendors
         SourceKind.Kimi => "moonshot",
         SourceKind.GrokBuild => "xai",
         SourceKind.ZCode => "zhipu",
+        SourceKind.QianwenGo => "alibaba",
         SourceKind.WorkBuddy or SourceKind.WorkBuddyAi or SourceKind.CodeBuddyCode => "tencent",
         _ => null,
     };

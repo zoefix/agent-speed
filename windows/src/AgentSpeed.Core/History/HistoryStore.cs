@@ -739,6 +739,7 @@ internal static class SourceNames
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.OpenBitFun => "openbitfun",
         SourceKind.CommandCode => "commandCode",
+        SourceKind.QianwenGo => "qianwenGo",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -767,6 +768,7 @@ internal static class SourceNames
         "codebuddyCode" => SourceKind.CodeBuddyCode,
         "openbitfun" => SourceKind.OpenBitFun,
         "commandCode" => SourceKind.CommandCode,
+        "qianwenGo" => SourceKind.QianwenGo,
         _ => null,
     };
 }

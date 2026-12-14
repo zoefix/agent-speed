@@ -59,6 +59,9 @@ internal enum RootFamily
 
     /// <summary>A Command Code <c>projects</c> folder: one transcript per session, one folder below the root (METRICS 4.22).</summary>
     CommandCode,
+
+    /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
+    QianwenGo,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -69,7 +72,7 @@ internal static class Families
         [
             RootFamily.Codex, RootFamily.Claude, RootFamily.DeepSeek, RootFamily.Gemini, RootFamily.Omp, RootFamily.Antigravity,
             RootFamily.WorkBuddy, RootFamily.WorkBuddyAi, RootFamily.Kimi, RootFamily.GrokBuild, RootFamily.Pi, RootFamily.Droid,
-            RootFamily.QoderCli, RootFamily.CodeBuddyCode, RootFamily.CommandCode,
+            RootFamily.QoderCli, RootFamily.CodeBuddyCode, RootFamily.CommandCode, RootFamily.QianwenGo,
         ];
 
     public static TranscriptNaming Naming(RootFamily family) => family switch
@@ -92,6 +95,7 @@ internal static class Families
         RootFamily.Qoder => TranscriptNaming.QoderDatabase,
         RootFamily.OpenBitFun => TranscriptNaming.OpenBitFunFiles,
         RootFamily.CommandCode => TranscriptNaming.CommandCodeSession,
+        RootFamily.QianwenGo => TranscriptNaming.QianwenGoSession,
         _ => TranscriptNaming.Jsonl,
     };
 
@@ -115,6 +119,7 @@ internal static class Families
         RootFamily.QoderCli => ClaudeParser.ForQoderCli(path, deduper),
         RootFamily.CodeBuddyCode => new WorkBuddyParser(path, deduper, SourceKind.CodeBuddyCode, root),
         RootFamily.CommandCode => new CommandCode.CommandCodeParser(path, deduper),
+        RootFamily.QianwenGo => new QianwenGo.QianwenGoParser(path, deduper),
         _ => throw new ArgumentOutOfRangeException(nameof(family)),
     };
 
@@ -149,6 +154,7 @@ internal static class Families
         RootFamily.CodeBuddyCode => enabled.Contains(SourceKind.CodeBuddyCode),
         RootFamily.OpenBitFun => enabled.Contains(SourceKind.OpenBitFun),
         RootFamily.CommandCode => enabled.Contains(SourceKind.CommandCode),
+        RootFamily.QianwenGo => enabled.Contains(SourceKind.QianwenGo),
         _ => false,
     };
 
@@ -175,6 +181,7 @@ internal static class Families
         SourceKind.CodeBuddyCode => RootFamily.CodeBuddyCode,
         SourceKind.OpenBitFun => RootFamily.OpenBitFun,
         SourceKind.CommandCode => RootFamily.CommandCode,
+        SourceKind.QianwenGo => RootFamily.QianwenGo,
         _ => RootFamily.Claude,
     };
 }

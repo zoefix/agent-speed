@@ -79,6 +79,7 @@ public static class DisplayText
         SourceKind.CodeBuddyCode => "source.codebuddyCode",
         SourceKind.OpenBitFun => "source.openbitfun",
         SourceKind.CommandCode => "source.commandCode",
+        SourceKind.QianwenGo => "source.qianwenGo",
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 

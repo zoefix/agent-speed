@@ -125,6 +125,7 @@ public static class SettingsSerializer
             w.WriteBoolean("codebuddyCode", s.CodeBuddyCodeEnabled);
             w.WriteBoolean("openbitfun", s.OpenBitFunEnabled);
             w.WriteBoolean("commandCode", s.CommandCodeEnabled);
+            w.WriteBoolean("qianwenGo", s.QianwenGoEnabled);
             // The single folders of an earlier version go back exactly as loaded, so a downgrade still finds them (METRICS 2.1).
             foreach (var (folder, path) in s.LegacyRoots)
             {
@@ -210,6 +211,7 @@ public static class SettingsSerializer
 
             w.WriteBoolean("quotaCodex", s.Quota.Codex);
             w.WriteBoolean("quotaClaudeDesktop", s.Quota.ClaudeDesktop);
+            w.WriteBoolean("quotaQianwenGo", s.Quota.QianwenGo);
             w.WriteBoolean("quotaClaudeCli", s.Quota.ClaudeCli);
             if (s.Quota.CliInviteDismissed)
             {
@@ -330,6 +332,7 @@ public static class SettingsSerializer
             CodeBuddyCodeEnabled = ReadBool(sources, "codebuddyCode", d.CodeBuddyCodeEnabled),
             OpenBitFunEnabled = ReadBool(sources, "openbitfun", d.OpenBitFunEnabled),
             CommandCodeEnabled = ReadBool(sources, "commandCode", d.CommandCodeEnabled),
+            QianwenGoEnabled = ReadBool(sources, "qianwenGo", d.QianwenGoEnabled),
             LegacyRoots = ReadLegacyRoots(sources),
             StoredLocations = root.TryGetProperty("sourceLocations", out var locations) ? LocationLists.Read(locations) : null,
             HistoryWindow = ReadWindowFrame(history is { } h ? Child(h, "window") : null),
@@ -378,6 +381,7 @@ public static class SettingsSerializer
             {
                 Codex = ReadBool(root, "quotaCodex", QuotaSettings.Default.Codex),
                 ClaudeDesktop = ReadBool(root, "quotaClaudeDesktop", QuotaSettings.Default.ClaudeDesktop),
+                QianwenGo = ReadBool(root, "quotaQianwenGo", QuotaSettings.Default.QianwenGo),
                 ClaudeCli = ReadBool(root, "quotaClaudeCli", QuotaSettings.Default.ClaudeCli),
                 CliInviteDismissed = ReadString(root, "quotaCliInvite") == "dismissed",
                 GrokBuild = ReadBool(root, "quotaGrokBuild", QuotaSettings.Default.GrokBuild),

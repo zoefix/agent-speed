@@ -5886,6 +5886,12 @@
     "en": "OpenBitFun",
     "ja": "OpenBitFun"
   },
+  "source.qianwenGo": {
+    "zh-Hant": "千問 Go!",
+    "zh-Hans": "千问 Go!",
+    "en": "Qianwen Go",
+    "ja": "千問 Go!"
+  },
   "source.commandCode": {
     "zh-Hant": "Command Code",
     "zh-Hans": "Command Code",
@@ -5963,6 +5969,12 @@
     "zh-Hans": "OpenBitFun 的用量记录在用户文件夹的 data/token_usage/records（macOS 为 ~/Library/Application Support/openbitfun，Windows 为 %APPDATA%\\openbitfun，Linux 为 ~/.config/openbitfun），会话在 ~/.openbitfun；两个文件夹都可以选。只读取用量数字和时间，不读对话内容，也不会更改任何文件。",
     "en": "OpenBitFun keeps its usage records in data/token_usage/records of its user folder (macOS ~/Library/Application Support/openbitfun, Windows %APPDATA%\\openbitfun, Linux ~/.config/openbitfun) and its sessions in ~/.openbitfun; you can choose either folder. Only usage numbers and times are read, never conversations, and nothing is changed.",
     "ja": "OpenBitFun は使用量の記録をユーザーフォルダの data/token_usage/records（macOS では ~/Library/Application Support/openbitfun、Windows では %APPDATA%\\openbitfun、Linux では ~/.config/openbitfun）に、セッションを ~/.openbitfun に保存します。どちらのフォルダも選べます。読み取るのは使用量の数値と時刻だけで、会話は読まず、ファイルも変更しません。"
+  },
+  "settings.sources.qianwenGoHint": {
+    "zh-Hant": "選擇千問 Go! 的 qwen-agent 資料夾，或單一帳號的 projects 資料夾。只統計本機工作階段，每次模型呼叫完成時更新實測速度。",
+    "zh-Hans": "选择千问 Go! 的 qwen-agent 数据目录或单个账号的 projects 文件夹。只统计本地会话，每次模型调用完成时更新实测速度。",
+    "en": "Choose the Qianwen Go qwen-agent data folder or one account's projects folder. Only local sessions count. Measured speed updates when each model call finishes.",
+    "ja": "千問 Go! の qwen-agent データフォルダ、または 1 つのアカウントの projects フォルダを選択します。ローカルセッションのみを集計し、モデル呼び出しの完了時に実測速度を更新します。"
   },
   "settings.sources.commandCodeHint": {
     "zh-Hant": "Command Code 的工作階段資料夾，通常是 ~/.commandcode/projects，也可以選擇 .commandcode 資料夾。VS Code 擴充功能的工作階段也會讀取；對話紀錄只會讀取、不會變更。Command Code 在每一輪的工具執行完後才寫入紀錄，所以速度會晚一點出現；子 agent 和背景工作不會計入。",
@@ -7889,6 +7901,30 @@
     "zh-Hans": "来自 Codex 的对话记录，每次回复都会更新。",
     "en": "Read from Codex's session logs and updated with every response.",
     "ja": "Codex のセッション記録から読み取り、応答のたびに更新されます。"
+  },
+  "settings.quota.qianwenGo": {
+    "zh-Hant": "顯示千問 Go! 額度與積分",
+    "zh-Hans": "显示千问 Go! 额度与积分",
+    "en": "Show Qianwen Go quota and points",
+    "ja": "千問 Go! の利用枠とポイントを表示"
+  },
+  "settings.quota.qianwenGo.hint": {
+    "zh-Hant": "只讀取這台電腦上千問最近快取的額度和可用積分。開啟千問 Go! 的額度面板即可更新。快取可能過期，且與會話資料夾分開。",
+    "zh-Hans": "只读取本机千问最近缓存的额度和可用积分。打开千问 Go! 的额度面板即可更新。缓存可能过期，且与会话目录分开。",
+    "en": "Reads the latest quota and points cached by Qianwen on this computer. Open the quota panel in Qianwen Go to refresh it. This cache may be stale and is separate from session folders.",
+    "ja": "このコンピュータの千問が最後に保存した利用枠とポイントを読み取ります。千問 Go! の利用枠パネルを開くと更新されます。キャッシュはセッションフォルダと別で、古い場合があります。"
+  },
+  "settings.quota.qianwenGo.waiting": {
+    "zh-Hant": "等待千問 Go! 的額度快取",
+    "zh-Hans": "等待千问 Go! 的额度缓存",
+    "en": "Waiting for Qianwen Go to cache the quota",
+    "ja": "千問 Go! の利用枠のキャッシュを待っています"
+  },
+  "quota.qianwenGo.points": {
+    "zh-Hant": "可用積分 %@",
+    "zh-Hans": "可用积分 %@",
+    "en": "%@ points left",
+    "ja": "残り %@ ポイント"
   },
   "settings.quota.claudeDesktop": {
     "zh-Hant": "顯示 Claude Desktop 額度",

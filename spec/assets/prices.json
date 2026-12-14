@@ -1,8 +1,8 @@
 {
   "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 15,
-  "updated": "2026-12-11",
+  "version": 16,
+  "updated": "2026-12-14",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -3635,6 +3635,24 @@
       "checked": "2026-10-22"
     },
     {
+      "id": "qwen4-max",
+      "provider": "alibaba",
+      "name": "Qwen4-Max",
+      "status": "current",
+      "prices": {
+        "input": 1.5,
+        "cachedInput": 0.075,
+        "cacheWrite": 1.875,
+        "output": 4.5
+      },
+      "aliases": [
+        "qwen4-max-preview"
+      ],
+      "source": "https://www.alibabacloud.com/help/en/model-studio/model-routing",
+      "checked": "2026-12-14",
+      "note": "International (Singapore) API prices. The 5-minute cache write rate is estimated at 125% of input per https://www.alibabacloud.com/help/en/model-studio/explicit-cache-qwen4. The preview id now routes to qwen4-max."
+    },
+    {
       "id": "qwen3.8-max",
       "provider": "alibaba",
       "name": "Qwen3.8-Max",
@@ -4223,6 +4241,19 @@
       "source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       "checked": "2026-10-22",
       "note": "International (Singapore) prices; tiers count all input tokens of the request; implicit cache hits cost 20 % of input."
+    },
+    {
+      "id": "glm-5.4",
+      "provider": "zhipu",
+      "name": "GLM-5.4",
+      "status": "current",
+      "prices": {
+        "input": 1.4,
+        "cachedInput": 0.26,
+        "output": 4.4
+      },
+      "source": "https://docs.z.ai/guides/overview/pricing",
+      "checked": "2026-12-14"
     },
     {
       "id": "glm-5.3",
@@ -5076,6 +5107,10 @@
       "expect": "mistral-large-2411"
     },
     {
+      "model": "qwen4-max-preview",
+      "expect": "qwen4-max"
+    },
+    {
       "model": "qwen3-max",
       "expect": "qwen3-max"
     },
@@ -5158,6 +5193,10 @@
     {
       "model": "hy4-preview",
       "expect": "hy4-preview"
+    },
+    {
+      "model": "glm-5.4",
+      "expect": "glm-5.4"
     },
     {
       "model": "glm-5.0",

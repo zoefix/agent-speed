@@ -213,6 +213,7 @@ public class HistoryCsvTests
     [InlineData(SourceKind.CodeBuddyCode, "codebuddy-code")]
     [InlineData(SourceKind.OpenBitFun, "openbitfun")]
     [InlineData(SourceKind.CommandCode, "command-code")]
+    [InlineData(SourceKind.QianwenGo, "qianwen-go")]
     [InlineData((SourceKind)99, "unknown")]
     public void SourceIdsAreStable(SourceKind? source, string id)
     {

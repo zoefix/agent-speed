@@ -410,6 +410,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Qoder IDE, Qoder CLI | no local data | no local data | yes |
 | OpenBitFun | no local data | no local data | yes |
 | Command Code | selected, recorded per request | no local data | yes |
+| Qianwen Go (Windows) | selected session effort from `session_meta` in effect at the call | no local data | no |
 
 What would settle the rules checked only against shipped code:
 

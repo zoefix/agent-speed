@@ -304,6 +304,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
 | Command Code | `#B675C6` mauve |
+| Qianwen Go (Windows) | `#6A61F6` violet |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -2449,6 +2450,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `codebuddyCode` | `codebuddy-code` |
 | `openbitfun` | `openbitfun` |
 | `commandCode` | `command-code` |
+| `qianwenGo` (Windows) | `qianwen-go` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:

@@ -22,8 +22,8 @@ internal sealed record ParsedResponse(
     public ExecutionModes Modes { get; init; } = ExecutionModes.Empty;
 
     /// <summary>
-    /// When the response's first content was written, or its first token arrived (METRICS 3.3); null for every source but Claude,
-    /// Codex, Devin, and WorkBuddy and CodeBuddy Code calls with a measured attempt.
+    /// When the response's first content was written or its first token arrived (METRICS 3.3).
+    /// Available for sources listed in <see cref="Perf.PerfSources.RecordsLatency"/> when timing is known.
     /// </summary>
     public long? FirstMs { get; init; }
 

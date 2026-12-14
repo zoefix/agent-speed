@@ -131,14 +131,24 @@ public sealed class HistoryServiceTests : IDisposable
         _temp.Combine("dsh", "sessions"),
         _temp.Combine("opencode"),
         _temp.Combine("gemini", "tmp"),
+        OmpRoot: _temp.Combine("omp", "sessions"),
         AntigravityRoot: _temp.Combine("antigravity"),
+        WorkBuddyRoot: _temp.Combine(".workbuddy"),
+        WorkBuddyAiRoot: _temp.Combine(".workbuddy-ai"),
+        ZCodeRoot: _temp.Combine(".zcode"),
+        KimiRoot: _temp.Combine(".kimi-code"),
+        GrokBuildRoot: _temp.Combine(".grok"),
+        PiRoot: _temp.Combine(".pi", "sessions"),
+        OpenClawRoot: _temp.Combine(".openclaw"),
         HermesRoot: _temp.Combine("hermes"),
         DroidRoot: _temp.Combine(".factory"),
+        DevinRoot: _temp.Combine("devin"),
         QoderRoot: _temp.Combine("Qoder"),
         QoderCliRoot: _temp.Combine(".qoder"),
         CodeBuddyCodeRoot: _temp.Combine(".codebuddy"),
         OpenBitFunRoot: _temp.Combine(".openbitfun"),
-        CommandCodeRoot: _temp.Combine(".commandcode"));
+        CommandCodeRoot: _temp.Combine(".commandcode"),
+        QianwenGoRoot: _temp.Combine("qwen-agent"));
 
     private string WriteClaude(string relative, long ms, string id, long output) =>
         _temp.WriteFile("claude/projects/" + relative,

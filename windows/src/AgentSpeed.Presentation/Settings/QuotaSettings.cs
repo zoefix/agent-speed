@@ -18,6 +18,8 @@ public sealed record QuotaSettings
 
     public bool ClaudeDesktop { get; init; } = true;
 
+    public bool QianwenGo { get; init; } = true;
+
     public bool ClaudeCli { get; init; }
 
     /// <summary><c>quotaCliInvite == "dismissed"</c>: the invitation never shows again.</summary>
@@ -52,6 +54,7 @@ public sealed record QuotaSettings
     {
         SourceKind.Codex => Codex,
         SourceKind.ClaudeDesktop => ClaudeDesktop,
+        SourceKind.QianwenGo => QianwenGo,
         SourceKind.ClaudeCode => ClaudeCli,
         SourceKind.GrokBuild => GrokBuild,
         SourceKind.Devin => Devin,
@@ -92,6 +95,6 @@ public sealed record QuotaSettings
     [
         .. Enum.GetValues<SourceKind>().Where(s => s is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop or SourceKind.GrokBuild
             or SourceKind.Devin or SourceKind.Antigravity or SourceKind.Kimi or SourceKind.Gemini or SourceKind.Droid or SourceKind.ZCode
-            or SourceKind.Qoder or SourceKind.QoderCli or SourceKind.WorkBuddy),
+            or SourceKind.Qoder or SourceKind.QoderCli or SourceKind.WorkBuddy or SourceKind.QianwenGo),
     ];
 }
