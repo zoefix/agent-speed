@@ -45,6 +45,9 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
     /// When the earliest read that changed the engine since the last snapshot began (METRICS 11.9, Observations).
     private var observedAtMs: Int64?
     private var remotePublishScheduled = false
+    /// Consecutive idle timer ticks; once deep idle, timer publishes back off from 500 ms to 2 s.
+    private var idleTimerTicks = 0
+    private var lastPublishedTodayStartMs: Int64 = 0
 
     init(
         configuration: MonitorConfiguration,
@@ -172,7 +175,7 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
         isLive = true
         updateWatcher()
         timers = [
-            makeTimer(every: Self.publishInterval, leeway: .milliseconds(50)) { [weak self] in self?.publish() },
+            makeTimer(every: Self.publishInterval, leeway: .milliseconds(50)) { [weak self] in self?.publish(fromTimer: true) },
             makeTimer(every: Self.pollInterval, leeway: .milliseconds(100)) { [weak self] in self?.poll() },
             makeTimer(every: rediscoveryEvery, leeway: .seconds(1)) { [weak self] in self?.rediscover() },
         ]
@@ -299,16 +302,29 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
         observedAtMs = min(observedAtMs ?? began, began)
     }
 
-    private func publish() {
+    private func publish(fromTimer: Bool = false) {
         guard let session, isLive else { return }
         let began = Clock.monotonicMs()
-        if session.readDirtyDatabases() { observe(began) }
+        let readDirty = session.readDirtyDatabases()
+        if readDirty { observe(began) }
         let now = Date()
         let todayStartMs = Self.todayStartMs(for: now)
+        if fromTimer, !readDirty, observedAtMs == nil, todayStartMs == lastPublishedTodayStartMs, idleTimerTicks >= 10 {
+            idleTimerTicks += 1
+            if idleTimerTicks % 4 != 0 { return }
+        }
         let requested = subsets.withLock { $0 }
         let (output, events) = session.advance(
             nowMs: Clock.milliseconds(now), todayStartMs: todayStartMs, emitsEvents: true, subsets: requested
         )
+        let isIdle = output.live.output == 0 && output.live.total == 0 && events.isEmpty
+            && !output.agents.contains { $0.phase == .generating || $0.phase == .tools }
+        if fromTimer, !readDirty, observedAtMs == nil, isIdle {
+            idleTimerTicks = min(idleTimerTicks + 1, 10_000)
+        } else {
+            idleTimerTicks = 0
+        }
+        lastPublishedTodayStartMs = todayStartMs
         let context = SnapshotContext(session: session, todayStartMs: todayStartMs)
         var snapshot = SnapshotBuilder.running(output, context: context)
         snapshot.observedAtMs = observedAtMs

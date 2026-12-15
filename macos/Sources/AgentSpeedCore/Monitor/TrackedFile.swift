@@ -62,6 +62,14 @@ final class TrackedFile {
         if collectsQuotaLines { parser.collectCodexQuotaLines() }
     }
 
+    /// Drops internal parser dictionaries and SQLite connection for an idle Antigravity database while keeping `state`.
+    @discardableResult
+    func hibernateDatabase() -> Bool {
+        let released = parser.hibernateIfPossible()
+        reader.hibernateDatabase()
+        return released
+    }
+
     /// A Factory Droid session also changes when its sidecar does, whatever its modification time (METRICS 4.16).
     func hasChanged(comparedTo stat: FileStat) -> Bool {
         stat.size != lastStat.size || stat.modifiedNs != lastStat.modifiedNs || stat.identity != lastStat.identity

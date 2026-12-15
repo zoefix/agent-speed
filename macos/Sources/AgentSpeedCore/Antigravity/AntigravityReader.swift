@@ -19,9 +19,18 @@ struct AntigravityReader: Sendable {
     }
 
     var hasOpenConnection: Bool { database != nil }
+    var hasOpenSteps: Bool { !openSteps.isEmpty }
 
     mutating func closeConnection() {
         database = nil
+    }
+
+    /// Drops the connection and cursors so a future change triggers an async full re-read on the whole-file queue.
+    mutating func hibernate() {
+        database = nil
+        cursors = AntigravityDatabase.Cursors()
+        openSteps.removeAll(keepingCapacity: false)
+        defersFirstRead = true
     }
 
     mutating func read() -> (AntigravityBatch?, FileTailer.ReadResult) {

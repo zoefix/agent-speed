@@ -526,4 +526,62 @@ struct AntigravityTests {
         let environment = value.map { ["T3CODE_HOME": $0] } ?? [:]
         #expect(TranscriptLocations.t3CodeHome(environment: environment, home: "/Users/dev") == expected)
     }
+
+    @Test func hibernateAndResumeKeepUsageAndMalformedExact() throws {
+        let directory = try TempDirectory()
+        let path = directory.file("conversations/11111111-2222-3333-4444-555555555555.db").path
+        try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        let t0: Int64 = 1_792_573_200_000
+        let writer = try ConversationWriter(path: path, trajectory: AG.trajectory(created: t0, uris: ["file:///w/hib"]))
+        try writer.step(0, type: Self.userInput, status: 3, AG.step(created: t0 + 100, completed: t0 + 110))
+        try writer.step(1, type: Self.planner, status: 3, Self.plannerDone(t0 + 150, t0 + 1150, output: 120, id: "hib-r1"))
+        try writer.generation(0, AG.generation([1], responseModel: "gemini-3.1-pro"))
+        try writer.executor(0, AG.executor(reason: 4, lastStep: 1, model: "gemini-3.1-pro"))
+        try writer.step(2, type: Self.planner, status: 3, [0xff, 0xff, 0xff])
+
+        var reader = TranscriptReader(path: path)
+        var parser = TranscriptParser(family: .antigravity, agentId: path, fileID: 7)
+        var deduper = Deduper()
+        var engine = SpeedEngine()
+        var completions = 0
+
+        func readAll(live: Bool) {
+            let (batch, result) = reader.readDatabase()
+            #expect(!result.failed)
+            var upserts: [ResponseUpsert] = []
+            parser.consume(.antigravity(batch), deduper: &deduper) { upserts.append($0) }
+            for upsert in upserts {
+                if upsert.isCompletion { completions += 1 }
+                _ = engine.upsert(upsert.record, project: "hib", isCompletion: upsert.isCompletion, emitsEvents: live, nowMs: t0 + 20_000)
+            }
+        }
+
+        readAll(live: true)
+        #expect(completions == 1)
+        #expect(parser.state.model == "gemini-3.1-pro")
+        #expect(parser.state.project == "hib")
+        #expect(parser.state.malformedLines == 1)
+        #expect(parser.state.phase == .idle)
+
+        let released = parser.hibernateIfPossible()
+        #expect(released)
+        reader.hibernateDatabase()
+        #expect(parser.isHibernated)
+        #expect(reader.readsWholeFile)
+        #expect(!reader.hasOpenConnection)
+        #expect(parser.state.model == "gemini-3.1-pro")
+        #expect(parser.state.project == "hib")
+        #expect(parser.state.malformedLines == 1)
+
+        try writer.step(3, type: Self.planner, status: 3, Self.plannerDone(t0 + 5000, t0 + 6000, output: 80, id: "hib-r2"))
+        try writer.generation(1, AG.generation([3], responseModel: "gemini-3.1-pro"))
+        readAll(live: true)
+
+        #expect(!parser.isHibernated)
+        #expect(completions == 2)
+        #expect(parser.state.malformedLines == 1)
+        let output = engine.advance(nowMs: t0 + 10_000, todayStartMs: t0, emitsEvents: false)
+        #expect(output.today.output == 200)
+        try writer.close()
+    }
 }

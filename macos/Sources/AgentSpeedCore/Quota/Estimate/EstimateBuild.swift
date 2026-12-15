@@ -39,6 +39,14 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
         self.codex = codex
         newestCodexAccount = codex.lines.max { $0.line.ts < $1.line.ts }?.account
 
+        var ownKeyCache: [String: String] = [:]
+        func ownKey(for source: String) -> String {
+            if let cached = ownKeyCache[source] { return cached }
+            let computed = QuotaTimelines.ownKey(QuotaEstimateSource(source: source), salt: salt, install: install)
+            ownKeyCache[source] = computed
+            return computed
+        }
+
         var accounts = [String?](repeating: nil, count: inputs.spend.count)
         for (i, s) in inputs.spend.enumerated() where s.host == nil {
             guard s.isSubscription else { continue }
@@ -48,7 +56,7 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
             case "claudeCode", "claudeDesktop":
                 accounts[i] = QuotaKeyEntry.inForce(timelines.local[s.source] ?? [], at: s.endMs)?.key
             default:
-                accounts[i] = QuotaTimelines.ownKey(QuotaEstimateSource(source: s.source), salt: salt, install: install)
+                accounts[i] = ownKey(for: s.source)
             }
         }
 
@@ -68,8 +76,7 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
                 guard let found = QuotaKeyEntry.inForce(timelines.local[s.source] ?? [], at: s.observedMs) else { continue }
                 entry = found
             default:
-                entry = QuotaKeyEntry(at: 0, key: QuotaTimelines.ownKey(QuotaEstimateSource(source: s.source), salt: salt,
-                                                                        install: install))
+                entry = QuotaKeyEntry(at: 0, key: ownKey(for: s.source))
             }
             let tLo = s.source == "claudeCode" ? claudeStarts.earliest(account: entry.key, before: s.observedMs) : s.observedMs
             observations += Self.observations(of: s, entry: entry, tLo: tLo)

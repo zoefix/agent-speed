@@ -97,6 +97,7 @@ struct SpeedEngine: Sendable {
                 ? pricing.cost(of: record, day: dayLabeler.label(forMs: record.endMs)) : nil
         }
         let old = responses.updateValue(record, forKey: record.key)
+        if old == record, !isCompletion { return nil }
         projects[record.key] = project
         ledger?.replace(old, with: record)
         spendSink?.spend(record)
@@ -139,9 +140,10 @@ struct SpeedEngine: Sendable {
         let measured = timed.filter(\.record.isFinal)
         let unmeasured = timed.filter { !$0.record.isFinal }
         let references = SpeedReferences(timed: measured, nowMs: nowMs)
+        let latestEnds = latestEndsByAgent()
         let window = LiveWindow(
             nowMs: nowMs, measured: measured, unmeasured: unmeasured, agents: agents,
-            latestEnds: latestEndsByAgent(), references: references, providers: agentProviders, cells: tracksCells
+            latestEnds: latestEnds, references: references, providers: agentProviders, cells: tracksCells
         )
         let history = Self.history(nowMs: nowMs, measured: measured, estimates: window.estimates)
 
@@ -170,7 +172,7 @@ struct SpeedEngine: Sendable {
         previousPeakOutput = peak.output
 
         let listing = agentList(nowMs: nowMs, todayStartMs: todayStartMs, window: window, references: references,
-                                measured: measured)
+                                measured: measured, latestEnds: latestEnds)
         var report = reportFacts(nowMs: nowMs)
         report.perf = perfFacts(listing.agents, window: window, all: listing.intelligence)
 
@@ -486,7 +488,7 @@ struct SpeedEngine: Sendable {
     /// The agents list (METRICS 6.7) with each agent's performance score, and the window's thinking sums with the
     /// highest value of the listed agents, in total and per source (6.9 *Sets and groups*).
     private mutating func agentList(nowMs: Int64, todayStartMs: Int64, window: LiveWindow, references: SpeedReferences,
-                                    measured: [TimedResponse])
+                                    measured: [TimedResponse], latestEnds ends: [String: Int64])
         -> (agents: [EngineAgentStatus], intelligence: IntelligenceSums, sourceIntelligence: [SourceKind: IntelligenceSums],
             cellIntelligence: [HostSource: EngineCell]) {
         var samples: [String: [ResponseRecord]] = [:]
@@ -495,7 +497,6 @@ struct SpeedEngine: Sendable {
         var baselines = perfBaselines
         defer { perfBaselines = baselines }
         let history = perfHistory
-        let ends = latestEndsByAgent()
         func status(of agent: EngineAgent) -> EngineAgentStatus {
             let isFresh = agent.lastLineMs.map { nowMs - $0 <= Self.staleMs } ?? false
             let phase = isFresh ? agent.phase : .idle
@@ -521,10 +522,13 @@ struct SpeedEngine: Sendable {
             )
         }
         var listed: [String: EngineAgentStatus] = [:]
+        let recentCutoff = nowMs - Self.agentListWindowMs
         for agent in agents.values {
-            let row = status(of: agent)
-            let isRecent = agent.lastLineMs.map { $0 >= nowMs - Self.agentListWindowMs } ?? false
-            if isRecent || row.phase == .generating { listed[agent.id] = row }
+            let lastLine = agent.lastLineMs
+            let isRecent = lastLine.map { $0 >= recentCutoff } ?? false
+            let isGenerating = agent.phase == .generating && (lastLine.map { nowMs - $0 <= Self.staleMs } ?? false)
+            guard isRecent || isGenerating else { continue }
+            listed[agent.id] = status(of: agent)
         }
         // Ancestors of a listed agent are listed too, even when inactive.
         for id in Array(listed.keys) {

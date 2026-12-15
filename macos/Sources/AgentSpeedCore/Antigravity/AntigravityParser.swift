@@ -38,6 +38,8 @@ struct AntigravityParser: Sendable {
     private var emitted: [String: Emitted] = [:]
     /// Step idx whose malformed metadata was counted by an earlier read (open rows are read again).
     private var malformedSteps: Set<Int64> = []
+    /// True after cold hibernation dropped internal tables while keeping `state` intact.
+    private(set) var isHibernated = false
 
     init(agentId: String, fileID: FileID) {
         self.agentId = agentId
@@ -51,7 +53,29 @@ struct AntigravityParser: Sendable {
         state.malformedLines += 1
     }
 
+    /// Releases per-step and per-generation dictionaries for an idle session while keeping `state` and `isUnsupported`.
+    /// Returns true when memory was actually released.
+    @discardableResult
+    mutating func hibernate() -> Bool {
+        guard !isHibernated else { return false }
+        let hadData = !generations.isEmpty || !generationOfStep.isEmpty || !executors.isEmpty
+            || !emitted.isEmpty || !malformedSteps.isEmpty || latest != nil
+        generations = [:]
+        generationOfStep = [:]
+        executors = [:]
+        emitted = [:]
+        malformedSteps = []
+        latest = nil
+        isHibernated = true
+        return hadData
+    }
+
     mutating func consume(_ batch: AntigravityBatch, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
+        if isHibernated {
+            isHibernated = false
+            trajectoryApplied = false
+            state.malformedLines = 0
+        }
         isUnsupported = batch.unsupported
         guard !batch.unsupported else { return }
         if let trajectory = batch.trajectory, !trajectoryApplied {

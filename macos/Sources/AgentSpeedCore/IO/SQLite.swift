@@ -42,6 +42,7 @@ final class SQLiteConnection {
         sqlite3_extended_result_codes(db, 1)
         if mode != .readWriteCreate {
             try execute("PRAGMA query_only = 1")
+            try? execute("PRAGMA cache_size = -512")
         }
     }
 

@@ -49,15 +49,29 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
     static func of(_ table: ProcessTable) -> QuotaApps {
         var apps = QuotaApps()
         let platform = table.rules.platform
+        let claudePrefixes = table.rules.claudeDesktopAppPrefixes()
+        let codexPrefixes = codexApp.map { platform.normalize($0) }
+        let devinPrefixes = devinApp.map { platform.normalize($0) }
         for record in table.records.values where record.alive {
             if let processClass = record.processClass, processClass.role == .agent {
                 if processClass.source == .codex { apps.codex = true }
                 if processClass.source == .claudeCode { apps.claudeCode = true }
                 apps.agents.insert(processClass.source)
             } else if record.processClass == nil, !record.executable.isEmpty {
-                if table.rules.isClaudeDesktopApp(record.executable) { apps.claudeDesktop = true }
-                if platform.isUnder(record.executable, codexApp) { apps.codex = true }
-                if platform.isUnder(record.executable, devinApp) { apps.devinDesktop = true }
+                let normalized = platform.normalize(record.executable)
+                if !apps.claudeDesktop,
+                   table.rules.isClaudeDesktopApp(normalized: normalized, executable: record.executable,
+                                                  normalizedPrefixes: claudePrefixes) {
+                    apps.claudeDesktop = true
+                }
+                if !apps.codex,
+                   codexPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
+                    apps.codex = true
+                }
+                if !apps.devinDesktop,
+                   devinPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
+                    apps.devinDesktop = true
+                }
             }
         }
         return apps

@@ -171,22 +171,28 @@ enum DecodedLines: Sendable {
     case commandCode([LineExtraction<CommandCodeLine>])
 }
 
-/// A family-agnostic per-file parser. Exactly one of the machines is set.
+/// A family-agnostic per-file parser. Exactly one of the machines is stored in a tagged union so idle tracked files
+/// do not reserve space for all twelve parser types at once.
 struct TranscriptParser: Sendable {
+    private enum Machine: Sendable {
+        case empty
+        case codex(CodexParser)
+        case claude(ClaudeParser)
+        case dsh(DshParser)
+        case gemini(GeminiParser)
+        case omp(OmpParser)
+        case antigravity(AntigravityParser)
+        case workbuddy(WorkBuddyParser)
+        case kimi(KimiParser)
+        case grokBuild(GrokBuildParser)
+        case pi(PiParser)
+        case droid(DroidParser)
+        case commandCode(CommandCodeParser)
+    }
+
     let family: TranscriptFamily
     let fileID: FileID
-    private var codex: CodexParser?
-    private var claude: ClaudeParser?
-    private var dsh: DshParser?
-    private var gemini: GeminiParser?
-    private var omp: OmpParser?
-    private var antigravity: AntigravityParser?
-    private var workbuddy: WorkBuddyParser?
-    private var kimi: KimiParser?
-    private var grokBuild: GrokBuildParser?
-    private var pi: PiParser?
-    private var droid: DroidParser?
-    private var commandCode: CommandCodeParser?
+    private var machine: Machine
 
     /// `root` is the root folder the file was discovered under (omp and WorkBuddy derive `isSubagent` from it,
     /// METRICS 4.7, 4.9).
@@ -194,29 +200,77 @@ struct TranscriptParser: Sendable {
         self.family = family
         self.fileID = fileID
         switch family {
-        case .codex: codex = CodexParser(agentId: agentId, fileID: fileID)
-        case .claude: claude = ClaudeParser(agentId: agentId, fileID: fileID)
-        case .qoderCli: claude = ClaudeParser(agentId: agentId, fileID: fileID, variant: .qoderCli)
-        case .dsh: dsh = DshParser(agentId: agentId, fileID: fileID)
-        case .gemini: gemini = GeminiParser(agentId: agentId, fileID: fileID)
-        case .omp: omp = OmpParser(agentId: agentId, fileID: fileID, root: root)
-        case .antigravity: antigravity = AntigravityParser(agentId: agentId, fileID: fileID)
+        case .codex: machine = .codex(CodexParser(agentId: agentId, fileID: fileID))
+        case .claude: machine = .claude(ClaudeParser(agentId: agentId, fileID: fileID))
+        case .qoderCli: machine = .claude(ClaudeParser(agentId: agentId, fileID: fileID, variant: .qoderCli))
+        case .dsh: machine = .dsh(DshParser(agentId: agentId, fileID: fileID))
+        case .gemini: machine = .gemini(GeminiParser(agentId: agentId, fileID: fileID))
+        case .omp: machine = .omp(OmpParser(agentId: agentId, fileID: fileID, root: root))
+        case .antigravity: machine = .antigravity(AntigravityParser(agentId: agentId, fileID: fileID))
         case .workbuddy, .workbuddyAi, .codebuddyCode:
-            workbuddy = WorkBuddyParser(source: family.sources[0], agentId: agentId, fileID: fileID, root: root)
-        case .kimi: kimi = KimiParser(agentId: agentId, fileID: fileID)
-        case .grokBuild: grokBuild = GrokBuildParser(agentId: agentId, fileID: fileID)
-        case .pi: pi = PiParser(agentId: agentId, fileID: fileID)
-        case .droid: droid = DroidParser(agentId: agentId, fileID: fileID)
-        case .commandCode: commandCode = CommandCodeParser(agentId: agentId, fileID: fileID)
+            machine = .workbuddy(WorkBuddyParser(source: family.sources[0], agentId: agentId, fileID: fileID, root: root))
+        case .kimi: machine = .kimi(KimiParser(agentId: agentId, fileID: fileID))
+        case .grokBuild: machine = .grokBuild(GrokBuildParser(agentId: agentId, fileID: fileID))
+        case .pi: machine = .pi(PiParser(agentId: agentId, fileID: fileID))
+        case .droid: machine = .droid(DroidParser(agentId: agentId, fileID: fileID))
+        case .commandCode: machine = .commandCode(CommandCodeParser(agentId: agentId, fileID: fileID))
         }
     }
 
+    /// Moves `machine` out temporarily so mutating its associated value keeps refcount 1 (zero copy-on-write).
+    @inline(__always)
+    private mutating func withMachine<R>(_ body: (inout Machine) -> R) -> R {
+        var current = Machine.empty
+        swap(&current, &machine)
+        defer { machine = current }
+        return body(&current)
+    }
+
     var state: AgentState {
-        codex?.state ?? claude?.state ?? dsh?.state ?? gemini?.state ?? omp?.state ?? workbuddy?.state ?? kimi?.state ?? grokBuild?.state ?? pi?.state ?? droid?.state ?? commandCode?.state ?? antigravity!.state
+        switch machine {
+        case .codex(let p): p.state
+        case .claude(let p): p.state
+        case .dsh(let p): p.state
+        case .gemini(let p): p.state
+        case .omp(let p): p.state
+        case .antigravity(let p): p.state
+        case .workbuddy(let p): p.state
+        case .kimi(let p): p.state
+        case .grokBuild(let p): p.state
+        case .pi(let p): p.state
+        case .droid(let p): p.state
+        case .commandCode(let p): p.state
+        case .empty: AgentState(source: family.sources[0])
+        }
     }
 
     /// An Antigravity database without the expected tables (`unsupportedFormat`).
-    var isUnsupported: Bool { antigravity?.isUnsupported ?? false }
+    var isUnsupported: Bool {
+        if case .antigravity(let p) = machine { return p.isUnsupported }
+        return false
+    }
+
+    /// True after an Antigravity parser dropped its internal dictionaries while keeping `state`.
+    var isHibernated: Bool {
+        if case .antigravity(let p) = machine { return p.isHibernated }
+        return false
+    }
+
+    @discardableResult
+    mutating func hibernateIfPossible() -> Bool {
+        withMachine { current in
+            guard case .antigravity(var p) = current else { return false }
+            current = .empty
+            let released = p.hibernate()
+            current = .antigravity(p)
+            return released
+        }
+    }
+
+    private var isGeminiDocument: Bool {
+        if case .gemini(let p) = machine { return p.isDocument }
+        return false
+    }
 
     /// Decodes one unit of input: a line, or a whole document for Gemini CLI legacy `.json` files. Antigravity
     /// databases are never fed bytes; their reads arrive as batches. `offset` is the line's position in the file
@@ -227,7 +281,7 @@ struct TranscriptParser: Sendable {
         case .claude, .qoderCli: .claude(ClaudeLineExtractor.extract(bytes))
         case .dsh: .dsh(DshLineExtractor.extract(bytes))
         case .gemini:
-            .gemini(gemini?.isDocument == true ? GeminiLineExtractor.extractDocument(bytes) : GeminiLineExtractor.extract(bytes))
+            .gemini(isGeminiDocument ? GeminiLineExtractor.extractDocument(bytes) : GeminiLineExtractor.extract(bytes))
         case .omp: .omp(OmpLineExtractor.extract(bytes))
         case .workbuddy, .workbuddyAi, .codebuddyCode: .workbuddy(WorkBuddyLineExtractor.extract(bytes))
         case .antigravity: nil
@@ -239,54 +293,96 @@ struct TranscriptParser: Sendable {
         }
     }
 
-    var hasPartialHistory: Bool { grokBuild?.partialHistory ?? false }
+    var hasPartialHistory: Bool {
+        if case .grokBuild(let p) = machine { return p.partialHistory }
+        return false
+    }
 
     /// A Codex file's newest account limits (QUOTAS 3).
-    var codexQuota: QuotaSnapshot? { codex?.quota }
+    var codexQuota: QuotaSnapshot? {
+        if case .codex(let p) = machine { return p.quota }
+        return nil
+    }
 
     /// A Codex file keeps every token count with limits for the quota estimate until they are taken (QUOTAS 10.4).
     mutating func collectCodexQuotaLines() {
-        codex?.collectQuotaLines()
+        withMachine { current in
+            guard case .codex(var p) = current else { return }
+            current = .empty
+            p.collectQuotaLines()
+            current = .codex(p)
+        }
     }
 
     mutating func takeCodexQuotaLines() -> [QuotaCodexLine] {
-        codex?.takeQuotaLines() ?? []
+        withMachine { current in
+            guard case .codex(var p) = current else { return [] }
+            current = .empty
+            let lines = p.takeQuotaLines()
+            current = .codex(p)
+            return lines
+        }
     }
 
     mutating func refreshMetadata(deduper: inout Deduper, emit: (ResponseUpsert) -> Void) -> Bool {
-        grokBuild?.refreshMetadata(deduper: &deduper, emit: emit) ?? false
+        withMachine { current in
+            guard case .grokBuild(var p) = current else { return false }
+            current = .empty
+            let changed = p.refreshMetadata(deduper: &deduper, emit: emit)
+            current = .grokBuild(p)
+            return changed
+        }
     }
 
     /// Counts a unit of input that could not be decoded at all, such as a corrupt zstd frame (METRICS 5.1).
     mutating func noteMalformedLine() {
-        codex?.noteMalformedLine()
-        claude?.noteMalformedLine()
-        dsh?.noteMalformedLine()
-        gemini?.noteMalformedLine()
-        omp?.noteMalformedLine()
-        antigravity?.noteMalformedLine()
-        workbuddy?.noteMalformedLine()
-        kimi?.noteMalformedLine()
-        grokBuild?.noteMalformedLine()
-        pi?.noteMalformedLine()
-        droid?.noteMalformedLine()
-        commandCode?.noteMalformedLine()
+        withMachine { current in
+            switch current {
+            case .codex(var p): current = .empty; p.noteMalformedLine(); current = .codex(p)
+            case .claude(var p): current = .empty; p.noteMalformedLine(); current = .claude(p)
+            case .dsh(var p): current = .empty; p.noteMalformedLine(); current = .dsh(p)
+            case .gemini(var p): current = .empty; p.noteMalformedLine(); current = .gemini(p)
+            case .omp(var p): current = .empty; p.noteMalformedLine(); current = .omp(p)
+            case .antigravity(var p): current = .empty; p.noteMalformedLine(); current = .antigravity(p)
+            case .workbuddy(var p): current = .empty; p.noteMalformedLine(); current = .workbuddy(p)
+            case .kimi(var p): current = .empty; p.noteMalformedLine(); current = .kimi(p)
+            case .grokBuild(var p): current = .empty; p.noteMalformedLine(); current = .grokBuild(p)
+            case .pi(var p): current = .empty; p.noteMalformedLine(); current = .pi(p)
+            case .droid(var p): current = .empty; p.noteMalformedLine(); current = .droid(p)
+            case .commandCode(var p): current = .empty; p.noteMalformedLine(); current = .commandCode(p)
+            case .empty: break
+            }
+        }
     }
 
     /// `tools`: the line's tool calls and results (METRICS 6.10).
     mutating func consume(_ line: DecodedLine, tools: [ToolEvent] = [], deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
-        switch line {
-        case .codex(let extraction): codex?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
-        case .claude(let extraction): claude?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
-        case .dsh(let extraction): dsh?.consume(extraction, deduper: &deduper, emit: emit)
-        case .gemini(let extraction): gemini?.consume(extraction, deduper: &deduper, emit: emit)
-        case .omp(let extraction): omp?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
-        case .workbuddy(let extraction): workbuddy?.consume(extraction, deduper: &deduper, emit: emit)
-        case .kimi(let extraction): kimi?.consume(extraction, deduper: &deduper, emit: emit)
-        case .grokBuild(let extraction): grokBuild?.consume(extraction, deduper: &deduper, emit: emit)
-        case .pi(let extraction): pi?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
-        case .droid(let line): droid?.consume(line, tools: tools, deduper: &deduper)
-        case .commandCode(let extraction): commandCode?.consume(extraction, tools: tools, deduper: &deduper, emit: emit)
+        withMachine { current in
+            switch (line, current) {
+            case (.codex(let extraction), .codex(var p)):
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .codex(p)
+            case (.claude(let extraction), .claude(var p)):
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .claude(p)
+            case (.dsh(let extraction), .dsh(var p)):
+                current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .dsh(p)
+            case (.gemini(let extraction), .gemini(var p)):
+                current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .gemini(p)
+            case (.omp(let extraction), .omp(var p)):
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .omp(p)
+            case (.workbuddy(let extraction), .workbuddy(var p)):
+                current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .workbuddy(p)
+            case (.kimi(let extraction), .kimi(var p)):
+                current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .kimi(p)
+            case (.grokBuild(let extraction), .grokBuild(var p)):
+                current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .grokBuild(p)
+            case (.pi(let extraction), .pi(var p)):
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .pi(p)
+            case (.droid(let line), .droid(var p)):
+                current = .empty; p.consume(line, tools: tools, deduper: &deduper); current = .droid(p)
+            case (.commandCode(let extraction), .commandCode(var p)):
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .commandCode(p)
+            default: break
+            }
         }
     }
 
@@ -315,49 +411,78 @@ struct TranscriptParser: Sendable {
         onToolResult: (ToolCompletion) -> Void = { _ in }
     ) {
         func toolsOf(_ index: Int) -> [ToolEvent] { index < tools.count ? tools[index] : [] }
-        switch lines {
-        case .codex(let extractions):
-            for (index, extraction) in extractions.enumerated() {
-                codex?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
-                drainToolCompletions(onToolResult)
-            }
-        case .claude(let extractions):
-            for (index, extraction) in extractions.enumerated() {
-                claude?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
-                drainToolCompletions(onToolResult)
-            }
-        case .dsh(let extractions):
-            for extraction in extractions { dsh?.consume(extraction, deduper: &deduper, emit: emit) }
-        case .gemini(let extractions):
-            for extraction in extractions { gemini?.consume(extraction, deduper: &deduper, emit: emit) }
-        case .omp(let extractions):
-            for (index, extraction) in extractions.enumerated() {
-                omp?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
-                drainToolCompletions(onToolResult)
-            }
-        case .antigravity(let batch):
-            if let batch { antigravity?.consume(batch, deduper: &deduper, emit: emit) }
-        case .workbuddy(let extractions):
-            for extraction in extractions { workbuddy?.consume(extraction, deduper: &deduper, emit: emit) }
-        case .kimi(let extractions):
-            for extraction in extractions { kimi?.consume(extraction, deduper: &deduper, emit: emit) }
-        case .grokBuild(let extractions):
-            for extraction in extractions { grokBuild?.consume(extraction, deduper: &deduper, emit: emit) }
-        case .pi(let extractions):
-            for (index, extraction) in extractions.enumerated() {
-                pi?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
-                drainToolCompletions(onToolResult)
-            }
-        case .droid(let lines, let start):
-            droid?.noteReadStart(start)
-            for (index, line) in lines.enumerated() {
-                droid?.consume(line, tools: toolsOf(index), deduper: &deduper)
-                drainToolCompletions(onToolResult)
-            }
-        case .commandCode(let extractions):
-            for (index, extraction) in extractions.enumerated() {
-                commandCode?.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
-                drainToolCompletions(onToolResult)
+        withMachine { current in
+            switch (lines, current) {
+            case (.codex(let extractions), .codex(var p)):
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .codex(p)
+            case (.claude(let extractions), .claude(var p)):
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .claude(p)
+            case (.dsh(let extractions), .dsh(var p)):
+                current = .empty
+                for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
+                current = .dsh(p)
+            case (.gemini(let extractions), .gemini(var p)):
+                current = .empty
+                for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
+                current = .gemini(p)
+            case (.omp(let extractions), .omp(var p)):
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .omp(p)
+            case (.antigravity(let batch), .antigravity(var p)):
+                if let batch {
+                    current = .empty
+                    p.consume(batch, deduper: &deduper, emit: emit)
+                    current = .antigravity(p)
+                }
+            case (.workbuddy(let extractions), .workbuddy(var p)):
+                current = .empty
+                for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
+                current = .workbuddy(p)
+            case (.kimi(let extractions), .kimi(var p)):
+                current = .empty
+                for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
+                current = .kimi(p)
+            case (.grokBuild(let extractions), .grokBuild(var p)):
+                current = .empty
+                for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
+                current = .grokBuild(p)
+            case (.pi(let extractions), .pi(var p)):
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .pi(p)
+            case (.droid(let lines, let start), .droid(var p)):
+                current = .empty
+                p.noteReadStart(start)
+                for (index, line) in lines.enumerated() {
+                    p.consume(line, tools: toolsOf(index), deduper: &deduper)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .droid(p)
+            case (.commandCode(let extractions), .commandCode(var p)):
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .commandCode(p)
+            default: break
             }
         }
     }
@@ -366,27 +491,46 @@ struct TranscriptParser: Sendable {
 
     /// Lines read while seeding add seeded actions; their results are not live.
     mutating func setSeeding(_ seeding: Bool) {
-        codex?.setSeeding(seeding)
-        claude?.setSeeding(seeding)
-        omp?.setSeeding(seeding)
-        pi?.setSeeding(seeding)
-        droid?.setSeeding(seeding)
-        commandCode?.setSeeding(seeding)
+        withMachine { current in
+            switch current {
+            case .codex(var p): current = .empty; p.setSeeding(seeding); current = .codex(p)
+            case .claude(var p): current = .empty; p.setSeeding(seeding); current = .claude(p)
+            case .omp(var p): current = .empty; p.setSeeding(seeding); current = .omp(p)
+            case .pi(var p): current = .empty; p.setSeeding(seeding); current = .pi(p)
+            case .droid(var p): current = .empty; p.setSeeding(seeding); current = .droid(p)
+            case .commandCode(var p): current = .empty; p.setSeeding(seeding); current = .commandCode(p)
+            default: break
+            }
+        }
     }
 
     /// The history analysis keeps no stored actions, only the completions of whole files.
     mutating func keepCompletionsOnly() {
-        codex?.keepCompletionsOnly()
-        claude?.keepCompletionsOnly()
-        omp?.keepCompletionsOnly()
-        pi?.keepCompletionsOnly()
-        droid?.keepCompletionsOnly()
-        commandCode?.keepCompletionsOnly()
+        withMachine { current in
+            switch current {
+            case .codex(var p): current = .empty; p.keepCompletionsOnly(); current = .codex(p)
+            case .claude(var p): current = .empty; p.keepCompletionsOnly(); current = .claude(p)
+            case .omp(var p): current = .empty; p.keepCompletionsOnly(); current = .omp(p)
+            case .pi(var p): current = .empty; p.keepCompletionsOnly(); current = .pi(p)
+            case .droid(var p): current = .empty; p.keepCompletionsOnly(); current = .droid(p)
+            case .commandCode(var p): current = .empty; p.keepCompletionsOnly(); current = .commandCode(p)
+            default: break
+            }
+        }
     }
 
     private mutating func drainToolCompletions(_ body: (ToolCompletion) -> Void) {
-        let completions = codex?.takeToolCompletions() ?? claude?.takeToolCompletions() ?? omp?.takeToolCompletions()
-            ?? pi?.takeToolCompletions() ?? droid?.takeToolCompletions() ?? commandCode?.takeToolCompletions() ?? []
+        let completions: [ToolCompletion] = withMachine { current in
+            switch current {
+            case .codex(var p): current = .empty; let c = p.takeToolCompletions(); current = .codex(p); return c
+            case .claude(var p): current = .empty; let c = p.takeToolCompletions(); current = .claude(p); return c
+            case .omp(var p): current = .empty; let c = p.takeToolCompletions(); current = .omp(p); return c
+            case .pi(var p): current = .empty; let c = p.takeToolCompletions(); current = .pi(p); return c
+            case .droid(var p): current = .empty; let c = p.takeToolCompletions(); current = .droid(p); return c
+            case .commandCode(var p): current = .empty; let c = p.takeToolCompletions(); current = .commandCode(p); return c
+            default: return []
+            }
+        }
         for completion in completions { body(completion) }
     }
 
@@ -394,37 +538,77 @@ struct TranscriptParser: Sendable {
 
     /// Where the reader began, for a live read of new lines.
     mutating func noteReadStart(_ offset: Int64?) {
-        droid?.noteReadStart(offset)
+        withMachine { current in
+            guard case .droid(var p) = current else { return }
+            current = .empty
+            p.noteReadStart(offset)
+            current = .droid(p)
+        }
     }
 
     /// After a read's lines: reads a changed sidecar and emits the calls its growth covers. True when anything changed.
     mutating func finishReadCycle(emit: (ResponseUpsert) -> Void) -> Bool {
-        droid?.finishReadCycle(emit: emit) ?? false
+        withMachine { current in
+            guard case .droid(var p) = current else { return false }
+            current = .empty
+            let changed = p.finishReadCycle(emit: emit)
+            current = .droid(p)
+            return changed
+        }
     }
 
     /// A Factory Droid session whose transcript is read from its end takes its sidecar's counters as a baseline.
     mutating func takeBaseline(_ snapshot: DroidSidecar.Snapshot) {
-        droid?.takeBaseline(snapshot)
+        withMachine { current in
+            guard case .droid(var p) = current else { return }
+            current = .empty
+            p.takeBaseline(snapshot)
+            current = .droid(p)
+        }
     }
 
     /// History only: a Factory Droid session's counters left without a call.
     mutating func finishHistory(emit: (ResponseUpsert) -> Void) {
-        droid?.finishHistory(emit: emit)
+        withMachine { current in
+            guard case .droid(var p) = current else { return }
+            current = .empty
+            p.finishHistory(emit: emit)
+            current = .droid(p)
+        }
     }
 
     /// A Factory Droid sidecar that is not the version last looked at.
-    var sidecarHasChanged: Bool { droid?.sidecarHasChanged ?? false }
+    var sidecarHasChanged: Bool {
+        if case .droid(let p) = machine { return p.sidecarHasChanged }
+        return false
+    }
 
     /// A Factory Droid session's counter growth not yet allocated (P).
-    var droidPending: DroidCounters? { droid?.pending }
+    var droidPending: DroidCounters? {
+        if case .droid(let p) = machine { return p.pending }
+        return nil
+    }
 
     /// The last read of a Factory Droid session could not tell its own counters: history does not store it.
-    var droidOwnCountersUnknown: Bool { droid?.ownCountersUnknown ?? false }
+    var droidOwnCountersUnknown: Bool {
+        if case .droid(let p) = machine { return p.ownCountersUnknown }
+        return false
+    }
 
     /// The parent sidecar a Factory Droid session last found unreadable, kept between history analyses.
     var droidUnreadableParent: DroidPaths.Signature? {
-        get { droid?.unreadableParent }
-        set { droid?.unreadableParent = newValue }
+        get {
+            if case .droid(let p) = machine { return p.unreadableParent }
+            return nil
+        }
+        set {
+            withMachine { current in
+                guard case .droid(var p) = current else { return }
+                current = .empty
+                p.unreadableParent = newValue
+                current = .droid(p)
+            }
+        }
     }
 }
 

@@ -52,6 +52,19 @@ final class HistoryWindowController: NSObject, NSWindowDelegate {
         liveDayTimer?.invalidate()
         liveDayTimer = nil
         viewModel?.isOpen = false
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        // Release the SwiftUI hosting controller and view model once closed to free cached chart/table memory.
+        DispatchQueue.main.async { [weak self, weak closing] in
+            guard let self, let closing, self.window === closing, !closing.isVisible else { return }
+            self.titleLoop?.cancel()
+            self.titleLoop = nil
+            closing.contentViewController = nil
+            closing.toolbar = nil
+            closing.delegate = nil
+            self.toolbar = nil
+            self.viewModel = nil
+            self.window = nil
+        }
     }
 
     /// Keeps a single-day view of today current while the window is on screen.

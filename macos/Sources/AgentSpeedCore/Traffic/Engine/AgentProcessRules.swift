@@ -102,9 +102,21 @@ struct AgentProcessRules: Sendable {
     }
 
     func isClaudeDesktopApp(_ executable: String) -> Bool {
-        if platform.isUnder(executable, claudeDesktopApp) { return true }
+        let normalized = platform.normalize(executable)
+        return isClaudeDesktopApp(normalized: normalized, executable: executable,
+                                  normalizedPrefixes: claudeDesktopApp.map { platform.normalize($0) })
+    }
+
+    func claudeDesktopAppPrefixes() -> [String] {
+        claudeDesktopApp.map { platform.normalize($0) }
+    }
+
+    func isClaudeDesktopApp(normalized: String, executable: String, normalizedPrefixes: [String]) -> Bool {
+        if normalizedPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
+            return true
+        }
         return platform.isWindows && platform.name(executable) == "claude"
-            && Self.desktopPackage(platform.normalize(executable)) == "claude_"
+            && Self.desktopPackage(normalized) == "claude_"
     }
 
     func isDesktopApp(_ executable: String) -> Bool {
