@@ -62,11 +62,16 @@ public struct BoardLive: Sendable {
     public static let quietPeriodMs = SubsetPeakTracker.quietPeriodMs
     public static let punchShare = 0.08
     public static let punchMinimum = 20.0
+    /// Number of top groups retained on the board when no agent is active.
+    public static let idleRetainedLimit = 5
 
     public private(set) var sources: OrbSourceSelection
     public private(set) var hosts: OrbHostSelection
     public private(set) var frame = BoardLiveFrame()
     private var ranking = BoardRanking()
+    private var retained: [BoardGroup] = []
+    /// Becomes true once this board's subset receives engine-backed `recentAgents`, making it authoritative over `retained`.
+    private var hasSubsetRecentAgents = false
     private var history = BoardHistory()
     private var tracker = SubsetPeakTracker()
     private var quietUntilMs: Int64?
@@ -96,6 +101,8 @@ public struct BoardLive: Sendable {
 
     private mutating func startOver() {
         ranking.reset()
+        retained.removeAll()
+        hasSubsetRecentAgents = false
         history.reset()
         armed = false
         lastValue = nil
@@ -110,8 +117,9 @@ public struct BoardLive: Sendable {
                                 expanded: String? = nil, engineNewPeak: Bool = false,
                                 previewing: Bool = false) -> BoardLiveFrame {
         let set = previewing ? nil : sources.subsetKey(hosts: hosts)
-        let reading = OrbSubset.reading(snapshot, sources: previewing ? nil : sources.sourceSet,
-                                        hosts: previewing ? nil : hosts.hostSet)
+        let selectedSources = previewing ? nil : sources.sourceSet
+        let selectedHosts = previewing ? nil : hosts.hostSet
+        let reading = OrbSubset.reading(snapshot, sources: selectedSources, hosts: selectedHosts)
         let available = reading.state == .available
         let value = available ? max(0, reading.live.value(for: metric)) : 0
         let nowMs = Int64((snapshot.timestamp.timeIntervalSince1970 * 1000).rounded())
@@ -125,18 +133,47 @@ public struct BoardLive: Sendable {
 
         let groups = BoardGrouping.groups(reading.agents, metric: metric)
         var events: [BoardRankEvent] = []
-        let order: [String]
-        if fresh {
-            let result = ranking.tick(BoardGrouping.rankEntries(groups))
-            order = result.order
-            events = result.events
+        let ranked: [BoardGroup]
+        if !groups.isEmpty {
+            let order: [String]
+            if fresh {
+                let result = ranking.tick(BoardGrouping.rankEntries(groups))
+                order = result.order
+                events = result.events
+            } else {
+                order = ranking.order
+            }
+            var byID: [String: BoardGroup] = [:]
+            for group in groups where byID[group.id] == nil { byID[group.id] = group }
+            let known = Set(order)
+            ranked = order.compactMap { byID[$0] } + groups.filter { !known.contains($0.id) }
+            if !previewing {
+                if !hasSubsetRecentAgents, snapshot.recentAgents.contains(where: {
+                    (selectedSources?.contains($0.source) ?? true) && (selectedHosts?.contains($0.host) ?? true)
+                }) {
+                    hasSubsetRecentAgents = true
+                }
+                if !hasSubsetRecentAgents {
+                    let allowedSources = OrbSubset.availableSources(snapshot, sources: selectedSources, hosts: selectedHosts)
+                    retained = Self.mergeRetained(ranked, existing: retained, allowedSources: allowedSources,
+                                                  hosts: selectedHosts, snapshot: snapshot)
+                }
+            }
         } else {
-            order = ranking.order
+            if fresh { _ = ranking.tick([]) }
+            if available, !previewing {
+                let fallback = OrbSubset.idleFallback(snapshot, sources: selectedSources, hosts: selectedHosts)
+                if !fallback.recentAgents.isEmpty { hasSubsetRecentAgents = true }
+                ranked = Self.idleFallback(retained: hasSubsetRecentAgents ? [] : retained,
+                                           recentAgents: fallback.recentAgents,
+                                           allowedSources: fallback.sources, hosts: selectedHosts,
+                                           snapshot: snapshot, metric: metric)
+            } else {
+                ranked = []
+            }
         }
         var byID: [String: BoardGroup] = [:]
-        for group in groups where byID[group.id] == nil { byID[group.id] = group }
-        let known = Set(order)
-        let ranked = order.compactMap { byID[$0] } + groups.filter { !known.contains($0.id) }
+        for group in ranked where byID[group.id] == nil { byID[group.id] = group }
         let plan = ranked.map { group in
             BoardPlanGroup(id: group.id, live: group.live,
                            subs: group.subs.map { BoardPlanSub(id: $0.id, live: max(0, $0.live.value(for: metric))) })
@@ -203,5 +240,87 @@ public struct BoardLive: Sendable {
         frame.newPeak = false
         frame.punch = nil
         return frame
+    }
+
+    // MARK: - Idle retention
+
+    private static func isAllowed(_ group: BoardGroup, sources: SourceSet, hosts: Set<String>?,
+                                  snapshot: SpeedSnapshot) -> Bool {
+        guard sources.contains(group.root.source) else { return false }
+        if let hosts, !hosts.contains(group.root.host) { return false }
+        if group.root.host != RemoteHost.localId {
+            // Remote hosts removed from settings drop out of retained memory.
+            guard snapshot.hosts.contains(where: { $0.id == group.root.host }) else { return false }
+        }
+        return true
+    }
+
+    private static func mergeRetained(_ current: [BoardGroup], existing: [BoardGroup],
+                                      allowedSources: SourceSet, hosts: Set<String>?,
+                                      snapshot: SpeedSnapshot) -> [BoardGroup] {
+        var result: [BoardGroup] = []
+        var seen: Set<String> = []
+        for group in current where seen.insert(group.id).inserted {
+            result.append(idleCopy(group))
+            if result.count == idleRetainedLimit { return result }
+        }
+        for group in existing where isAllowed(group, sources: allowedSources, hosts: hosts, snapshot: snapshot)
+            && seen.insert(group.id).inserted {
+            result.append(group)
+            if result.count == idleRetainedLimit { return result }
+        }
+        return result
+    }
+
+    private static func idleFallback(retained: [BoardGroup], recentAgents: [AgentStatus],
+                                     allowedSources: SourceSet, hosts: Set<String>?,
+                                     snapshot: SpeedSnapshot, metric: SpeedMetric) -> [BoardGroup] {
+        // When the engine supplies live-backed `recentAgents`, treat it as the authoritative set so deleted sessions,
+        // removed remote hosts, and expired scores never linger in stale UI memory.
+        if !recentAgents.isEmpty {
+            let fallbackGroups = BoardGrouping.groups(recentAgents, metric: metric).sorted { lhs, rhs in
+                if lhs.lastActive != rhs.lastActive { return lhs.lastActive > rhs.lastActive }
+                return lhs.id < rhs.id
+            }
+            return Array(fallbackGroups.prefix(idleRetainedLimit).map(idleCopy))
+        }
+        var result: [BoardGroup] = []
+        var seen: Set<String> = []
+        for group in retained where isAllowed(group, sources: allowedSources, hosts: hosts, snapshot: snapshot)
+            && seen.insert(group.id).inserted {
+            result.append(group)
+            if result.count == idleRetainedLimit { break }
+        }
+        return result
+    }
+
+    private static func idleCopy(_ group: BoardGroup) -> BoardGroup {
+        let root = idleAgent(group.root)
+        var sums = AgentGroupSums()
+        sums.add(root)
+        return BoardGroup(
+            root: root,
+            subs: [],
+            live: 0,
+            subLive: 0,
+            lastActive: group.lastActive,
+            generating: 0,
+            sums: sums
+        )
+    }
+
+    private static func idleAgent(_ agent: AgentStatus) -> AgentStatus {
+        var copy = agent
+        copy.phase = .idle
+        copy.live = .zero
+        copy.inFlightSince = nil
+        copy.signals = WorkSignals()
+        copy.repeatFailureAt = nil
+        copy.intelligence.output = 0
+        copy.intelligence.thinking = 0
+        if copy.intelligence.score.form == .live {
+            copy.intelligence.score.form = .resting
+        }
+        return copy
     }
 }

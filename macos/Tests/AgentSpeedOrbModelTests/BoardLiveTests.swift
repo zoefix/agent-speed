@@ -207,6 +207,144 @@ struct BoardLiveTests {
                                 layout: Self.layout, previewing: true)
         #expect(frame.value == 50)
     }
+
+    @Test func idleBoardRetainsTopFiveGroupsInRestingState() {
+        var live = BoardLive(sources: .all)
+        let sources = [Self.source(.claudeCode, output: 100)]
+        let activeAgents = (1...6).map { rank -> AgentStatus in
+            var agent = Self.agent("a\(rank)", output: Double(70 - rank * 10), active: Double(1000 + rank), phase: .generating)
+            var intel = IntelligenceSums()
+            intel.output = 10
+            intel.thinking = 2
+            intel.score = PerfSetValue(form: .live, score: Double(1100 + rank * 10), agentId: "a\(rank)", lastLineMs: Int64(1000 + rank) * 1000)
+            agent.intelligence = intel
+            return agent
+        }
+        let active = live.ingest(Self.snapshot(at: 1000, sources: sources, agents: activeAgents),
+                                 metric: .output, layout: BoardLayoutMetrics.of(.neon, .large))
+        #expect(active.groups.map(\.id) == ["a1", "a2", "a3", "a4", "a5", "a6"])
+
+        let idle = live.ingest(Self.snapshot(at: 2000, sources: [Self.source(.claudeCode, output: 0)], agents: []),
+                               metric: .output, layout: BoardLayoutMetrics.of(.neon, .large))
+        #expect(idle.groups.map(\.id) == ["a1", "a2", "a3", "a4", "a5"])
+        #expect(idle.rows.count == 5)
+        #expect(idle.generating == 0 && idle.tools == 0 && idle.value == 0)
+        #expect(idle.events.isEmpty)
+        #expect(idle.groups.allSatisfy { $0.live == 0 && $0.root.phase == .idle && $0.generating == 0 })
+        #expect(idle.groups.allSatisfy { $0.root.intelligence.score.form == .resting })
+
+        // When a fresh active agent arrives after idle, live ranking resumes cleanly without bogus overtake events.
+        let resumed = live.ingest(
+            Self.snapshot(at: 2100, sources: [Self.source(.claudeCode, output: 30)],
+                          agents: [Self.agent("new1", output: 30, active: 2100, phase: .generating)]),
+            metric: .output, layout: BoardLayoutMetrics.of(.neon, .large)
+        )
+        #expect(resumed.groups.map(\.id) == ["new1"])
+        #expect(resumed.events.isEmpty)
+        #expect(resumed.generating == 1)
+    }
+
+    @Test func staggeredIdleExpirationStillKeepsTopFive() {
+        var live = BoardLive(sources: .all)
+        let sources = [Self.source(.claudeCode, output: 50)]
+        let allFive = ["a1", "a2", "a3", "a4", "a5"].enumerated().map { index, id in
+            Self.agent(id, output: Double(50 - index * 5), active: Double(1000 + index), phase: .generating)
+        }
+        _ = live.ingest(Self.snapshot(at: 1000, sources: sources, agents: allFive), metric: .output, layout: Self.layout)
+        // Only a5 stays active before all agents become idle.
+        _ = live.ingest(Self.snapshot(at: 1500, sources: sources, agents: [Self.agent("a5", output: 10, active: 1500, phase: .generating)]),
+                        metric: .output, layout: Self.layout)
+        let idle = live.ingest(Self.snapshot(at: 2200, sources: [Self.source(.claudeCode, output: 0)], agents: []),
+                               metric: .output, layout: Self.layout)
+        #expect(idle.groups.map(\.id) == ["a5", "a1", "a2", "a3", "a4"])
+    }
+
+    @Test func coldStartIdleFallsBackToRecentAgentsFilteredBySource() {
+        var snapshot = Self.snapshot(
+            at: 2000,
+            sources: [Self.source(.claudeCode, output: 0), Self.source(.codex, output: 0)],
+            agents: []
+        )
+        snapshot.recentAgents = [
+            Self.agent("c1", active: 100, source: .claudeCode),
+            Self.agent("x1", active: 200, source: .codex),
+            Self.agent("c2", active: 300, source: .claudeCode),
+            Self.agent("x2", active: 400, source: .codex),
+            Self.agent("c3", active: 500, source: .claudeCode),
+            Self.agent("c4", active: 600, source: .claudeCode),
+            Self.agent("c5", active: 700, source: .claudeCode),
+            Self.agent("c6", active: 800, source: .claudeCode),
+        ]
+
+        var allBoard = BoardLive(sources: .all)
+        let allFrame = allBoard.ingest(snapshot, metric: .output, layout: BoardLayoutMetrics.of(.neon, .large))
+        #expect(allFrame.groups.map(\.id) == ["c6", "c5", "c4", "c3", "x2"])
+
+        var codexBoard = BoardLive(sources: Self.codexOnly)
+        let codexFrame = codexBoard.ingest(snapshot, metric: .output, layout: BoardLayoutMetrics.of(.neon, .large))
+        #expect(codexFrame.groups.map(\.id) == ["x2", "x1"])
+    }
+
+    @Test func disablingSourceDropsRetainedGroupsOfThatSource() {
+        var live = BoardLive(sources: .all)
+        let activeSnapshot = Self.snapshot(
+            at: 1000,
+            sources: [Self.source(.claudeCode, output: 40), Self.source(.codex, output: 20)],
+            agents: [Self.agent("c1", output: 40, source: .claudeCode), Self.agent("x1", output: 20, source: .codex)]
+        )
+        _ = live.ingest(activeSnapshot, metric: .output, layout: Self.layout)
+
+        let codexDisabled = Self.snapshot(
+            at: 2000,
+            sources: [Self.source(.claudeCode, output: 0, enabled: true), Self.source(.codex, output: 0, enabled: false)],
+            agents: []
+        )
+        let idle = live.ingest(codexDisabled, metric: .output, layout: Self.layout)
+        #expect(idle.groups.map(\.id) == ["c1"])
+    }
+
+    @Test func engineRecentAgentsStaysAuthoritativeWhenSessionDeleted() {
+        var live = BoardLive(sources: .all)
+        var active = Self.snapshot(
+            at: 1000,
+            sources: [Self.source(.claudeCode, output: 30)],
+            agents: [Self.agent("a1", output: 30, active: 1000, phase: .generating)]
+        )
+        active.recentAgents = [Self.agent("a1", output: 0, active: 1000, phase: .idle)]
+        _ = live.ingest(active, metric: .output, layout: Self.layout)
+
+        // When all sessions are deleted on disk, recentAgents becomes empty and the board drops stale items.
+        let afterDelete = Self.snapshot(
+            at: 2000,
+            sources: [Self.source(.claudeCode, output: 0)],
+            agents: []
+        )
+        let idle = live.ingest(afterDelete, metric: .output, layout: Self.layout)
+        #expect(idle.groups.isEmpty)
+    }
+
+    @Test func unrelatedSourceRecentAgentsDoNotSuppressSubsetRetention() {
+        var codexBoard = BoardLive(sources: Self.codexOnly)
+        var sub = Self.agent("x-sub", output: 25, active: 1000, phase: .generating, source: .codex)
+        sub.isSubagent = true
+        var active = Self.snapshot(
+            at: 1000,
+            sources: [Self.source(.claudeCode, output: 0), Self.source(.codex, output: 25)],
+            agents: [sub]
+        )
+        // Global snapshot carries a Claude recent agent, but nothing for Codex.
+        active.recentAgents = [Self.agent("c-recent", output: 0, active: 900, phase: .idle, source: .claudeCode)]
+        _ = codexBoard.ingest(active, metric: .output, layout: Self.layout)
+
+        var idleSnapshot = Self.snapshot(
+            at: 2000,
+            sources: [Self.source(.claudeCode, output: 0), Self.source(.codex, output: 0)],
+            agents: []
+        )
+        idleSnapshot.recentAgents = active.recentAgents
+        let idle = codexBoard.ingest(idleSnapshot, metric: .output, layout: Self.layout)
+        #expect(idle.groups.map(\.id) == ["x-sub"])
+    }
 }
 
 @Suite("Board expansion and announcements")

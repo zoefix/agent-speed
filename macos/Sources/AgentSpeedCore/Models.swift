@@ -332,6 +332,8 @@ public struct SpeedSnapshot: Equatable, Sendable {
     public var today: TokenTotals
     public var sources: [SourceStatus]
     public var agents: [AgentStatus]
+    /// Recently active root agents beyond the 10-minute live window, used by boards to keep top entries visible when idle.
+    public var recentAgents: [AgentStatus] = []
     public var generatingCount: Int
     public var toolsCount: Int
     /// Last 300 one-second buckets, oldest first.

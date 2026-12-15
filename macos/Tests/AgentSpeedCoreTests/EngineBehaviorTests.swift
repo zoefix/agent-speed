@@ -168,4 +168,146 @@ struct EngineBehaviorTests {
         #expect(output.averageToday == 50)
         #expect(output.agents.isEmpty || output.agents.first?.recentSpeed == 50)
     }
+
+    @Test func recentAgentsRetainsTopFiveRootsPerBucketAfterTenMinuteWindow() {
+        var engine = SpeedEngine()
+        let today = Self.base - 3_600_000
+        for index in 0..<7 {
+            var agent = EngineAgent(id: "c\(index)", source: .claudeCode, project: "proj-\(index)")
+            agent.lastLineMs = Self.base + Int64(index * 1000)
+            agent.phase = .idle
+            engine.setAgent(agent)
+        }
+        var child = EngineAgent(id: "c6-sub", source: .claudeCode, project: "proj-6")
+        child.parentId = "c6"
+        child.isSubagent = true
+        child.lastLineMs = Self.base + 9000
+        engine.setAgent(child)
+
+        var codex = EngineAgent(id: "x1", source: .codex, project: "codex-proj")
+        codex.lastLineMs = Self.base + 500
+        engine.setAgent(codex)
+
+        let idleNow = Self.base + SpeedEngine.agentListWindowMs + 60_000
+        let first = engine.advance(nowMs: idleNow, todayStartMs: today, emitsEvents: false)
+        #expect(first.agents.isEmpty)
+        let claudeRecent = first.recentAgents.filter { $0.agent.source == .claudeCode }.map(\.agent.id)
+        #expect(claudeRecent == ["c6", "c5", "c4", "c3", "c2"])
+        #expect(first.recentAgents.contains { $0.agent.id == "x1" })
+        #expect(!first.recentAgents.contains { $0.agent.id == "c6-sub" })
+        #expect(first.recentAgents.allSatisfy { $0.phase == .idle && $0.live == .zero })
+
+        // Repeated idle ticks reuse the cached list without drift.
+        let second = engine.advance(nowMs: idleNow + 5000, todayStartMs: today, emitsEvents: false)
+        #expect(second.recentAgents.map(\.agent.id) == first.recentAgents.map(\.agent.id))
+
+        // Removing an agent invalidates the cache.
+        engine.removeAgent(id: "c6")
+        let afterRemove = engine.advance(nowMs: idleNow + 10_000, todayStartMs: today, emitsEvents: false)
+        let afterClaude = afterRemove.recentAgents.filter { $0.agent.source == .claudeCode }.map(\.agent.id)
+        #expect(afterClaude == ["c5", "c4", "c3", "c2", "c1"])
+    }
+
+    @Test func recentAgentsInvalidatesOnRemoveHostAndPerfExpiryAndLoops() {
+        var engine = SpeedEngine()
+        let today = Self.base - 3_600_000
+
+        var local = EngineAgent(id: "local1", source: .claudeCode, project: "p-local")
+        local.lastLineMs = Self.base + 6000
+        engine.setAgent(local)
+        for index in 0..<3 {
+            let start = Self.base + Int64(index * 2000)
+            engine.upsert(Self.record("r\(index)", agent: "local1", start: start, end: start + 1500, output: 150),
+                          project: "p-local", isCompletion: true, emitsEvents: false)
+        }
+
+        var remote = EngineAgent(id: "remote1", source: .codex, project: "p-remote")
+        remote.host = "h2"
+        remote.lastLineMs = Self.base + 3000
+        engine.setAgent(remote)
+
+        // Two non-subagent nodes forming a parent cycle should not both disappear.
+        var loopA = EngineAgent(id: "loopA", source: .gemini, project: "loop-a")
+        loopA.lastLineMs = Self.base + 1000
+        loopA.parentId = "loopB"
+        var loopB = EngineAgent(id: "loopB", source: .gemini, project: "loop-b")
+        loopB.lastLineMs = Self.base + 1500
+        loopB.parentId = "loopA"
+        engine.setAgent(loopA)
+        engine.setAgent(loopB)
+
+        // At 12 minutes after base: live list is empty, recentAgents includes local1 (with resting score), remote1, and loop nodes.
+        let at12m = Self.base + 12 * 60_000
+        let first = engine.advance(nowMs: at12m, todayStartMs: today, emitsEvents: false)
+        #expect(first.agents.isEmpty)
+        #expect(first.recentAgents.contains { $0.agent.id == "remote1" })
+        #expect(first.recentAgents.contains { $0.agent.id == "loopB" })
+        let localFirst = first.recentAgents.first { $0.agent.id == "local1" }
+        #expect(localFirst?.perf?.score != nil)
+        #expect(localFirst?.intelligence.score.form == .resting)
+        #expect(localFirst?.signals == WorkSignals())
+
+        // Removing the remote host drops its cached fallback agents immediately.
+        engine.removeHost("h2")
+        let afterHostRemoval = engine.advance(nowMs: at12m + 1000, todayStartMs: today, emitsEvents: false)
+        #expect(!afterHostRemoval.recentAgents.contains { $0.agent.id == "remote1" })
+
+        // Past the 30-minute perf evaluation window, cached perf score expires automatically even without new agent writes.
+        let at35m = Self.base + 35 * 60_000
+        let afterExpiry = engine.advance(nowMs: at35m, todayStartMs: today, emitsEvents: false)
+        let localExpired = afterExpiry.recentAgents.first { $0.agent.id == "local1" }
+        #expect(localExpired != nil)
+        #expect(localExpired?.perf?.score == nil)
+        #expect(localExpired?.intelligence.score.form == PerfValueForm.none)
+    }
+
+    @Test func recentAgentsHandlesLateParentArrivalUnlistedParentRemovalAndSubThresholdPerfExpiry() {
+        var engine = SpeedEngine()
+        let today = Self.base - 3_600_000
+
+        // 1. Child arrives before its parent; once parent arrives, child is evicted from recentAgents.
+        var lateChild = EngineAgent(id: "late-child", source: .claudeCode, project: "p")
+        lateChild.parentId = "late-parent"
+        lateChild.lastLineMs = Self.base + 5000
+        engine.setAgent(lateChild)
+        let beforeParent = engine.advance(nowMs: Self.base + 12 * 60_000, todayStartMs: today, emitsEvents: false)
+        #expect(beforeParent.recentAgents.map(\.agent.id) == ["late-child"])
+
+        var lateParent = EngineAgent(id: "late-parent", source: .claudeCode, project: "p")
+        lateParent.lastLineMs = Self.base + 4000
+        engine.setAgent(lateParent)
+        let afterParent = engine.advance(nowMs: Self.base + 12 * 60_000 + 1000, todayStartMs: today, emitsEvents: false)
+        #expect(afterParent.recentAgents.map(\.agent.id) == ["late-parent"])
+
+        // 2. Removing an unlisted parent promotes its newer child into top-5.
+        for index in 1...5 {
+            var root = EngineAgent(id: "x\(index)", source: .codex, project: "codex-\(index)")
+            root.lastLineMs = Self.base + Int64(10_000 + index * 1000)
+            engine.setAgent(root)
+        }
+        var oldParent = EngineAgent(id: "x-old-parent", source: .codex, project: "codex-old")
+        oldParent.lastLineMs = Self.base + 1000
+        engine.setAgent(oldParent)
+        var youngChild = EngineAgent(id: "x-young-child", source: .codex, project: "codex-child")
+        youngChild.parentId = "x-old-parent"
+        youngChild.lastLineMs = Self.base + 90_000
+        engine.setAgent(youngChild)
+
+        let beforeDelete = engine.advance(nowMs: Self.base + 12 * 60_000 + 2000, todayStartMs: today, emitsEvents: false)
+        let codexBefore = beforeDelete.recentAgents.filter { $0.agent.source == .codex }.map(\.agent.id)
+        #expect(codexBefore == ["x5", "x4", "x3", "x2", "x1"])
+
+        engine.removeAgent(id: "x-old-parent")
+        let afterDelete = engine.advance(nowMs: Self.base + 12 * 60_000 + 3000, todayStartMs: today, emitsEvents: false)
+        let codexAfter = afterDelete.recentAgents.filter { $0.agent.source == .codex }.map(\.agent.id)
+        #expect(codexAfter == ["x-young-child", "x5", "x4", "x3", "x2"])
+
+        // 3. Fewer than 3 samples (score == nil, n == 1) still expire after 30 minutes without new writes.
+        engine.upsert(Self.record("one", agent: "late-parent", start: Self.base, end: Self.base + 2000, output: 120),
+                      project: "p", isCompletion: true, emitsEvents: false)
+        let at12m = engine.advance(nowMs: Self.base + 12 * 60_000 + 4000, todayStartMs: today, emitsEvents: false)
+        #expect(at12m.recentAgents.first { $0.agent.id == "late-parent" }?.perf?.n == 1)
+        let at35m = engine.advance(nowMs: Self.base + 35 * 60_000, todayStartMs: today, emitsEvents: false)
+        #expect(at35m.recentAgents.first { $0.agent.id == "late-parent" }?.perf?.n == 0)
+    }
 }

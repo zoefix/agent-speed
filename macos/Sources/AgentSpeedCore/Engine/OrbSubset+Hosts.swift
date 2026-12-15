@@ -38,6 +38,35 @@ extension OrbSubset {
         }
     }
 
+    /// Available sources and recent fallback agents for a subset tracking `sources` on `hosts`, in one host-restricted pass.
+    public static func idleFallback(_ snapshot: SpeedSnapshot, sources: SourceSet?, hosts: Set<String>?)
+        -> (sources: SourceSet, recentAgents: [AgentStatus]) {
+        let view: SpeedSnapshot
+        if let hosts {
+            guard !isOffline(snapshot, hosts: hosts) else { return ([], []) }
+            view = restricted(snapshot, to: hosts)
+        } else {
+            view = snapshot
+        }
+        let included = availableSources(view, sources: sources)
+        guard !included.isEmpty else { return ([], []) }
+        return (included, filtered(view.recentAgents, to: included))
+    }
+
+    /// Available sources for a subset tracking `sources` on `hosts` (empty when every selected host is offline).
+    public static func availableSources(_ snapshot: SpeedSnapshot, sources: SourceSet?, hosts: Set<String>?) -> SourceSet {
+        if let hosts {
+            guard !isOffline(snapshot, hosts: hosts) else { return [] }
+            return availableSources(restricted(snapshot, to: hosts), sources: sources)
+        }
+        return availableSources(snapshot, sources: sources)
+    }
+
+    /// Recently active fallback agents visible to a subset tracking `sources` on `hosts`.
+    public static func recentAgents(_ snapshot: SpeedSnapshot, sources: SourceSet?, hosts: Set<String>?) -> [AgentStatus] {
+        idleFallback(snapshot, sources: sources, hosts: hosts).recentAgents
+    }
+
     /// No selected host can be seen: this computer is not selected and no selected remote host is connected.
     public static func isOffline(_ snapshot: SpeedSnapshot, hosts: Set<String>) -> Bool {
         !hosts.contains(RemoteHost.localId) && !snapshot.hosts.contains { hosts.contains($0.id) && $0.isConnected }
@@ -52,6 +81,7 @@ extension OrbSubset {
         let selected = snapshot.hosts.map(\.id).filter(hosts.contains)
         var view = snapshot
         view.agents = filtered(snapshot.agents, to: .everything, hosts: hosts)
+        view.recentAgents = filtered(snapshot.recentAgents, to: .everything, hosts: hosts)
         view.live = .zero
         view.today = .zero
         view.liveCost = .zero

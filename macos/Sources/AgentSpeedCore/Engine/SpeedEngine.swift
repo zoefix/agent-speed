@@ -11,6 +11,7 @@ struct SpeedEngine: Sendable {
     static let retentionMs: Int64 = fallbackWindowMs
     static let staleMs: Int64 = 300_000
     static let agentListWindowMs: Int64 = 600_000
+    static let recentFallbackPerBucket = 5
     static let historySeconds = 300
     static let newPeakMinimum = 20.0
     static let newPeakMargin = 1.0
@@ -53,6 +54,17 @@ struct SpeedEngine: Sendable {
     var remoteResponseLimit = RemoteLimits.responses
     /// The quota estimate's ledger follows every priced response (QUOTAS 10.3).
     var spendSink: (any QuotaSpendSink)?
+    /// Per `(host, source)` top-N fallback root agent ids, maintained incrementally on `setAgent`.
+    private var recentBuckets: [HostSource: [String]] = [:]
+    private var recentSelectedIds: Set<String> = []
+    /// Reference counts of `parentId` targets referenced by non-subagent agents, to detect parent arrival/removal.
+    private var recentReferencedParents: [String: Int] = [:]
+    private var recentBucketsNeedRebuild = true
+    /// Cached idle fallback root statuses, invalidated only when selected entries, perf history, or expiry changes.
+    private var cachedRecentAgents: [EngineAgentStatus] = []
+    private var recentSnapshotDirty = true
+    /// Earliest timestamp at which a cached perf sample leaves `PerfEvaluation.windowMs`, or nil when none has samples.
+    private var recentPerfExpiryMs: Int64?
 
     init(pricing: PriceBook? = nil) {
         self.pricing = pricing
@@ -62,17 +74,55 @@ struct SpeedEngine: Sendable {
     // MARK: - Inputs
 
     mutating func setAgent(_ agent: EngineAgent) {
-        agents[agent.id] = agent
+        let old = agents.updateValue(agent, forKey: agent.id)
+        updateRecentParentReference(old: old, new: agent)
+        guard !recentBucketsNeedRebuild else { return }
+        if recentReferencedParents[agent.id] != nil, old == nil || (old?.lastLineMs == nil) != (agent.lastLineMs == nil) {
+            recentBucketsNeedRebuild = true
+            recentSnapshotDirty = true
+            return
+        }
+        if let old, recentSelectedIds.contains(old.id) {
+            let bucketChanged = old.host != agent.host || old.source != agent.source
+            let structureChanged = old.parentId != agent.parentId || old.isSubagent != agent.isSubagent
+            let timestampRegressed = (agent.lastLineMs ?? .min) < (old.lastLineMs ?? .min)
+            if bucketChanged || structureChanged || timestampRegressed || !isRecentFallbackCandidate(agent) {
+                recentBucketsNeedRebuild = true
+                recentSnapshotDirty = true
+                return
+            }
+        }
+        if let parentId = agent.parentId, agents[parentId] != nil {
+            recentBucketsNeedRebuild = true
+            recentSnapshotDirty = true
+            return
+        }
+        guard isRecentFallbackCandidate(agent) else { return }
+        updateRecentBucket(for: agent)
     }
 
     mutating func removeAgent(id: String) {
-        agents[id] = nil
+        guard let removed = agents.removeValue(forKey: id) else { return }
+        updateRecentParentReference(old: removed, new: nil)
+        if recentSelectedIds.contains(id) || recentReferencedParents[id] != nil {
+            recentBucketsNeedRebuild = true
+            recentSnapshotDirty = true
+        }
     }
 
     /// Replaces the parent link of every agent (METRICS 6.7).
     mutating func setParents(_ parents: [String: String]) {
+        var changed = false
         for (id, agent) in agents where agent.parentId != parents[id] {
-            agents[id]?.parentId = parents[id]
+            var updated = agent
+            updated.parentId = parents[id]
+            updateRecentParentReference(old: agent, new: updated)
+            agents[id] = updated
+            changed = true
+        }
+        if changed {
+            recentBucketsNeedRebuild = true
+            recentSnapshotDirty = true
         }
     }
 
@@ -98,6 +148,9 @@ struct SpeedEngine: Sendable {
         }
         let old = responses.updateValue(record, forKey: record.key)
         if old == record, !isCompletion { return nil }
+        if recentBucketsNeedRebuild || recentSelectedIds.contains(record.agentId) {
+            recentSnapshotDirty = true
+        }
         projects[record.key] = project
         ledger?.replace(old, with: record)
         spendSink?.spend(record)
@@ -173,6 +226,7 @@ struct SpeedEngine: Sendable {
 
         let listing = agentList(nowMs: nowMs, todayStartMs: todayStartMs, window: window, references: references,
                                 measured: measured, latestEnds: latestEnds)
+        let recentFallback = recentFallbackAgents(nowMs: nowMs, todayStartMs: todayStartMs, measured: measured, latestEnds: latestEnds)
         var report = reportFacts(nowMs: nowMs)
         report.perf = perfFacts(listing.agents, window: window, all: listing.intelligence)
 
@@ -192,6 +246,7 @@ struct SpeedEngine: Sendable {
             intelligence: listing.intelligence,
             sourceIntelligence: listing.sourceIntelligence,
             agents: listing.agents,
+            recentAgents: recentFallback,
             history: history,
             today: ledger?.totals ?? TokenTotals(),
             todayBySource: ledger?.bySource ?? [:],
@@ -335,6 +390,7 @@ struct SpeedEngine: Sendable {
     mutating func setPerfHistory(_ records: [PerfDayRecord]) {
         perfHistory = records
         perfBaselines = PerfBaselineCache()
+        recentSnapshotDirty = true
     }
 
     // MARK: - Hosts (REMOTE 7)
@@ -349,9 +405,21 @@ struct SpeedEngine: Sendable {
 
     /// A host removed from the settings: its agents and responses leave every live value.
     mutating func removeHost(_ host: String) {
-        for (id, agent) in agents where agent.host == host { agents[id] = nil }
-        for (key, record) in responses where record.host == host { removeResponse(key) }
+        var removedAny = false
+        for (id, agent) in agents where agent.host == host {
+            updateRecentParentReference(old: agent, new: nil)
+            agents[id] = nil
+            removedAny = true
+        }
+        for (key, record) in responses where record.host == host {
+            removeResponse(key)
+            removedAny = true
+        }
         remoteResponseCounts[host] = nil
+        if removedAny {
+            recentBucketsNeedRebuild = true
+            recentSnapshotDirty = true
+        }
     }
 
     private mutating func removeResponse(_ key: String) {
@@ -408,6 +476,7 @@ struct SpeedEngine: Sendable {
             fresh.replace(nil, with: record)
         }
         ledger = fresh
+        recentSnapshotDirty = true
         if isNewDay {
             observedPeak = .zero
             observedPeakAtMs = nil
@@ -418,11 +487,22 @@ struct SpeedEngine: Sendable {
     private mutating func prune(nowMs: Int64, todayStartMs: Int64) {
         let cutoff = min(todayStartMs, nowMs - Self.retentionMs)
         guard responses.values.contains(where: { $0.endMs < cutoff }) else { return }
-        responses = responses.filter { $0.value.endMs >= cutoff }
+        var affectsRecent = false
+        var kept: [String: ResponseRecord] = [:]
+        kept.reserveCapacity(responses.count)
+        for (key, record) in responses {
+            if record.endMs >= cutoff {
+                kept[key] = record
+            } else if recentSelectedIds.contains(record.agentId) {
+                affectsRecent = true
+            }
+        }
+        responses = kept
         projects = projects.filter { responses[$0.key] != nil }
         recountRemote()
         reportLedger.prune(before: cutoff)
         agentProviders = agentProviders.filter { agents[$0.key] != nil }
+        if affectsRecent { recentSnapshotDirty = true }
     }
 
     /// Latest end of any stored response (valid or not) per agent.
@@ -550,6 +630,149 @@ struct SpeedEngine: Sendable {
             }
         }
         return (AgentListOrder.arrange(listed), all, bySource, byCell)
+    }
+
+    private mutating func updateRecentParentReference(old: EngineAgent?, new: EngineAgent?) {
+        let oldParent = (old?.isSubagent == false) ? old?.parentId : nil
+        let newParent = (new?.isSubagent == false) ? new?.parentId : nil
+        guard oldParent != newParent else { return }
+        if let oldParent, let count = recentReferencedParents[oldParent] {
+            recentReferencedParents[oldParent] = count > 1 ? count - 1 : nil
+        }
+        if let newParent {
+            recentReferencedParents[newParent, default: 0] += 1
+        }
+    }
+
+    private func isRecentFallbackCandidate(_ agent: EngineAgent) -> Bool {
+        guard agent.lastLineMs != nil, !agent.isSubagent else { return false }
+        guard var current = agent.parentId else { return true }
+        var visited: Set<String> = [agent.id]
+        var hasActiveParent = false
+        while let parent = agents[current] {
+            guard visited.insert(parent.id).inserted else { return true }
+            if parent.lastLineMs != nil { hasActiveParent = true }
+            guard let next = parent.parentId else { break }
+            current = next
+        }
+        return !hasActiveParent
+    }
+
+    private func recentOrder(_ lhs: EngineAgent, _ rhs: EngineAgent) -> Bool {
+        let a = lhs.lastLineMs ?? .min
+        let b = rhs.lastLineMs ?? .min
+        if a != b { return a > b }
+        return lhs.id < rhs.id
+    }
+
+    private mutating func updateRecentBucket(for agent: EngineAgent) {
+        let key = HostSource(host: agent.host, source: agent.source)
+        var ids = recentBuckets[key] ?? []
+        let existed = ids.contains(agent.id)
+        if existed {
+            ids.removeAll { $0 == agent.id }
+        }
+        var inserted = false
+        for index in ids.indices {
+            if let other = agents[ids[index]], recentOrder(agent, other) {
+                ids.insert(agent.id, at: index)
+                inserted = true
+                break
+            }
+        }
+        if !inserted { ids.append(agent.id) }
+        var evicted: String?
+        if ids.count > Self.recentFallbackPerBucket {
+            evicted = ids.removeLast()
+        }
+        recentBuckets[key] = ids
+        if let evicted { recentSelectedIds.remove(evicted) }
+        if evicted != agent.id {
+            recentSelectedIds.insert(agent.id)
+            recentSnapshotDirty = true
+        } else if existed {
+            recentSelectedIds.remove(agent.id)
+            recentSnapshotDirty = true
+        }
+    }
+
+    private mutating func rebuildRecentBuckets() {
+        var buckets: [HostSource: [EngineAgent]] = [:]
+        for agent in agents.values where isRecentFallbackCandidate(agent) {
+            let key = HostSource(host: agent.host, source: agent.source)
+            buckets[key, default: []].append(agent)
+        }
+        recentBuckets = [:]
+        recentSelectedIds = []
+        for (key, var group) in buckets {
+            group.sort(by: recentOrder)
+            let ids = group.prefix(Self.recentFallbackPerBucket).map(\.id)
+            recentBuckets[key] = ids
+            recentSelectedIds.formUnion(ids)
+        }
+        recentBucketsNeedRebuild = false
+        recentSnapshotDirty = true
+    }
+
+    /// Up to `recentFallbackPerBucket` most recently active root agents per `(host, source)` bucket, in resting state.
+    /// Cached across idle ticks so deep-idle refreshes do not rescan `agents`, while expiring perf scores on schedule.
+    private mutating func recentFallbackAgents(
+        nowMs: Int64,
+        todayStartMs: Int64,
+        measured: [TimedResponse],
+        latestEnds: [String: Int64]
+    ) -> [EngineAgentStatus] {
+        if recentBucketsNeedRebuild { rebuildRecentBuckets() }
+        if let expiry = recentPerfExpiryMs, nowMs >= expiry {
+            recentSnapshotDirty = true
+        }
+        guard recentSnapshotDirty else { return cachedRecentAgents }
+        recentSnapshotDirty = false
+        guard !recentSelectedIds.isEmpty else {
+            cachedRecentAgents = []
+            recentPerfExpiryMs = nil
+            return []
+        }
+        let selected = recentSelectedIds.compactMap { agents[$0] }.sorted(by: recentOrder)
+        var samples: [String: [ResponseRecord]] = [:]
+        var earliestExpiry: Int64?
+        let perfCutoff = nowMs - PerfEvaluation.windowMs
+        for response in measured where response.endMs <= nowMs && response.endMs >= perfCutoff
+            && recentSelectedIds.contains(response.record.agentId) {
+            samples[response.record.agentId, default: []].append(response.record)
+        }
+        let today = dayLabeler.label(forMs: todayStartMs)
+        var baselines = perfBaselines
+        defer { perfBaselines = baselines }
+        let history = perfHistory
+        cachedRecentAgents = selected.map { agent in
+            let agentSamples = samples[agent.id] ?? []
+            var perf = PerfEvaluation.evaluate(source: agent.source, responses: agentSamples,
+                                               actions: agent.actions, nowMs: nowMs)
+            if perf.score != nil {
+                perf.baseline = baselines.baseline(history, source: agent.source, model: perf.model ?? "", today: today)
+            }
+            if let minEnd = agentSamples.map(\.endMs).min() {
+                let expiry = minEnd + PerfEvaluation.windowMs + 1
+                earliestExpiry = earliestExpiry.map { min($0, expiry) } ?? expiry
+            }
+            var intelligence = IntelligenceSums.zero
+            intelligence.score = perf.value(agentId: agent.id, lastLineMs: agent.lastLineMs, idle: true)
+            return EngineAgentStatus(
+                agent: agent,
+                phase: .idle,
+                live: .zero,
+                recentSpeed: nil,
+                intelligence: intelligence,
+                perf: perf,
+                signals: WorkSignals(),
+                outputSinceInFlight: false,
+                lastEndMs: latestEnds[agent.id],
+                repeatFailureMs: nil
+            )
+        }
+        recentPerfExpiryMs = earliestExpiry
+        return cachedRecentAgents
     }
 
     /// The result time of the newest tool result when it was read live and failed right after the agent's previous

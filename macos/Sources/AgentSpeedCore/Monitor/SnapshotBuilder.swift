@@ -89,34 +89,37 @@ struct SnapshotContext: Sendable {
 
 /// Maps engine output onto the public `SpeedSnapshot`.
 enum SnapshotBuilder {
+    private static func agentStatus(from row: EngineAgentStatus) -> AgentStatus {
+        var agent = AgentStatus(
+            id: row.agent.id,
+            source: row.agent.source,
+            project: row.agent.project,
+            model: row.agent.model,
+            phase: row.phase,
+            isSubagent: row.agent.isSubagent,
+            live: row.live,
+            recentSpeed: row.recentSpeed,
+            lastActivity: date(row.agent.lastLineMs ?? 0),
+            parentId: row.parentId,
+            cwdPath: row.agent.cwdPath,
+            modes: row.agent.modes,
+            intelligence: row.intelligence,
+            perf: row.perf,
+            signals: row.signals,
+            host: row.agent.host
+        )
+        agent.sessionModes = row.agent.sessionModes
+        agent.configuredModes = row.agent.configuredModes
+        agent.inFlightSince = row.phase == .generating ? row.agent.inFlightStartMs.map(date) : nil
+        agent.outputSinceInFlight = row.outputSinceInFlight
+        agent.lastResponseEnd = row.lastEndMs.map(date)
+        agent.repeatFailureAt = row.repeatFailureMs.map(date)
+        return agent
+    }
+
     static func running(_ output: EngineOutput, context: SnapshotContext) -> SpeedSnapshot {
-        let agents = output.agents.map { row in
-            var agent = AgentStatus(
-                id: row.agent.id,
-                source: row.agent.source,
-                project: row.agent.project,
-                model: row.agent.model,
-                phase: row.phase,
-                isSubagent: row.agent.isSubagent,
-                live: row.live,
-                recentSpeed: row.recentSpeed,
-                lastActivity: date(row.agent.lastLineMs ?? 0),
-                parentId: row.parentId,
-                cwdPath: row.agent.cwdPath,
-                modes: row.agent.modes,
-                intelligence: row.intelligence,
-                perf: row.perf,
-                signals: row.signals,
-                host: row.agent.host
-            )
-            agent.sessionModes = row.agent.sessionModes
-            agent.configuredModes = row.agent.configuredModes
-            agent.inFlightSince = row.phase == .generating ? row.agent.inFlightStartMs.map(date) : nil
-            agent.outputSinceInFlight = row.outputSinceInFlight
-            agent.lastResponseEnd = row.lastEndMs.map(date)
-            agent.repeatFailureAt = row.repeatFailureMs.map(date)
-            return agent
-        }
+        let agents = output.agents.map(agentStatus(from:))
+        let recentAgents = output.recentAgents.map(agentStatus(from:))
         let sources = SourceKind.allCases.map { kind in
             let info = context.sources[kind]
             return SourceStatus(
@@ -163,6 +166,7 @@ enum SnapshotBuilder {
         if !context.remote.hosts.isEmpty {
             (snapshot.hosts, snapshot.hostSources) = hosts(output, context: context)
         }
+        snapshot.recentAgents = recentAgents
         snapshot.codexQuota = context.codexQuota
         return snapshot
     }

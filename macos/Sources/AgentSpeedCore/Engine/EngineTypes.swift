@@ -132,6 +132,8 @@ struct EngineOutput: Sendable {
     var intelligence: IntelligenceSums = .zero
     var sourceIntelligence: [SourceKind: IntelligenceSums] = [:]
     var agents: [EngineAgentStatus]
+    /// Recently active root agents beyond the 10-minute live window, used by boards to keep top entries visible when idle.
+    var recentAgents: [EngineAgentStatus] = []
     var history: [HistoryPoint]
     var today: TokenTotals
     var todayBySource: [SourceKind: TokenTotals]
