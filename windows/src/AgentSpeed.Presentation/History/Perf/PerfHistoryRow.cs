@@ -59,8 +59,11 @@ public sealed record PerfHistoryRow(
             var component = pooled.Component(id);
             if (component.Measure is { } measure && component.Ratio is { } ratio)
             {
-                var text = PerfText.Measure(id, measure, loc);
-                cells.Add(new PerfHistoryCell(id, text, true, loc[PerfText.ComponentKey(id) + ".desc"], PerfScale.Fraction(1000 * ratio),
+                // Stored sums have no per-response provenance. Flag Qianwen Go's pooled rate conservatively.
+                var approximate = id == PerfComponentId.R && row.Source == SourceKind.QianwenGo;
+                var text = (approximate ? "≈" : string.Empty) + PerfText.Measure(id, measure, loc);
+                var hint = loc[approximate ? "perf.comp.reasoning.estimated" : PerfText.ComponentKey(id) + ".desc"];
+                cells.Add(new PerfHistoryCell(id, text, true, hint, PerfScale.Fraction(1000 * ratio),
                     PerfText.SubScore(component.SubScore), component.SubScore));
             }
             else

@@ -123,6 +123,8 @@ Agent Speed reads the transcripts your agents already write on your disk:
 
 Qianwen Go records usage when each model call completes. The live estimate uses recent calls. Timing resumes after the last parallel tool result. The points balance and the 5-hour and 7-day limits come from the desktop app's latest local cache, separate from session folders. Open the quota panel in Qianwen Go to refresh the cache. Its reader has a separate switch in Settings → Data Sources. Cloud tasks and ordinary chats are excluded.
 
+Thinking speed uses the provider's reasoning count when available. Otherwise, `≈` marks an estimate based on the relative weighted lengths of reasoning, replies and tool calls within the same response. Reasoning is part of total output. The score card requires three responses with reasoning among the latest 20 timed responses in 30 minutes.
+
 Grok Build supplies native per-turn model batches: token counts, API duration and the actual number of model calls enter the same speed engine. Child usage is already included in its parent and is counted once; child activity remains visible. Its individual-call timeline is not stored, so intra-batch concurrency cannot be reconstructed.
 
 **Speed = output tokens ÷ the real time the model spent on them** — from the moment the request was sent until the response finished, including time to first token. Parallel agents add up. While a response is still streaming, it is estimated from that agent's recent measured speed and corrected with the measured value the instant it completes. Optionally you can switch to *total throughput* (input + output).

@@ -27,6 +27,9 @@ internal sealed record ParsedResponse(
     /// </summary>
     public long? FirstMs { get; init; }
 
+    /// <summary>The reasoning share was inferred from output parts, with the provider's total unchanged.</summary>
+    public bool EstimatedReasoning { get; init; }
+
     /// <summary><c>local</c>, or the id of the remote host the response was read on (REMOTE 2.2).</summary>
     public string Host { get; init; } = Remote.RemoteHost.LocalId;
 

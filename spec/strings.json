@@ -4482,6 +4482,12 @@
     "en": "Reasoning tokens per second while responding",
     "ja": "応答中に 1 秒あたりに生成した推論 token"
   },
+  "perf.comp.reasoning.estimated": {
+    "zh-Hant": "每秒推理 token，缺少計數時按推理片段占比估算",
+    "zh-Hans": "每秒推理 token，缺少计数时按推理片段占比估算",
+    "en": "Reasoning tok/s, estimated by text share when counts are missing",
+    "ja": "1 秒あたりの推論トークン数。記録がない場合は推論部分の割合から推定"
+  },
   "perf.comp.pace": {
     "zh-Hant": "行動節奏",
     "zh-Hans": "行动节奏",

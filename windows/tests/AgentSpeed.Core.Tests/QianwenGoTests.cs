@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using AgentSpeed.Core.History;
 using AgentSpeed.Core.IO;
+using AgentSpeed.Core.IO.Sqlite;
 using AgentSpeed.Core.Monitoring;
 using AgentSpeed.Core.Parsing;
 using AgentSpeed.Core.Perf;
@@ -67,7 +69,127 @@ public sealed class QianwenGoTests
         Assert.Equal(T + 9000, parser.WorkActions[1].ResultMs);
         Assert.True(PerfSources.RecordsLatency(parser.Source));
         Assert.True(PerfSources.RecordsActions(parser.Source));
-        Assert.False(PerfSources.RecordsReasoning(parser.Source));
+        Assert.True(PerfSources.RecordsReasoning(parser.Source));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(34, 34)]
+    [InlineData(201, 180)]
+    public void ProviderBreakdownsOverrideTheTextShareEvenAtZero(long count, long expected)
+    {
+        var parser = new QianwenGoParser(Log, new Deduper());
+        Feed(parser, Start, Item(3000, new { kind = "reasoning", llmId = "a", text = "thought" }),
+            Item(3000, new { kind = "usage", usageSource = "provider", llmId = "a",
+                usage = new { output_tokens = 180, output_tokens_details = new { reasoning_tokens = count } } }));
+        var response = Assert.Single(_sink.Latest);
+        Assert.Equal(expected, response.Tokens.Reasoning);
+        Assert.Equal(180, response.Tokens.Output);
+        Assert.False(response.EstimatedReasoning);
+    }
+
+    [Fact]
+    public void OutputSharesBelongToOneCallAndSkipDuplicatesToolRevisionsAndUserText()
+    {
+        var parser = new QianwenGoParser(Log, new Deduper());
+        var thought = Item(3000, new { kind = "reasoning", id = "t0", llmId = "a", text = "思" });
+        Feed(parser, Start, thought, thought,
+            Item(3000, new { kind = "reasoning", id = "t0", llmId = "b", text = "other" }),
+            Item(3000, new { kind = "message", role = "user", llmId = "a", text = "ignored" }),
+            Item(3000, new { kind = "tool-call", callId = "call", llmId = "a", toolName = "Read", input = new { } }),
+            Item(3000, new { kind = "tool-call", callId = "call", llmId = "a", revision = 1, toolName = "Read", input = new { } }),
+            Usage(3000, "a", tools: true), Usage(3000, "a", tools: true));
+        var response = Assert.Single(_sink.Latest);
+        // One Han character and Read{} have equal weight. Signatures, inputs from the user and approval updates are excluded.
+        Assert.Equal(new TokenCounts(620, 500, 20, 180, 90), response.Tokens);
+        Assert.True(response.EstimatedReasoning);
+        Feed(parser, Event(3100, "turn_completed", new { status = "aborted_streaming" }), Start, Usage(5000, "b"));
+        Assert.Equal(0, _sink.Latest[1].Tokens.Reasoning);
+        Assert.False(_sink.Latest[1].EstimatedReasoning);
+    }
+
+    [Fact]
+    public void RequestIdFallbackAndResetDoNotCarryThinkingIntoTheNextCall()
+    {
+        var parser = new QianwenGoParser(Log, new Deduper());
+        var usage = Item(3000, new { kind = "usage", usageSource = "provider", reqId = "r", usage = new { output_tokens = 60 } });
+        var thought = Item(3000, new { kind = "reasoning", reqId = "r", text = "a\nb" });
+        var answer = Item(3000, new { kind = "message", reqId = "r", role = "assistant", text = "xyz" });
+        Feed(parser, Start, thought, answer, usage);
+        Assert.Equal(30, Assert.Single(_sink.Latest).Tokens.Reasoning);
+        parser.Reset();
+        Feed(parser, Start, thought);
+        parser.Reset();
+        Feed(parser, Start, usage);
+        Assert.Equal(0, Assert.Single(_sink.Latest).Tokens.Reasoning);
+    }
+
+    private static string ReasoningCalls() => string.Join('\n', Enumerable.Range(0, 3).SelectMany(n =>
+    {
+        var end = n * 6000 + 5000;
+        var id = "request-" + n;
+        return new[]
+        {
+            Event(n * 6000, "turn_started", new { model = "qwen4-max" }),
+            Item(end, new { kind = "reasoning", id = "r", llmId = id, text = "ab" }),
+            Item(end, new { kind = "message", id = "m", llmId = id, role = "assistant", text = "abcdefghijklm" }),
+            Usage(end, id),
+        };
+    })) + "\n";
+
+    [Fact]
+    public void CardAndLiveWindowShowReasoningAsPartOfTheMeasuredOutput()
+    {
+        using var temp = new TempDirectory();
+        temp.WriteFile(Log, ReasoningCalls());
+        var config = new MonitorConfiguration(new HashSet<SourceKind> { SourceKind.QianwenGo }, QianwenGoRoot: temp.Path);
+        using var core = new MonitorCore(config, SourceLocations.Resolve(config), T);
+        core.Seed(T + 17000, T, CancellationToken.None);
+        var frame = core.BuildSnapshot(T + 17000, T, MonitorState.Running, observeLive: false).Snapshot;
+        var agent = Assert.Single(frame.Agents);
+        var row = agent.Intelligence.Evaluation!.Component(PerfComponentId.R);
+        Assert.Equal(3, row.Samples);
+        Assert.True(row.Estimated);
+        Assert.Equal(4.8, row.Measure!.Value, 6);
+        Assert.Equal(4.8, agent.Intelligence.LiveThinking, 6);
+        Assert.True(agent.Intelligence.Sums.EstimatedThinking);
+        Assert.Equal(36, frame.Live.Output, 6);
+        Assert.Equal((3L, 540L, 72L), (frame.Today.Requests, frame.Today.Output, frame.Today.Reasoning));
+    }
+
+    [Fact]
+    public void AnEarlierImportIsRecomputedOnceAndTheBreakdownSurvivesReopening()
+    {
+        using var temp = new TempDirectory();
+        temp.WriteFile(Log, ReasoningCalls());
+        var sources = new HashSet<SourceKind> { SourceKind.QianwenGo };
+        var locations = SourceLocations.Resolve(new MonitorConfiguration(sources, QianwenGoRoot: temp.Path));
+        var path = temp.Combine("history.sqlite");
+        using (var store = HistoryStore.Open(path))
+        {
+            new HistoryAnalyzer(store).Run(locations, sources, TimeZoneInfo.Utc, CancellationToken.None);
+        }
+
+        using (var old = SqliteConnection.Open(path, SqliteOpenMode.ReadWriteCreate))
+        {
+            old.Execute("UPDATE files SET family='QianwenGo'");
+            old.Execute("UPDATE contributions SET reasoning=0");
+            old.Execute("UPDATE perf_records SET reason_n=0, reason_output=0, reason_duration_ms_sum=0");
+        }
+
+        using (var store = HistoryStore.Open(path))
+        {
+            var analyzer = new HistoryAnalyzer(store);
+            Assert.Equal(1, analyzer.Run(locations, sources, TimeZoneInfo.Utc, CancellationToken.None).FilesAnalyzed);
+        }
+
+        using var reopened = HistoryStore.Open(path);
+        var history = new HistoryAnalyzer(reopened);
+        Assert.Equal(0, history.Run(locations, sources, TimeZoneInfo.Utc, CancellationToken.None).FilesAnalyzed);
+        Assert.Equal(72, Assert.Single(history.Days()).Totals.Reasoning);
+        var sums = Assert.Single(history.PerfRecords()).Sums;
+        Assert.Equal((3L, 72L, 15000L), (sums.ReasonN, sums.ReasonOutput, sums.ReasonDurationMsSum));
+        Assert.Equal(4.8, PerfPooled.Of(sums, SourceKind.QianwenGo).Component(PerfComponentId.R).Measure!.Value, 6);
     }
 
     [Fact]

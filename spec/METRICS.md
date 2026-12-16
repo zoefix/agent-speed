@@ -2792,8 +2792,20 @@ is one agent. The probe accepts `--qianwen-go PATH`. No cloud retrieval.
   The key is `qianwenGo:` plus `llmId`, falling back to `reqId`. Item ids and step numbers repeat across
   prompts. Ignore `compact-snapshot`, nested history replacements and repeats. Use the call's model.
 - Input is the sum of `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` (3.2),
-  with the latter two also recorded as cache reads and writes. Use `output_tokens` as written. There is no
-  separate reasoning count. Zero-usage rows add no requests.
+  with the latter two also recorded as cache reads and writes. Use `output_tokens` as written. Zero-usage rows
+  add no requests.
+- Reasoning is part of output. Use a nonnegative integer `reasoning_tokens` or `thinking_tokens` in `usage`,
+  `output_tokens_details` or `completion_tokens_details`, in that order. Honor explicit zero and cap at output.
+- The 5.4.2 and 5.4.5 thread logs observed on Windows omit this breakdown. Match preceding canonical items by
+  turn and model call, deduplicating item ids within each kind. Let R be the weight of `reasoning.text` and V the
+  weight of assistant message text, original tool names and serialized tool inputs. Use the desktop app's relative
+  text weights (6 per Han character in U+3400–4DBF, U+4E00–9FFF or U+F900–FAFF, 1 per other UTF-16 code unit).
+  When R is positive, estimate `output × R / (R + V)`, rounded to nearest with ties up. No reasoning item means
+  no estimate. Exclude signatures, user text, approval revisions and tool results. Only lengths and ids are needed
+  between events. Discard pending items on completion, the next turn or a file reset.
+- Use these counts in 6.9 and 6.11. Mark estimated thinking rates with `≈` on the performance card and live
+  readouts. History conservatively marks Qianwen Go rates because daily aggregates omit per-call provenance.
+  The file family tag `QianwenGo/2` refreshes earlier imports once without invalidating other sources.
 - `finishedAt` or the event time ends the call. Its `createdAt` is also the completion time. The start is
   the turn boundary or the last outstanding tool's result within the same turn. Without a valid start, keep
   usage without a speed. Add `first_content_ms` to the start for latency when it fits inside this interval.

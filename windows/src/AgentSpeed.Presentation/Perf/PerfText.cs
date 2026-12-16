@@ -1,5 +1,6 @@
 using System.Globalization;
 using AgentSpeed.Core;
+using AgentSpeed.Core.Intelligence;
 using AgentSpeed.Core.Perf;
 using AgentSpeed.Presentation.Localization;
 
@@ -24,6 +25,11 @@ public sealed record PerfChip(string Text, PerfChipTone Tone);
 /// <summary>The score's words on every surface (DESIGN 12, <i>Score card</i>, <i>Accessibility</i>) and the card's value formats.</summary>
 public static class PerfText
 {
+    /// <summary>Keep the estimate marker when a readout combines more than one source.</summary>
+    public static string ThinkingSpeed(IntelligenceSums sums) =>
+        (sums.EstimatedThinking && !Formatting.ThinkingZeroHold.ReadsZero(sums.LiveThinking) ? "≈" : string.Empty)
+        + SpeedFormat.Speed(sums.LiveThinking);
+
     /// <summary>The card's rows in their order: 速度 (T, L, R), then 效率 (N, U, S, H).</summary>
     public static IReadOnlyList<PerfComponentId> SpeedRows { get; } = [PerfComponentId.T, PerfComponentId.L, PerfComponentId.R];
 

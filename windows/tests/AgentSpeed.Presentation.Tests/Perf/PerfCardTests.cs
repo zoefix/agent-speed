@@ -1,5 +1,10 @@
 using AgentSpeed.Core;
+using AgentSpeed.Core.Intelligence;
 using AgentSpeed.Core.Perf;
+using AgentSpeed.Presentation.Formatting;
+using AgentSpeed.Presentation.History.Perf;
+using AgentSpeed.Presentation.Localization;
+using AgentSpeed.Presentation.Orb.Lines;
 using AgentSpeed.Core.Work;
 using AgentSpeed.Presentation.Perf;
 using AgentSpeed.Presentation.Tests.TestSupport;
@@ -10,6 +15,40 @@ namespace AgentSpeed.Presentation.Tests.Perf;
 public sealed class PerfCardTests
 {
     private static readonly Localization.Localizer Zh = PerfData.Loc();
+
+    [Fact]
+    public void QianwenGoMarksEstimatedThinkingAndLeavesNativeCountsUnmarked()
+    {
+        var loc = PerfData.Loc(LanguageCodes.ZhHans);
+        var evaluation = PerfData.Evaluation(SourceKind.QianwenGo, PerfForm.Live, 3, 0, "qwen4-max",
+            (36, 3), (120, 3), (null, 0), (4.8, 3), (0.6, 3), (null, 0), (null, 0));
+        var native = PerfCard.Build(PerfData.Subject(evaluation), loc);
+        Assert.Equal("4.8 tok/s", native.Groups[0].Rows[2].Value);
+        var components = evaluation.Components.ToArray();
+        ref var r = ref components[(int)PerfComponentId.R];
+        r = r with { Estimated = true };
+        var card = PerfCard.Build(PerfData.Subject(evaluation with { Components = components }), loc);
+        var row = card.Groups[0].Rows[2];
+        Assert.Equal(("思考速度", "≈4.8 tok/s"), (row.Label, row.Value));
+        Assert.Contains("估算", row.Meaning);
+        Assert.Contains(row.Value, card.Description);
+        Assert.Equal(native.Groups[0].Rows[0].Value, card.Groups[0].Rows[0].Value);
+        var sums = new PerfSums { ReasonN = 3, ReasonOutput = 72, ReasonDurationMsSum = 15000 };
+        var pooled = PerfPooled.Of(sums, SourceKind.QianwenGo);
+        var history = PerfHistoryRow.Of(new PerfRangeRow(SourceKind.QianwenGo, "qwen4-max", pooled, []), null, loc);
+        Assert.Equal(row.Value, history.Cells.Single(c => c.Id == PerfComponentId.R).Text);
+    }
+
+    [Fact]
+    public void TheOrbAndTaskbarKeepTheEstimateMarkerForAMixedWindow()
+    {
+        var sums = IntelligenceSums.Zero.Add(SourceKind.QianwenGo, 108, 15, estimatedReasoning: true);
+        var mixed = sums + IntelligenceSums.Zero.Add(SourceKind.Codex, 20, 6);
+        var orb = OrbLinesText.Intelligence(PerfSetReading.None, mixed, true, Zh);
+        Assert.Equal("≈7.0", orb.Content!.Second.Number);
+        Assert.Equal("≈7.0", BarIntelligenceBlock.Of(PerfSetReading.None, mixed, Zh).Thinking);
+        Assert.Equal("5.0", PerfText.ThinkingSpeed(IntelligenceSums.Zero.Add(SourceKind.QianwenGo, 108, 15)));
+    }
 
     [Fact]
     public void NovaReadsLikeThePrototype()

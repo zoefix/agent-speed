@@ -28,6 +28,9 @@ public readonly record struct IntelligenceSums(double Output = 0, double Thinkin
     /// <summary><c>liveThinking</c>: reasoning tok/s over the live window.</summary>
     public double LiveThinking => Thinking / (Engine.SpeedEngine.WindowMs / 1000.0);
 
+    /// <summary>The live window includes reasoning allocated by length.</summary>
+    public bool EstimatedThinking { get; init; }
+
     /// <summary>The set's score, unrounded; null for none.</summary>
     public double? Index => Score.Score;
 
@@ -41,12 +44,12 @@ public readonly record struct IntelligenceSums(double Output = 0, double Thinkin
     public bool Provisional => Score.Provisional;
 
     /// <summary>
-    /// DSH, Command Code and Qianwen Go include reasoning in output. Only sources with a separate count contribute to the thinking share.
+    /// Only sources with a reasoning breakdown contribute to the thinking share.
     /// </summary>
     public static bool RecordsReasoning(SourceKind source) => PerfSources.RecordsReasoning(source);
 
     /// <summary>Adds output <paramref name="weight"/> of which <paramref name="reasoning"/> is reasoning.</summary>
-    public IntelligenceSums Add(SourceKind source, double weight, double reasoning)
+    public IntelligenceSums Add(SourceKind source, double weight, double reasoning, bool estimatedReasoning = false)
     {
         if (weight <= 0)
         {
@@ -57,9 +60,14 @@ public readonly record struct IntelligenceSums(double Output = 0, double Thinkin
         return new IntelligenceSums(Output + weight, Thinking + (separate ? reasoning : 0), ThinkingBasis + (separate ? weight : 0))
         {
             Score = Score,
+            EstimatedThinking = EstimatedThinking || (separate && estimatedReasoning && reasoning > 0),
         };
     }
 
     public static IntelligenceSums operator +(IntelligenceSums a, IntelligenceSums b) =>
-        new(a.Output + b.Output, a.Thinking + b.Thinking, a.ThinkingBasis + b.ThinkingBasis) { Score = PerfSetValue.Merge(a.Score, b.Score) };
+        new(a.Output + b.Output, a.Thinking + b.Thinking, a.ThinkingBasis + b.ThinkingBasis)
+        {
+            Score = PerfSetValue.Merge(a.Score, b.Score),
+            EstimatedThinking = a.EstimatedThinking || b.EstimatedThinking,
+        };
 }

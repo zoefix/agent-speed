@@ -71,6 +71,12 @@ internal static class PerfEvaluator
         }
 
         var (components, score) = PerfFormula.Combine(source, measures);
+        ref var reasoning = ref components[(int)PerfComponentId.R];
+        if (reasoning.Present && sample.Any(r => r.EstimatedReasoning))
+        {
+            reasoning = reasoning with { Estimated = true };
+        }
+
         var form = score is null ? PerfForm.None : idle ? PerfForm.Resting : PerfForm.Live;
         var model = n > 0 ? sample[0].Model : null;
         var evaluation = new PerfEvaluation(source, form, score, n, calls.Count, active, spanStart, model, components) { Latencies = Latencies(sample) };

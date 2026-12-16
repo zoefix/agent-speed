@@ -18,8 +18,8 @@ public static class PerfSources
         source is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop or SourceKind.Omp or SourceKind.Pi
             or SourceKind.OpenClaw or SourceKind.Droid or SourceKind.CommandCode or SourceKind.QianwenGo;
 
-    /// <summary>DSH, Command Code and Qianwen Go include reasoning in output without a separate count.</summary>
-    public static bool RecordsReasoning(SourceKind source) => source is not (SourceKind.DeepSeek or SourceKind.CommandCode or SourceKind.QianwenGo);
+    /// <summary>Sources with a reasoning breakdown, including the local allocation for Qianwen Go (METRICS 4.23).</summary>
+    public static bool RecordsReasoning(SourceKind source) => source is not (SourceKind.DeepSeek or SourceKind.CommandCode);
 
     /// <summary>Hermes Agent states a cache read only when the provider reported one (METRICS 4.15).</summary>
     public static bool RecordsCache(SourceKind source) => source != SourceKind.Hermes;

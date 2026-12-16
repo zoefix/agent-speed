@@ -41,7 +41,7 @@ public static class OrbLinesText
             return new OrbLinesSample(OrbLinesKind.Intelligence, null, false);
         }
 
-        var thinking = SpeedFormat.Speed(sums.LiveThinking);
+        var thinking = PerfText.ThinkingSpeed(sums);
         var content = new OrbLinesContent(
             OrbLinesKind.Intelligence,
             new OrbLine(localizer["intel.glyph"], score.Compact, string.Empty),

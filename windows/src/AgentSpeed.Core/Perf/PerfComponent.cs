@@ -49,6 +49,9 @@ public readonly record struct PerfComponent(
     double? Measure,
     double? Ratio)
 {
+    /// <summary>At least one contributing response used an estimated reasoning breakdown.</summary>
+    public bool Estimated { get; init; }
+
     public bool Present => Reason == PerfAbsence.None;
 
     /// <summary>The score this component alone would give; null when absent.</summary>
