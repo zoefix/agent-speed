@@ -4483,7 +4483,7 @@
     "ja": "応答中に 1 秒あたりに生成した推論 token"
   },
   "perf.comp.reasoning.estimated": {
-    "zh-Hant": "每秒推理 token，缺少計數時按推理片段占比估算",
+    "zh-Hant": "每秒推理 token，缺少計數時依推理片段的比例估算",
     "zh-Hans": "每秒推理 token，缺少计数时按推理片段占比估算",
     "en": "Reasoning tok/s, estimated by text share when counts are missing",
     "ja": "1 秒あたりの推論トークン数。記録がない場合は推論部分の割合から推定"
@@ -7915,7 +7915,7 @@
     "ja": "千問 Go! の利用枠とポイントを表示"
   },
   "settings.quota.qianwenGo.hint": {
-    "zh-Hant": "只讀取這台電腦上千問最近快取的額度和可用積分。開啟千問 Go! 的額度面板即可更新。快取可能過期，且與會話資料夾分開。",
+    "zh-Hant": "只讀取這台電腦上千問最近快取的額度和可用積分。開啟千問 Go! 的額度面板即可更新。快取可能過期，且與工作階段資料夾分開。",
     "zh-Hans": "只读取本机千问最近缓存的额度和可用积分。打开千问 Go! 的额度面板即可更新。缓存可能过期，且与会话目录分开。",
     "en": "Reads the latest quota and points cached by Qianwen on this computer. Open the quota panel in Qianwen Go to refresh it. This cache may be stale and is separate from session folders.",
     "ja": "このコンピュータの千問が最後に保存した利用枠とポイントを読み取ります。千問 Go! の利用枠パネルを開くと更新されます。キャッシュはセッションフォルダと別で、古い場合があります。"
