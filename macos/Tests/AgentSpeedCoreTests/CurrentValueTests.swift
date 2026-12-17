@@ -294,7 +294,7 @@ struct CurrentValueTests {
             let view = EffortAndSpeed(facts: .empty, session: configured ? .empty : ExecutionModes([current].compactMap { $0 }),
                                       configured: configured ? ExecutionModes([current].compactMap { $0 }) : .empty)
             engine.upsert(record, project: "p", isCompletion: true, emitsEvents: true, nowMs: 1_792_497_601_500,
-                          currentEffort: view.effort)
+                          currentModes: view)
             _ = engine.advance(nowMs: 1_792_497_601_500, todayStartMs: 1_792_454_400_000, emitsEvents: true)
             return engine.advance(nowMs: 1_792_497_601_500, todayStartMs: 1_792_454_400_000, emitsEvents: true).report.counters.byMode
         }
