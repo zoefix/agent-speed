@@ -65,15 +65,17 @@ void capsule(const AgentRow& a, QVariantMap& row) {
     row.insert(QStringLiteral("speedConfigured"), a.speedConfigured);
 }
 
-// A group row without its sub rows: rank, root, project, model, sub-agent count, the group's value and share, its
-// 性能 and the score card of the member supplying it (none: the root's).
+// A group row without its sub rows: rank, root, project (else the source name), model, sub-agent count, the group's
+// value and share, its 性能 and the score card of the member supplying it (none: the root's).
 QVariantMap groupRow(const AgentRow& root, const std::vector<const AgentRow*>& team, double value, double live, int rank, const Strings* strings) {
     QVariantMap row;
     row.insert(QStringLiteral("id"), QString::fromStdString(root.id));
     row.insert(QStringLiteral("rank"), rank);
     row.insert(QStringLiteral("source"), key(root.source));
     row.insert(QStringLiteral("phase"), QString::fromUtf8(agentspeed::phaseId(root.phase)));
-    row.insert(QStringLiteral("project"), root.project ? QString::fromStdString(*root.project) : QString::fromStdString(root.id).section(QLatin1Char('/'), -1));
+    const bool named = root.project && !root.project->empty();
+    row.insert(QStringLiteral("project"), named ? QString::fromStdString(*root.project)
+                                          : strings ? strings->t(QStringLiteral("source.") + key(root.source)) : key(root.source));
     row.insert(QStringLiteral("model"), root.model ? QString::fromStdString(*root.model) : QString());
     row.insert(QStringLiteral("subCount"), static_cast<int>(team.size()) - 1);
     row.insert(QStringLiteral("value"), value);
@@ -100,13 +102,10 @@ QVariantMap groupRow(const AgentRow& root, const std::vector<const AgentRow*>& t
     return row;
 }
 
-// DESIGN 2c Resting rows: an idle group of that one agent — the idle badge, project (else the source name), no live
-// value, no sub rows.
+// DESIGN 2c Resting rows: an idle group of that one agent — the idle badge, no live value, no sub rows.
 QVariantMap restingRow(const AgentRow& agent, int rank, const Strings* strings) {
     auto row = groupRow(agent, {&agent}, 0, 0, rank, strings);
     row.insert(QStringLiteral("phase"), QString::fromUtf8(agentspeed::phaseId(agentspeed::Phase::Idle)));
-    if (!agent.project || agent.project->empty())
-        row.insert(QStringLiteral("project"), strings ? strings->t(QStringLiteral("source.") + key(agent.source)) : key(agent.source));
     row.insert(QStringLiteral("subs"), QVariantList{});
     return row;
 }

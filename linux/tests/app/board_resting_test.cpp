@@ -71,7 +71,7 @@ Snapshot idleSnapshot() {
     snap.sources = {source(SourceKind::Codex), source(SourceKind::ClaudeCode)};
     snap.scoreSets = {ScoreSet{}};
     snap.restingSets = {{resting("r1", SourceKind::Codex, 950), resting("r2", SourceKind::ClaudeCode, 1430.4), resting("r3", SourceKind::Codex, std::nullopt),
-                         resting("r4", SourceKind::Codex, 1210, std::nullopt), resting("r5", SourceKind::ClaudeCode, 880)}};
+                         resting("r4", SourceKind::Codex, 1210, std::nullopt), resting("r5", SourceKind::ClaudeCode, 1499.6)}};
     return snap;
 }
 
@@ -132,10 +132,11 @@ TEST(BoardRestingRows, RowsAreIdleGroupsOfOneAgent) {
 TEST(BoardRestingRows, TheHerosPerfIsTheHighestRestingScoreAmongThem) {
     Board board;
     auto view = board.tick(idleSnapshot());
+    // Over all five, though only three or four fit a board with live metrics.
     auto intel = view.value(QStringLiteral("intel")).toMap();
-    EXPECT_EQ(intel.value(QStringLiteral("shown")).toLongLong(), 1430);
+    EXPECT_EQ(intel.value(QStringLiteral("shown")).toLongLong(), 1500);
     EXPECT_EQ(intel.value(QStringLiteral("form")).toString(), QStringLiteral("resting"));
-    EXPECT_EQ(intel.value(QStringLiteral("agent")).toString(), QStringLiteral("r2"));
+    EXPECT_EQ(intel.value(QStringLiteral("agent")).toString(), QStringLiteral("r5"));
     EXPECT_EQ(intel.value(QStringLiteral("scored")).toLongLong(), 4);
     EXPECT_TRUE(view.contains(QStringLiteral("heroCard")));
     // The hero's value, agents and 思考 stay those of the empty set.
@@ -166,10 +167,13 @@ TEST(BoardRestingRows, AListedAgentBringsTheNormalRankingBackWithoutEvents) {
 
     // Back at once, the groups entering at their value's place: no overtake, no new leader.
     busy.agents = {listed("y", 300), listed("x", 40)};
+    busy.agents[0].project.reset();
     view = board.tick(busy);
     EXPECT_FALSE(view.value(QStringLiteral("resting")).toBool());
     EXPECT_EQ(groupIds(view), (QStringList{"y", "x"}));
     EXPECT_TRUE(view.value(QStringLiteral("events")).toList().isEmpty());
+    // A group whose root has no project shows the source name, as a resting row does.
+    EXPECT_EQ(view.value(QStringLiteral("groups")).toList()[0].toMap().value(QStringLiteral("project")).toString(), QStringLiteral("Codex"));
 }
 
 TEST(BoardRestingRows, OnlyAnAvailableBoardThatIsNotPreviewingShowsThem) {
@@ -212,5 +216,5 @@ TEST(BoardRestingRows, RowsFollowTheBoardsSources) {
     Board board;
     const auto view = board.tick(idleSnapshot(), std::nullopt, std::vector<SourceKind>{SourceKind::ClaudeCode});
     EXPECT_EQ(groupIds(view), (QStringList{"r2", "r5"}));
-    EXPECT_EQ(view.value(QStringLiteral("intel")).toMap().value(QStringLiteral("agent")).toString(), QStringLiteral("r2"));
+    EXPECT_EQ(view.value(QStringLiteral("intel")).toMap().value(QStringLiteral("agent")).toString(), QStringLiteral("r5"));
 }
