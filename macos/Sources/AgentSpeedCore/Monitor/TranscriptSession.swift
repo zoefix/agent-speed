@@ -404,7 +404,9 @@ final class TranscriptSession {
         decoder.waitForWorkers()
         let seededAt = DispatchTime.now().uptimeNanoseconds
         closeIdleDatabases(nowNs: seededAt)
-        hibernateColdDatabasesAfterSeed(nowMs: clock())
+        // The monitor returns the freed pages after seeding.
+        let seededMs = clock()
+        _ = hibernateIdleDatabases { seededMs - $0.lastStat.modifiedMs > Self.hotWindowMs }
         if let opencode, opencode.exists {
             summary.filesDiscovered += opencode.existingCount
             summary.filesRead += opencode.readyCount
@@ -564,44 +566,23 @@ final class TranscriptSession {
         }
     }
 
-    /// Drops internal step/generation tables of already-idle historical Antigravity databases right after startup seed.
-    private func hibernateColdDatabasesAfterSeed(nowMs: Int64) {
-        guard !activeAntigravityPaths.isEmpty else { return }
-        var releasedCount = 0
+    /// Drops the step and generation tables of idle Antigravity databases that `isCold` accepts, keeping their state.
+    /// Returns how many released tables.
+    private func hibernateIdleDatabases(where isCold: (TrackedFile) -> Bool) -> Int {
+        guard !activeAntigravityPaths.isEmpty else { return 0 }
+        var released = 0
         for path in Array(activeAntigravityPaths) {
             guard let file = files[path], file.family.isDatabase else {
                 activeAntigravityPaths.remove(path)
                 continue
             }
-            guard !file.wholeReadInFlight, !file.isDirty,
-                  file.state.phase == .idle, !file.reader.hasOpenDatabaseSteps,
-                  nowMs - file.lastStat.modifiedMs > Self.hotWindowMs else { continue }
-            if file.hibernateDatabase() { releasedCount += 1 }
+            guard !file.wholeReadInFlight, !file.isDirty, file.state.phase == .idle, !file.reader.hasOpenDatabaseSteps,
+                  isCold(file) else { continue }
+            if file.hibernateDatabase() { released += 1 }
             openDatabasePaths.remove(path)
             activeAntigravityPaths.remove(path)
         }
-        if releasedCount > 0 { malloc_zone_pressure_relief(nil, 0) }
-    }
-
-    /// Periodically hibernates idle Antigravity databases whose parsers have not changed for `databaseHibernateNs`.
-    private func hibernateIdleDatabases(nowNs: UInt64) {
-        guard !activeAntigravityPaths.isEmpty else { return }
-        for path in Array(activeAntigravityPaths) {
-            guard let file = files[path], file.family.isDatabase else {
-                activeAntigravityPaths.remove(path)
-                continue
-            }
-            guard !file.wholeReadInFlight, !file.isDirty,
-                  file.state.phase == .idle, !file.reader.hasOpenDatabaseSteps,
-                  file.lastReadNs != 0, nowNs &- file.lastReadNs >= Self.databaseHibernateNs else { continue }
-            if file.hibernateDatabase() { hibernatedSinceRelief += 1 }
-            openDatabasePaths.remove(path)
-            activeAntigravityPaths.remove(path)
-        }
-        if hibernatedSinceRelief >= 8 {
-            hibernatedSinceRelief = 0
-            malloc_zone_pressure_relief(nil, 0)
-        }
+        return released
     }
 
     /// The 1-second fallback: stat files modified in the last two minutes.
@@ -626,7 +607,7 @@ final class TranscriptSession {
             let age = nowMs - file.lastStat.modifiedMs
             if age <= Self.hotWindowMs {
                 hot.append(file)
-            } else if age > Self.hotWindowMs && file.lastStat.modifiedMs <= nowMs {
+            } else {
                 hotFilePaths.remove(path)
             }
         }
@@ -641,7 +622,13 @@ final class TranscriptSession {
         changed = readDirtyDatabases() || changed
         let nowNs = DispatchTime.now().uptimeNanoseconds
         closeIdleDatabases(nowNs: nowNs)
-        hibernateIdleDatabases(nowNs: nowNs)
+        hibernatedSinceRelief += hibernateIdleDatabases {
+            $0.lastReadNs != 0 && nowNs &- $0.lastReadNs >= Self.databaseHibernateNs
+        }
+        if hibernatedSinceRelief >= 8 {
+            hibernatedSinceRelief = 0
+            malloc_zone_pressure_relief(nil, 0)
+        }
         return changed
     }
 
@@ -681,6 +668,8 @@ final class TranscriptSession {
             var upserts: [ResponseUpsert] = []
             if file.parser.refreshMetadata(deduper: &deduper, emit: { upserts.append($0) }) {
                 for upsert in upserts { deliver(upsert, project: projectName(of: file), live: true, agent: agentState(of: file)) }
+                // The metadata can change `isSubagent`, which the session counts read.
+                fileSummaryDirty = true
                 syncAgent(file)
                 changed = true
             }
