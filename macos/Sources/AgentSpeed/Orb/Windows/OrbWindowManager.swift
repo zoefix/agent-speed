@@ -287,7 +287,8 @@ final class OrbWindowManager {
     /// new arrangement's layout, else keeps its position when its display is still connected, else moves to the main
     /// display keeping its anchors; overlaps are resolved in list order. Nothing is ever placed off-screen.
     private func screensChanged() {
-        guard !NSScreen.screens.isEmpty else { return }
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return }
         let next = OrbsController.arrangementKey
         let previous = arrangement
         arrangement = next
@@ -314,7 +315,12 @@ final class OrbWindowManager {
                 center = OrbPlacement.resolveOverlap(center, radius: window.radius, others: placed, visible: visible)
             }
             placed.append(OrbDisc(center: center, radius: window.radius))
-            window.move(to: center, persist: false)
+            // The view's display link cannot drive a move from entirely outside all screens.
+            if let frame = window.host.window?.frame, !screens.contains(where: { $0.frame.intersects(frame) }) {
+                window.jump(to: center)
+            } else {
+                window.move(to: center, persist: false)
+            }
         }
         nameplates.setNeedsLayout()
     }
