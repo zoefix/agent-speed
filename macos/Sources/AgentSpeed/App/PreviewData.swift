@@ -151,6 +151,23 @@ enum PreviewData {
         ]
     }
 
+    /// Boards' resting rows (DESIGN 2c): today's latest roots once nothing is listed, latest first. Only the two whose
+    /// responses are still in the 30-minute window keep a resting score; one names no project.
+    static func restingAgents(now: Date) -> [AgentStatus] {
+        let rows = [
+            agent("orbit", .claudeDesktop, "orbit", "claude-opus-5-5", .idle, false, 0, now.addingTimeInterval(-14 * 60)),
+            agent("rocket", .codex, "rocket", "gpt-6.1-sol", .idle, false, 0, now.addingTimeInterval(-26 * 60)),
+            agent("lumen", .claudeCode, "lumen", "claude-haiku-5", .idle, false, 0, now.addingTimeInterval(-48 * 60)),
+            agent("quasar", .deepseek, "", "deepseek-v4-flash", .idle, false, 0, now.addingTimeInterval(-95 * 60)),
+            agent("nova", .gemini, "nova", "gemini-3-pro", .idle, false, 0, now.addingTimeInterval(-3 * 3600)),
+        ]
+        return rows.map { row in
+            var agent = row
+            if now.timeIntervalSince(agent.lastActivity) > 30 * 60 { agent.intelligence.score = .empty }
+            return agent
+        }
+    }
+
     private static func agent(
         _ id: String, _ source: SourceKind, _ project: String, _ model: String,
         _ phase: AgentPhase, _ isSubagent: Bool, _ live: Double, _ activity: Date, parent: String? = nil

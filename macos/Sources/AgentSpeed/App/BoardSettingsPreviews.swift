@@ -5,8 +5,8 @@ import SwiftUI
 
 /// `--render-previews` group `boards`: Settings → 懸浮窗's Boards list and editor (empty and with three boards), the
 /// boards' menus as they are built (context, quick and the orb menu's add), each style's content for the live feed's
-/// tick, and a board at its opacity beside the same board faded when idle, light and dark. Nothing touches the user's
-/// boards: the preview model has its own settings suite.
+/// tick, a board at its opacity beside the same board faded when idle, and each style's resting rows at S and M, light
+/// and dark. Nothing touches the user's boards: the preview model has its own settings suite.
 @MainActor
 enum BoardSettingsPreviews {
     static func render(model: AppModel, into directory: URL) {
@@ -72,6 +72,39 @@ enum BoardSettingsPreviews {
             }
         }
         for id in [neon, glass, timing] { boards.remove(id) }
+        writeResting(model, into: directory)
+    }
+
+    /// DESIGN 2c *Resting rows*: each style at S and M once nothing is listed, light and dark.
+    private static func writeResting(_ model: AppModel, into directory: URL) {
+        let boards = model.boards
+        var ids: [String] = []
+        for style in BoardStyle.allCases {
+            guard let id = boards.add() else { continue }
+            boards.setStyle(style, of: id)
+            ids.append(id)
+        }
+        for size in [BoardSize.small, .medium] {
+            for id in ids { boards.setSize(size, of: id) }
+            let now = Date()
+            var snapshot = PreviewData.snapshot(speed: 0, redline: model.settings.redline, agents: .grouped, now: now)
+            snapshot.agents = []
+            snapshot.generatingCount = 0
+            snapshot.toolsCount = 0
+            snapshot.intelligence = .zero
+            snapshot.restingAgents = PreviewData.restingAgents(now: now)
+            PreviewRenderer.publish(model, snapshot: snapshot)
+            settle()
+            for id in ids {
+                guard let runtime = boards.runtime(id), let tick = runtime.tick else { continue }
+                let config = runtime.config
+                for dark in [false, true] {
+                    let name = "boards-resting-\(config.style.rawValue)-\(config.size.rawValue)-\(dark ? "dark" : "light").png"
+                    writeContent(tick, config: config, dark: dark, model: model, to: directory.appendingPathComponent(name))
+                }
+            }
+        }
+        for id in ids { boards.remove(id) }
     }
 
     /// The live metrics' words (DESIGN 2c Live metrics, *Tooltip and score card* and *Accessibility*): each board's top
