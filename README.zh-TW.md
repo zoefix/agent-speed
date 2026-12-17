@@ -114,9 +114,9 @@ Agent Speed 只讀取 agent 本來就寫在你電腦上的紀錄：
 | CodeBuddy Code（`codebuddy`、`cbc`） | `~/.codebuddy/projects`（或 `$CODEBUDDY_CONFIG_DIR/projects`） |
 | OpenBitFun（桌面版與 `openbitfun`） | 應用程式資料夾裡的帳本 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`；或 `$OPENBITFUN_USER_ROOT`），以及 `~/.openbitfun`（或 `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`、`cmdc`；CLI 與 VS Code 擴充功能） | `~/.commandcode/projects`（有設定 `HOME` 時為 `$HOME/.commandcode/projects`，Windows 也一樣） |
-| 千問 Go!（Windows 桌面版，本機任務） | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`，也可以選擇單一帳號的 `projects` 資料夾 |
+| 千問 Go!（桌面版的本機任務，Windows 與 macOS） | 應用程式資料夾中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可以選擇單一帳號的 `projects` 資料夾 |
 
-千問 Go! 每次模型呼叫完成時寫入用量，生成時以近期速度估算。並行工具的最後一筆結果回來後才重新計時。積分、5 小時和 7 天額度來自千問桌面版最近一次的快取，與工作階段資料夾分開。開啟千問 Go! 的額度面板可更新快取，也能在 Agent Speed「設定 → 資料來源」單獨關閉讀取。雲端任務與一般聊天不計入。
+千問 Go! 每次模型呼叫完成時寫入用量，生成時以近期速度估算。並行工具的最後一筆結果回來後才重新計時。積分、5 小時和 7 天額度來自千問桌面版最近一次的快取，與工作階段資料夾分開。開啟千問 Go! 的額度面板可更新快取，也能在 Agent Speed「設定 → 資料來源」單獨關閉讀取。雲端任務與一般聊天不計入。千問沒有 Linux 版，因此 Linux 版沒有千問 Go! 來源。
 
 「思考速度」優先採用單獨記錄的推理 token 數。缺少計數時，依同一次呼叫中推理、回覆與工具呼叫的加權長度占比估算，顯示 `≈`。推理 token 已包含在總輸出中。分析卡會取近 30 分鐘內最新的 20 筆有效回應，至少 3 筆有推理紀錄才顯示數值。
 

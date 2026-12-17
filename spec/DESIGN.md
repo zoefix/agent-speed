@@ -304,7 +304,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
 | Command Code | `#B675C6` mauve |
-| Qianwen Go (Windows) | `#793AFA` electric violet |
+| Qianwen Go | `#793AFA` electric violet |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -374,8 +374,9 @@ blue-violet stretch is crowded: purples like the app's own `#6A61F6` sit within 
 and ZCode cobalt (0.047). Electric violet is at least 0.10 from every other source color and from the slate `#7C8798`
 (closest: Pi violet 0.101, DeepSeek blue 0.102, ZCode cobalt 0.106, Qoder CLI's heather 0.133) and reads on both
 appearances (contrast against `#1E1E1E`: 3.0; against white: 5.5). Like every source it has no icon and no short name:
-its dot and `source.qianwenGo` "Qianwen Go", in source order (METRICS 1) after Command Code; only the Windows app
-reads it.
+its dot and `source.qianwenGo` "Qianwen Go" (千問 Go! / 千问 Go! / Qianwen Go / 千問 Go!), in source order (METRICS 1)
+after Command Code. The Windows and macOS apps read it; Qianwen has no Linux app, so the Linux app has no Qianwen Go
+source and none of its rows, switches or colors appear there (METRICS 4.23).
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -1710,7 +1711,7 @@ otherwise; baselines are rounded to 0.5 pt from the macOS fonts of the prototype
 | Readout | Value | Shown as | Label |
 | --- | --- | --- | --- |
 | 性能 | METRICS 6.9 over the board's agents `A` (6.8): the highest live score, else the highest resting score, else none; with resting rows (*Content*), the highest resting score among them | integer (section 12, *Number formats*: compact in glass's dial, full in neon and timing); resting pale; none → `–`; the provisional mark under a provisional score (section 12) | `intel.glyph` (性能 / 性能 / Perf / 性能) |
-| 思考 | METRICS 6.9, *Live thinking*: `liveThinking` over `A` | METRICS 7 · `unit.tokS` | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) |
+| 思考 | METRICS 6.9, *Live thinking*: `liveThinking` over `A` | METRICS 7 · `unit.tokS`; `≈` before the number while the rate includes estimated reasoning (section 12, *Estimated thinking mark*) | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) |
 | 費用 | METRICS 9.5 `liveCost` and `liveCostKnownShare` over the billable sources of `A` | section 9 rate form in the display currency (METRICS 9.8) · `cost.unitPerSecond` | `cost.glyph` (費用 / 费用 / Cost / 費用) |
 | row 性能 | group row: METRICS 6.9 over the group (its highest member score); sub row: the sub-agent's own value | compact form; live, resting (pale) or none, with the provisional mark (section 12) | caption `intel.glyph` |
 
@@ -2223,6 +2224,12 @@ Sections (top to bottom, 16 pt spacing, hairline separators):
      choice 2026-11-11). At confidence `none` only the used amount shows; with no spend in the window and no estimate,
      the cell is empty. The cell is left-aligned and as wide as the section's widest amount, so the reset times stay in
      one column. The tooltip shows the amounts in full (section 9 *Amount*).
+   - **Points** (Qianwen Go, QUOTAS 9.11): Qianwen Go's windows have no amount and no cap (they never reach the
+     estimate). While its cache has points, the row's first line holds `quota.qianwenGo.points` with the available
+     points — the whole number with the locale's digit grouping, never compact (`12,345 points left`) — in the amount
+     cell, in the amount's style; it counts as an amount for the column widths and the short resets. The line's
+     tooltip adds the same text as its last line, and its accessibility words add it after `list.separator`. The 額度
+     card (2a.6) shows no points, as it shows no amounts.
    - Bar: 4 pt tall, fully rounded; track label 8 % (dark 12 %); fill the source color, amber `#F5A524` (light
      `#B86E00`) from 80 %, the system red from 95 %, when the percent takes the same red. The pace mark, while
      QUOTAS 7 gives one, is a 1 × 8 pt tick at the pace fraction, label 35 %, centered on the bar's height.
@@ -2479,7 +2486,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `codebuddyCode` | `codebuddy-code` |
 | `openbitfun` | `openbitfun` |
 | `commandCode` | `command-code` |
-| `qianwenGo` (Windows) | `qianwen-go` |
+| `qianwenGo` | `qianwen-go` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2960,9 +2967,15 @@ with Mica). Sections:
     sub-agents not counted (METRICS 4.21; caption `settings.sources.openbitfunHint`, which also says that only usage
     numbers and times are read); Command Code its session files (METRICS 4.22; a config folder without `projects` is
     not found; caption `settings.sources.commandCodeHint`, which also says that sessions of the VS Code extension are
-    read too, that sub-agents and background tasks are not counted and that a round shows up after its tools ran).
-    Pi, OpenClaw, Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun and Command Code
-    sit in source order after Grok Build. Devin's
+    read too, that sub-agents and background tasks are not counted and that a round shows up after its tools ran);
+    Qianwen Go its task sessions, one `thread-events.jsonl` each, of every account (METRICS 4.23; its automatic entry
+    is the `qwen-agent` data folder, `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` on Windows and
+    `~/Library/Application Support/Qianwen/qwen-agent` on macOS; caption `settings.sources.qianwenGoHint`, which also
+    names the two folders a location may be and says that only local sessions count and that the measured speed
+    updates when each model call finishes). The Qianwen Go group exists on Windows and macOS only: Qianwen has no
+    Linux app, so the Linux app has no such group (METRICS 4.23). Pi, OpenClaw, Hermes Agent, Factory Droid, Devin,
+    Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command Code and Qianwen Go sit in source order after Grok
+    Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -2975,6 +2988,8 @@ with Mica). Sections:
     its `projects` folder (`mac.settings.sources.chooseCodebuddyCode`); OpenBitFun its user data folder (`openbitfun`),
     that folder's `data/token_usage` folder or its home (`.openbitfun`) (`mac.settings.sources.chooseOpenbitfun`);
     Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
+    Qianwen Go its data folder (`qwen-agent`) or one account's `projects` folder, a folder named `projects` being read
+    as one account's (`mac.settings.sources.chooseQianwenGo`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document
@@ -2989,6 +3004,13 @@ with Mica). Sections:
     - Codex: `settings.quota.codex` (`quotaCodex`, on).
     - Claude: `settings.quota.claudeDesktop` (`quotaClaudeDesktop`, on) and `settings.quota.claudeCli`
       (`quotaClaudeCli`, off).
+    - Qianwen Go (Windows and macOS; QUOTAS 9.11): `settings.quota.qianwenGo` (`quotaQianwenGo`, on) with
+      `settings.quota.qianwenGo.hint`, and no `settings.quota.unverified`. Like the Codex and Claude Desktop switches it
+      is disabled while its source is off. While it is on and the source is enabled, a status line under it (secondary)
+      reads `quota.qianwenGo.points` with the available points (as on the dashboard, section 4), ` · ` and
+      `quota.updated` with the snapshot's time (short time today, else date and time) — `12,345 points left · Updated
+      09:41`; the time alone when the cache has no points; `settings.quota.qianwenGo.waiting` while there is no snapshot
+      (the cache was never filled: open the quota panel in Qianwen Go).
     Turning `quotaClaudeCli` on asks first. The sheet (macOS) or dialog has the title
     `settings.quota.claudeCli.confirm.title` and the message `settings.quota.claudeCli.confirm.message` with the
     settings file's path abbreviated with `~`, and offers `settings.quota.claudeCli.confirm.ok` (default) and Cancel.
@@ -2999,9 +3021,9 @@ with Mica). Sections:
       - `settings.quota.cli.ok` with the quota file's time (short time; date and time when not today);
       - `settings.quota.cli.replaced` in the warning style, with the button `settings.quota.cli.reconnect`.
     - Turning it off runs QUOTAS 5.3 at once, without a dialog.
-    Storage: `quotaCodex`, `quotaClaudeDesktop`, `quotaClaudeCli` (booleans) and `quotaCliInvite` (`"dismissed"` or
-    absent). Remote hosts use the same source switches for their agents (REMOTE 11); the Claude Code bridge is a
-    switch of each host (section 13).
+    Storage: `quotaCodex`, `quotaClaudeDesktop`, `quotaQianwenGo`, `quotaClaudeCli` (booleans) and `quotaCliInvite`
+    (`"dismissed"` or absent). Remote hosts use the same source switches for their agents (REMOTE 11); the Claude
+    Code bridge is a switch of each host (section 13).
   - **額度, phase 2** (QUOTAS 9; user's choice 2026-11-10). Each source's group gets its switch after the source
     toggles, with its hint and `settings.quota.unverified` below as the caption (secondary, then tertiary):
     - Grok Build: `settings.quota.grokBuild` (`quotaGrokBuild`, on), and indented under it
@@ -3562,7 +3584,7 @@ unavailable.
   | Line | Size | Content (left to right) |
   | --- | --- | --- |
   | intelligence | `p = 1.25 t` (`needle`: `1.1 t`) | `intel.glyph` (性能 / 性能 / Perf / 性能) · gap 0.20 p · the score in compact form (section 12) |
-  | thinking | `t` | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) · gap 0.16 t · `liveThinking` formatted as METRICS 7 · gap 0.16 t · `tok/s` (not in `needle`) |
+  | thinking | `t` | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) · gap 0.16 t · `liveThinking` formatted as METRICS 7, `≈` before it while it includes estimated reasoning (section 12, *Estimated thinking mark*) · gap 0.16 t · `tok/s` (not in `needle`) |
 
   - Glyphs: text, weight 600, 0.82 × the line's size, the unit token's color. Numbers: weight 600, tabular digits,
     the line's size, the number color. `tok/s`: weight 500, 0.82 t, the unit token's color.
@@ -3579,8 +3601,9 @@ unavailable.
     line's baseline is the nearest baseline + 0.70 (p − t), so its cap top stays where a `t` line's would be, and the
     thinking line is 1.32 t below it.
   - Fit: drawn when both lines fit in the placement's `fit × S` with their widest text: the intelligence line with
-    `8,888` (the widest compact score; it was `888`), the thinking line with `8.88` (and `tok/s` where it carries
-    it); otherwise neither line is drawn.
+    `8,888` (the widest compact score; it was `888`), the thinking line with `8.88`, or `≈8.88` (the mark with its
+    own advance) while its agents' rate includes estimated reasoning, and `tok/s` where it carries it; otherwise
+    neither line is drawn.
   - **`needle`** (tuned 2026-10-28; line size 2026-10-29): the 性能 line is `p = 1.1 t`, because at 1.25 t `8,888`
     stays inside the hub only from 151 pt (187 in English), which would take the readout off the medium orb (148);
     at 1.1 t it shows from 134 / 139. The thinking line leaves out `tok/s`, which the dial's legend already shows while
@@ -3657,7 +3680,7 @@ changes width with the values.
   | Line | Label cell (left-aligned) | Number cell (right-aligned) | Unit cell |
   | --- | --- | --- | --- |
   | 1 | `intel.glyph` (性能 / 性能 / Perf / 性能) | the score in compact form (section 12), right-aligned over the number and unit cells | (taken by the score) |
-  | 2 | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) | `liveThinking` (METRICS 6.9, *Live thinking*), formatted as METRICS 7 | `tok/s` |
+  | 2 | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) | `liveThinking` (METRICS 6.9, *Live thinking*), formatted as METRICS 7; `≈` before it while it includes estimated reasoning (section 12, *Estimated thinking mark*) | `tok/s` |
 
   - Cells, left to right: the label cell, as wide as the wider of the two labels in the current language; 3 pt / 3 px;
     one number cell shared by both lines, as wide as the wider of `8.88k` (the widest METRICS 7 form below 1 M tok/s)
@@ -3668,8 +3691,8 @@ changes width with the values.
     follows the score. The block's
     width depends on the language only: in SF Pro 9 pt, with every cell rounded up to a whole point, 74.5 pt in
     Chinese and Japanese and 75.5 pt in English (the label cell holds `Perf`), plus the 8 pt gap (73.5 / 68.5 with
-    智力 / IQ). A text wider than its cell (thinking at 1 M tok/s or more) widens the cell at once and narrows it
-    after 6 s, section 3's rule for the value.
+    智力 / IQ). A text wider than its cell (thinking at 1 M tok/s or more, or an estimated `≈8.88k`) widens the cell
+    at once and narrows it after 6 s, section 3's rule for the value.
   - 性能's forms (section 12): live in the number color (label 85 %); resting in the secondary color; none `–` in the
     secondary color. The provisional mark under a provisional score is centred 0.17 × the text size below line
     1's baseline (1.5 pt at 9 pt), which keeps its dots 1.5 pt clear of line 2's cap top; it takes no width.
@@ -3698,7 +3721,8 @@ changes width with the values.
 
   - **Choice.** Stored values `off` (default) or a quota source of this computer by its source key (`codex`,
     `claudeCode`, `claudeDesktop`, `grokBuild`, `devin`, `antigravity`, `kimi`, `gemini`, `droid`, `zcode`, `qoder`,
-    `qoderCli`, `workbuddy`); an unknown value reads as `off`. One source, as the dashboard lists them: each source its
+    `qoderCli`, `workbuddy`, and on Windows and macOS `qianwenGo`; Linux has no Qianwen Go source, so there a stored
+    `qianwenGo` is unknown); an unknown value reads as `off`. One source, as the dashboard lists them: each source its
     own entry (Qoder IDE and Qoder CLI both, showing their one account), so a choice never depends on which agent runs.
     A remote host's quotas stay in Dashboard → Hosts (section 13): the bar is this computer's.
   - **Percent.** `settings.bar.quota.percent`: `used` (default, as the dashboard and the 額度 card show it, QUOTAS 7)
@@ -3745,13 +3769,16 @@ changes width with the values.
     QUOTAS 2 order: `a11y.quota.window` (`7d 已用 42%，週五 09:00 重置`), with `remaining` `a11y.quota.windowLeft`
     (`7d 剩餘 58%，週五 09:00 重置`), each `…NoReset` without a reset time; then `list.separator` and
     `a11y.quota.estimated` while extrapolated; then ` · ` and `quota.age` while the window is more than 1 hour old.
+    Qianwen Go adds one more line after the windows while its cache has points: `quota.qianwenGo.points` with the
+    available points in grouped digits (`12,345 points left`; QUOTAS 9.11). The block never draws the points.
     Unavailable: `bar.quota.off` (`Codex：額度已關閉（資料來源）`) or `bar.quota.none` (`Codex：尚無額度資料`). A
     status line of the source's route other than `ok` (DESIGN 5, *額度, phase 2*: `找不到登入資料`, `上次查詢失敗，稍後重試`)
     follows as the last line. Windows sets the header line in the tooltip's text color and the window lines in its
     secondary color at 12 px with tabular digits, 6 DIP below the lines above; the macOS tooltip is plain text.
   - **Accessibility**: the item's label adds, after the intelligence words, `a11y.bar.quota` with the source's name
     and every window's words as in the tooltip, joined by `list.separator` (`Codex 額度：5h 已用 68%，3 小時 12 分後重置、
-    7d 已用 42%，週五 09:00 重置`); unavailable, the `bar.quota.off` or `bar.quota.none` sentence. The route's status
+    7d 已用 42%，週五 09:00 重置`), Qianwen Go's points line last among them; unavailable, the `bar.quota.off` or
+    `bar.quota.none` sentence. The route's status
     sentence of the tooltip follows after `list.separator`, so a number that is pale because of a sign-in is said why.
     The Windows tooltip's first line does not repeat them: its own quota lines carry them.
   - **Updates**: whenever the quota state changes (a new snapshot, an estimate, a status, a switch) and each minute
@@ -4415,6 +4442,29 @@ to; it needs no width in cells that have none to spare, and it works in monochro
 the orb's 7 pt floor and in high contrast. Rejected: a trailing mark (no width in the fixed cells), a lighter weight or
 color (reads as resting), `~` or `?` (an approximation or an error, which a young score is not).
 
+### Estimated thinking mark (≈)
+
+Qianwen Go writes the provider's output count without its reasoning share, so its reasoning is an estimate by
+relative text length (METRICS 4.23); a source that writes its reasoning count is never marked. A thinking value that
+includes such an estimate (METRICS 6.9: an estimated response in the live window, or in the component's sample) is
+marked **`≈`** (U+2248, ALMOST EQUAL TO):
+
+- **Text**: `≈` directly before the number, with no space (`≈412`, `≈8.88k`), and nothing else changes: the unit,
+  the label and the cells stay. It is part of the number's text — the same font, size, weight, tabular setting and
+  color as the digits (unlike the quota percent's secondary `≈`, section 4) — so it takes its own advance: a centred
+  line or a right-aligned cell grows by it.
+- **Where**: the thinking rate of the orb readout (section 10, *Performance readout*), the board's 思考 (2c, *Live
+  metrics*) and the menu bar / taskbar block's line 2 (section 10, *Menu bar and taskbar*) while that rate includes an
+  estimate and does not read `0`; the score card's thinking row while its value includes an estimate (*Score card*);
+  and in Usage History every pooled thinking value of a Qianwen Go row, wherever the row shows it (*Usage History:
+  performance*). `–` and `0` never carry it, and nothing else (throughput, the score, costs, totals) is marked.
+- **Meaning**: the card row's meaning line (in place of `perf.comp.reasoning.desc`) and the History cell's tooltip (in
+  place of its usual text) say `perf.comp.reasoning.estimated` (每秒推理 token，缺少計數時按推理片段占比估算).
+- **Accessibility**: the labels carry the number as shown, `≈` included (`思考每秒 ≈412 個 token`, `a11y.perf.comp` with
+  `≈412 tok/s`); no other words are added, and the card's description and the History cell carry
+  `perf.comp.reasoning.estimated`. Windows high contrast and Increase Contrast: the mark follows the digits' color.
+- It comes and goes with the value's text, with no animation of its own.
+
 ### Motion
 
 The score changes when a response completes, a tool result is read or an old response leaves the 30-minute window
@@ -4507,7 +4557,9 @@ the engine tick with the row; its number and scale follow *Motion*; component va
      from there; tool success and cache hits as whole percents, half away from zero, except that a value below 100 %
      never shows `100%` (it shows `99%`).
    - The meaning, 3 under line 1 (10.5 pt, caption color, up to two lines, never truncated): the component's
-     `.desc`; tool pace appends ` · ` and `perf.comp.pace.count` with `|C|`.
+     `.desc`; tool pace appends ` · ` and `perf.comp.pace.count` with `|C|`. While the thinking value includes
+     estimated reasoning (METRICS 6.9; Qianwen Go, METRICS 4.23), it reads `≈` before the number and the meaning is
+     `perf.comp.reasoning.estimated` instead (*Estimated thinking mark*).
    - **Absent** components (METRICS 6.9 presence): the value column shows `perf.reason.notRecorded` (the source
      never records it) or `perf.reason.fewSamples` (too few values in the window) in 11.5 pt tertiary, the meter is
      a dotted track without fill (round dots of its height on a 2.2 × pitch, the label color at 18 %), the
@@ -4617,7 +4669,7 @@ copy row as text). Columns, wide layout:
 | score | `history.perf.column.score` | the pooled score (13 pt semibold, full form) and a 36 × 4 meter (log scale, score ink, the 1000 tick); `–` below 20 timed requests, with `history.perf.sample.hint` as its tooltip |
 | usual | `history.perf.column.usual` (`history.perf.usual.hint`) | the baseline (full form, secondary) or `–` with `perf.usual.none.hint` |
 | timed | `history.perf.column.timed` (`.timed.full`) | Σ n |
-| throughput · latency · thinking · pace · tool time · tool success · cache | `history.perf.column.throughput` … `.cache` (the full `perf.comp.*` name; hovering a header also shows its `.desc`) | the pooled value in the card's formats; an absent component `–` (tertiary) with its reason hint as the tooltip |
+| throughput · latency · thinking · pace · tool time · tool success · cache | `history.perf.column.throughput` … `.cache` (the full `perf.comp.*` name; hovering a header also shows its `.desc`) | the pooled value in the card's formats; an absent component `–` (tertiary) with its reason hint as the tooltip. A Qianwen Go row's thinking value always reads `≈` before the number, and `perf.comp.reasoning.estimated` replaces the cell's usual tooltip (*Estimated thinking mark*): the daily records keep no per-response provenance (METRICS 6.11), so a range cannot tell estimated reasoning from counted reasoning, and the mark errs toward saying estimated |
 
 - Default sort: score descending (rows without a score after, by timed requests descending), then the model id; the
   window remembers the sort. A row without a score shows its values in secondary.
@@ -4634,7 +4686,8 @@ a bar shows the component's name, value and sub-score. **Narrow** below 600 (lar
 minimum): the table becomes a list of rows, each selectable: line 1 the dot, the model id (middle truncation), and
 trailing the score with its meter; line 2 (11 pt, secondary) the source · `history.perf.requests` · the usual value
 with `history.perf.column.usual`; line 3 (11 pt, secondary, wrapping) the present components as `label value` pairs
-joined with ` · ` (the History column names). Nothing scrolls sideways at any width.
+joined with ` · ` (the History column names; a Qianwen Go row's thinking value with its `≈`). Nothing scrolls
+sideways at any width.
 
 **Footnote**: `history.perf.footnote` (11 pt, tertiary).
 

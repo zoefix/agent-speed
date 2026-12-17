@@ -7,7 +7,8 @@ app runs and is signed in; the menu bar / taskbar quota block shows one source t
 (Sources), 2a.6 (*Readouts*, 額度), 10 (*Menu bar and taskbar*) and 5 (Data sources); the fixtures are
 checked by `spec/tools/quota_reference.py --check-fixtures`. Status: specified 2026-11-10 (user's request); phase 1
 covers Codex, Claude Desktop and Claude Code; phase 2 (section 9) adds Grok Build, Devin, Antigravity, Kimi Code,
-Gemini CLI, Factory Droid, ZCode, Qoder and WorkBuddy. Section 10 (2026-11-11) estimates each window's cap in
+Gemini CLI, Factory Droid, ZCode, Qoder and WorkBuddy, and section 9.11 (2026-12-17, PR #112) Qianwen Go's points
+and limits from its desktop app's local cache (Windows and macOS). Section 10 (2026-11-11) estimates each window's cap in
 API-equivalent dollars, shows the amount used and reports both when the user shares quotas. Section 5.6 (2026-11-13,
 user's choice "讀本機暫存") adds Claude Code's own usage cache, which holds the per-model weekly limits (`Fable 7d`) that
 the status line lacks.
@@ -40,7 +41,7 @@ the status line lacks.
 ## 2. Model
 
 A **snapshot** belongs to one source: `{source, observedMs, windows}`. `observedMs` is when the vendor computed the
-values (section 3, 4, 5 say which time). A **window** is `{kind, name, minutes, usedPercent, resetsAtMs, observedMs}`:
+values (section 3, 4, 5 say which time). A Qianwen Go snapshot also carries `availablePoints`, a count or null (9.11). A **window** is `{kind, name, minutes, usedPercent, resetsAtMs, observedMs}`:
 
 | `kind` | Meaning | Label (every language) |
 | --- | --- | --- |
@@ -368,25 +369,6 @@ arrive in the order of their times, and an old cache value never lands after a n
 **Known approximation.** The bridge and the cache take their values from different responses of the same counters;
 within a window the higher value is shown, so a difference in rounding between the two shows as the higher one.
 
-### 5.7 Qianwen Go desktop (Windows)
-
-The `quotaQianwenGo` switch defaults on and requires the source to be enabled. Every 30 seconds check for
-changes under `%LOCALAPPDATA%\Qianwen\User Data\Default\Local Storage\leveldb`. This cache is separate
-from the selected transcript roots. The reader opens shared read handles on numbered table and log files.
-It never opens a database connection, takes its lock, contacts the service or stores account identifiers.
-
-Match the Chromium local-storage origin `https://p.qianwen.com` and only
-`qwen-vip-pc-v3-detail-data-v1:ucuid:<account>:points-account`. The highest LevelDB sequence wins across
-accounts. A deletion clears the observation. Validate block checksums, skip incomplete log tails, and bound
-the bytes read and decompressed. The storage value is Latin-1 or UTF-16LE JSON. The observed time is
-estimated from `expireAt` minus the ten-minute cache lifetime observed in 5.4.2.326. Opening the app's
-quota panel refreshes this cache. It can be stale and an app update may change its format.
-
-Use `data.scopes[]` entries `5H` and `WEEKLY` with their own `usedPercent` and millisecond `refreshAt`.
-A reset within one second of the observation marks an unstarted window. Show `data.totalBalance` once
-as available points. Points have no percentage or dollar cap and do not enter estimates or reports.
-The character card uses the desktop app's presence and the same 24-hour freshness check as Claude Desktop.
-
 ## 6. Running and signed in
 
 The 額度 card lists a source only while its app runs, it is signed in to a subscription, and it has a snapshot with
@@ -397,6 +379,7 @@ at least one window.
 | `codex` | a `codex` agent process (METRICS 10.5), or the Codex app's main process (macOS `/Applications/Codex.app/Contents/MacOS/Codex`; Windows `WindowsApps\OpenAI.Codex_*\app\Codex.exe`) | `$CODEX_HOME/auth.json`, else `~/.codex/auth.json`, parses as an object with `auth_mode == "chatgpt"` or a `tokens` object |
 | `claudeCode` | a `claudeCode` agent process (METRICS 10.5) | `$CLAUDE_CONFIG_DIR/.claude.json`, else `~/.claude.json`, has an `oauthAccount` object |
 | `claudeDesktop` | Claude Desktop's main process (macOS `/Applications/Claude.app/Contents/MacOS/Claude`, bundle id `com.anthropic.claudefordesktop`; Windows `WindowsApps\Claude_*\app\claude.exe` or `%LOCALAPPDATA%\AnthropicClaude\app-*\claude.exe`; Linux unverified) | its snapshot's `observedMs` is at most 24 hours old: Desktop only refreshes it while signed in and in use: when its window comes to the front, then every few minutes while it stays there (seen 2026-11-11; no refresh at all for over an hour while it ran in the background), so a shorter limit drops a Desktop that is signed in but left in the background |
+| `qianwenGo` | the Qianwen desktop app's main process (Windows: an executable whose path ends with `\QianwenApp\Qianwen.exe`, compared case-insensitively; macOS: `<app>/Contents/MacOS/Qianwen` of the app with bundle id `com.alibaba.tongyi`, usually `/Applications/Qianwen.app` but wherever it is installed), or a `qianwenGo` agent process, the app's agent host (METRICS 10.5); Linux has no Qianwen app | its snapshot's `observedMs` is at most 24 hours old, as for Claude Desktop: the app only refreshes the cache while it is signed in and its quota panel loads (9.11) |
 
 - Only the named keys are looked at. `auth.json` and `.claude.json` are parsed in memory and never copied, kept or
   logged.
@@ -429,8 +412,9 @@ at least one window.
 ## 8. Privacy and risks
 
 - What is read: Codex's rollout lines (already read for speed), the Claude Desktop usage entry, the helper's quota
-  file, the two signed-in markers of section 6, and `.claude.json`'s `cachedUsageUtilization` with
-  `oauthAccount.accountUuid` (5.6). Only the snapshot is kept in memory. Written: the bridge's files
+  file, the two signed-in markers of section 6, `.claude.json`'s `cachedUsageUtilization` with
+  `oauthAccount.accountUuid` (5.6), and the one points-account value of Qianwen's local storage (9.11), whose account id
+  is compared and dropped. Only the snapshot is kept in memory. Written: the bridge's files
   (section 5) and the estimate's install id and store (10.1, 10.4), which hold account keys (keyed hashes), never ids.
 - What leaves the computer: with the 額度 sharing switch on and a service that takes them, the report entries of
   REPORTING-EXTENSIONS 11 (each account's tag for that service, percent, spend, estimate, plan and tier, model mix);
@@ -445,6 +429,11 @@ at least one window.
 - **Claude Code's usage cache** (5.6) is Claude Code's private format too. An update may stop writing it, rename the
   key or change the body; the strict checks then find no cache, and the Claude Code rows show the bridge's windows
   alone. The fixtures pin the observed format (Claude Code 2.1.325, observed 2026-11-13).
+- **Qianwen's local storage** (9.11) is the app's private cache, filled by a remote page, not an interface. An app or
+  page update may rename the key, change the value or the cache's lifetime (the observed time is estimated from it),
+  or move the profile; the strict checks then find nothing and the Qianwen Go rows show no quota, never a wrong
+  number. The reader never opens it as a database, so it cannot hold the app's lock or change its files. The macOS key
+  is presumed, not observed.
 - **The bridge** changes one value in Claude Code's settings and restores it. If the user removes Agent Speed without
   turning the bridge off, the status line keeps running the copy in `<data>/bin`, which still prints their previous
   status line or the quota line.
@@ -485,6 +474,7 @@ Sources with no quota to show:
 | Route | Sources | Default |
 | --- | --- | --- |
 | Local file | Grok Build (log), Devin | on |
+| The desktop app's local storage (9.11) | Qianwen Go | on |
 | Loopback server, else the agent's own usage report (9.4) | Antigravity | on |
 | Vendor API with the agent's own sign-in | Kimi Code, Gemini CLI, Factory Droid (its API key), Grok Build (live) | on; Grok Build live off |
 | Vendor API with a key the user enters | ZCode | off until a key is saved |
@@ -858,6 +848,68 @@ A refusal leaves the browser out.
 - **Hosts**: `host_key` equal to the site or ending in `.<site>`. The `Cookie` header joins every such `name=value`
   that has not expired, in database order.
 
+### 9.11 Qianwen Go
+
+The Qianwen desktop app (千问, whose local agent tasks are the `qianwenGo` source, METRICS 4.23) caches its account's
+points and its two limit windows in Chromium local storage when its quota panel loads them. Agent Speed reads that
+cache and never asks the service. Qianwen has a Windows and a macOS app and no Linux app, so the Linux app has no
+`qianwenGo` source, no switch and no quota row. Observed in the Windows app 5.4.2.326 (PR #112, the contributor's
+account). The macOS folder comes from a static reading of Qianwen for Mac 5.4.5.332 (bundle id `com.alibaba.tongyi`),
+not from a running app; its key is **presumed** to be the Windows one: the key is written by the script of a remote
+member page, not by the app's own package, and the macOS app's framework names the same page,
+`https://p.qianwen.com/qianwenvip-pc/index`.
+
+- **Switch**: `quotaQianwenGo` (DESIGN 5), on by default. Nothing is listed or read while the source is disabled or
+  the switch is off.
+- **Folder**: the default profile's local storage, separate from the transcript locations (METRICS 2.1), which never
+  move it:
+  - Windows `%LOCALAPPDATA%\Qianwen\User Data\Default\Local Storage\leveldb`;
+  - macOS `~/Library/Application Support/Qianwen/Default/Local Storage/leveldb` (Chromium's user data folder on macOS
+    has no `User Data` level, as for the transcripts, METRICS 4.23).
+- **Files**: the regular files directly in the folder whose name is ASCII digits followed by `.ldb` (tables) or `.log`
+  (logs), never through a reparse point or symlink, read in ordinal order of their paths. More than 128 such files, one
+  above 32 MiB or more than 128 MiB together: no snapshot. Each file is opened for reading only, with read, write and
+  delete sharing on Windows, never as a database: the reader takes no lock and creates or writes no file, so the app's
+  own storage is never disturbed. It contacts no service and stores no account identifier.
+- **Cadence**: at most every 30 s (not section 9.1's 60 s). A listing whose paths, sizes and modification times equal
+  those of the last read keeps the snapshot; any change reads every file again. A file that disappears or ends early
+  during a read (the app compacted it away) keeps the last snapshot and lists again at the next check. Any other read
+  error, a broken checksum or data that does not decode clears the snapshot until a read succeeds. Turning the switch
+  off or disabling the source forgets the listing and the snapshot.
+- **Key**: the local-storage key of the origin `https://p.qianwen.com`, as Chromium stores it: `_https://p.qianwen.com`,
+  a `0x00` byte, a `0x01` byte (Latin-1 key) and `qwen-vip-pc-v3-detail-data-v1:ucuid:<account>:points-account`, with a
+  non-empty `<account>`. Every other key and value is passed over; the account is compared, never kept.
+- **Records**: over all files, the record of that key with the highest LevelDB sequence number wins, whichever account
+  it names. A newer deletion of the key, or a newer value that gives no snapshot, clears the observation; an equal or
+  lower sequence changes nothing.
+  - Tables: the 48-byte footer ends with the magic `0xdb4775248b80fb57`. Of the data blocks the index lists, only those
+    whose separator (without its 8-byte tag) does not sort before the key prefix (the key up to `<account>`) are read,
+    ending after the first one whose separator no longer starts with it. Each block handle must point past the end
+    of the block read before it; a block has a masked CRC-32C trailer, is raw (type 0) or Snappy (type 1), and is at
+    most 4 MiB, compressed and inflated; one read inflates at most 64 MiB over all tables. Entries are
+    prefix-compressed (a key at most 64 KiB); the tag's low byte 1 is a value, 0 a deletion, the rest the sequence.
+  - Logs: 32 KiB blocks of fragments, each with a masked CRC-32C. A fragment of type 0, or longer than the rest of
+    its block, ends the block (a tail still being written); a broken checksum is corrupt data. Only complete write
+    batches count, the fragments of one batch joined in order (at most 4 MiB); a batch's records take its sequence
+    number plus their index.
+- **Value**: one byte giving the string's encoding (`0` UTF-16LE, `1` Latin-1), then the string, 2 to 131 072 bytes in
+  all. Another first byte, invalid UTF-16 or text that is not a JSON object gives no snapshot. Fields:
+  - `expireAt`: an integer, epoch milliseconds, above 600 000 and not after the year 9999 (as `refreshAt`). The app
+    keeps this cache for ten minutes (observed in 5.4.2.326), so `observedMs = expireAt − 600 000`.
+  - `data.scopes[]`: objects with a string `scope` and a number `usedPercent` from 0 to 100. `5H` is the `fiveHour`
+    window and `WEEKLY` the `sevenDay` window; other scopes and invalid entries are skipped, and the first valid entry
+    of each kind wins. Its reset is `refreshAt` (an integer, epoch milliseconds) when that is more than 1 s after
+    `observedMs`. Otherwise the window has not started (before first use the 5-hour window reports the observation
+    time itself) and has no reset time.
+  - Without a window there is no snapshot.
+  - `data.totalBalance`, an integer ≥ 0, is the account's **available points**: one number beside the windows
+    (DESIGN 4, *Quota lines*; DESIGN 5 and 10). Anything else: no points.
+- Points have no percent and no dollar cap. Qianwen Go's windows and points never reach the estimate (section 10) and
+  are never reported (REPORTING-EXTENSIONS 11).
+- **Runs** and **signed in**: section 6. Remote hosts send no Qianwen Go quota: the relay runs on Linux (REMOTE 11).
+- Opening the app's quota panel refreshes the cache; without it the snapshot grows old and says so (section 2). An app
+  update may change the key, the value or the cache's lifetime (section 8).
+
 ## 10. Estimates
 
 The vendors show a percent, never the size of the limit. Agent Speed estimates each window's cap in API-equivalent US
@@ -1229,6 +1281,18 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
   Gemini buckets, Factory limits, z.ai limits, Qoder and WorkBuddy summaries), named-window labels and order, and
   Chrome cookie decryption vectors for macOS `v10`, Linux
   `v10`/`v11` (with and without the host hash) and Windows `v10` (AES-GCM, given key).
+- Qianwen Go (9.11, `qianwenGo`): stored values as hex — the observed shape in Latin-1 and in UTF-16LE (a `5H` window
+  not started, a second `5H` entry and an unknown scope skipped), resets 2 ms, exactly 1 s and 1 001 ms after the
+  observation, the first valid entry of a kind winning, points
+  missing, negative or not an integer, a percent above 100 or written as text, no known scope, `expireAt` at the
+  lifetime or not an integer, no `scopes`, `{}`, text that is not JSON, an array, an unknown encoding byte, odd UTF-16
+  and a deletion — and runs of records (sequence, key, value or deletion) in read order: a newer value winning, an
+  older or equal sequence ignored, another account's newer value winning, a deletion and an invalid newer value
+  clearing, other keys of the account, another origin, an empty account and sequence 0 ignored. The LevelDB layer
+  (table footers and index, block checksums, Snappy, prefix-compressed entries, log fragments and an incomplete tail,
+  the block and inflation bounds, a file compacted away during a read, no file created or locked) is covered by the
+  Windows tests with synthetic files (`windows/tests/AgentSpeed.Core.Tests/Quota/Local/QianwenGoQuotaTests.cs`); a
+  port writes the same synthetic tables and logs.
 - Antigravity's shapes and missing windows (9.4, `antigravityShapes` and `antigravityKeep`): root buckets alone and
   beside groups (a window already given, an id naming no group, a disabled bucket), groups with a blank or missing
   name, agy's report with root buckets; and a run of answers, each with the snapshot it gives and what the estimate

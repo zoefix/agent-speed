@@ -5134,5 +5134,262 @@
     ]
    }
   }
- ]
+ ],
+ "qianwenGo": {
+  "_comment": "Cases of Qianwen Go (METRICS 10.5), which only Windows and macOS have: an app without the source skips this key (Linux). Same shape as `cases`; checked by spec/tools/traffic.py.",
+  "cases": [
+   {
+    "platform": "windows",
+    "home": "C:\\Users\\dev",
+    "env": {
+     "LOCALAPPDATA": "C:\\Users\\dev\\AppData\\Local",
+     "APPDATA": "C:\\Users\\dev\\AppData\\Roaming"
+    },
+    "name": "classify-qianwen-go-windows",
+    "_comment": "Qianwen Go (METRICS 10.5): the dedicated agent host and its node launcher in the app's versioned agent_host folder (observed with 5.4.2.326 in a user-chosen install folder); the browser, its helpers and an agent_host outside a QianwenApp folder are not agent processes.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 4,
+        "ppid": 0,
+        "start": 0,
+        "exe": "System"
+       },
+       {
+        "pid": 5000,
+        "ppid": 4,
+        "start": 1000,
+        "exe": "D:\\Programs\\QianwenApp\\Qianwen.exe"
+       },
+       {
+        "pid": 5001,
+        "ppid": 5000,
+        "start": 1100,
+        "exe": "D:\\Programs\\QianwenApp\\5.4.2.326\\Qianwen.exe",
+        "args": [
+         "Qianwen.exe",
+         "--type=utility",
+         "--utility-sub-type=node.quantum.mojom.NodeService"
+        ]
+       },
+       {
+        "pid": 5002,
+        "ppid": 5000,
+        "start": 2000,
+        "exe": "D:\\Programs\\QianwenApp\\5.4.2.326\\agent_host\\agent_host.exe"
+       },
+       {
+        "pid": 5003,
+        "ppid": 5002,
+        "start": 2100,
+        "exe": "D:\\Programs\\QianwenApp\\5.4.2.326\\agent_host\\agent_node_launcher.exe"
+       },
+       {
+        "pid": 5004,
+        "ppid": 5003,
+        "start": 2200,
+        "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+         "powershell.exe",
+         "-NoProfile",
+         "-Command",
+         "npm test"
+        ]
+       },
+       {
+        "pid": 5005,
+        "ppid": 5000,
+        "start": 3000,
+        "exe": "D:\\PROGRAMS\\QIANWENAPP\\5.4.5.332\\AGENT_HOST\\AGENT_NODE_LAUNCHER.EXE"
+       },
+       {
+        "pid": 5006,
+        "ppid": 4,
+        "start": 4000,
+        "exe": "C:\\Other\\agent_host\\agent_host.exe"
+       },
+       {
+        "pid": 5007,
+        "ppid": 4,
+        "start": 4100,
+        "exe": "D:\\Programs\\QianwenApp\\5.4.2.326\\agent_host.exe"
+       },
+       {
+        "pid": 5008,
+        "ppid": 4,
+        "start": 4200,
+        "exe": "D:\\Programs\\QianwenApp\\5.4.2.326\\agent_host\\node.exe",
+        "args": [
+         "node.exe",
+         "D:\\Programs\\QianwenApp\\5.4.2.326\\agent_host\\cli.js"
+        ]
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "4": null,
+      "5000": null,
+      "5001": null,
+      "5002": "qianwenGo/agent",
+      "5003": "qianwenGo/self",
+      "5004": "qianwenGo/tool",
+      "5005": "qianwenGo/agent",
+      "5006": null,
+      "5007": null,
+      "5008": null
+     }
+    }
+   },
+   {
+    "platform": "macos",
+    "home": "/Users/dev",
+    "name": "classify-qianwen-go-macos",
+    "_comment": "Qianwen Go (METRICS 10.5): the agent_host helper app inside Qianwen Framework.framework, by its versioned path or through the framework's Helpers link (the app's npx and node scripts exec it), wherever the app is installed (bundle com.alibaba.tongyi.agent-host; from the 5.4.5.332 bundle, not run). The browser, the shared Qianwen Helper utility process and an agent_host outside the framework are not agent processes. A script the agent's shell runs through `npx` execs agent_host again: it matches the row under an agent of the same source, so it counts as part of that agent (self), as Gemini CLI's relaunch does.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 1,
+        "ppid": 0,
+        "start": 0,
+        "exe": "/sbin/launchd"
+       },
+       {
+        "pid": 6000,
+        "ppid": 1,
+        "start": 1000,
+        "exe": "/Applications/Qianwen.app/Contents/MacOS/Qianwen",
+        "bundle": "com.alibaba.tongyi"
+       },
+       {
+        "pid": 6001,
+        "ppid": 6000,
+        "start": 1100,
+        "exe": "/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Versions/5.4.5.332/Helpers/Qianwen Helper.app/Contents/MacOS/Qianwen Helper",
+        "args": [
+         "Qianwen Helper",
+         "--type=utility",
+         "--utility-sub-type=node.quantum.mojom.NodeService"
+        ]
+       },
+       {
+        "pid": 6002,
+        "ppid": 6001,
+        "start": 2000,
+        "exe": "/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Versions/5.4.5.332/Helpers/agent_host.app/Contents/MacOS/agent_host",
+        "bundle": "com.alibaba.tongyi.agent-host"
+       },
+       {
+        "pid": 6003,
+        "ppid": 6002,
+        "start": 2100,
+        "exe": "/bin/zsh",
+        "args": [
+         "/bin/zsh",
+         "-c",
+         "npm test"
+        ]
+       },
+       {
+        "pid": 6004,
+        "ppid": 6003,
+        "start": 2200,
+        "exe": "/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host",
+        "args": [
+         "agent_host",
+         "--require",
+         "/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Resources/node_cli_compat_preload.cjs",
+         "npm-cli.js",
+         "test"
+        ]
+       },
+       {
+        "pid": 6010,
+        "ppid": 1,
+        "start": 3000,
+        "exe": "/Users/dev/Applications/Qianwen.app/Contents/MacOS/Qianwen",
+        "bundle": "com.alibaba.tongyi"
+       },
+       {
+        "pid": 6011,
+        "ppid": 6010,
+        "start": 3100,
+        "exe": "/Users/dev/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host",
+        "bundle": "com.alibaba.tongyi.agent-host"
+       },
+       {
+        "pid": 6020,
+        "ppid": 1,
+        "start": 4000,
+        "exe": "/opt/tools/agent_host.app/Contents/MacOS/agent_host"
+       },
+       {
+        "pid": 6021,
+        "ppid": 1,
+        "start": 4100,
+        "exe": "/usr/local/bin/agent_host"
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "1": null,
+      "6000": null,
+      "6001": null,
+      "6002": "qianwenGo/agent",
+      "6003": "qianwenGo/tool",
+      "6004": "qianwenGo/self",
+      "6010": null,
+      "6011": "qianwenGo/agent",
+      "6020": null,
+      "6021": null
+     }
+    }
+   },
+   {
+    "platform": "linux",
+    "home": "/home/dev",
+    "name": "classify-qianwen-go-linux",
+    "_comment": "Linux has no Qianwen app, so no process is Qianwen Go's, even one laid out like the Windows host.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 1,
+        "ppid": 0,
+        "start": 0,
+        "exe": "/usr/lib/systemd/systemd"
+       },
+       {
+        "pid": 7000,
+        "ppid": 1,
+        "start": 1000,
+        "exe": "/opt/QianwenApp/5.4.2.326/agent_host/agent_host"
+       },
+       {
+        "pid": 7001,
+        "ppid": 1,
+        "start": 1100,
+        "exe": "/opt/QianwenApp/5.4.2.326/agent_host/agent_node_launcher.exe"
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "1": null,
+      "7000": null,
+      "7001": null
+     }
+    }
+   }
+  ]
+ }
 }

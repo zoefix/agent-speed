@@ -84,6 +84,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Command Code: each assistant entry's `effort` is the effort that call sent (METRICS 4.22); `effort_change` entries
   are the `/effort` selections. No speed exists: the CLI has no service tier, and `-fast`, `-ultrafast` and
   `-ultraspeed` ids are deployments of their own. See *Reasoning effort and speed*.
+- Qianwen Go: each `session_meta` line's `payload.session.effort` is the effort the session has selected for its next
+  calls (METRICS 4.23); no call records its own effort, and no speed or service tier is written. Windows and macOS
+  write the same thread log (schema 2). See *Reasoning effort and speed*.
 
 ## Reasoning effort and speed
 
@@ -264,6 +267,12 @@ facts, and one that names no effort has no effort facts.
   ran at the model's default); that fact, or none, is the response's only fact: a selection never reaches a response.
   Tokens: `off`, `low`, `medium`, `high`, `xhigh`, `max`. No speed facts. Current: the context. No configured value is
   read: the effort comes from per-model choices and layered `settings.json` files (the user's and the project's).
+- **Qianwen Go** (per thread log, METRICS 4.23; lines 4.23 ignores contribute nothing): the context holds one effort
+  fact, in file order. Every `session_meta` line whose `payload.session` is an object replaces the whole context with
+  its `effort` (adapter `effort`, evidence `selected`, scope `session`); an absent or unresolved value clears it. Each
+  response takes the context in effect when its usage item is read: the session's selection at that call, never a
+  recorded per-call value. No speed facts. Current: the context. No session-current fact and no configured value:
+  the app keeps its settings in its own profile, which is not read.
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -410,7 +419,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Qoder IDE, Qoder CLI | no local data | no local data | yes |
 | OpenBitFun | no local data | no local data | yes |
 | Command Code | selected, recorded per request | no local data | yes |
-| Qianwen Go (Windows) | selected session effort from `session_meta` in effect at the call | no local data | no |
+| Qianwen Go | selected session effort from `session_meta` in effect at the call | no local data | Windows: no (5.4.2.326 logs); macOS: the 5.4.5.332 bundle writes the same events |
 
 What would settle the rules checked only against shipped code:
 
@@ -428,6 +437,7 @@ What would settle the rules checked only against shipped code:
 | Droid `-fast` ids | A real session: that a `-fast` id reaches `message.modelId`. It is read from droid 1.0.0's bundled code. |
 | Hermes `reasoning_config` | A real `state.db`: that the log's session id is `sessions.id`, and how stale `reasoning_config` gets (the CLI writes it only when the row is created). |
 | Command Code `effort` | A real transcript with `/effort` changes and a model switch: that the assistant entry's `effort` follows them, and is absent for a model without efforts. |
+| Qianwen Go `session_meta` effort | A real thread log in which the effort changes mid-session: that a `session_meta` line with the new effort precedes the next call's usage item; on macOS, any real thread log (only the bundle was read). |
 
 ## Local aggregates and history
 

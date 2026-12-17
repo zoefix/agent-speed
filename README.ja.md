@@ -114,9 +114,9 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | CodeBuddy Code（`codebuddy`・`cbc`） | `~/.codebuddy/projects`（または `$CODEBUDDY_CONFIG_DIR/projects`） |
 | OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
-| 千問 Go!（Windows デスクトップ版のローカルタスク） | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` または単一アカウントの `projects` フォルダ |
+| 千問 Go!（デスクトップ版のローカルタスク、Windows と macOS） | アプリのデータフォルダ内の `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`、macOS `~/Library/Application Support/Qianwen`）または単一アカウントの `projects` フォルダ |
 
-千問 Go! はモデルの呼び出しが完了するたびに使用量を記録します。生成中は直近の速度から推定し、並列ツールの最後の結果が返ると計測を再開します。ポイント残高、5 時間枠、7 日間枠はセッションとは別のローカルキャッシュから読み取ります。千問 Go! の利用枠パネルを開くと更新されます。「設定 → データソース」で読み取りを個別に無効にできます。クラウドタスクや通常のチャットは対象外です。
+千問 Go! はモデルの呼び出しが完了するたびに使用量を記録します。生成中は直近の速度から推定し、並列ツールの最後の結果が返ると計測を再開します。ポイント残高、5 時間枠、7 日間枠はセッションとは別のローカルキャッシュから読み取ります。千問 Go! の利用枠パネルを開くと更新されます。「設定 → データソース」で読み取りを個別に無効にできます。クラウドタスクや通常のチャットは対象外です。千問には Linux 版がないため、Linux 版に千問 Go! のソースはありません。
 
 思考速度には記録された推論トークン数を優先して使用します。記録がない場合は、同じ応答内の推論・回答・ツール呼び出しの長さを重み付けして割合を推定し、`≈` を付けて表示します。推論トークンは出力の合計に含まれます。スコアカードには直近 30 分間に計測した最新 20 件のうち、推論を含む応答が 3 件以上ある場合に表示されます。
 
