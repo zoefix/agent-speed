@@ -112,12 +112,20 @@ struct QianwenGoFuzzTests {
         }
     }
 
+    /// A byte pattern that repeats every 70,000 bytes, so the encoder emits long-distance copies.
+    private static func patternByte(_ index: Int) -> UInt8 {
+        let position: Int = index % 70_000
+        let low: Int = position & 0xFF
+        let high: Int = (position >> 8) & 0xFF
+        return UInt8(low ^ high)
+    }
+
     @Test(.timeLimit(.minutes(2)))
     func damagedSnappyBlocksNeverCrash() {
         var generator = Generator(state: 0x534E_4150)
         let inputs: [[UInt8]] = [
             F.rawBlock(Self.records), [UInt8](repeating: 0, count: 5000),
-            (0..<70_100).map { UInt8(($0 % 70_000) & 0xFF ^ ($0 % 70_000) >> 8 & 0xFF) },
+            (0..<70_100).map(Self.patternByte),
         ]
         let blocks = inputs.map(SnappyEncoder.compress)
         for _ in 0..<(Self.iterations * 4) {
