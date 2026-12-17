@@ -45,6 +45,8 @@ public struct PerfComponent: Equatable, Sendable {
     public var measure: Double?
     public var ratio: Double?
     public var reason: PerfAbsence?
+    /// R only: a sample response's reasoning is an estimate, not a stated count (METRICS 6.9 *Estimated R*).
+    public var estimated = false
 
     public init(id: PerfComponentId, samples: Int, measure: Double?, ratio: Double?, reason: PerfAbsence?) {
         self.id = id
@@ -68,12 +70,12 @@ public enum PerfFormula {
     /// Fewer values than this leave a component out (and fewer sample responses leave the score out).
     public static let minimumSamples = 3
 
-    /// Sources whose logs say when the first content was written or arrived (METRICS 4.1, 4.2, 4.9, 4.17, 4.21).
+    /// Sources whose logs say when the first content was written or arrived (METRICS 4.1, 4.2, 4.9, 4.17, 4.21, 4.23).
     static let latencySources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .devin, .workbuddy, .workbuddyAi,
-                                                  .codebuddyCode, .openbitfun]
+                                                  .codebuddyCode, .openbitfun, .qianwenGo]
     /// Sources with tool calls (METRICS 6.10).
     static let actionSources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .omp, .pi, .openclaw, .droid,
-                                                 .commandCode]
+                                                 .commandCode, .qianwenGo]
 
     /// The source never records what the component measures (6.9 *Absent components*).
     public static func notRecorded(_ id: PerfComponentId, source: SourceKind) -> Bool {

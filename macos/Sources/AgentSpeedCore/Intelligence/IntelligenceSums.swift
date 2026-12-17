@@ -14,6 +14,9 @@ public struct IntelligenceSums: Equatable, Sendable {
     /// The highest performance score of the set (live, else resting, else none), naming the agent that supplied it; an
     /// agent's own sums carry its own value.
     public var score = PerfSetValue.empty
+    /// The reasoning includes an estimate (METRICS 6.9 *Live thinking*: Qianwen Go's length-weighted reasoning, 4.23), so
+    /// the readouts mark the thinking rate with `≈` (DESIGN 12). Sums keep the mark when added.
+    public var estimatedThinking = false
 
     public init() {}
 
@@ -25,12 +28,14 @@ public struct IntelligenceSums: Equatable, Sendable {
     /// tells them apart).
     public var shownIndex: Int? { score.shown }
 
-    /// One contribution: `output` tokens of `source`, `reasoning` of them reasoning.
-    mutating func add(output: Double, reasoning: Double, from source: SourceKind) {
+    /// One contribution: `output` tokens of `source`, `reasoning` of them reasoning, `estimated` when that reasoning is an
+    /// estimate.
+    mutating func add(output: Double, reasoning: Double, from source: SourceKind, estimated: Bool = false) {
         self.output += output
         guard source.recordsReasoningApart else { return }
         thinking += reasoning
         thinkingBase += output
+        if estimated, reasoning > 0 { estimatedThinking = true }
     }
 
     public mutating func add(_ other: IntelligenceSums) {
@@ -38,6 +43,7 @@ public struct IntelligenceSums: Equatable, Sendable {
         thinking += other.thinking
         thinkingBase += other.thinkingBase
         score = score.merged(with: other.score)
+        estimatedThinking = estimatedThinking || other.estimatedThinking
     }
 
     func scaled(by factor: Double) -> IntelligenceSums {

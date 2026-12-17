@@ -187,6 +187,7 @@ enum HistoryLogicChecks {
         check("csv source id of CodeBuddy Code", HistoryCSV.sourceID(.codebuddyCode) == "codebuddy-code")
         check("csv source id of OpenBitFun", HistoryCSV.sourceID(.openbitfun) == "openbitfun")
         check("csv source id of Command Code", HistoryCSV.sourceID(.commandCode) == "command-code")
+        check("csv source id of Qianwen Go", HistoryCSV.sourceID(.qianwenGo) == "qianwen-go")
         check("settings saved before Factory Droid load with it on and its sessions folder", droidSettingsUpgrade())
         check("a Factory Droid folder added in Sources is read next to ~/.factory/sessions", droidFolderSetting())
         let risky = DaySummary(

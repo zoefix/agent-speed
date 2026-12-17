@@ -143,6 +143,7 @@ struct AgentProcessRules: Sendable {
     ) -> SourceKind? {
         if isDesktopApp(executable) { return nil }
         let name = platform.name(executable)
+        if isQianwenGoHost(executable, name: name) { return .qianwenGo }
         if name == "claude" {
             if platform.isUnder(executable, claudeDesktopCode) || ancestorExecutables.contains(where: isClaudeDesktopApp) {
                 return .claudeDesktop
@@ -203,6 +204,25 @@ struct AgentProcessRules: Sendable {
             return edition
         }
         return nil
+    }
+
+    /// Qianwen Go's dedicated agent host (METRICS 10.5). The browser, its helpers and its proxy also serve ordinary Qianwen
+    /// chats and never count. macOS: `agent_host` in the framework's versioned `Helpers`, or through its `Helpers` link,
+    /// wherever the app is; Windows: `agent_host` or `agent_node_launcher` in the app's versioned `agent_host` folder.
+    func isQianwenGoHost(_ executable: String, name: String) -> Bool {
+        let path = platform.normalize(executable)
+        if platform.isWindows {
+            guard name == "agent_host" || name == "agent_node_launcher" else { return false }
+            return path.contains("/qianwenapp/") && path.hasSuffix("/agent_host/\(name).exe")
+        }
+        let tail = "/Helpers/agent_host.app/Contents/MacOS/agent_host"
+        let framework = "/Qianwen Framework.framework"
+        guard name == "agent_host", path.hasSuffix(tail) else { return false }
+        let helpers = path.dropLast(tail.count)
+        if helpers.hasSuffix(framework) { return true }
+        guard let slash = helpers.lastIndex(of: "/") else { return false }
+        let version = helpers[helpers.index(after: slash)...]
+        return !version.isEmpty && helpers[..<slash].hasSuffix(framework + "/Versions")
     }
 
     /// A normalized path that ends in `/resources/bin/<folder>/<name>`, compared case-insensitively.

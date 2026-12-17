@@ -23,6 +23,8 @@ struct SpeedEstimate: Equatable, Sendable {
     var costRate: Double?
     /// Σ min(reasoning, output) ÷ Σ output (METRICS 6.9, `share_ref`).
     var reasoningShare = 0.0
+    /// A reference response's reasoning is an estimate (METRICS 6.9 *Live thinking*).
+    var estimatedReasoning = false
 }
 
 /// Reference speeds (METRICS 6.2) with their cost rates (9.5) and reasoning shares (6.9) for agents.
@@ -36,12 +38,14 @@ struct SpeedReferences: Sendable {
         var costMicroUsd: Int64 = 0
         var costDurationMs: Int64 = 0
         var hasCost = false
+        var estimatedReasoning = false
 
         mutating func add(_ response: TimedResponse) {
             count += 1
             output += response.output
             total += response.total
             reasoning += response.reasoning
+            estimatedReasoning = estimatedReasoning || (response.record.estimatedReasoning && response.reasoning > 0)
             durationMs += response.durationMs
             if let cost = response.record.costMicroUsd {
                 costMicroUsd += cost
@@ -56,7 +60,8 @@ struct SpeedReferences: Sendable {
             return SpeedEstimate(
                 speed: Rate(output: output / seconds, total: total / seconds),
                 costRate: hasCost && costSeconds > 0 ? Double(costMicroUsd) / costSeconds : nil,
-                reasoningShare: output > 0 ? reasoning / output : 0
+                reasoningShare: output > 0 ? reasoning / output : 0,
+                estimatedReasoning: estimatedReasoning
             )
         }
     }
@@ -178,10 +183,11 @@ struct LiveWindow: Sendable {
         var modelIntelligence: [LiveModelKey: IntelligenceSums] = [:]
         var cells = LiveCells()
 
-        func addIntelligence(output: Double, reasoning: Double, source: SourceKind, agentId: String, model: LiveModelKey) {
-            sourceIntelligence[source, default: .zero].add(output: output, reasoning: reasoning, from: source)
-            agentIntelligence[agentId, default: .zero].add(output: output, reasoning: reasoning, from: source)
-            modelIntelligence[model, default: .zero].add(output: output, reasoning: reasoning, from: source)
+        func addIntelligence(output: Double, reasoning: Double, estimated: Bool, source: SourceKind, agentId: String,
+                             model: LiveModelKey) {
+            sourceIntelligence[source, default: .zero].add(output: output, reasoning: reasoning, from: source, estimated: estimated)
+            agentIntelligence[agentId, default: .zero].add(output: output, reasoning: reasoning, from: source, estimated: estimated)
+            modelIntelligence[model, default: .zero].add(output: output, reasoning: reasoning, from: source, estimated: estimated)
         }
 
         for response in measuredResponses {
@@ -193,7 +199,7 @@ struct LiveWindow: Sendable {
             sourceTokens[response.record.source, default: .zero].add(tokens)
             agentTokens[response.record.agentId, default: .zero].add(tokens)
             addIntelligence(
-                output: tokens.output, reasoning: response.reasoning * share,
+                output: tokens.output, reasoning: response.reasoning * share, estimated: response.record.estimatedReasoning,
                 source: response.record.source, agentId: response.record.agentId,
                 model: LiveModelKey(model: response.record.model, provider: response.record.provider)
             )
@@ -204,7 +210,8 @@ struct LiveWindow: Sendable {
             if tracksCells {
                 let cell = HostSource(host: response.record.host, source: response.record.source)
                 cells.add(tokens, estimated: false, cell: cell)
-                cells.addIntelligence(output: tokens.output, reasoning: response.reasoning * share, cell: cell)
+                cells.addIntelligence(output: tokens.output, reasoning: response.reasoning * share,
+                                      estimated: response.record.estimatedReasoning, cell: cell)
                 if let microUsd = response.record.costMicroUsd {
                     cells.addCost(LiveCost(microUsdPerSecond: Double(microUsd) * share, knownOutput: tokens.output), cell: cell)
                 }
@@ -223,7 +230,8 @@ struct LiveWindow: Sendable {
             agentTokens[estimate.agentId, default: .zero].add(tokens)
             addIntelligence(
                 output: tokens.output, reasoning: tokens.output * estimate.reference.reasoningShare,
-                source: estimate.source, agentId: estimate.agentId, model: estimate.model
+                estimated: estimate.reference.estimatedReasoning, source: estimate.source, agentId: estimate.agentId,
+                model: estimate.model
             )
             if let costRate = estimate.reference.costRate {
                 sourceCost[estimate.source, default: .zero].add(LiveCost(microUsdPerSecond: costRate * overlap, knownOutput: tokens.output))
@@ -232,7 +240,7 @@ struct LiveWindow: Sendable {
                 let cell = HostSource(host: estimate.host, source: estimate.source)
                 cells.add(tokens, estimated: true, cell: cell)
                 cells.addIntelligence(output: tokens.output, reasoning: tokens.output * estimate.reference.reasoningShare,
-                                      cell: cell)
+                                      estimated: estimate.reference.estimatedReasoning, cell: cell)
                 if let costRate = estimate.reference.costRate {
                     cells.addCost(LiveCost(microUsdPerSecond: costRate * overlap, knownOutput: tokens.output), cell: cell)
                 }

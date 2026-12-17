@@ -46,6 +46,7 @@ extension TranscriptFolder {
         case .codebuddyCode: [LiveMonitor.defaultCodebuddyCodeRoot]
         case .openbitfun: LiveMonitor.defaultOpenbitfunRoots
         case .commandCode: [LiveMonitor.defaultCommandCodeRoot]
+        case .qianwenGo: [LiveMonitor.defaultQianwenGoRoot]
         }
     }
 
@@ -75,6 +76,7 @@ extension TranscriptFolder {
         case .codebuddyCode: "mac.settings.sources.chooseCodebuddyCode"
         case .openbitfun: "mac.settings.sources.chooseOpenbitfun"
         case .commandCode: "mac.settings.sources.chooseCommandCode"
+        case .qianwenGo: "mac.settings.sources.chooseQianwenGo"
         }
     }
 
@@ -103,6 +105,7 @@ extension TranscriptFolder {
         case .codebuddyCode: "settings.sources.codebuddyCodeHint"
         case .openbitfun: "settings.sources.openbitfunHint"
         case .commandCode: "settings.sources.commandCodeHint"
+        case .qianwenGo: "settings.sources.qianwenGoHint"
         }
     }
 
@@ -150,7 +153,7 @@ extension TranscriptFolder {
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found
         case .codex, .claude, .dsh, .opencode, .gemini, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .hermes, .droid,
-             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode:
+             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode, .qianwenGo:
             return defaultURLs
         }
     }

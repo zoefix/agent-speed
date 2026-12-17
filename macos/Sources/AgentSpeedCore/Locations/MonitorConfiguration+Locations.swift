@@ -19,6 +19,7 @@ extension TranscriptFamily {
         case .qoderCli: .qoderCli
         case .codebuddyCode: .codebuddyCode
         case .commandCode: .commandCode
+        case .qianwenGo: .qianwenGo
         }
     }
 }
@@ -48,7 +49,7 @@ extension MonitorConfiguration {
         case .kimi, .grokBuild: return TranscriptLocations.sessionsFolder(url)
         case .droid: return DroidPaths.sessionsFolder(url)
         case .qoderCli: return QoderPaths.cliProjectsFolder(url)
-        case .codex, .claude, .dsh, .gemini, .omp, .pi: return url
+        case .codex, .claude, .dsh, .gemini, .omp, .pi, .qianwenGo: return url
         }
     }
 

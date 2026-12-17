@@ -389,6 +389,16 @@ struct JSONScanner {
         return (decodeString(start: start + 1, count: count) ?? []).withUnsafeBytes(body)
     }
 
+    /// Passes the current value's raw JSON text, exactly as the line stores it (a string with its quotes and escapes),
+    /// to `body` and consumes it.
+    mutating func withRawText<Result>(_ body: (UnsafeRawBufferPointer) -> Result) throws(JSONScanError) -> Result {
+        skipWhitespace()
+        guard position < end else { throw JSONScanError() }
+        let start = position
+        try skipValue()
+        return body(UnsafeRawBufferPointer(start: base + start, count: position - start))
+    }
+
     /// Reads `true`/`false`. Other values are skipped and give nil.
     mutating func readBool() throws(JSONScanError) -> Bool? {
         skipWhitespace()

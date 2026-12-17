@@ -168,6 +168,9 @@ public final class LiveMonitor {
     /// METRICS 4.22).
     public nonisolated static var defaultCommandCodeRoot: URL { TranscriptLocations.defaultCommandCodeRoot }
 
+    /// Qianwen Go's data root: `~/Library/Application Support/Qianwen/qwen-agent` (the automatic entry, METRICS 4.23).
+    public nonisolated static var defaultQianwenGoRoot: URL { TranscriptLocations.defaultQianwenGoRoot }
+
     /// The sessions folder a configured Factory Droid folder names: its `sessions` folder when it has one (a `.factory`
     /// folder), else the folder itself (METRICS 4.16).
     public nonisolated static func droidSessionsFolder(_ url: URL) -> URL { DroidPaths.sessionsFolder(url) }

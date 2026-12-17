@@ -25,6 +25,8 @@ public struct ResponseRecord: Equatable, Hashable, Sendable {
     public var costMicroUsd: Int64?
     /// `local`, or the id of the remote host the response was read on (REMOTE 2.2).
     public var host: String
+    /// `usage.reasoning` is an estimate from the call's text, not a count the log states (Qianwen Go, METRICS 4.23).
+    public var estimatedReasoning: Bool
 
     /// A final response with a valid interval contributes measured speed.
     public var isMeasured: Bool { isFinal && ResponseTiming.effectiveStart(startMs: startMs, endMs: endMs) != nil }
@@ -44,10 +46,12 @@ public struct ResponseRecord: Equatable, Hashable, Sendable {
         requestCount: Int = 1,
         modes: ExecutionModes = .empty,
         firstMs: Int64? = nil,
-        host: String = RemoteHost.localId
+        host: String = RemoteHost.localId,
+        estimatedReasoning: Bool = false
     ) {
         self.key = key
         self.host = host
+        self.estimatedReasoning = estimatedReasoning
         self.firstMs = firstMs
         self.source = source
         self.agentId = agentId

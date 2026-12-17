@@ -7,7 +7,7 @@ enum ToolEventExtractor {
     /// Whether the family's lines hold tool calls (METRICS 6.10 table).
     static func reads(_ family: TranscriptFamily) -> Bool {
         switch family {
-        case .claude, .codex, .omp, .pi, .droid, .commandCode: true
+        case .claude, .codex, .omp, .pi, .droid, .commandCode, .qianwenGo: true
         default: false
         }
     }
@@ -21,6 +21,7 @@ enum ToolEventExtractor {
         case .omp, .pi: line = piFamilyLine
         case .droid: line = droidLine
         case .commandCode: line = commandCodeLine
+        case .qianwenGo: line = qianwenGoLine
         default: return []
         }
         return scan(bytes) { (scanner: inout JSONScanner) throws(JSONScanError) in try line(&scanner, reading) }
@@ -153,6 +154,53 @@ enum ToolEventExtractor {
         try droidLine(&scanner, reading).map { event in
             guard case .result(let id, _) = event else { return event }
             return .result(id: id, failed: nil)
+        }
+    }
+
+    // MARK: - Qianwen Go
+
+    /// The `payload.item` of a line: a `tool-call` (`toolName`, `input`) or a `tool-output` (`isError`). Which of them
+    /// count, the original call and the first result, is the parser's (METRICS 4.23).
+    private static func qianwenGoLine(_ scanner: inout JSONScanner, _ reading: Reading) throws(JSONScanError) -> [ToolEvent] {
+        var event: ToolEvent?
+        while let key = try scanner.nextMember() {
+            if scanner.key(key, is: "payload") {
+                event = try member("item", of: &scanner) { (inner: inout JSONScanner) throws(JSONScanError) in
+                    try qianwenGoItem(&inner, reading)
+                } ?? nil
+            } else {
+                try scanner.skipValue()
+            }
+        }
+        return [event].compactMap { $0 }
+    }
+
+    private static func qianwenGoItem(_ scanner: inout JSONScanner, _ reading: Reading) throws(JSONScanError) -> ToolEvent? {
+        guard try scanner.beginObjectIfPresent() else { return nil }
+        var kind: Int?
+        var callId: String?
+        var name: String?
+        var digest = ToolDigest.empty
+        var isError: Bool?
+        while let key = try scanner.nextMember() {
+            if scanner.key(key, is: "kind") {
+                kind = try scanner.readStringMatch(["tool-call", "tool-output"])
+            } else if scanner.key(key, is: "callId") {
+                callId = try scanner.readNonEmptyString()
+            } else if scanner.key(key, is: "toolName") {
+                name = try scanner.readNonEmptyString()
+            } else if scanner.key(key, is: "input") {
+                digest = try reading.digest(&scanner)
+            } else if scanner.key(key, is: "isError") {
+                isError = try scanner.readBool()
+            } else {
+                try scanner.skipValue()
+            }
+        }
+        switch kind {
+        case 0: return call(id: callId, tool: name, digest: digest)
+        case 1: return callId.map { .result(id: $0, failed: isError) }
+        default: return nil
         }
     }
 

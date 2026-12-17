@@ -309,6 +309,7 @@ public enum CharacterVendors {
         case .grokBuild: "xai"
         case .zcode: "zhipu"
         case .workbuddy, .workbuddyAi, .codebuddyCode: "tencent"
+        case .qianwenGo: "alibaba"
         default: nil
         }
     }
