@@ -73,10 +73,6 @@ internal sealed partial class HistoryAnalyzer
     /// </summary>
     public const int AnalysisVersion = 12;
 
-    // Refresh earlier Qianwen Go imports once for the reasoning breakdown without reparsing unrelated sources.
-    private static string TranscriptFamily(RootFamily family) =>
-        family == RootFamily.QianwenGo ? "QianwenGo/2" : family.ToString();
-
     private const string OpenCodeFamily = "opencode";
     private const string ZoneMeta = "timeZone";
 
@@ -376,7 +372,7 @@ internal sealed partial class HistoryAnalyzer
                 continue;
             }
 
-            var familyName = TranscriptFamily(family);
+            var familyName = family.ToString();
             foreach (var file in TranscriptDiscovery.Enumerate(root, naming, cancellationToken, int.MaxValue))
             {
                 if (!seen.Add(file.Path))
@@ -524,7 +520,7 @@ internal sealed partial class HistoryAnalyzer
             {
                 Id = file.Previous?.Id ?? 0,
                 Path = file.Path,
-                Family = TranscriptFamily(file.Family),
+                Family = file.Family.ToString(),
                 Size = file.Identity is not null ? file.Size : result.Length,
                 Modified = file.Identity ?? result.LastWriteUtc.Ticks,
                 Version = _options.Version,

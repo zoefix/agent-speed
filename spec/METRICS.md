@@ -2805,7 +2805,6 @@ is one agent. The probe accepts `--qianwen-go PATH`. No cloud retrieval.
   between events. Discard pending items on completion, the next turn or a file reset.
 - Use these counts in 6.9 and 6.11. Mark estimated thinking rates with `≈` on the performance card and live
   readouts. History conservatively marks Qianwen Go rates because daily aggregates omit per-call provenance.
-  The file family tag `QianwenGo/2` refreshes earlier imports once without invalidating other sources.
 - `finishedAt` or the event time ends the call. Its `createdAt` is also the completion time. The start is
   the turn boundary or the last outstanding tool's result within the same turn. Without a valid start, keep
   usage without a speed. Add `first_content_ms` to the start for latency when it fits inside this interval.

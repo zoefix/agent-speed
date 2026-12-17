@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using AgentSpeed.Core.History;
 using AgentSpeed.Core.IO;
-using AgentSpeed.Core.IO.Sqlite;
 using AgentSpeed.Core.Monitoring;
 using AgentSpeed.Core.Parsing;
 using AgentSpeed.Core.Perf;
@@ -158,25 +157,13 @@ public sealed class QianwenGoTests
     }
 
     [Fact]
-    public void AnEarlierImportIsRecomputedOnceAndTheBreakdownSurvivesReopening()
+    public void TheReasoningBreakdownSurvivesReopening()
     {
         using var temp = new TempDirectory();
         temp.WriteFile(Log, ReasoningCalls());
         var sources = new HashSet<SourceKind> { SourceKind.QianwenGo };
         var locations = SourceLocations.Resolve(new MonitorConfiguration(sources, QianwenGoRoot: temp.Path));
         var path = temp.Combine("history.sqlite");
-        using (var store = HistoryStore.Open(path))
-        {
-            new HistoryAnalyzer(store).Run(locations, sources, TimeZoneInfo.Utc, CancellationToken.None);
-        }
-
-        using (var old = SqliteConnection.Open(path, SqliteOpenMode.ReadWriteCreate))
-        {
-            old.Execute("UPDATE files SET family='QianwenGo'");
-            old.Execute("UPDATE contributions SET reasoning=0");
-            old.Execute("UPDATE perf_records SET reason_n=0, reason_output=0, reason_duration_ms_sum=0");
-        }
-
         using (var store = HistoryStore.Open(path))
         {
             var analyzer = new HistoryAnalyzer(store);
