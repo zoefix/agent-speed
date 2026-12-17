@@ -73,7 +73,7 @@ public static class BoardAccessibility
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(loc);
         var group = entry.Group;
-        var parts = new List<string>(5) { loc.Format("a11y.board.row", entry.Rank, group.Root.Project, SpeedFormat.Speed(group.Live)) };
+        var parts = new List<string>(5) { loc.Format("a11y.board.row", entry.Rank, BoardTexts.RowName(group.Root, loc), SpeedFormat.Speed(group.Live)) };
         if (entry.Readout is { Spoken.Length: > 0 } readout)
         {
             parts.Add(readout.Spoken);

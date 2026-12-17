@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using AgentSpeed.Core;
 using AgentSpeed.Presentation.Boards;
+using AgentSpeed.Presentation.Boards.Live;
 using AgentSpeed.Presentation.Boards.Scene;
 using AgentSpeed.Presentation.Colors;
 using AgentSpeed.Presentation.Heat;
@@ -917,7 +918,7 @@ internal abstract class BoardStylePainter : IBoardLayerPainter, IDisposable
             case BoardEntryKind.Group:
             {
                 var root = entry.Group.Root;
-                name = root.Project;
+                name = BoardTexts.RowName(root, Loc);
                 var subs = entry.Group.Subs.Count;
                 detail = subs > 0 ? string.Join(" · ", new[] { root.Model, Loc.Format("boards.subCount", subs) }.Where(s => !string.IsNullOrEmpty(s)))
                     : root.Model ?? string.Empty;

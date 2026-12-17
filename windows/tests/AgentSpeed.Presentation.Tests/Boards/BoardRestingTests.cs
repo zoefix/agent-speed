@@ -6,6 +6,7 @@ using AgentSpeed.Presentation.Boards;
 using AgentSpeed.Presentation.Boards.Live;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings.Boards;
+using AgentSpeed.Presentation.Settings.Orbs;
 using AgentSpeed.Presentation.Titles;
 using static AgentSpeed.Presentation.Tests.Boards.BoardGroupingTests;
 
@@ -178,5 +179,16 @@ public class BoardRestingTests
         Assert.Contains(ranked, e => e.Kind == BoardEntryKind.MoreGroups);
         Assert.DoesNotContain(resting, e => e.Kind == BoardEntryKind.MoreGroups);
         Assert.True(resting.Count > ranked.Count(e => e.Kind == BoardEntryKind.Group));
+    }
+
+    [Fact]
+    public void ARowWithoutAProjectIsNamedByItsSource()
+    {
+        var group = BoardGrouping.Group([Rest("x", 30, SourceKind.Codex) with { Project = string.Empty }], SpeedMetric.Output)[0];
+        var row = new BoardEntry(BoardEntryKind.Group, "x", group, group.Root, 1, 0, 38);
+
+        Assert.Equal(OrbNaming.SourceName(SourceKind.Codex, En), BoardTexts.RowName(group.Root, En));
+        Assert.StartsWith(En.Format("a11y.board.row", 1, OrbNaming.SourceName(SourceKind.Codex, En), SpeedFormat.Speed(0)), BoardAccessibility.Row(row, En),
+            StringComparison.Ordinal);
     }
 }
