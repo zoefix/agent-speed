@@ -99,8 +99,10 @@ public class BarQuotaBlockTests
         var settings = AppSettings.Default with { BarQuota = kind };
         var block = Block(settings, state, En);
         Assert.Equal(["68%", "42%"], block.Lines.Select(l => l.Number));
-        Assert.Contains("12345 points left", block.TooltipLines);
-        Assert.Equal("12345 points left", QuotaLines.Of(snapshot, Now, En)[0].Amount);
+        Assert.Contains("12,345 points left", block.TooltipLines);
+        Assert.Equal("12,345 points left", QuotaLines.Of(snapshot, Now, En)[0].Amount);
+        Assert.Equal("可用積分 12,345", QuotaText.Points(snapshot, ZhHant));
+        Assert.Equal("1,234,567 points left", QuotaText.Points(snapshot with { AvailablePoints = 1_234_567 }, En));
         Assert.Equal(string.Empty, QuotaLines.Of(snapshot, Now, En)[1].Amount);
         Assert.Equal(snapshot, Assert.Single(state.CardSources([kind])));
         Assert.NotEqual(snapshot, snapshot with { AvailablePoints = 100 });
