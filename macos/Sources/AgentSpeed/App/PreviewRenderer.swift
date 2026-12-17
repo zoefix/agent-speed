@@ -130,6 +130,9 @@ enum PreviewRenderer {
         if wants("quota2") {
             QuotaVendorPreviews.render(model: model, into: directory)
         }
+        if wants("qianwen") {
+            QianwenGoPreviews.render(model: model, into: directory)
+        }
         if wants("remote") {
             RemotePreviews.render(model: model, into: directory)
         }

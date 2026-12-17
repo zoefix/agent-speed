@@ -6,6 +6,9 @@
 #include <utility>
 #include <vector>
 
+#include "agentspeed/host_subset.hpp"
+#include "agentspeed/model.hpp"
+
 // Leaderboard boards (DESIGN 2c): the stable ranking of agent groups (spec/tools/board_ranking.py).
 namespace agentspeed::board {
 
@@ -33,5 +36,19 @@ private:
     std::vector<std::string> order_;
     std::map<std::pair<std::string, std::string>, int> pressure_;
 };
+
+// Resting rows: a root agent of a board's sources and hosts, as the choice of resting rows sees it.
+struct RestingCandidate {
+    std::string id;
+    SourceKind source = SourceKind::Codex;
+    std::string host = "local";
+    std::int64_t lastLineMs = 0;
+};
+
+inline constexpr std::size_t kRestingRows = 5;
+
+// A board's resting rows: the roots of `set` with a line at or after `todayStartMs`, the latest line first, then by id
+// (ordinal); the first 5.
+std::vector<std::string> restingRows(const std::vector<RestingCandidate>& roots, const hosts::Subset& set, std::int64_t todayStartMs);
 
 }  // namespace agentspeed::board

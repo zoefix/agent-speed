@@ -89,6 +89,7 @@ struct RestingAgents: Sendable {
                 row.recentSpeed = nil
                 row.intelligence.output = 0
                 row.intelligence.thinking = 0
+                row.intelligence.estimatedThinking = false
                 row.signals = .none
                 row.outputSinceInFlight = false
                 row.repeatFailureMs = nil

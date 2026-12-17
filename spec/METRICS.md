@@ -8,7 +8,7 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, Windows). This is the append-only *source order*. |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23). This is the append-only *source order*. |
 | Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
@@ -44,7 +44,7 @@ from cumulative session counters (4.16).
 | CodeBuddy Code (`codebuddy`, `cbc`: interactive, `-p`, ACP, Web UI) | `$CODEBUDDY_CONFIG_DIR/projects` when the variable is not blank, else `~/.codebuddy/projects` (4.20) | a config folder or its `projects` folder: that `projects` folder |
 | OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
 | Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
-| Qianwen Go (千问 Go!, Windows desktop) | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` (4.23) | the data root or one account’s `projects` folder |
+| Qianwen Go (千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS) | the data root `qwen-agent` in the app's Chromium user data folder: Windows `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`, macOS `~/Library/Application Support/Qianwen/qwen-agent` (no `User Data` level); no variable moves it. Linux has no Qianwen app and no such source (4.23) | a folder named `projects` (compared case-insensitively): one account's `projects` folder; any other folder: a data root (4.23) |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -55,7 +55,8 @@ fixed depths, see 4.6; omp and Pi: see 4.7 and 4.13; Antigravity: conversation d
 CodeBuddy Code: fixed depths, see 4.9 and 4.20; OpenClaw: agent databases, see 4.14; Hermes Agent: `agent.log` and its rotated files, see
 4.15; Factory Droid: one or two levels below the root, each transcript with its settings file, see 4.16; Devin: one
 SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18; OpenBitFun: ledger files and session
-folders at fixed depths, see 4.21; Command Code: one level below the root, see 4.22),
+folders at fixed depths, see 4.21; Command Code: one level below the root, see 4.22; Qianwen Go:
+`<account>/projects/<project>/sessions/<session>/thread-events.jsonl` at fixed depths, see 4.23),
 maximum depth 6, never follow symlinks, at most 20 000 files per root.
 A source is *detected* when any of its roots (Antigravity: any store; WorkBuddy: the data folder) exists or it has data
 today; what an undetected source shows is DESIGN 2b (unavailable sources), 4 and 5.
@@ -74,7 +75,8 @@ response today, sub-agents not counted (4.21).
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
 one, every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode` and, on Windows, `qianwenGo`.
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode` and, on Windows and macOS, `qianwenGo`
+(Linux has no Qianwen Go, so its app has no such list).
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
@@ -82,7 +84,7 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
   Antigravity: the native stores, T3 Code's stores and Orca's session folders; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
   folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home; Command Code: the
-  `.commandcode/projects` folder of its home) — or a *user location*: one absolute path, read as the table's
+  `.commandcode/projects` folder of its home; Qianwen Go: the app's `qwen-agent` data root) — or a *user location*: one absolute path, read as the table's
   last column says.
 - **Shape.** 1 to 8 entries, each at most once. A user location is absolute and normalized (no `.` or `..` segment, no
   trailing separator). `automatic` appears at most once and, when present, first; user locations keep the order in which
@@ -129,7 +131,8 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
      folder, its `SharedClientCache` folder and its `cache/db` folder (all name one `local.db`), a Qoder CLI config
      folder and its `projects` folder, a CodeBuddy Code or Command Code config folder and its `projects` folder, an
      OpenBitFun user data folder and its `data/token_usage` folder when neither is a home (both name one ledger). A
-     Hermes home and its `logs` folder differ (the home has profiles);
+     Hermes home and its `logs` folder differ (the home has profiles), and so do a Qianwen Go data root and one
+     account's `projects` folder in it (the root has every account);
   3. refused (*already in the default location*) when `automatic` is in the list and the location is the same as one of
      the roots the automatic entry reads now (Codex's OpenClaw Codex homes included);
   4. when `automatic` is not in the list and the location is the default location (the automatic entry's first root),
@@ -218,7 +221,8 @@ false (Codex records only the user's speed setting, not the tier a request was b
 - `speed = output / ((endMs - startMs') / 1000)` — this is end-to-end output speed and includes time to first token.
 - `firstMs` = when the response's first content was written (Claude 4.1, Codex 4.2), or its first token arrived
   (Devin 4.17; WorkBuddy and CodeBuddy Code when the call's attempts are measured, 4.9; OpenBitFun with exact timing,
-  4.21), else null: no other source's
+  4.21; Qianwen Go: `startMs` plus the usage item's `first_content_ms` when that fits inside the call's interval,
+  4.23), else null: no other source's
   log says it. `firstMs − startMs` is the response's first-content latency (6.9 L); it is never part of the interval.
 
 ### 3.4 Deduplication
@@ -260,7 +264,7 @@ is malformed (section 4).
 
 Each parser is a per-file state machine fed complete lines in order. It produces:
 - response upserts (`key`, `source`, `agentId`, `model`, `startMs`, `endMs`, `firstMs`, normalized tokens; `firstMs`
-  is null for every source but Claude, Codex, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun)
+  is null for every source but Claude, Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun and Qianwen Go)
 - the actions of 6.10 (sources with tool calls)
 - phase updates (`phase`, `phaseSinceMs`, `inFlightStartMs`; `inFlightStartMs` is null whenever the phase is not
   `generating`)
@@ -2777,42 +2781,131 @@ used: cost follows section 9.
   Verification target: per session, the token sums against Command Code's `/usage`, and `inputTokens ≥
   cacheReadTokens + cacheWriteTokens` on every line.
 
-### 4.23 Qianwen Go (Windows)
+### 4.23 Qianwen Go
 
-Tested with the desktop app's local tasks (5.4.2.326, thread log schema 2). This is separate from Qwen Code
-and Qoder. Read only `<account>/projects/<project>/sessions/<session>/thread-events.jsonl` under the data
-root, or `<project>/sessions/<session>/thread-events.jsonl` under a selected account's `projects`.
-Ignore dot folders, reparse points, shell logs, snapshots, media, preferences and tool decisions. Each file
-is one agent. The probe accepts `--qianwen-go PATH`. No cloud retrieval.
+Qianwen Go (千问 Go!) is the local agent of the Qianwen desktop app (Alibaba; Windows and macOS, a Chromium-based
+browser with an embedded Node engine). It is separate from Qwen Code and from Qoder. Only its local task sessions are
+read: cloud tasks and ordinary chats leave no local record, and nothing is fetched from the service. Evidence: a
+running Windows app 5.4.2.326 (thread log schema 2; 5.4.5 logs read alike), and for macOS a static reading of the
+Qianwen for Mac 5.4.5.332 bundle (`com.alibaba.tongyi`; its engine bundle writes the same events with the same schema,
+**not yet verified with a real Mac account**). Fixtures: `spec/tools/qianwen_fixtures.py` (`spec/fixtures/qianwen`,
+`qianwen-expected.json`, checked by `spec/tools/qianwen_reference.py`). The probes accept `--qianwen-go PATH`. Linux
+has no Qianwen app and no such source.
 
-- Only top-level events with a valid timestamp count. `session_meta.payload.session` supplies the basename of
-  `cwd`, model and selected effort. `turn_started` starts generation at `payload.createdAt` or the event time.
-  `turn_completed` ends it, including an interruption.
-- A response is one `canonical_item` with `payload.item.kind = usage` and `usageSource = provider`.
-  The key is `qianwenGo:` plus `llmId`, falling back to `reqId`. Item ids and step numbers repeat across
-  prompts. Ignore `compact-snapshot`, nested history replacements and repeats. Use the call's model.
-- Input is the sum of `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` (3.2),
-  with the latter two also recorded as cache reads and writes. Use `output_tokens` as written. Zero-usage rows
-  add no requests.
-- Reasoning is part of output. Use a nonnegative integer `reasoning_tokens` or `thinking_tokens` in `usage`,
-  `output_tokens_details` or `completion_tokens_details`, in that order. Honor explicit zero and cap at output.
-- The 5.4.2 and 5.4.5 thread logs observed on Windows omit this breakdown. Match preceding canonical items by
-  turn and model call, deduplicating item ids within each kind. Let R be the weight of `reasoning.text` and V the
-  weight of assistant message text, original tool names and serialized tool inputs. Use the desktop app's relative
-  text weights (6 per Han character in U+3400–4DBF, U+4E00–9FFF or U+F900–FAFF, 1 per other UTF-16 code unit).
-  When R is positive, estimate `output × R / (R + V)`, rounded to nearest with ties up. No reasoning item means
-  no estimate. Exclude signatures, user text, approval revisions and tool results. Only lengths and ids are needed
-  between events. Discard pending items on completion, the next turn or a file reset.
-- Use these counts in 6.9 and 6.11. Mark estimated thinking rates with `≈` on the performance card and live
-  readouts. History conservatively marks Qianwen Go rates because daily aggregates omit per-call provenance.
-- `finishedAt` or the event time ends the call. Its `createdAt` is also the completion time. The start is
-  the turn boundary or the last outstanding tool's result within the same turn. Without a valid start, keep
-  usage without a speed. Add `first_content_ms` to the start for latency when it fits inside this interval.
-- The original `tool-call` (revision zero or absent) records an action by `callId`, tool name and input digest
-  (6.10). Match the first `tool-output` and its `isError` flag. Wait for all parallel results before generating.
-  Tool approval updates and auxiliary execution events add no actions.
-- For traffic, match the dedicated `agent_host.exe` and `agent_node_launcher.exe` inside
-  `QianwenApp/<version>/agent_host`. Exclude the shared browser and proxy. For points and limits see QUOTAS 5.7.
+#### Roots and discovery
+
+- Root (section 2): the data root `qwen-agent` in the app's Chromium user data folder: Windows
+  `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`; macOS `~/Library/Application Support/Qianwen/qwen-agent` (the Mac
+  user data folder has no `User Data` level). The engine places it there itself: neither `QWEN_AGENT_HOME` nor the
+  `workspaceDir` of `~/.qwen-agent/preferences.json` moves it.
+- Layout: `<root>/<account>/projects/<project>/sessions/<session>/thread-events.jsonl`, one folder per signed-in
+  account (`anonymous` before signing in), one log per task session.
+- Discovery: regular files named exactly `thread-events.jsonl` (never symlinks) at exactly that depth, where
+  `projects` and `sessions` are folders with exactly those names (names compare exactly, also on a file system that
+  ignores case) and `<account>`, `<project>` and `<session>` are folders whose names do not start with `.`; no folder below the location may be a symbolic link (Windows: a reparse
+  point). A location whose own name is `projects` (compared case-insensitively) is one account's `projects` folder and
+  is read from `<project>` down; any other location is a data root. At most 20 000 files per root, newest first. The
+  watcher accepts exactly these paths. Nothing else is opened: shell logs (`shell-runtime.jsonl`), snapshots, media,
+  preferences, tool decisions, skills and bundled tools, and the app's rotating guest folders
+  `.anonymous-guest-<uuid>` (dot folders).
+- Each file is one agent (agent id = its path), a main session: never a sub-agent and without a parent (6.7).
+  Detected when the root exists. The session count (DESIGN 5) is the number of thread logs.
+
+#### Lines
+
+Every line is one JSON object (3.6: other lines are malformed). A line counts only when `schemaVersion` is the integer
+2, `timestamp` is a valid timestamp (3.1) and `payload` is an object; other lines are skipped without counting as
+malformed. In these rules a string member counts only when it is a non-empty string, an integer member only when it
+is an integer from 0 through 2^63 − 1, and a time member only when it is a valid timestamp; otherwise it is absent.
+The line's turn is the top-level `turnId`, else (for `canonical_item`) `payload.item.turnId`. By `type`:
+
+1. `session_meta` with an object `payload.session`: the project is the basename of its `cwd` (when it has one); the
+   agent's model becomes its `model` unless that is `default`; its `effort` sets the effort context (EXECUTION-MODES).
+2. `turn_started` at `payload.createdAt`, else `timestamp`: a prompt starts. Pending parts and pending tool calls are
+   discarded, the line's turn becomes the open turn (absent included), the agent's model becomes `payload.model` unless
+   that is absent or `default`, the line's time is the pending start, and the phase is `generating` from that time.
+3. `turn_completed` at `payload.finishedAt`, else `timestamp`: when no turn is open or its turn equals the open one,
+   the prompt ends, whatever its `status` (`completed`, an interruption `aborted_streaming`, `error`): pending parts
+   and tool calls and the pending start are discarded, no turn is open, and the phase is `idle`. A different turn's
+   completion changes nothing.
+4. `canonical_item` with an object `payload.item`, by its `kind`; the item's time is its `finishedAt`, else the line's
+   `timestamp`, and its *call id* is `llmId`, else `reqId` (`id` and `turnSeq` restart with every prompt and never
+   identify a call):
+   - `reasoning`, and `message` with `role` `assistant`: a part of the call (*Reasoning*).
+   - `usage` with `usageSource` `provider` and an object `usage`: the usage of one model call (*Responses*).
+     `compact-snapshot` usage rows restate the context after a compaction and are skipped, as are other sources.
+   - `tool-call` with a `callId` whose `revision` is 0 or absent: an original tool call, at its `createdAt`, else the
+     line's `timestamp`. Revisions 1 and up are the approval updates of the same call and are skipped.
+   - `tool-output` with a `callId`: a tool result; `isError` true or false, else unknown.
+   - any other kind (user messages, auxiliary execution events): skipped.
+5. anything else is skipped, including `history_replacement`, whose `replacementItems` restate earlier items after a
+   compaction, and progress events.
+
+Every line of items 1–4 that is not skipped there is an *event*, even when it changes nothing else (a repeated
+usage row, a part without a call id, another turn's completion): it raises `lastLineMs` to its time (the time named
+above) when that is later. Skipped and malformed lines leave `lastLineMs` alone. The phase starts `idle`.
+
+#### Responses
+
+A `usage` item with a call id is one model call:
+
+1. A usage item without a call id, or whose call id was already read in this file (the engine repeats rows), adds
+   nothing more. Otherwise the call id is remembered, whatever steps 2 and 4 decide.
+2. Key `qianwenGo:<call id>`. The first file to read a key owns it (section 5), even when its row adds no request; in
+   any other file the row changes nothing further.
+3. The start is the pending start when the item's turn equals the open turn and the pending start is before the
+   item's time; otherwise the call has no start (its usage counts without a speed: a file read from the middle, a call
+   whose prompt start was not read). The pending start is cleared, the item's turn becomes the open turn and the
+   agent's model becomes the item's `model` when it has one.
+4. Tokens (3.2): input = `input_tokens` + `cache_read_input_tokens` + `cache_creation_input_tokens`, the latter two
+   also as cache reads and writes; output = `output_tokens`. A row whose input and output are both 0 adds no response.
+5. Otherwise a final response: end = the item's time (`createdAt` and `finishedAt` of a usage item are both the
+   completion time), model = the item's `model`, else the agent's; reasoning as below; `firstMs` = start +
+   `first_content_ms` when there is a start and `first_content_ms` ≤ end − start, else null.
+6. With or without a response, the phase becomes `tools` when `stopReason` is `tool_use` or a tool call is pending,
+   else `idle`.
+
+Tool calls are written before the usage of the call that made them. An original tool call whose `callId` is not
+pending becomes pending; one that is pending changes nothing. When a result clears the last pending call, its turn
+becomes the open turn, its time the pending start, and the phase `generating` from then: with parallel tools the next
+call starts at the last result. A result for a call that is not pending (a second result, or a late one after an
+interruption) starts nothing.
+
+#### Reasoning
+
+Reasoning is part of output (3.2). The provider's count is the first integer among `reasoning_tokens` and then
+`thinking_tokens` of `usage`, then of `usage.output_tokens_details`, then of `usage.completion_tokens_details`;
+reasoning = min(count, output). An explicit 0 is 0.
+
+The thread logs observed from 5.4.2 and 5.4.5 have no such count; then the call's output is split by the weight of
+its text, as the desktop app weighs text for its own token estimates:
+
+- *Parts* are kept per (turn, call id) for calls whose usage was not read yet: `reasoning` items (R) and assistant
+  `message` items (V) with the weight of their `text`, and each original tool call when it becomes pending (V) with
+  the weight of its `toolName` plus the weight of its `input`'s JSON text exactly as the line stores it (spaces and
+  escapes as written, a string with its quotes, `null` as 4). Each part counts once per kind and `id` (tool calls:
+  `callId`); a part without an `id` always counts. A part without a call id, of weight 0, or whose call's usage was
+  already read adds nothing. Signatures, user text, approval revisions and tool results never count.
+- The weight of a text (the decoded string; tool input: its raw JSON text) is 6 per Han character (U+3400–4DBF,
+  U+4E00–9FFF, U+F900–FAFF) and 1 per other UTF-16 code unit (a character above U+FFFF counts 2).
+- The usage of a call takes its parts: reasoning = output × R / (R + V), rounded to the nearest integer with ties up
+  (computed exactly); 0 when R is 0 or the call has no parts. `turn_started`, a `turn_completed` that ends the prompt
+  and a file reset (section 5) discard every pending part. Only weights and ids are kept between lines.
+- Such a response's reasoning is *estimated* when it is above 0: 6.9 and 6.11 use it like any count, and DESIGN 12
+  marks the rates it feeds with `≈`.
+
+#### Actions, modes, traffic and quota
+
+- Actions (6.10): an original tool call when it becomes pending, with `toolName`, the 6.10 digest of `input` and its
+  time, taking the agent's model at that line (the call's usage comes later); the first `tool-output` with its
+  `callId` is its result, with that item's time and `isError`.
+- Reasoning effort (EXECUTION-MODES, *Qianwen Go*): `session_meta`'s `effort`, selected for the session. No speed.
+- Traffic (10.5): the dedicated agent host only, never the shared browser or its helpers.
+- Points and the 5-hour and 7-day limits come from the app's own cache (QUOTAS 9.11), not from these logs.
+
+Verification targets: on macOS, a real session log under `~/Library/Application Support/Qianwen/qwen-agent` and its
+account folders; on both platforms, per call, the estimated reasoning against a provider count once a log has one,
+and `first_content_ms` against the measured first token.
 
 ## 5. Reading files
 
@@ -2993,6 +3086,7 @@ Parent links (`parentId`, an agent id or null):
   `relationship.parentSessionId` when that session is a tracked agent (4.21).
 - Command Code: none. It writes no sub-agent transcripts, and a fork's or clone's `parentSession` is not a parent
   (4.22).
+- Qianwen Go: none. Each session's thread log is an agent of its own, and the log names no parent session (4.23).
 - Self references and cycles resolve to null.
 
 List:
@@ -3096,14 +3190,19 @@ Per agent `a` at `nowMs`, evaluated on every engine tick (500 ms) with that tick
 - **Sub-score** of a present component = `1000 × r_i` (clamped): the score that component alone would give. The card
   shows it beside the measure.
 - **Absent components** carry a reason: `notRecorded` when the agent's source never records what the component
-  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code and OpenBitFun (no `firstMs`,
-  3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun from round timing, 4.21); N, U and S
+  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun and Qianwen Go
+  (no `firstMs`, 3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun from round timing,
+  4.21, Qianwen Go from `first_content_ms`, 4.23); N, U and S
   for sources without
   actions (6.10); R for DeepSeek Harness and Command Code, whose output does not split out reasoning (the sources
   *Live thinking* leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
   (4.15) — and `fewSamples` otherwise (including `n < 3`, when every component is absent). Each component also
   reports its `samples`: `n` for T, the latency values for L, `|C|` for N, U and S, the responses that count for R and
   H.
+- **Estimated R.** A present R is *estimated* when some sample response's `reasoning` is an estimate rather than a
+  count the log states: Qianwen Go allocates a call's output by text length when the provider gives no reasoning count
+  (4.23). The measure is computed as for any source; only the mark differs (DESIGN 12 and 10 show `≈`). Every other
+  source's reasoning is a stated count, so its R is never estimated.
 - Real-data check (2026-10-29, this Mac, the last two days, the score evaluated at the end of every measured response):
   Claude Code `claude-opus-5-5` p10/p50/p90 1109 / 1734 / 2105, Claude Desktop `claude-opus-5-5` 920 / 1235 / 1709,
   Codex `gpt-6.1-sol` 546 / 810 / 1157.
@@ -3138,8 +3237,8 @@ orb's set `A` (6.8) at `nowMs`, on every engine tick:
 
 - **First-content latency** (首字): the median of `firstMs − startMs` over the union of the samples (above, per agent)
   of `A`'s agents, the responses that have both with `firstMs ≥ startMs` (an even count: the mean of the two middle
-  values), in ms; **none** with fewer than 3 such values. Only Claude (both), Codex and Devin record `firstMs` (3.3), so
-  a set of other sources has none.
+  values), in ms; **none** with fewer than 3 such values. Only the sources 3.3 lists record `firstMs`, so a set of other
+  sources has none.
 - **Running models**: the agents of `A` whose phase after the staleness rule (6.7 step 1) is not `idle` and whose
   `model` is a string that is not empty, grouped by that exact string. A group's speed is the highest `recentSpeed`
   (6.2, the agent's own responses; no fallback) of its agents, none when none of them has one; its `agents` is the
@@ -3153,7 +3252,8 @@ They never drive heat, titles, peaks or the character choice. Cases: `readouts` 
 
 From the same evaluation, for the score card (DESIGN 12): `n`, `tools` (`|C|`, 工具調用次數), `activeMs`,
 `spanStartMs`, `provisional`, the model of the newest sample response (`model`, as logged), and every component's
-`present`, `reason`, `samples`, `measure`, `ratio` and `subScore` (null when absent). With a history store (6.11):
+`present`, `reason`, `samples`, `measure`, `ratio` and `subScore` (null when absent), and whether a present R is
+estimated (above). With a history store (6.11):
 `baseline`, the 14-day baseline of the agent's `(source, model)`, and `vsUsual = score / baseline − 1` with
 `vsUsualPercent` = `100 × vsUsual` rounded half away from zero (DESIGN 12 shows `+8%`, `−12%`, `±0%`); both null
 without a baseline. Cases: `agents` (every component present with a baseline; the lower and upper clamps; the minimum
@@ -3193,6 +3293,12 @@ sources, or an orb's `A`, 6.8):
 apart from output (DeepSeek Harness, 4.3; Command Code, 4.22) adds its `w` but nothing to the reasoning share: its
 weight is left out of `w'`.
 
+A contribution's `ρ` is *estimated* when it is above 0 and its source records reasoning, and either it is a measured
+response whose reasoning is an estimate (Qianwen Go, 4.23) or it is an unmeasured or in-flight estimate whose reference
+set holds such a response. A set's (agent's, group's, model's) `liveThinking` is estimated when any of its
+contributions is; sums keep the mark when added. The value is computed the same way; the readouts mark it with `≈`
+(DESIGN 10).
+
 - `liveThinking = Σ ρ / (W / 1000)` tok/s (formatted as 7).
 - `thinkingShare = Σ ρ / Σ w'`, where `w'` is the weight of sources that record reasoning; 0 when `Σ w' = 0`.
 
@@ -3227,25 +3333,31 @@ of that call into its outcome `(resultMs, failed)`, matched by call id:
 | omp, Pi, OpenClaw | assistant `toolCall` block | `name`; `arguments` | `toolResult` with that `toolCallId` | `isError == true` |
 | Factory Droid | assistant `message` line, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` line, block `tool_result` with that `tool_use_id` | `is_error == true` |
 | Command Code | assistant `message` entry, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` entry, block `tool_result` with that `tool_use_id` | unknown (no error flag is written, 4.22) |
+| Qianwen Go | `canonical_item` whose `payload.item.kind` is `tool-call`, the original only (`revision` 0 or absent; approval updates repeat the `callId` with a higher revision), each `callId` once per file (4.23) | `toolName`; `input` | the first `canonical_item` of kind `tool-output` with that `callId` | `isError == true`; unknown when `isError` is not a boolean |
 | others | — (no actions; no signals, no tool components) | | | |
 
 - A call needs a string id and a string tool name; an id the file already had adds nothing.
 - `callMs` is the time (3.1) of the line that holds the call, `resultMs` the time of the line that holds its first
   result (null until one is read). Command Code writes a round's lines after its tools ran, so its `callMs` is the
-  end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`). Only the
+  end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`). Qianwen Go
+  times both from the item (4.23): `callMs` is the `tool-call` item's `createdAt`, `resultMs` the `tool-output` item's
+  `finishedAt`, each else the event `timestamp`. Only the
   first result of a call counts: a later result with the same id is ignored, and so is a result whose id names no
-  call. `failed` is true, false or unknown (Codex says nothing sometimes, Command Code never); unknown is not a
-  failure.
+  call. `failed` is true, false or unknown (Codex and Qianwen Go say nothing sometimes, Command Code never); unknown
+  is not a failure.
 - `model` is the agent's model (4) right after the call's line is read: the model of the response that issued the
   call (Claude, omp, Pi, OpenClaw, Factory Droid and Command Code name it on the same message; a Codex call precedes
-  the usage record that takes the model of the current turn).
+  the usage record that takes the model of the current turn, and a Qianwen Go call precedes its call's usage item, so
+  it takes the model of the turn: `turn_started`, `session_meta` or the previous usage item, 4.23).
 
 `digest` = the first 16 lowercase hex digits of SHA-256 over the call's input as the file stores it: the UTF-8 text of
 a string input (Codex `arguments` and `input` are strings), the raw JSON text of an object or array exactly as it
-appears in the line (Claude, Factory Droid and Command Code `input`, omp and Pi `arguments`; OpenClaw: in the decoded
-entry); an absent or null input hashes as empty text. It is computed while the line is parsed. An assistant line or
-entry ignored because its key was first seen in another file (4.1 step 2, 4.7 step 2, 4.16 *Calls*, 4.22 step 1) adds
-no actions, and its results match nothing; neither do lines that copied-history rules skip (3.5, 4.7, 4.22). An OpenClaw assistant entry that is
+appears in the line (Claude, Factory Droid, Command Code and Qianwen Go `input`, omp and Pi `arguments`; OpenClaw: in
+the decoded entry); an absent or null input hashes as empty text. It is computed while the line is parsed. An assistant
+line or entry ignored because its key was first seen in another file (4.1 step 2, 4.7 step 2, 4.16 *Calls*, 4.22 step
+1) adds no actions, and its results match nothing; neither do lines that copied-history rules skip (3.5, 4.7, 4.22).
+Qianwen Go's calls come before the usage item whose key decides which file owns the call, so a copied thread log adds
+its calls too (4.23). An OpenClaw assistant entry that is
 a mirror (4.14) adds no actions: the runtime that ran the delegated turn records its tools in its own log.
 
 **Storage.** Per agent, the last **64 actions** in file order, each with `tool`, `digest`, `callMs`, `resultMs`,
@@ -3284,7 +3396,7 @@ keeps per local day, source and raw model (the model as logged; the empty string
 | --- | --- |
 | `n`, `outputSum`, `durationMsSum` | the measured responses (3.3) whose `endMs` falls on the day (local date, as 8), Σ `output`, Σ `endMs − startMs'` |
 | `latencyBins` | 64 counts of `firstMs − startMs` over those responses that have both with `firstMs ≥ startMs` (below) |
-| `reasonN`, `reasonOutput`, `reasonDurationMsSum` | those with `min(reasoning, output) > 0` of every source but DeepSeek Harness (6.9 R), Σ `min(reasoning, output)`, Σ durations |
+| `reasonN`, `reasonOutput`, `reasonDurationMsSum` | those with `min(reasoning, output) > 0` of every source but DeepSeek Harness and Command Code (6.9 R; Qianwen Go's estimated reasoning counts, 4.23), Σ `min(reasoning, output)`, Σ durations |
 | `cacheN`, `cacheInput`, `cacheCached` | those with `input > 0` of every source but Hermes Agent (6.9 H), Σ `input`, Σ `cachedInput` |
 | `toolN`, `toolLnSum`, `toolFailed` | the tool calls (6.10) with a result and `0 ≤ d = resultMs − callMs ≤ 15 min`, on the day of `resultMs`, under the action's `model` (the model of the response that issued it); Σ `ln max(d, 50)` (a double); the calls whose `failed` is true |
 | `activeMs` | the online union rule (below) |
@@ -3329,6 +3441,11 @@ For any set of records of one source — the days of a `(source, model)`, a rang
 
 Ratios, clamps, weights, the formula and the reasons are those of 6.9. The pooled set has a **score only when
 `Σ n ≥ 20`**; below that its components are still shown, without a score. Cases: `pooled`.
+
+A record keeps no per-response provenance, so it cannot tell a stated reasoning count from an estimate (6.9
+*Estimated R*). The pooled R of Qianwen Go, the only source that estimates reasoning (4.23), is therefore always marked
+estimated (DESIGN 12 shows `≈`), even when every response of the set had the provider's count; no other source's pooled
+R is.
 
 #### Baseline (比平常)
 
@@ -3396,7 +3513,7 @@ performance records of 6.11 — are stored, never requests, keys in plain text, 
 
 Scope: every discovered file of every enabled source with no date filter and no file-count limit (Codex `.jsonl.zst`,
 all Gemini roots with legacy `.json`, every omp root including profiles, every Antigravity conversation database
-of every store, both WorkBuddy roots, CodeBuddy Code's and Command Code's, the rotated logs of every Hermes Agent profile, every Factory Droid session
+of every store, both WorkBuddy roots, CodeBuddy Code's, Command Code's and every Qianwen Go account's sessions, the rotated logs of every Hermes Agent profile, every Factory Droid session
 with its sidecar, every row of Devin's and Qoder IDE's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
 database. Parsing uses exactly the rules of section 4 (same state machines, dedupe, copied-history rules) over whole
 files and complete database reads, in startup order (5; an Antigravity database's time is the newer of its `.db` and
@@ -3449,6 +3566,10 @@ OpenBitFun (4.21): contributions are kept per ledger date, with the identity of 
 no new analysis version.
 
 Command Code (4.22): per file, like Pi. Adding the source needs no new analysis version.
+
+Qianwen Go (4.23, Windows and macOS): per thread log, like Pi; its `reasoning` totals include the 4.23 length-weighted
+estimates, and the day rows keep no mark of which are estimates (6.11 *Pooled score*). Adding the source needs no new
+analysis version: no earlier build read its files.
 
 Cost (9.7): every row also has `costMicroUsd` and `unpricedRequests`, every model `costMicroUsd` and
 `unpricedRequests`, and every date a `priceVersion`. The cost feature bumps the store version; days kept from an
@@ -4036,6 +4157,7 @@ desktop app that runs its agent on its own executable, so its row needs the argu
 | `codebuddyCode` | A script host whose arguments contain `/@tencent-ai/codebuddy-code/`: the npm package's `bin/codebuddy`, which the `codebuddy`, `codebuddy-code` and `cbc` links start (Windows: npm's shims run `node.exe` on the same path), and its `bin/cbc-prewarm` and `bin/codebuddy-lowmem`. No native build was found. WorkBuddy's embedded copy runs from `app.asar.unpacked/cli/` and is WorkBuddy's row. Read from the npm package; not verified with a running CLI. |
 | `openbitfun` | `name == openbitfun` (the command-line edition, Linux) or `name == openbitfun-desktop`: the desktop app's own executable (macOS `OpenBitFun.app/Contents/MacOS/openbitfun-desktop`, bundle id `com.openbitfun.desktop`, observed in the 1.0.12 bundle; Windows and Linux assumed the same name), whose process runs OpenBitFun's agent runtime and makes the model calls (4.21). The whole app tree counts, as DeepSeek Harness's. |
 | `commandCode` | A script host whose arguments contain `/node_modules/command-code/dist/`: the npm package's `dist/index.mjs`, which the `cmd`, `cmdc`, `command-code` and `commandcode` links start (npm, pnpm, bun, Volta, `npx`; Windows: npm's shims run `node.exe` on the same path) and which loads `dist/cli.mjs` into the same process; `/reload` starts the same script again as a child, which counts as part of it. A source checkout (`…/command-code/dist/` outside `node_modules`) is not a row. The VS Code extension runs the agent inside the editor's extension host, a process shared with other extensions, so its traffic is not attributed. Read from the npm package (4.22); not verified with a running CLI. |
+| `qianwenGo` | Windows and macOS only (Linux has no Qianwen app): the dedicated agent host of the Qianwen desktop app's local agent tasks (4.23). Windows: `name` `agent_host` or `agent_node_launcher` whose path (`/` separators, compared case-insensitively) has a `QianwenApp` folder and ends `/agent_host/<name>.exe` — the app's versioned `QianwenApp\<version>\agent_host\` folder, wherever the app is installed (observed with 5.4.2.326). macOS: `name == agent_host` whose path ends `/Qianwen Framework.framework/Versions/<version>/Helpers/agent_host.app/Contents/MacOS/agent_host` or, through the framework's `Helpers` link, `/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host`, wherever `Qianwen.app` is (bundle id `com.alibaba.tongyi.agent-host`, an unmodified Node; there is no `agent_node_launcher`: the app's `node` and `npx` scripts `exec` agent_host, so such a script under the agent counts as part of it). The app's own processes — the browser (`QianwenApp\Qianwen.exe` and its versioned `Qianwen.exe` helpers on Windows, `Qianwen.app/Contents/MacOS/Qianwen` and its `Qianwen Helper` apps on macOS) and its proxy — also serve ordinary Qianwen chats and are never rows. The Windows rule is from a running 5.4.2.326; the macOS rule from the 5.4.5.332 bundle, not run. Not verified on either: the engine that calls the model may run in a shared `Qianwen Helper` utility process (5.4.5's `quantum_peer` host, 10.12) rather than in agent_host, which would leave the model traffic unattributed. |
 
 The desktop apps' own processes are **not** agent processes, nor are their Electron or Tauri helpers: macOS
 `/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE}.app/Contents/MacOS/<name>`; Windows executables directly in
@@ -4103,7 +4225,8 @@ parent's process). Each tick, for every root agent process `P` of source `s` wit
 `.project_root` content; omp: header `cwd`; Antigravity: the decoded path of the first workspace URI; WorkBuddy: the
 latest `cwd`; Pi, OpenClaw and Command Code: header `cwd`; Factory Droid: `session_start.cwd`; Devin:
 `sessions.working_directory`; Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the
-latest `cwd`; OpenBitFun: the session's `workspacePath`.
+latest `cwd`; OpenBitFun: the session's `workspacePath`; Qianwen Go: the latest `session_meta` `payload.session.cwd`
+(4.23).
 Null when absent.
 It is metadata only (no effect on tokens or history).
 
@@ -4243,6 +4366,12 @@ translated. Cases: `spec/fixtures/traffic-cases.json` `format`.
   proxy started as a tool counts once (as `tools`): the agent reaches it over loopback.
 - WorkBuddy's app processes (chat UI, cloud conversations, sync) are not counted; its CLI processes are recognized by
   rules derived from the 5.8 code, not yet from a running app.
+- Qianwen Go's rows (10.5) count the dedicated agent host and the tools it starts. The 5.4.5.332 bundle suggests that
+  the agent engine that calls the model runs as a Node service in a utility process of the shared browser (`hostMode`
+  `quantum_peer`; on macOS a `Qianwen Helper`, presumably a `Qianwen.exe` helper on Windows), which is never a row
+  because the same helpers serve ordinary chats. If that is where the model requests go, Qianwen Go shows only its
+  tools' traffic and the model traffic stays unattributed (machine traffic still counts it). Not yet checked with a
+  running app's process list on either platform.
 
 ## 11. Live reporting
 

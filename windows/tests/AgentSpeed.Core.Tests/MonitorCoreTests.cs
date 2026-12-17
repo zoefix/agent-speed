@@ -245,6 +245,30 @@ public sealed class MonitorCoreTests : IDisposable
     }
 
     [Fact]
+    public void TodaysQuietRootsAreRestingAgentsUntilTheirFileDisappears()
+    {
+        var t = _now - 30 * 60_000;
+        var root = WriteClaude("p/s1.jsonl", ClaudeLines.UserText(t, "go"), ClaudeLines.Assistant(t + 2000, "msg_r", 10));
+        WriteClaude("p/s1/subagents/agent-a.jsonl", ClaudeLines.UserText(t + 3000, "sub"));
+        WriteClaude("p/old.jsonl", ClaudeLines.UserText(_todayStart - 60_000, "old"));
+        var core = NewCore();
+        core.Seed(_now, _todayStart, CancellationToken.None);
+
+        var snapshot = core.BuildSnapshot(_now, _todayStart, MonitorState.Running, observeLive: false).Snapshot;
+        Assert.Empty(snapshot.Agents);
+        var resting = Assert.Single(snapshot.RestingAgents);
+        Assert.Equal(root, resting.Id);
+        Assert.Equal(AgentPhase.Idle, resting.Phase);
+        Assert.Equal(t + 2000, resting.LastActivity.ToUnixTimeMilliseconds());
+        Assert.Same(snapshot.RestingAgents, core.BuildSnapshot(_now + 500, _todayStart, MonitorState.Running, observeLive: false).Snapshot.RestingAgents);
+
+        // The sub-agent left without its parent stays a sub-agent: its source marks it so.
+        File.Delete(root);
+        core.Rediscover(_now + 1000, _todayStart, CancellationToken.None);
+        Assert.Empty(core.BuildSnapshot(_now + 1000, _todayStart, MonitorState.Running, observeLive: false).Snapshot.RestingAgents);
+    }
+
+    [Fact]
     public void ASessionQuietSinceYesterdayIsReadByRediscoveryAfterMidnight()
     {
         // METRICS 5: an agent that keeps its transcript open may raise no watcher event, so the rediscovery re-checks

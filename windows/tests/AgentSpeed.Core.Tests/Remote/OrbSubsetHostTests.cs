@@ -130,6 +130,23 @@ public sealed class OrbSubsetHostTests
         Assert.True(new SubsetKey(codex).Contains(new HostSource(B, SourceKind.Codex)));
     }
 
+    [Fact]
+    public void TheHostsViewKeepsOnlyItsHostsRestingAgents()
+    {
+        var snapshot = Snapshot() with
+        {
+            RestingAgents =
+            [
+                Agent("a-rest", A, SourceKind.Codex, AgentPhase.Idle),
+                Agent("local-rest", Local, SourceKind.Codex, AgentPhase.Idle),
+                Agent("b-rest", B, SourceKind.Codex, AgentPhase.Idle),
+            ],
+        };
+
+        Assert.Equal(["a-rest", "local-rest"], OrbSubset.Restricted(snapshot, Hosts(A, Local)).RestingAgents.Select(a => a.Id));
+        Assert.Empty(OrbSubset.Restricted(Snapshot(), Hosts(A)).RestingAgents);
+    }
+
     private static HashSet<string> Hosts(params string[] ids) => new(ids, StringComparer.Ordinal);
 
     private static void AssertSame(SubsetReading expected, SubsetReading actual)

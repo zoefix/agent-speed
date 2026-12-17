@@ -194,7 +194,7 @@ final class TrafficCore: @unchecked Sendable {
         if refreshTable {
             engine.table.refresh(processReader.list(nowMs: t), inspector: processReader, nowMs: t)
             lastTableRefreshMs = t
-            quotaApps = QuotaApps.of(engine.table)
+            quotaApps = QuotaApps.of(engine.table, inspector: processReader)
         }
         applyCadence(t: t, wall: wall)
         sampler.poll()

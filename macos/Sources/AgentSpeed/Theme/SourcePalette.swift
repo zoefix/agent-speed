@@ -27,6 +27,7 @@ extension SourceKind {
         case .codebuddyCode: RGBColor(hex: 0x18AB06)
         case .openbitfun: RGBColor(hex: 0xF637F6)
         case .commandCode: RGBColor(hex: 0xB675C6)
+        case .qianwenGo: RGBColor(hex: 0x793AFA)
         }
     }
 

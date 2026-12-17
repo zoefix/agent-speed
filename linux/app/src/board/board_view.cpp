@@ -65,6 +65,51 @@ void capsule(const AgentRow& a, QVariantMap& row) {
     row.insert(QStringLiteral("speedConfigured"), a.speedConfigured);
 }
 
+// A group row without its sub rows: rank, root, project (else the source name), model, sub-agent count, the group's
+// value and share, its 性能 and the score card of the member supplying it (none: the root's).
+QVariantMap groupRow(const AgentRow& root, const std::vector<const AgentRow*>& team, double value, double live, int rank, const Strings* strings) {
+    QVariantMap row;
+    row.insert(QStringLiteral("id"), QString::fromStdString(root.id));
+    row.insert(QStringLiteral("rank"), rank);
+    row.insert(QStringLiteral("source"), key(root.source));
+    row.insert(QStringLiteral("phase"), QString::fromUtf8(agentspeed::phaseId(root.phase)));
+    const bool named = root.project && !root.project->empty();
+    row.insert(QStringLiteral("project"), named ? QString::fromStdString(*root.project)
+                                          : strings ? strings->t(QStringLiteral("source.") + key(root.source)) : key(root.source));
+    row.insert(QStringLiteral("model"), root.model ? QString::fromStdString(*root.model) : QString());
+    row.insert(QStringLiteral("subCount"), static_cast<int>(team.size()) - 1);
+    row.insert(QStringLiteral("value"), value);
+    row.insert(QStringLiteral("valueText"), format::speed(value));
+    row.insert(QStringLiteral("share"), live > 0 ? std::min(1.0, value / live) : 0.0);
+    const auto intel = intelOf(team, strings);
+    row.insert(QStringLiteral("intel"), intel);
+    if (strings) {
+        // DESIGN 12 Score card: a group row's card is its supplying member's (none: the root's).
+        const AgentRow* supplier = &root;
+        for (const auto* m : team)
+            if (m->id == intel.value(QStringLiteral("agent")).toString().toStdString()) supplier = m;
+        auto card = perf_card::card(*supplier, *strings, strings->t(QStringLiteral("source.") + key(supplier->source)));
+        if (team.size() > 1) {
+            card.insert(QStringLiteral("meta"), card.value(QStringLiteral("meta")).toString() + QStringLiteral(" · ") +
+                                                    strings->fmt(QStringLiteral("boards.subCount"), {static_cast<qlonglong>(team.size() - 1)}));
+        }
+        auto facts = card.value(QStringLiteral("facts")).toStringList();
+        facts << format::speed(value) + QLatin1Char(' ') + strings->t(QStringLiteral("unit.tokS"));
+        card.insert(QStringLiteral("facts"), facts);
+        row.insert(QStringLiteral("card"), card);
+    }
+    capsule(root, row);
+    return row;
+}
+
+// DESIGN 2c Resting rows: an idle group of that one agent — the idle badge, no live value, no sub rows.
+QVariantMap restingRow(const AgentRow& agent, int rank, const Strings* strings) {
+    auto row = groupRow(agent, {&agent}, 0, 0, rank, strings);
+    row.insert(QStringLiteral("phase"), QString::fromUtf8(agentspeed::phaseId(agentspeed::Phase::Idle)));
+    row.insert(QStringLiteral("subs"), QVariantList{});
+    return row;
+}
+
 }  // namespace
 
 QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vector<BoardSpec>& boards, const BoardContext& c, std::size_t setOffset) {
@@ -90,10 +135,11 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
         // Hero: the board's live value, cost and today's numbers over its enabled sources (METRICS 6.8).
         double live = 0, liveCost = 0, weight = 0, knownWeight = 0;
         std::int64_t today = 0, todayCost = 0, unpriced = 0;
-        bool billableAny = false, anySource = false;
+        bool billableAny = false, anySource = false, detected = false;
         for (const auto& s : snap.sources) {
             if (!s.enabled || !inSet(s.source)) continue;
             anySource = true;
+            detected = detected || s.available || s.todayOutput > 0;
             live += c.totalMetric ? s.liveTotal : s.liveOutput;
             today += s.todayOutput;
             const bool billable = c.includeSubscriptions || !c.subscriptions.contains(key(s.source));
@@ -131,6 +177,16 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
         QVariantMap view;
         // DESIGN 13: a board whose selected hosts are all offline says so instead of its title.
         const bool offline = spec.hosts && agentspeed::hosts::isOffline(full, *spec.hosts);
+        // DESIGN 2c Resting rows: with none of its agents listed, an available board that is not previewing an effect
+        // ranks today's latest root agents of its sources and hosts instead.
+        const auto onHost = [&](const std::string& host) { return !spec.hosts || std::find(spec.hosts->begin(), spec.hosts->end(), host) != spec.hosts->end(); };
+        std::vector<const AgentRow*> resting;
+        if (detected && !offline && !full.demo && index < snap.restingSets.size() &&
+            std::none_of(snap.agents.begin(), snap.agents.end(), [&](const AgentRow& a) { return inSet(a.source); })) {
+            for (const auto& a : snap.restingSets[index])
+                if (inSet(a.source) && onHost(a.host)) resting.push_back(&a);
+        }
+        view.insert(QStringLiteral("resting"), !resting.empty());
         view.insert(QStringLiteral("offline"), offline);
         view.insert(QStringLiteral("offlineText"), offline && c.strings ? c.strings->t(QStringLiteral("remote.orb.offline")) : QString());
         view.insert(QStringLiteral("live"), live);
@@ -174,11 +230,21 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
             view.insert(QStringLiteral("thinking"), thinking);
             view.insert(QStringLiteral("thinkingText"), format::speed(thinking));
         }
+        // With resting rows, the hero's 性能 is the highest resting score among them.
+        if (!resting.empty()) {
+            const auto intel = intelOf(resting, c.strings);
+            view.insert(QStringLiteral("intel"), intel);
+            view.insert(QStringLiteral("intelScored"), intel.value(QStringLiteral("scored")).toInt());
+        }
         // The hero's card: the supplying agent's, with 「N 個 agent 中最高」 when N ≥ 2.
         if (c.strings) {
             const auto intel = view.value(QStringLiteral("intel")).toMap();
             const auto supplier = intel.value(QStringLiteral("agent")).toString().toStdString();
-            for (const auto& a : snap.agents) {
+            std::vector<const AgentRow*> suppliers;
+            for (const auto& a : snap.agents) suppliers.push_back(&a);
+            suppliers.insert(suppliers.end(), resting.begin(), resting.end());
+            for (const auto* agent : suppliers) {
+                const auto& a = *agent;
                 if (a.id != supplier) continue;
                 auto card = perf_card::card(a, *c.strings, c.strings->t(QStringLiteral("source.") + key(a.source)));
                 if (const auto n = intel.value(QStringLiteral("scored")).toLongLong(); n >= 2) {
@@ -236,35 +302,7 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
             ++rank;
             const auto* root = byId[id];
             const auto& team = members[id];
-            QVariantMap row;
-            row.insert(QStringLiteral("id"), QString::fromStdString(id));
-            row.insert(QStringLiteral("rank"), rank);
-            row.insert(QStringLiteral("source"), key(root->source));
-            row.insert(QStringLiteral("phase"), QString::fromUtf8(agentspeed::phaseId(root->phase)));
-            row.insert(QStringLiteral("project"), root->project ? QString::fromStdString(*root->project) : QString::fromStdString(id).section(QLatin1Char('/'), -1));
-            row.insert(QStringLiteral("model"), root->model ? QString::fromStdString(*root->model) : QString());
-            row.insert(QStringLiteral("subCount"), static_cast<int>(team.size()) - 1);
-            row.insert(QStringLiteral("value"), groupValue[id]);
-            row.insert(QStringLiteral("valueText"), format::speed(groupValue[id]));
-            row.insert(QStringLiteral("share"), live > 0 ? std::min(1.0, groupValue[id] / live) : 0.0);
-            const auto intel = intelOf(team, c.strings);
-            row.insert(QStringLiteral("intel"), intel);
-            if (c.strings) {
-                // DESIGN 12 Score card: a group row's card is its supplying member's (none: the root's).
-                const AgentRow* supplier = root;
-                for (const auto* m : team)
-                    if (m->id == intel.value(QStringLiteral("agent")).toString().toStdString()) supplier = m;
-                auto card = perf_card::card(*supplier, *c.strings, c.strings->t(QStringLiteral("source.") + key(supplier->source)));
-                if (team.size() > 1) {
-                    card.insert(QStringLiteral("meta"), card.value(QStringLiteral("meta")).toString() + QStringLiteral(" · ") +
-                                                            c.strings->fmt(QStringLiteral("boards.subCount"), {static_cast<qlonglong>(team.size() - 1)}));
-                }
-                auto facts = card.value(QStringLiteral("facts")).toStringList();
-                facts << format::speed(groupValue[id]) + QLatin1Char(' ') + c.strings->t(QStringLiteral("unit.tokS"));
-                card.insert(QStringLiteral("facts"), facts);
-                row.insert(QStringLiteral("card"), card);
-            }
-            capsule(*root, row);
+            auto row = groupRow(*root, team, groupValue[id], live, rank, c.strings);
             // Sub rows: the fastest sub-agents first, then the rest summed.
             std::vector<const AgentRow*> subs(team.begin() + 1, team.end());
             std::sort(subs.begin(), subs.end(), [&](const AgentRow* a, const AgentRow* b) {
@@ -292,6 +330,8 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
             restSum += groupValue[id];
         }
         Q_UNUSED(restSum);
+        // Resting rows take no part in the ranking, so they emit no events.
+        for (const auto* a : resting) rows.append(restingRow(*a, ++rank, c.strings));
         view.insert(QStringLiteral("groups"), rows);
         QVariantList eventList;
         for (const auto& e : events) {

@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AgentSpeed.Core.Quota.Local;
 
 /// <summary>
-/// Qianwen Go's points-account cache (QUOTAS 5.7). Never open LevelDB as a database: doing so would
+/// Qianwen Go's points-account cache (QUOTAS 9.11). Never open LevelDB as a database: doing so would
 /// take the app's lock and could create log files. The quota switch controls this reader independently.
 /// </summary>
 public sealed class QianwenGoQuotaReader(string folder)

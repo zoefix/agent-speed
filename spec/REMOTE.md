@@ -118,7 +118,8 @@ error ends it) and exits when stdin reaches end of file, so a dropped connection
 The relay reads the default roots of every source on the host (METRICS 2) from the environment the SSH command runs
 in (`HOME`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, … — the variables a non-interactive SSH command sees): each source's
 automatic entry. The location lists of the desktop app (METRICS 2.1) never apply to hosts. The set of enabled sources
-is the app's (5.3 `start`).
+is the app's (5.3 `start`). The relay is a Linux program, so it has no Qianwen Go (`qianwenGo`, METRICS 4.23: the
+Qianwen desktop app exists only for Windows and macOS): an enabled Qianwen Go reads nothing on a host.
 
 ### 3.4 Limits
 

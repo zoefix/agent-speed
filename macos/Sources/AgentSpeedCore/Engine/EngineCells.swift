@@ -47,8 +47,8 @@ struct LiveCells: Sendable {
         cost[cell, default: .zero].add(value)
     }
 
-    mutating func addIntelligence(output: Double, reasoning: Double, cell: HostSource) {
-        intelligence[cell, default: .zero].add(output: output, reasoning: reasoning, from: cell.source)
+    mutating func addIntelligence(output: Double, reasoning: Double, estimated: Bool, cell: HostSource) {
+        intelligence[cell, default: .zero].add(output: output, reasoning: reasoning, from: cell.source, estimated: estimated)
     }
 
     /// Per second, like the window's other values.

@@ -71,6 +71,8 @@ internal sealed partial class MonitorCore : IDisposable
     private bool _partialHistory;
     private long? _observedAtMs;
     private long _seededFiles;
+    private IReadOnlyList<AgentFrame>? _restingFrames;
+    private IReadOnlyList<AgentStatus> _resting = [];
 
     public MonitorCore(
         MonitorConfiguration configuration,
@@ -864,27 +866,12 @@ internal sealed partial class MonitorCore : IDisposable
         ResolveParents();
         _engine.FollowPerfWatch(PerfWatch);
         var frame = _engine.Compute(nowMs, todayStartMs, observeLive);
-        var agents = frame.Agents
-            .Select(a => new AgentStatus(
-                a.Info.Id,
-                a.Info.Source,
-                a.Info.Project ?? string.Empty,
-                a.Info.Model,
-                a.Phase,
-                a.Info.IsSubagent,
-                a.Live,
-                a.RecentSpeed,
-                UnixTime.FromMs(a.Info.LastLineMs ?? nowMs),
-                a.ParentId)
-            {
-                Modes = a.Info.Modes, SessionModes = a.Info.SessionModes, ConfiguredModes = a.Info.ConfiguredModes,
-                Intelligence = a.Intelligence, Perf = a.Perf, Work = a.Work, Host = a.Info.Host,
-                InFlightSince = a.Phase == AgentPhase.Generating && a.Info.InFlightStartMs is { } start ? UnixTime.FromMs(start) : null,
-                OutputSinceInFlight = a.OutputSinceInFlight,
-                LastResponseEnd = a.LastEndMs is { } end ? UnixTime.FromMs(end) : null,
-                RepeatFailureAt = a.RepeatFailureMs is { } failure ? UnixTime.FromMs(failure) : null,
-            })
-            .ToList();
+        var agents = frame.Agents.Select(a => Status(a, nowMs)).ToList();
+        if (!ReferenceEquals(frame.RestingAgents, _restingFrames))
+        {
+            _restingFrames = frame.RestingAgents;
+            _resting = [.. frame.RestingAgents.Select(a => Status(a, nowMs))];
+        }
 
         var local = Enum.GetValues<SourceKind>()
             .Select(kind => WithEngineSums(
@@ -925,10 +912,31 @@ internal sealed partial class MonitorCore : IDisposable
             ObservedAtMs = _observedAtMs,
             Hosts = hosts,
             HostSources = hostSources,
+            RestingAgents = _resting,
         };
         _observedAtMs = null;
         return (snapshot, frame.Events);
     }
+
+    private static AgentStatus Status(AgentFrame a, long nowMs) => new(
+        a.Info.Id,
+        a.Info.Source,
+        a.Info.Project ?? string.Empty,
+        a.Info.Model,
+        a.Phase,
+        a.Info.IsSubagent,
+        a.Live,
+        a.RecentSpeed,
+        UnixTime.FromMs(a.Info.LastLineMs ?? nowMs),
+        a.ParentId)
+    {
+        Modes = a.Info.Modes, SessionModes = a.Info.SessionModes, ConfiguredModes = a.Info.ConfiguredModes,
+        Intelligence = a.Intelligence, Perf = a.Perf, Work = a.Work, Host = a.Info.Host,
+        InFlightSince = a.Phase == AgentPhase.Generating && a.Info.InFlightStartMs is { } start ? UnixTime.FromMs(start) : null,
+        OutputSinceInFlight = a.OutputSinceInFlight,
+        LastResponseEnd = a.LastEndMs is { } end ? UnixTime.FromMs(end) : null,
+        RepeatFailureAt = a.RepeatFailureMs is { } failure ? UnixTime.FromMs(failure) : null,
+    };
 
     /// <summary>A read that began at <paramref name="began"/> changed the engine: the next snapshot keeps the earliest such time.</summary>
     private void Observe(long began) => _observedAtMs = _observedAtMs is { } earliest ? Math.Min(earliest, began) : began;

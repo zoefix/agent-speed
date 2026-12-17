@@ -158,6 +158,22 @@ public sealed class QianwenGoQuotaTests
         Assert.Equal(678, reader.Poll(Now + 60000)?.AvailablePoints);
     }
 
+    [Fact]
+    public void ARecordWhoseFirstFragmentIsEmptyAtABlockEndIsRead()
+    {
+        // LevelDB starts a record with an empty FIRST fragment when exactly one header fits before the block ends.
+        const int block = 32768;
+        var empty = Batch(2, OtherKey, []).Length; // ends with a one-byte zero length
+        var filler = Batch(2, OtherKey, new byte[block - 14 - (empty - 1) - 3]); // a three-byte length prefix
+        Assert.Equal(block - 14, filler.Length);
+        byte[] log = [.. Fragment(1, filler), .. Fragment(2, []), .. Fragment(4, Batch(3, Key, Storage(Body)))];
+
+        var cache = new QianwenPointsCache();
+        using var stream = new MemoryStream(log);
+        cache.ReadLog(stream, log.Length);
+        Assert.Equal(12345, cache.Snapshot?.AvailablePoints);
+    }
+
     private static byte[] Storage(string json, bool wide = true) =>
         wide ? [0, .. Encoding.Unicode.GetBytes(json)] : [1, .. Encoding.Latin1.GetBytes(json)];
 
@@ -169,28 +185,28 @@ public sealed class QianwenGoQuotaTests
         return stream.ToArray();
     }
 
-    private static byte[] Record(ulong sequence, string key, byte[]? value)
+    private static byte[] Record(ulong sequence, string key, byte[]? value) => Fragment(1, Batch(sequence, key, value));
+
+    private static byte[] Batch(ulong sequence, string key, byte[]? value) => Bytes(w =>
     {
-        var batch = Bytes(w =>
+        w.Write(sequence);
+        w.Write(1);
+        w.Write((byte)(value is null ? 0 : 1));
+        w.Write(key);
+        if (value is not null)
         {
-            w.Write(sequence);
-            w.Write(1);
-            w.Write((byte)(value is null ? 0 : 1));
-            w.Write(key);
-            if (value is not null)
-            {
-                w.Write7BitEncodedInt(value.Length);
-                w.Write(value);
-            }
-        });
-        return Bytes(w =>
-        {
-            w.Write(QianwenPointsCache.Checksum([1, .. batch]));
-            w.Write((ushort)batch.Length);
-            w.Write((byte)1);
-            w.Write(batch);
-        });
-    }
+            w.Write7BitEncodedInt(value.Length);
+            w.Write(value);
+        }
+    });
+
+    private static byte[] Fragment(byte type, byte[] payload) => Bytes(w =>
+    {
+        w.Write(QianwenPointsCache.Checksum([type, .. payload]));
+        w.Write((ushort)payload.Length);
+        w.Write(type);
+        w.Write(payload);
+    });
 
     private static byte[] InternalKey(string key, ulong sequence) =>
         Bytes(w => { w.Write(Encoding.UTF8.GetBytes(key)); w.Write((sequence << 8) | 1); });

@@ -3,8 +3,8 @@
 
 Standard library only, plus the `zstd` and `brotli` command-line tools for compressed cache bodies. It implements
 the window model, the Codex reader, the Claude Desktop cache entry reader, the Claude CLI status line helper and its
-settings edits, Claude Code's usage cache and its join with the bridge, and the text formats; it writes and checks
-spec/fixtures/quota-cases.json and spec/fixtures/quota/.
+settings edits, Claude Code's usage cache and its join with the bridge, Qianwen Go's cached value (9.11), and the text
+formats; it writes and checks spec/fixtures/quota-cases.json and spec/fixtures/quota/.
 
     python3 spec/tools/quota_reference.py --check-fixtures
     python3 spec/tools/quota_reference.py --write
@@ -865,7 +865,149 @@ def build_cases(now_ms):
     cases["vendors"] = vendor_cases(now_ms)
     cases["claudeCodeCache"] = claude_code_cache_cases(now_ms)
     cases["percents"] = [[v, percent(v)] for v in (0, 0.49, 0.5, 22.5, 99.6, 100, 103.4, -2)]
+    cases["qianwenGo"] = qianwen_cases()
     return cases
+
+
+# ---------- 9.11 Qianwen Go ----------
+
+QIANWEN_LIFETIME_MS = 600_000
+QIANWEN_PREFIX = b"_https://p.qianwen.com\x00\x01qwen-vip-pc-v3-detail-data-v1:ucuid:"
+QIANWEN_SUFFIX = b":points-account"
+QIANWEN_VALUE_MAX = 131_072
+LATEST_DATE_MS = 253_402_300_799_999  # 9999-12-31T23:59:59.999Z
+INT64_MAX = 2 ** 63 - 1
+
+
+def qianwen_integer(obj, key):
+    """An integer literal within the signed 64-bit range; None otherwise."""
+    value = obj.get(key)
+    return value if type(value) is int and -INT64_MAX - 1 <= value <= INT64_MAX else None
+
+
+def qianwen_snapshot(value):
+    """9.11 *Value*: the stored bytes (encoding byte, then the string) -> {observedMs, windows, availablePoints} or None."""
+    if not 2 <= len(value) <= QIANWEN_VALUE_MAX or value[0] > 1:
+        return None
+    try:
+        text = value[1:].decode("utf-16-le" if value[0] == 0 else "latin-1")
+        root = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    if not isinstance(root, dict):
+        return None
+    expires = qianwen_integer(root, "expireAt")
+    data = root.get("data")
+    if expires is None or not QIANWEN_LIFETIME_MS < expires <= LATEST_DATE_MS or not isinstance(data, dict) \
+            or not isinstance(data.get("scopes"), list):
+        return None
+    observed = expires - QIANWEN_LIFETIME_MS
+    windows = []
+    for scope in data["scopes"]:
+        if not isinstance(scope, dict) or not isinstance(scope.get("scope"), str):
+            continue
+        used = scope.get("usedPercent")
+        if isinstance(used, bool) or not isinstance(used, (int, float)) or not math.isfinite(used) \
+                or not 0 <= used <= 100:
+            continue
+        kind = {"5H": "fiveHour", "WEEKLY": "sevenDay"}.get(scope["scope"])
+        if kind is None or any(w["kind"] == kind for w in windows):
+            continue
+        at = qianwen_integer(scope, "refreshAt")
+        reset = at if at is not None and observed + 1000 < at <= LATEST_DATE_MS else None
+        windows.append(window(kind, used, reset))
+    if not windows:
+        return None
+    points = qianwen_integer(data, "totalBalance")
+    return {"observedMs": observed, "windows": ordered(windows),
+            "availablePoints": points if points is not None and points >= 0 else None}
+
+
+def qianwen_key(key):
+    return len(key) > len(QIANWEN_PREFIX) + len(QIANWEN_SUFFIX) and key.startswith(QIANWEN_PREFIX) \
+        and key.endswith(QIANWEN_SUFFIX)
+
+
+def qianwen_records(records):
+    """9.11 *Records*: (sequence, key, value or None for a deletion) in read order -> the winning snapshot."""
+    best, snapshot = 0, None
+    for sequence, key, value in records:
+        if sequence <= best or not qianwen_key(key):
+            continue
+        best, snapshot = sequence, qianwen_snapshot(value if value is not None else b"")
+    return snapshot
+
+
+def qianwen_value(obj, wide=False):
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":")) if not isinstance(obj, str) else obj
+    return bytes([0]) + text.encode("utf-16-le") if wide else bytes([1]) + text.encode("latin-1")
+
+
+def qianwen_cases():
+    observed = 1_795_000_000_000
+    body = {"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {"totalBalance": 12345, "scopes": [
+        {"scope": "WEEKLY", "usedPercent": 34, "refreshAt": 1_795_500_000_000},
+        {"scope": "5H", "usedPercent": 0, "refreshAt": observed + 2},
+        {"scope": "other", "usedPercent": 80}, {"scope": "5H", "usedPercent": -2}]}}
+    started = {"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {"totalBalance": 7, "scopes": [
+        {"scope": "5H", "usedPercent": 12.5, "refreshAt": observed + 1001},
+        {"scope": "WEEKLY", "usedPercent": 100, "refreshAt": observed + 1000},
+        {"scope": "WEEKLY", "usedPercent": 50, "refreshAt": 1_795_500_000_000}]}}
+    values = [
+        ("observedLatin1", qianwen_value(body)),
+        ("observedUtf16", qianwen_value(body, wide=True)),
+        ("resetJustAfterObservation", qianwen_value(started)),
+        ("noPoints", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {"totalBalance": -1, "scopes": [
+            {"scope": "WEEKLY", "usedPercent": 3.25, "refreshAt": "1795500000000"}]}})),
+        ("pointsNotInteger", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {
+            "totalBalance": 12.5, "scopes": [{"scope": "5H", "usedPercent": 1}]}})),
+        ("percentAbove100", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {
+            "scopes": [{"scope": "5H", "usedPercent": 101}]}})),
+        ("percentAsText", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {
+            "scopes": [{"scope": "5H", "usedPercent": "34"}]}})),
+        ("noKnownScope", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {
+            "scopes": [{"scope": "DAILY", "usedPercent": 5}]}})),
+        ("expiryAtLifetime", qianwen_value({"expireAt": QIANWEN_LIFETIME_MS, "data": {
+            "scopes": [{"scope": "5H", "usedPercent": 5}]}})),
+        ("expiryNotInteger", qianwen_value({"expireAt": observed + 0.5, "data": {
+            "scopes": [{"scope": "5H", "usedPercent": 5}]}})),
+        ("scopesMissing", qianwen_value({"expireAt": observed + QIANWEN_LIFETIME_MS, "data": {}})),
+        ("emptyObject", qianwen_value("{}")),
+        ("notJson", qianwen_value("not JSON")),
+        ("array", qianwen_value("[]")),
+        ("unknownEncoding", bytes([2]) + qianwen_value(body)[1:]),
+        ("oddUtf16", qianwen_value(body, wide=True)[:-1]),
+        ("deletion", b""),
+    ]
+    account = b"8f3c1d2e-acct"
+    key = QIANWEN_PREFIX + account + QIANWEN_SUFFIX
+    newer = qianwen_value({**body, "data": {**body["data"], "totalBalance": 4321}})
+    records = [
+        ("newerLogWins", [(3, key, qianwen_value(body)), (5, key, newer)]),
+        ("olderSequenceIgnored", [(5, key, newer), (3, key, qianwen_value(body))]),
+        ("equalSequenceIgnored", [(5, key, newer), (5, key, qianwen_value(body))]),
+        ("otherAccountNewer", [(3, key, qianwen_value(body)),
+                               (4, QIANWEN_PREFIX + b"second" + QIANWEN_SUFFIX, newer)]),
+        ("deletionClears", [(3, key, qianwen_value(body)), (6, key, None)]),
+        ("invalidNewerClears", [(3, key, qianwen_value(body)), (6, key, qianwen_value("not JSON"))]),
+        ("otherKeysIgnored", [(3, key, qianwen_value(body)),
+                              (7, QIANWEN_PREFIX + account + b":other", newer),
+                              (8, b"_https://p.qianwen.com.evil\x00\x01qwen-vip-pc-v3-detail-data-v1:ucuid:"
+                                  + account + QIANWEN_SUFFIX, newer),
+                              (9, QIANWEN_PREFIX + QIANWEN_SUFFIX, newer),
+                              (10, b"_https://www.qianwen.com\x00\x01qwen-vip-pc-v3-detail-data-v1:ucuid:"
+                                   + account + QIANWEN_SUFFIX, newer)]),
+        ("sequenceZeroIgnored", [(0, key, qianwen_value(body))]),
+    ]
+    return {
+        "lifetimeMs": QIANWEN_LIFETIME_MS,
+        "keyPrefix": QIANWEN_PREFIX.hex(),
+        "keySuffix": QIANWEN_SUFFIX.hex(),
+        "values": [{"name": n, "value": v.hex(), "expected": qianwen_snapshot(v)} for n, v in values],
+        "records": [{"name": n, "records": [{"sequence": q, "key": k.hex(), "value": None if v is None else v.hex()}
+                                            for q, k, v in r],
+                     "expected": qianwen_records(r)} for n, r in records],
+    }
 
 
 ACCOUNT = "6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60"

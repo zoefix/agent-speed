@@ -36,10 +36,17 @@ enum TranscriptNames: Sendable {
     /// `<name>.jsonl` with no other `.` in the name, only at `<folder>/<file>`; `<folder>` does not start with `.`
     /// (Command Code: its sidecars `<id>.checkpoints.jsonl` and `<id>.prompts.jsonl` are not transcripts).
     case commandCodeSession
+    /// `thread-events.jsonl` only at `<account>/projects/<project>/sessions/<session>/<file>`: `projects` and `sessions`
+    /// named exactly so (also where the file system ignores case), the other folders not starting with `.` (Qianwen Go
+    /// under its data root).
+    case qianwenGoSession
+    /// The same below one account's `projects` folder: `<project>/sessions/<session>/<file>`.
+    case qianwenGoProjects
 
     func matches(_ name: String) -> Bool {
         switch self {
         case .kimiSession: return name == "wire.jsonl"
+        case .qianwenGoSession, .qianwenGoProjects: return name == QianwenGoPaths.fileName
         case .grokBuildSession: return name == "updates.jsonl"
         case .jsonl:
             return name.hasSuffix(".jsonl")
@@ -78,6 +85,8 @@ enum TranscriptNames: Sendable {
         case .grokBuildSession: depth == 2
         case .droidSession: depth <= 1
         case .commandCodeSession: depth == 1
+        case .qianwenGoSession: depth == 5
+        case .qianwenGoProjects: depth == 3
         case .jsonl, .codexSession, .dshSession, .piSession: true
         }
     }
@@ -110,6 +119,10 @@ enum TranscriptNames: Sendable {
             return depth < 2 && !name.hasPrefix(".")
         case .droidSession, .commandCodeSession:
             return depth == 0 && !name.hasPrefix(".")
+        case .qianwenGoSession:
+            return Self.qianwenGoFolder(name, level: depth)
+        case .qianwenGoProjects:
+            return Self.qianwenGoFolder(name, level: depth + 2)
         case .jsonl, .codexSession, .dshSession:
             return true
         }
@@ -143,8 +156,22 @@ enum TranscriptNames: Sendable {
             return components.count <= 2 && !components.contains { $0.hasPrefix(".") }
         case .commandCodeSession:
             return components.count == 2 && !components[0].hasPrefix(".")
+        case .qianwenGoSession, .qianwenGoProjects:
+            let skipped = self == .qianwenGoSession ? 0 : 2
+            guard components.count == 6 - skipped else { return false }
+            return components.dropLast().enumerated().allSatisfy { Self.qianwenGoFolder(String($1), level: $0 + skipped) }
         case .jsonl, .codexSession, .dshSession:
             return components.count <= TranscriptDiscovery.maxDepth + 1
+        }
+    }
+
+    /// The folder at `level` of `<account>/projects/<project>/sessions/<session>` (METRICS 4.23).
+    private static func qianwenGoFolder(_ name: String, level: Int) -> Bool {
+        switch level {
+        case 1: name == "projects"
+        case 3: name == "sessions"
+        case 0, 2, 4: !name.hasPrefix(".")
+        default: false
         }
     }
 

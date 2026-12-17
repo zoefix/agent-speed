@@ -27,6 +27,8 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
     case codebuddyCode
     /// Command Code: one transcript of typed entries per session (METRICS 4.22).
     case commandCode
+    /// Qianwen Go: one thread log per task session, below an account's `projects` folder (METRICS 4.23).
+    case qianwenGo
 
     /// Nil for sources that are not read from transcript files: OpenCode, ZCode and OpenClaw keep databases
     /// (`OpencodeSource`, `ZcodeSource`, `OpenClawSource`); Hermes Agent's log sets share one state per folder
@@ -49,6 +51,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .qoderCli: self = .qoderCli
         case .codebuddyCode: self = .codebuddyCode
         case .commandCode: self = .commandCode
+        case .qianwenGo: self = .qianwenGo
         case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun: return nil
         }
     }
@@ -71,6 +74,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .qoderCli: [.qoderCli]
         case .codebuddyCode: [.codebuddyCode]
         case .commandCode: [.commandCode]
+        case .qianwenGo: [.qianwenGo]
         }
     }
 
@@ -90,6 +94,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .pi: .piSession
         case .droid: .droidSession
         case .commandCode: .commandCodeSession
+        case .qianwenGo: .qianwenGoSession
         }
     }
 
@@ -104,9 +109,11 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
     }
 
     /// The layout under one of this family's roots: Orca's session folder holds Antigravity stores, one per slot
-    /// (METRICS 4.8); every other root has the family's.
+    /// (METRICS 4.8), and a Qianwen Go `projects` folder is one account's (4.23); every other root has the family's.
     func names(ofRoot root: String) -> TranscriptNames {
-        self == .antigravity && TranscriptLocations.isOrcaSessions(root) ? .orcaSlotDatabase : names
+        if self == .antigravity, TranscriptLocations.isOrcaSessions(root) { return .orcaSlotDatabase }
+        if self == .qianwenGo, QianwenGoPaths.isProjectsFolder(root) { return .qianwenGoProjects }
+        return names
     }
 
     /// An Antigravity database is one SQLite file plus its `-wal`; every other family is a single file.
@@ -151,6 +158,7 @@ enum DecodedLine: Sendable {
     case pi(LineExtraction<PiLine>)
     case droid(DroidLineRead)
     case commandCode(LineExtraction<CommandCodeLine>)
+    case qianwenGo(LineExtraction<QianwenGoLine>)
 }
 
 /// Lines decoded ahead of time (off the state-machine thread) so seeding can extract in parallel. An Antigravity read
@@ -169,6 +177,7 @@ enum DecodedLines: Sendable {
     /// With where the reader began (METRICS 4.16 Allocation).
     case droid([DroidLineRead], start: Int64?)
     case commandCode([LineExtraction<CommandCodeLine>])
+    case qianwenGo([LineExtraction<QianwenGoLine>])
 }
 
 /// A family-agnostic per-file parser. Exactly one of the machines is stored in a tagged union so idle tracked files
@@ -188,6 +197,7 @@ struct TranscriptParser: Sendable {
         case pi(PiParser)
         case droid(DroidParser)
         case commandCode(CommandCodeParser)
+        case qianwenGo(QianwenGoParser)
     }
 
     let family: TranscriptFamily
@@ -214,6 +224,7 @@ struct TranscriptParser: Sendable {
         case .pi: machine = .pi(PiParser(agentId: agentId, fileID: fileID))
         case .droid: machine = .droid(DroidParser(agentId: agentId, fileID: fileID))
         case .commandCode: machine = .commandCode(CommandCodeParser(agentId: agentId, fileID: fileID))
+        case .qianwenGo: machine = .qianwenGo(QianwenGoParser(agentId: agentId, fileID: fileID))
         }
     }
 
@@ -242,6 +253,7 @@ struct TranscriptParser: Sendable {
         case .pi(let p): p.state
         case .droid(let p): p.state
         case .commandCode(let p): p.state
+        case .qianwenGo(let p): p.state
         case .empty: AgentState(source: family.sources[0])
         }
     }
@@ -292,6 +304,7 @@ struct TranscriptParser: Sendable {
         case .pi: .pi(PiLineExtractor.extract(bytes))
         case .droid: .droid(DroidLineRead(extraction: DroidLineExtractor.extract(bytes), offset: offset, length: bytes.count))
         case .commandCode: .commandCode(CommandCodeLineExtractor.extract(bytes))
+        case .qianwenGo: .qianwenGo(QianwenGoLineExtractor.extract(bytes))
         }
     }
 
@@ -352,6 +365,7 @@ struct TranscriptParser: Sendable {
             case .pi(var p): current = .empty; p.noteMalformedLine(); current = .pi(p)
             case .droid(var p): current = .empty; p.noteMalformedLine(); current = .droid(p)
             case .commandCode(var p): current = .empty; p.noteMalformedLine(); current = .commandCode(p)
+            case .qianwenGo(var p): current = .empty; p.noteMalformedLine(); current = .qianwenGo(p)
             case .empty: break
             }
         }
@@ -394,6 +408,9 @@ struct TranscriptParser: Sendable {
             case .commandCode(let extraction):
                 guard case .commandCode(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .commandCode(p)
+            case .qianwenGo(let extraction):
+                guard case .qianwenGo(var p) = current else { return }
+                current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .qianwenGo(p)
             }
         }
     }
@@ -504,6 +521,14 @@ struct TranscriptParser: Sendable {
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .commandCode(p)
+            case .qianwenGo(let extractions):
+                guard case .qianwenGo(var p) = current else { return }
+                current = .empty
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .qianwenGo(p)
             }
         }
     }
@@ -520,6 +545,7 @@ struct TranscriptParser: Sendable {
             case .pi(var p): current = .empty; p.setSeeding(seeding); current = .pi(p)
             case .droid(var p): current = .empty; p.setSeeding(seeding); current = .droid(p)
             case .commandCode(var p): current = .empty; p.setSeeding(seeding); current = .commandCode(p)
+            case .qianwenGo(var p): current = .empty; p.setSeeding(seeding); current = .qianwenGo(p)
             default: break
             }
         }
@@ -535,6 +561,7 @@ struct TranscriptParser: Sendable {
             case .pi(var p): current = .empty; p.keepCompletionsOnly(); current = .pi(p)
             case .droid(var p): current = .empty; p.keepCompletionsOnly(); current = .droid(p)
             case .commandCode(var p): current = .empty; p.keepCompletionsOnly(); current = .commandCode(p)
+            case .qianwenGo(var p): current = .empty; p.keepCompletionsOnly(); current = .qianwenGo(p)
             default: break
             }
         }
@@ -549,6 +576,7 @@ struct TranscriptParser: Sendable {
             case .pi(var p): current = .empty; let c = p.takeToolCompletions(); current = .pi(p); return c
             case .droid(var p): current = .empty; let c = p.takeToolCompletions(); current = .droid(p); return c
             case .commandCode(var p): current = .empty; let c = p.takeToolCompletions(); current = .commandCode(p); return c
+            case .qianwenGo(var p): current = .empty; let c = p.takeToolCompletions(); current = .qianwenGo(p); return c
             default: return []
             }
         }
@@ -692,6 +720,9 @@ enum TranscriptDecoder {
         case .commandCode:
             return extract(CommandCodeLineExtractor.extract, reader: &reader, family: family, tools: readsTools,
                            wrap: DecodedLines.commandCode)
+        case .qianwenGo:
+            return extract(QianwenGoLineExtractor.extract, reader: &reader, family: family, tools: readsTools,
+                           wrap: DecodedLines.qianwenGo)
         }
     }
 

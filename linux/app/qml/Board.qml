@@ -952,15 +952,17 @@ Item {
             readonly property int maxGroups: board.size === "S" ? (board.metrics ? 3 : 4) : board.size === "L" ? 8 : 6
             readonly property real captions: board.showIntel ? (board.style === "timing" ? 14 : 12) : 0
             readonly property real groupHeight: board.twoLines ? board.rowHeight + 8 : board.rowHeight
-            // Groups first while they fit; sub rows only in the room that remains; `boards.moreGroups` for the rest.
+            // Groups first while they fit; sub rows only in the room that remains; `boards.moreGroups` for the rest
+            // (resting rows: only those that fit, without it).
             readonly property var layout: {
                 var groups = board.view.groups || []
+                var resting = board.view.resting === true
                 var rows = []
                 var y = captions + (captions > 0 ? 2 : 0)
                 var room = height
                 var kept = 0
                 for (var i = 0; i < groups.length && kept < maxGroups; ++i) {
-                    if (y + groupHeight > room - (i < groups.length - 1 ? 20 : 0)) break
+                    if (y + groupHeight > room - (!resting && i < groups.length - 1 ? 20 : 0)) break
                     // Timing: the interval to the group above, `boards.leader` on the first.
                     var gap = i === 0 ? S.tr2(S.rev, "boards.leader") : "−" + Format.speed(Math.max(0, groups[i - 1].value - groups[i].value))
                     rows.push({ kind: "group", key: groups[i].id, data: groups[i], y: y, h: groupHeight, gap: gap, leader: i === 0 })
@@ -968,7 +970,7 @@ Item {
                     ++kept
                 }
                 var rest = groups.slice(kept)
-                if (rest.length > 0) {
+                if (rest.length > 0 && !resting) {
                     var sum = 0
                     for (var r = 0; r < rest.length; ++r) sum += rest[r].value
                     rows.push({ kind: "more", key: "more-groups", text: Format.fill(S.tr2(S.rev, "boards.moreGroups"), [rest.length, Format.speed(sum)]), y: y, h: 20 })

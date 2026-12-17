@@ -18,7 +18,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from work_signals import codex_exit_code  # noqa: E402
 
-SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid", "commandCode")
+# Qianwen Go's parser records its own calls and results (qianwen_reference.py, METRICS 4.23): `feed` adds nothing.
+SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid", "commandCode", "qianwenGo")
 COPY_MS = 2000
 PI_FAMILY = ("omp", "pi", "openclaw")
 

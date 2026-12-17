@@ -2,6 +2,7 @@
 #include <set>
 
 #include "agentspeed/antigravity.hpp"
+#include "agentspeed/board.hpp"
 #include "agentspeed/engine.hpp"
 #include "agentspeed/hermes.hpp"
 #include "agentspeed/monitor.hpp"
@@ -19,6 +20,18 @@ namespace {
 
 constexpr std::int64_t kStaleGeneratingMs = 300'000;
 constexpr std::int64_t kListHorizonMs = 600'000;
+
+// EXECUTION-MODES: the effort and speed a row shows, a value only a config file holds in its configured form.
+void addModes(AgentRow& row, const AgentInfo& info) {
+    if (const auto effort = effort_speed::current(ModeKind::Effort, info.modes, info.sessionModes, info.configuredModes); effort.known()) {
+        row.effort = effort.mode;
+        row.effortConfigured = effort.evidence == "configured";
+    }
+    if (const auto speed = effort_speed::current(ModeKind::Speed, info.modes, info.sessionModes, info.configuredModes); speed.known()) {
+        row.speed = speed.mode;
+        row.speedConfigured = speed.evidence == "configured";
+    }
+}
 
 }  // namespace
 
@@ -122,6 +135,62 @@ void Monitor::scoreAgents(Snapshot& snap, const std::vector<engine::Response>& r
         std::vector<perf::Valued> group;
         for (const auto& id : members) group.push_back(values[id]);
         snap.scoreGroups.push_back({root, members, perf::highest(group)});
+    }
+}
+
+// DESIGN 2c Resting rows: only for a set none of whose agents is listed, so a busy board costs nothing. Its rows are
+// today's root agents of enabled sources — not marked a sub-agent, no parent link to a tracked agent — scored at rest.
+void Monitor::addRestingRows(Snapshot& snap, const std::vector<engine::Response>& recent, std::int64_t nowMs, std::int64_t todayStartMs) {
+    snap.restingSets.assign(restingSets_.size(), {});
+    std::vector<std::size_t> idle;
+    for (std::size_t i = 0; i < restingSets_.size(); ++i) {
+        const auto& set = restingSets_[i];
+        if (std::none_of(snap.agents.begin(), snap.agents.end(), [&](const AgentRow& a) { return set.contains(a.source, a.host); })) idle.push_back(i);
+    }
+    if (idle.empty()) return;
+    std::vector<board::RestingCandidate> roots;
+    for (const auto& [id, info] : agents_) {
+        if (!config_.enabled.contains(info.source) || info.isSubagent || !info.lastLineMs || *info.lastLineMs < todayStartMs) continue;
+        if (const auto parent = parents_.find(id); parent != parents_.end() && parent->second != id && agents_.contains(parent->second)) continue;
+        roots.push_back({id, info.source, info.host, *info.lastLineMs});
+    }
+    std::vector<std::pair<std::size_t, std::vector<std::string>>> picks;
+    std::map<std::string, std::vector<const engine::Response*>> byAgent;
+    for (const auto i : idle) {
+        picks.emplace_back(i, board::restingRows(roots, restingSets_[i], todayStartMs));
+        for (const auto& id : picks.back().second) byAgent.try_emplace(id);
+    }
+    if (byAgent.empty()) return;
+    for (const auto& r : recent) {
+        if (const auto it = byAgent.find(r.agentId); it != byAgent.end()) it->second.push_back(&r);
+    }
+    static const std::deque<work::Action> kNoActions;
+    std::map<std::string, AgentRow> rows;
+    for (const auto& [id, responses] : byAgent) {
+        const auto& info = agents_.at(id);
+        AgentRow row;
+        row.id = id;
+        row.source = info.source;
+        row.project = info.project;
+        row.model = info.model;
+        row.host = info.host;
+        row.lastLineMs = info.lastLineMs;
+        addModes(row, info);
+        const auto* reader = actionsOf(id);
+        const auto* remoteOwn = reader ? nullptr : remoteActions(id);
+        const auto& actions = reader ? reader->actions() : remoteOwn ? *remoteOwn : kNoActions;
+        AgentPerf value;
+        value.score = perf::evaluate(info.source, Phase::Idle, info.lastLineMs, responses, actions, nowMs);
+        if (value.score.score) {
+            const auto baseline = perfBaselines_.find({info.source, value.score.model.value_or("")});
+            perf::applyBaseline(value.score, baseline == perfBaselines_.end() ? std::nullopt : std::optional<double>(baseline->second));
+        }
+        value.workSignals = work::signalsOf(actions, nowMs);
+        row.perf = std::move(value);
+        rows.emplace(id, std::move(row));
+    }
+    for (const auto& [set, ids] : picks) {
+        for (const auto& id : ids) snap.restingSets[set].push_back(rows.at(id));
     }
 }
 
@@ -259,20 +328,14 @@ Snapshot Monitor::snapshot(std::int64_t nowMs, std::int64_t todayStartMs) {
         if (const auto end = latestEnd.find(id); end != latestEnd.end()) row.lastResponseEndMs = end->second;
         row.outputSinceInFlight = info.inFlightStartMs && row.lastResponseEndMs && *row.lastResponseEndMs >= *info.inFlightStartMs;
         if (row.phase == Phase::Generating) row.inFlightSinceMs = info.inFlightStartMs;
-        if (const auto effort = effort_speed::current(ModeKind::Effort, info.modes, info.sessionModes, info.configuredModes); effort.known()) {
-            row.effort = effort.mode;
-            row.effortConfigured = effort.evidence == "configured";
-        }
-        if (const auto speed = effort_speed::current(ModeKind::Speed, info.modes, info.sessionModes, info.configuredModes); speed.known()) {
-            row.speed = speed.mode;
-            row.speedConfigured = speed.evidence == "configured";
-        }
+        addModes(row, info);
         if (row.phase == Phase::Generating) ++snap.generating;
         if (row.phase == Phase::Tools) ++snap.tools;
         snap.agents.push_back(std::move(row));
     }
 
     scoreAgents(snap, recent, agents, nowMs);
+    addRestingRows(snap, recent, nowMs, todayStartMs);
     snap.traffic = traffic_->view(nowMs);
     snap.report = reportFacts(nowMs, snap);
 

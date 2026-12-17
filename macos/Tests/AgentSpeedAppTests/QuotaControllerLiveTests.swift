@@ -13,7 +13,7 @@ struct QuotaControllerLiveTests {
         let root: URL
         init() throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("quota-live-\(UUID().uuidString)")
-            for folder in ["cache", "claude", "data", "app", "home"] {
+            for folder in ["cache", "claude", "data", "app", "home", "qianwen"] {
                 try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
             }
         }
@@ -90,7 +90,8 @@ struct QuotaControllerLiveTests {
                                                  zcodeKey: { keys.read() }, browser: browser, antigravity: NoServers())
         let controller = QuotaController(settings: settings, store: SpeedStore(), traffic: TrafficStore(),
                                          data: folders.url("data"), claudeSettings: folders.url("claude/settings.json"),
-                                         desktopFolder: folders.url("cache"), zcodeKeys: MemoryZcodeKeyStore(),
+                                         desktopFolder: folders.url("cache"), qianwenFolder: folders.url("qianwen"),
+                                         zcodeKeys: MemoryZcodeKeyStore(),
                                          vendorEnvironment: environment,
                                          signInFiles: (folders.url("home/.codex/auth.json"), folders.url("home/.claude.json")))
         controller.helperSource = folders.url("app/agent-speed-statusline")

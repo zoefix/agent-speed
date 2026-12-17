@@ -6,6 +6,7 @@ using AgentSpeed.Presentation.Formatting;
 using AgentSpeed.Presentation.Heat;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Perf;
+using AgentSpeed.Presentation.Settings.Orbs;
 using AgentSpeed.Presentation.Titles;
 
 namespace AgentSpeed.Presentation.Boards.Live;
@@ -33,6 +34,13 @@ public sealed class BoardTexts
     public CostDisplay? Cost { get; }
 
     public string Title(SpeedTitle title) => _theme.Label(title, Localizer);
+
+    /// <summary>A group row's name (DESIGN 2c, Content): the root's project, else its source name.</summary>
+    public static string RowName(AgentStatus root, Localizer loc)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return string.IsNullOrEmpty(root.Project) ? OrbNaming.SourceName(root.Source, loc) : root.Project;
+    }
 
     /// <summary>The title as accessibility reads it (not uppercased).</summary>
     public string SpokenTitle(SpeedTitle title) => _theme.Text(title, Localizer);

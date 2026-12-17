@@ -1,0 +1,446 @@
+{
+ "_comment": "Qianwen Go (METRICS 4.23), written by spec/tools/qianwen_fixtures.py and checked by spec/tools/qianwen_reference.py (reference.py --check-fixtures). Paths are relative to the fixtures folder; `qianwen/qwen-agent` plays a data root. `automatic`: the automatic root per platform (null: the platform has no Qianwen app). `discover`: the thread logs found under a location, sorted; every other file in the tree (`notTranscripts`) is skipped and is not a session path. `projectsFolder`: whether a location is read as one account's projects folder. `order`: the files read completely in this order with one shared dedupe set; `files`: each one's agent state, its responses in emission order (with `estimatedReasoning`: the reasoning count is the 4.23 length estimate), its actions (METRICS 6.10), current effort and each response's modes (EXECUTION-MODES). `weights`: the 4.23 text weight of each string.",
+ "version": 1,
+ "automatic": [
+  {
+   "platform": "windows",
+   "env": {
+    "LOCALAPPDATA": "C:\\Users\\dev\\AppData\\Local"
+   },
+   "root": "C:\\Users\\dev\\AppData\\Local\\Qianwen\\User Data\\qwen-agent"
+  },
+  {
+   "platform": "macos",
+   "home": "/Users/dev",
+   "root": "/Users/dev/Library/Application Support/Qianwen/qwen-agent"
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "root": null
+  }
+ ],
+ "discover": {
+  "qianwen/qwen-agent": [
+   "qianwen/qwen-agent/anonymous/projects/p-notes/sessions/s-0003/thread-events.jsonl",
+   "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/thread-events.jsonl",
+   "qianwen/qwen-agent/u-5f2c9e/projects/p-beta/sessions/s-0002/thread-events.jsonl"
+  ],
+  "qianwen/qwen-agent/u-5f2c9e/projects": [
+   "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/thread-events.jsonl",
+   "qianwen/qwen-agent/u-5f2c9e/projects/p-beta/sessions/s-0002/thread-events.jsonl"
+  ]
+ },
+ "notTranscripts": [
+  "qianwen/qwen-agent/.anonymous-guest-0f1e2d3c-4b5a-4978-8a9b-0c1d2e3f4a5b/projects/p/sessions/s-0007/thread-events.jsonl",
+  "qianwen/qwen-agent/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/.trash/sessions/s-0005/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/.s-tmp/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/media/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/shell-runtime.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0004/thread-events.json",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-case1/Sessions/s-0009/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-case2/sessions/s-0010/Thread-Events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/skills/s/sessions/s-0006/thread-events.jsonl",
+  "qianwen/qwen-agent/u-case/Projects/p/sessions/s-0008/thread-events.jsonl"
+ ],
+ "projectsFolder": {
+  "qianwen/qwen-agent": false,
+  "qianwen/qwen-agent/u-5f2c9e/projects": true,
+  "qianwen/qwen-agent/u-5f2c9e/projects/": true
+ },
+ "order": [
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/thread-events.jsonl",
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-beta/sessions/s-0002/thread-events.jsonl",
+  "qianwen/qwen-agent/anonymous/projects/p-notes/sessions/s-0003/thread-events.jsonl"
+ ],
+ "files": {
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-atlas/sessions/s-0001/thread-events.jsonl": {
+   "source": "qianwenGo",
+   "project": "atlas",
+   "model": "qwen3.6-max",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796004125000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "qianwenGo:llm-a1",
+     "startMs": 1796004001000,
+     "endMs": 1796004003300,
+     "firstMs": 1796004001800,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 4400,
+     "cachedInput": 3000,
+     "cacheWriteInput": 200,
+     "output": 150,
+     "reasoning": 65,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": true
+    },
+    {
+     "key": "qianwenGo:llm-a2",
+     "startMs": 1796004005500,
+     "endMs": 1796004008000,
+     "firstMs": 1796004005800,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 5100,
+     "cachedInput": 4200,
+     "cacheWriteInput": 0,
+     "output": 90,
+     "reasoning": 40,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    },
+    {
+     "key": "qianwenGo:llm-b1",
+     "startMs": 1796004060000,
+     "endMs": 1796004062000,
+     "firstMs": null,
+     "model": "qwen3.6-max",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 800,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 20,
+     "reasoning": 3,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": true
+    },
+    {
+     "key": "qianwenGo:req-c1",
+     "startMs": 1796004120000,
+     "endMs": 1796004123000,
+     "firstMs": null,
+     "model": "qwen3.6-max",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 80,
+     "reasoning": 80,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Read",
+     "digest": "c3cf6dfe9545f06a",
+     "callMs": 1796004003200,
+     "resultMs": 1796004004000,
+     "failed": false,
+     "model": "qwen3.6-plus"
+    },
+    {
+     "tool": "Glob",
+     "digest": "ae4ab08def34244f",
+     "callMs": 1796004003200,
+     "resultMs": 1796004005500,
+     "failed": true,
+     "model": "qwen3.6-plus"
+    },
+    {
+     "tool": "Bash",
+     "digest": "1de700c29687cae3",
+     "callMs": 1796004061500,
+     "resultMs": 1796004066000,
+     "failed": null,
+     "model": "qwen3.6-max"
+    }
+   ],
+   "effort": {
+    "mode": "high",
+    "evidence": "selected"
+   },
+   "speed": null,
+   "responseModes": {
+    "qianwenGo:llm-a1": {
+     "effort": {
+      "mode": "high",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:llm-a2": {
+     "effort": {
+      "mode": "high",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:llm-b1": {
+     "effort": {
+      "mode": "high",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:req-c1": {
+     "effort": {
+      "mode": "high",
+      "evidence": "selected"
+     },
+     "speed": null
+    }
+   },
+   "parentFile": null
+  },
+  "qianwen/qwen-agent/u-5f2c9e/projects/p-beta/sessions/s-0002/thread-events.jsonl": {
+   "source": "qianwenGo",
+   "project": "beta-svc",
+   "model": "qwen3.6-plus",
+   "isSubagent": false,
+   "phase": "generating",
+   "inFlightStartMs": 1796007664000,
+   "lastLineMs": 1796007664000,
+   "malformedLines": 3,
+   "responses": [
+    {
+     "key": "qianwenGo:llm-orphan",
+     "startMs": null,
+     "endMs": 1796007602000,
+     "firstMs": null,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 300,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 60,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    },
+    {
+     "key": "qianwenGo:llm-d1",
+     "startMs": 1796007660000,
+     "endMs": 1796007661000,
+     "firstMs": 1796007660000,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 20,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Write",
+     "digest": "682a33bb6706724e",
+     "callMs": 1796007660900,
+     "resultMs": 1796007664000,
+     "failed": null,
+     "model": "qwen3.6-plus"
+    }
+   ],
+   "effort": {
+    "mode": "xhigh",
+    "evidence": "selected"
+   },
+   "speed": null,
+   "responseModes": {
+    "qianwenGo:llm-orphan": {
+     "effort": null,
+     "speed": null
+    },
+    "qianwenGo:llm-d1": {
+     "effort": {
+      "mode": "xhigh",
+      "evidence": "selected"
+     },
+     "speed": null
+    }
+   },
+   "parentFile": null
+  },
+  "qianwen/qwen-agent/anonymous/projects/p-notes/sessions/s-0003/thread-events.jsonl": {
+   "source": "qianwenGo",
+   "project": "notes",
+   "model": "qwen3.6-plus",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796011381100,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "qianwenGo:llm-e1",
+     "startMs": 1796011200000,
+     "endMs": 1796011202500,
+     "firstMs": 1796011200400,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 50,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 100,
+     "reasoning": 21,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": true
+    },
+    {
+     "key": "qianwenGo:llm-e2",
+     "startMs": 1796011203500,
+     "endMs": 1796011205000,
+     "firstMs": null,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 60,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 40,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    },
+    {
+     "key": "qianwenGo:llm-e3",
+     "startMs": 1796011260000,
+     "endMs": 1796011261000,
+     "firstMs": null,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 20,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    },
+    {
+     "key": "qianwenGo:llm-e6",
+     "startMs": 1796011322000,
+     "endMs": 1796011324000,
+     "firstMs": null,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 5,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 30,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": false
+    },
+    {
+     "key": "qianwenGo:llm-e7",
+     "startMs": 1796011380000,
+     "endMs": 1796011381000,
+     "firstMs": null,
+     "model": "qwen3.6-plus",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 1,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 9,
+     "reasoning": 6,
+     "cacheWrite1hInput": 0,
+     "estimatedReasoning": true
+    }
+   ],
+   "actions": [
+    {
+     "tool": "web_search",
+     "digest": "8cb7725bed04eb73",
+     "callMs": 1796011202000,
+     "resultMs": 1796011203000,
+     "failed": false,
+     "model": "qwen3.6-plus"
+    },
+    {
+     "tool": "calc",
+     "digest": "107a74c7a418c310",
+     "callMs": 1796011202000,
+     "resultMs": 1796011203500,
+     "failed": false,
+     "model": "qwen3.6-plus"
+    }
+   ],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "qianwenGo:llm-e1": {
+     "effort": {
+      "mode": "medium",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:llm-e2": {
+     "effort": {
+      "mode": "medium",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:llm-e3": {
+     "effort": {
+      "mode": "medium",
+      "evidence": "selected"
+     },
+     "speed": null
+    },
+    "qianwenGo:llm-e6": {
+     "effort": null,
+     "speed": null
+    },
+    "qianwenGo:llm-e7": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "parentFile": null
+  }
+ },
+ "weights": {
+  "先看一下目录结构": 48,
+  "abc": 3,
+  "\n": 1,
+  "㐀": 6,
+  "䶿": 6,
+  "一": 6,
+  "鿿": 6,
+  "豈": 6,
+  "﫿": 6,
+  "㏿": 1,
+  "䷀": 1,
+  "ꀀ": 1,
+  "ﬀ": 1,
+  "ぁ": 1,
+  "가": 1,
+  "ｱ": 1,
+  "😀": 2,
+  "𠀀": 2
+ }
+}

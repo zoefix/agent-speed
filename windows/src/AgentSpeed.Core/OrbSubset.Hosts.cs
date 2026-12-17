@@ -63,7 +63,7 @@ public static partial class OrbSubset
 
     /// <summary>
     /// The snapshot as seen from <paramref name="hosts"/>: every source's values summed over the selected hosts' cells, and the
-    /// agents of those hosts. Without remote hosts only this computer exists.
+    /// agents (and resting agents) of those hosts. Without remote hosts only this computer exists.
     /// </summary>
     public static SpeedSnapshot Restricted(SpeedSnapshot snapshot, IReadOnlySet<string> hosts)
     {
@@ -146,6 +146,7 @@ public static partial class OrbSubset
         return snapshot with
         {
             Agents = agents,
+            RestingAgents = snapshot.RestingAgents.Count == 0 ? snapshot.RestingAgents : Filter(snapshot.RestingAgents, SourceSet.Everything, hosts),
             Live = live,
             Today = today,
             Sources = sources,

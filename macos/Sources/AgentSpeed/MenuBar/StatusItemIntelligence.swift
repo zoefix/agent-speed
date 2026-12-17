@@ -58,7 +58,7 @@ struct StatusItemIntelligence: Equatable {
         let reading = PerfSetReading(score: sums.score, agents: agents)
         let score = reading.shown.map(PerfFormat.compact)
         // Nothing generated in the window (`Σ w = 0`): the thinking number is `–` (DESIGN 10, Quiet state).
-        let thinking = sums.output > 0 ? SpeedFormat.speed(sums.thinking) : nil
+        let thinking = sums.output > 0 ? SpeedFormat.thinking(sums) : nil
         intelligence = Line(label: l10n("intel.glyph"), number: score ?? "–", dim: score == nil || reading.isResting,
                             provisional: reading.isProvisional)
         self.thinking = Line(label: l10n("intel.thinking.glyph"), number: thinking ?? "–",

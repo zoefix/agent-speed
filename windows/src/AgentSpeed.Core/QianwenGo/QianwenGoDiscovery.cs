@@ -10,10 +10,12 @@ internal static class QianwenGoDiscovery
 {
     public const string FileName = "thread-events.jsonl";
     private const int MaxScannedEntries = 200_000;
+    // Names compare exactly, as the watcher compares them, also where the file system ignores case.
     private static readonly EnumerationOptions Options = new()
     {
         IgnoreInaccessible = true,
         AttributesToSkip = FileAttributes.ReparsePoint,
+        MatchCasing = MatchCasing.CaseSensitive,
     };
 
     private static bool IsProjects(string root) =>
@@ -43,8 +45,7 @@ internal static class QianwenGoDiscovery
             {
                 if (depth == 5)
                 {
-                    var file = new FileInfo(Path.Combine(folder.FullName, FileName));
-                    if (file.Exists && (file.Attributes & FileAttributes.ReparsePoint) == 0)
+                    foreach (var file in folder.EnumerateFiles(FileName, Options))
                     {
                         files.Add(new DiscoveredFile(file.FullName, file.Length, file.LastWriteTimeUtc));
                     }

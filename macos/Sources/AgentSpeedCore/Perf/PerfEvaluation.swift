@@ -89,7 +89,11 @@ public struct PerfEvaluation: Equatable, Sendable {
         } else {
             measures[.T] = (nil, n)
         }
-        let (components, score) = PerfFormula.combine(source: source, measures: measures)
+        var (components, score) = PerfFormula.combine(source: source, measures: measures)
+        if let index = components.firstIndex(where: { $0.id == .R }), components[index].isPresent,
+           sample.contains(where: { $0.record.estimatedReasoning && $0.reasoning > 0 }) {
+            components[index].estimated = true
+        }
         return PerfEvaluation(score: score, n: n, tools: calls.count, activeMs: active, spanStartMs: spanStart,
                               model: sample.first?.record.model, components: components, latencies: latencies)
     }

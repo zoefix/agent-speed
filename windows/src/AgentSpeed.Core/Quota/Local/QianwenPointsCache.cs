@@ -19,7 +19,8 @@ internal sealed class QianwenPointsCache
     private long _inflated;
     public QuotaSnapshot? Snapshot { get; private set; }
 
-    private void Consider(ulong sequence, ReadOnlySpan<byte> key, ReadOnlySpan<byte> value)
+    /// <summary>One stored record: the newest points key wins, whatever its value (QUOTAS 9.11).</summary>
+    internal void Consider(ulong sequence, ReadOnlySpan<byte> key, ReadOnlySpan<byte> value)
     {
         if (sequence <= _sequence || key.Length <= Prefix.Length + Suffix.Length || !key.StartsWith(Prefix) || !key.EndsWith(Suffix))
         {
@@ -170,6 +171,7 @@ internal sealed class QianwenPointsCache
     {
         var block = new byte[LogBlock];
         using var pending = new MemoryStream();
+        var fragmented = false;
         while (length > 0)
         {
             ReadOnlySpan<byte> rest = block.AsSpan(0, Math.Min(length, LogBlock));
@@ -194,13 +196,14 @@ internal sealed class QianwenPointsCache
                 if (type is 1 or 2)
                 {
                     pending.SetLength(0);
+                    fragmented = type == 2;
                 }
 
                 if (type == 1)
                 {
                     Batch(fragment);
                 }
-                else if (type == 2 || (type is 3 or 4 && pending.Length > 0))
+                else if (type == 2 || (type is 3 or 4 && fragmented))
                 {
                     if (pending.Length + size > MaxBlock)
                     {
@@ -212,6 +215,7 @@ internal sealed class QianwenPointsCache
                     {
                         Batch(pending.GetBuffer().AsSpan(0, (int)pending.Length));
                         pending.SetLength(0);
+                        fragmented = false;
                     }
                 }
             }

@@ -54,7 +54,7 @@ EXAMPLES_DIR = SPEC / "fixtures" / "report-examples"
 
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo")
 
 
 def source_order(source):

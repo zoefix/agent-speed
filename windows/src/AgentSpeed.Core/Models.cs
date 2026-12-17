@@ -308,6 +308,13 @@ public sealed record SpeedSnapshot(
     /// </summary>
     public IReadOnlyList<HostSourceStatus> HostSources { get; init; } = [];
 
+    /// <summary>
+    /// What the boards' resting rows are chosen from (DESIGN 2c, <i>Resting rows</i>): per (host, source) cell without an agent in
+    /// <see cref="Agents"/>, its 5 latest root agents with a line today, idle with their resting score; latest first, then by id
+    /// (ordinal).
+    /// </summary>
+    public IReadOnlyList<AgentStatus> RestingAgents { get; init; } = [];
+
     /// <summary>The measured peak of <paramref name="key"/> from <see cref="SubsetPeaks"/> or <see cref="HostSubsetPeaks"/>; null when not requested.</summary>
     public double? MeasuredPeak(SubsetKey key) => key.HasHosts
         ? HostSubsetPeaks.TryGetValue(key, out var hostPeak) ? hostPeak : null

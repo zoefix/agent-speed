@@ -116,11 +116,14 @@ public struct QuotaSnapshot: Equatable, Hashable, Sendable {
     public var observedMs: Int64
     /// In section 2's order.
     public private(set) var windows: [QuotaWindow]
+    /// Qianwen Go's available points (QUOTAS 9.11): one count beside the windows, with no percent and no cap.
+    public var availablePoints: Int64?
 
-    public init(source: SourceKind, observedMs: Int64, windows: [QuotaWindow]) {
+    public init(source: SourceKind, observedMs: Int64, windows: [QuotaWindow], availablePoints: Int64? = nil) {
         self.source = source
         self.observedMs = observedMs
         self.windows = QuotaSnapshot.ordered(windows)
+        self.availablePoints = availablePoints
     }
 
     public var hasWindows: Bool { !windows.isEmpty }

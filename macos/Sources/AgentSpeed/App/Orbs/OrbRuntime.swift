@@ -96,13 +96,15 @@ final class OrbRuntime {
         trackPeak(snapshot: snapshot, key: subsetKey, isPreviewing: isPreviewing)
         if config.traffic == .intelligence {
             lineQuiet.apply(score: PerfSetReading(score: reading.intelligence.score, agents: reading.agents),
-                            thinking: reading.intelligence.thinking, generating: !reading.generatingSources.isEmpty, at: now)
+                            thinking: reading.intelligence.thinking, estimated: reading.intelligence.estimatedThinking,
+                            generating: !reading.generatingSources.isEmpty, at: now)
             publishLines(.intelligence)
         }
         if config.style == .character {
             let generating = !reading.generatingSources.isEmpty
             characterPerformance.apply(score: PerfSetReading(score: reading.intelligence.score, agents: reading.agents),
-                                       thinking: reading.intelligence.thinking, generating: generating, at: now)
+                                       thinking: reading.intelligence.thinking,
+                                       estimated: reading.intelligence.estimatedThinking, generating: generating, at: now)
             if let cost {
                 let costReading = costReading(cost, snapshot, reading: reading, isPreviewing: isPreviewing)
                 characterCost.apply(cost.live(costReading, agentCount: reading.agents.count), generating: generating, at: now)

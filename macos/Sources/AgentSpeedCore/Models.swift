@@ -38,6 +38,8 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case openbitfun
     /// Command Code (`cmd`, Langbase): one transcript per session, from its CLI and its VS Code extension.
     case commandCode
+    /// Qianwen Go (千问 Go!): the local agent tasks of the Qianwen desktop app, one thread log per session.
+    case qianwenGo
 
     public var id: String { rawValue }
 }
@@ -488,7 +490,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
         qoderCliRoot: URL? = nil,
         codebuddyCodeRoot: URL? = nil,
         openbitfunRoot: URL? = nil,
-        commandCodeRoot: URL? = nil
+        commandCodeRoot: URL? = nil,
+        qianwenGoRoot: URL? = nil
     ) {
         self.enabledSources = enabledSources
         self.locations = locations
@@ -498,6 +501,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
             (.zcode, zcodeRoot), (.kimi, kimiRoot), (.grokBuild, grokBuildRoot), (.pi, piRoot), (.openclaw, openclawRoot),
             (.hermes, hermesRoot), (.droid, droidRoot), (.devin, devinRoot), (.qoder, qoderRoot), (.qoderCli, qoderCliRoot),
             (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot), (.commandCode, commandCodeRoot),
+            (.qianwenGo, qianwenGoRoot),
         ]
         for case let (folder, url?) in single { self.locations[folder] = [.path(url.path)] }
     }

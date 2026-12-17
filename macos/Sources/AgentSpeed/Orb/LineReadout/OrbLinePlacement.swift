@@ -157,6 +157,7 @@ enum OrbLineMetrics {
         var language: AppLanguage
         var unit: Bool
         var scoreScale: CGFloat
+        var estimated: Bool
     }
 
     private static var cellsCache: [CellsKey: Cells] = [:]
@@ -179,8 +180,10 @@ enum OrbLineMetrics {
         return cells
     }
 
-    static func widest(size t: CGFloat, language: AppLanguage, unit: Bool = true, scoreScale: CGFloat = 1.25) -> Widest {
-        let key = WidestKey(size: t, language: language, unit: unit, scoreScale: scoreScale)
+    /// `estimated`: the thinking number carries `≈` (DESIGN 10: the widest thinking text is then `≈8.88`).
+    static func widest(size t: CGFloat, language: AppLanguage, unit: Bool = true, scoreScale: CGFloat = 1.25,
+                       estimated: Bool = false) -> Widest {
+        let key = WidestKey(size: t, language: language, unit: unit, scoreScale: scoreScale, estimated: estimated)
         if let cached = widestCache[key] { return cached }
         let glyphs = OrbLineGlyphs(language)
         let p = scoreScale * t
@@ -188,7 +191,8 @@ enum OrbLineMetrics {
         let widest = Widest(
             intelligence: width(glyphs.intelligence, glyphFont(p), language: language) + OrbLinePlacement.intelligenceGap * p
                 + width(PerfFormat.measureText, numberFont(p)),
-            thinking: width(glyphs.thinking, glyphFont(t), language: language) + gap + width("8.88", numberFont(t))
+            thinking: width(glyphs.thinking, glyphFont(t), language: language) + gap
+                + width((estimated ? SpeedFormat.estimateMark : "") + "8.88", numberFont(t))
                 + (unit ? gap + width(thinkingUnit, unitFont(t)) : 0)
         )
         if widestCache.count > 64 { widestCache.removeAll(keepingCapacity: true) }
@@ -198,13 +202,15 @@ enum OrbLineMetrics {
 
     /// Whether the readout is drawn at this size: its widest lines fit in the placement's `fit × S` and, in a hub, keep
     /// their bottom corners within its reach.
-    static func fits(_ placement: OrbLinePlacement, diameter s: CGFloat, format: OrbLineFormat, language: AppLanguage) -> Bool {
+    static func fits(_ placement: OrbLinePlacement, diameter s: CGFloat, format: OrbLineFormat, language: AppLanguage,
+                     estimated: Bool = false) -> Bool {
         let t = placement.textSize(diameter: s)
         switch format {
         case .traffic(let bits):
             return cells(size: t, bits: bits).lineWidth(size: t) <= placement.fit * s
         case .intelligence:
-            let widest = widest(size: t, language: language, unit: placement.thinkingUnit, scoreScale: placement.scoreScale)
+            let widest = widest(size: t, language: language, unit: placement.thinkingUnit, scoreScale: placement.scoreScale,
+                                estimated: estimated)
             guard widest.line <= placement.fit * s else { return false }
             guard let reach = placement.hubReach else { return true }
             let baselines = placement.intelligenceBaselines(center: 0, diameter: s)

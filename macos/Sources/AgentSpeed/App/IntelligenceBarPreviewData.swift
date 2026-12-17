@@ -14,6 +14,8 @@ enum IntelligenceBarPreviewData {
         var thinking: Double
         /// How long the values have shown; a zero thinking rate goes after its 3 s hold.
         var held: TimeInterval = 0
+        /// The thinking rate includes Qianwen Go's estimated reasoning: it reads `≈` (DESIGN 12).
+        var estimated = false
 
         /// The set's sums: the thinking rate and the highest score over `agents` (METRICS 6.9, Sets and groups).
         var sums: IntelligenceSums {
@@ -22,6 +24,7 @@ enum IntelligenceBarPreviewData {
             sums.thinking = thinking
             sums.thinkingBase = output
             sums.score = agents.reduce(PerfSetValue.empty) { $0.merged(with: $1.intelligence.score) }
+            sums.estimatedThinking = estimated
             return sums
         }
     }
@@ -58,6 +61,10 @@ enum IntelligenceBarPreviewData {
                  output: 26_000, thinking: 12_800),
         Scenario(name: "live 1.28M · 1.20M", agents: [agent("h", "halo", .claudeCode, .live, 1_284_000)],
                  output: 2_400_000, thinking: 1_200_000),
+        Scenario(name: "live 1,042 · ≈4.8 estimated", agents: [agent("q", "atlas", .qianwenGo, .live, 1042)], output: 36,
+                 thinking: 4.8, estimated: true),
+        Scenario(name: "live 1,042 · ≈8.88k estimated", agents: [agent("q", "atlas", .qianwenGo, .live, 1042)],
+                 output: 26_000, thinking: 8_880, estimated: true),
     ]
 
     /// The prototype's four live agents: nova supplies 1,286.

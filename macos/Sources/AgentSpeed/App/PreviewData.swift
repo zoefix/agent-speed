@@ -57,6 +57,7 @@ enum PreviewData {
             source(.codebuddyCode, speed * 0.04, TokenTotals(requests: 27, input: 1_050_000, output: 19_000), 1),
             source(.openbitfun, speed * 0.03, TokenTotals(requests: 22, input: 880_000, output: 16_000), 1),
             source(.commandCode, speed * 0.03, TokenTotals(requests: 26, input: 1_000_000, output: 18_000), 1),
+            source(.qianwenGo, speed * 0.03, TokenTotals(requests: 21, input: 860_000, output: 15_000), 1),
         ]
         // Each source's intelligence sums are its agents' (METRICS 6.9: additive over agents and sources).
         let sources = measured.map { status in
@@ -229,7 +230,7 @@ enum PreviewData {
             case .deepseek: source.available = false
             case .claudeDesktop: source.enabled = false
             case .codex, .claudeCode, .opencode, .gemini, .omp, .antigravity, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .pi, .openclaw, .hermes, .droid, .devin, .qoder, .qoderCli,
-                 .codebuddyCode, .openbitfun, .commandCode: return source
+                 .codebuddyCode, .openbitfun, .commandCode, .qianwenGo: return source
             }
             source.sessionCount = 0
             source.live = .zero
@@ -301,6 +302,7 @@ enum PreviewData {
         case .codebuddyCode: 4
         case .openbitfun: 3
         case .commandCode: 4
+        case .qianwenGo: 3
         }
     }
 }

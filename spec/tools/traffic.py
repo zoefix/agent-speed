@@ -31,7 +31,13 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo")
+# Qianwen Go's agent host (METRICS 10.5), Windows and macOS only: Windows `…/QianwenApp/…/agent_host/agent_host.exe` and
+# `agent_node_launcher.exe`; macOS the `agent_host` helper app inside `Qianwen Framework.framework`, by its versioned
+# path or through the framework's `Helpers` link. The shared browser and its helpers also serve ordinary chats.
+QIANWEN_WINDOWS_NAMES = ("agent_host", "agent_node_launcher")
+QIANWEN_MAC_HOST = re.compile(
+    r"/Qianwen Framework\.framework/(?:Versions/[^/]+/)?Helpers/agent_host\.app/Contents/MacOS/agent_host$")
 # OpenBitFun's agent runtime runs in its command-line edition and in the desktop app's own executable (METRICS 10.5).
 OPENBITFUN_NAMES = ("openbitfun", "openbitfun-desktop")
 
@@ -195,12 +201,22 @@ def _is_antigravity_acp(args: list[str]) -> bool:
     return len(args) > 1 and args[1] == "acp"
 
 
+def _is_qianwen_go(env: Env, exe: str, name: str) -> bool:
+    """Qianwen Go's dedicated agent host (METRICS 10.5); Linux has no Qianwen app."""
+    if env.platform == "windows":
+        path = env.norm(exe)
+        return name in QIANWEN_WINDOWS_NAMES and "/qianwenapp/" in path and path.endswith(f"/agent_host/{name}.exe")
+    return env.platform == "macos" and name == "agent_host" and QIANWEN_MAC_HOST.search(env.norm(exe)) is not None
+
+
 def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
     """The source whose agent-process row (METRICS 10.5) matches, or None."""
     exe = proc.get("exe") or ""
     if _is_desktop_app(env, proc):
         return None
     name = env.name(exe)
+    if _is_qianwen_go(env, exe, name):
+        return "qianwenGo"
     args = proc.get("args") or []
     script = _script_args(env, proc)
     if name == "claude":
@@ -626,7 +642,10 @@ def main() -> int:
         if got != row["text"].replace(" ", " "):
             failures.append(f"format {row}: got {got!r}")
 
-    for case in data["cases"]:
+    # Cases of a source some platforms do not have (`qianwenGo`: Windows and macOS only) sit under the source's own key,
+    # so the apps without it skip them.
+    limited = [case for key in ("qianwenGo",) for case in data.get(key, {}).get("cases", [])]
+    for case in data["cases"] + limited:
         result = run_case(case)
         if args.verbose:
             print(case["name"], json.dumps(result, ensure_ascii=False, indent=1))
@@ -639,7 +658,7 @@ def main() -> int:
         print("\n".join(failures))
         print(f"traffic: {len(failures)} failure(s) in {checked} checks")
         return 1
-    print(f"traffic: {checked} checks passed ({len(data['format'])} formats, {len(data['cases'])} cases)")
+    print(f"traffic: {checked} checks passed ({len(data['format'])} formats, {len(data['cases']) + len(limited)} cases)")
     return 0
 
 

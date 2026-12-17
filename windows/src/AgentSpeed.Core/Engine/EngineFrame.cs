@@ -73,6 +73,13 @@ internal sealed record EngineFrame(
     public IReadOnlyDictionary<ModelSumKey, Intelligence.IntelligenceSums> ModelIntelligence { get; init; } =
         new Dictionary<ModelSumKey, Intelligence.IntelligenceSums>();
 
+    /// <summary>
+    /// What the boards' resting rows are chosen from (DESIGN 2c, <i>Resting rows</i>): the latest of today's root agents of
+    /// every (host, source) cell without a listed agent, idle with their resting score, latest first, then by id. The same
+    /// list instance while it does not change.
+    /// </summary>
+    public IReadOnlyList<AgentFrame> RestingAgents { get; init; } = [];
+
     /// <summary>Live reporting's view of this instant (METRICS 11.2, 11.4, 11.10).</summary>
     public Reporting.ReportLiveFacts Report { get; init; } = Reporting.ReportLiveFacts.Empty;
 

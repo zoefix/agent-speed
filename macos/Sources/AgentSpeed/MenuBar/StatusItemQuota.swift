@@ -109,6 +109,8 @@ struct StatusItemQuota: Equatable {
             if let age { spokenWindow += " · " + age }
             words.append(spokenWindow)
         }
+        // Qianwen Go's points are said and listed after the windows, never drawn (QUOTAS 9.11).
+        if let points = snapshot.availablePoints { words.append(l10n.quotaPoints(points)) }
         lines = Array(shown.prefix(2))
         spoken = Self.spoken(l10n("a11y.bar.quota", name, words.joined(separator: l10n("list.separator"))), status: statusText,
                              l10n: l10n)

@@ -1,21 +1,25 @@
 import Foundation
 
 /// Which apps of the quota sources run (QUOTAS 6, 9): a `codex` agent process or the Codex app's main process, a
-/// `claudeCode` agent process, Claude Desktop's main process, Devin Desktop's, and every other source's agent processes.
+/// `claudeCode` agent process, Claude Desktop's main process, Devin Desktop's, the Qianwen app's, and every other
+/// source's agent processes.
 public struct QuotaApps: Equatable, Hashable, Sendable {
     public var codex: Bool
     public var claudeCode: Bool
     public var claudeDesktop: Bool
     public var devinDesktop: Bool
+    /// The Qianwen desktop app's main process (QUOTAS 6, `qianwenGo`).
+    public var qianwenApp: Bool
     /// The sources with a live agent process (METRICS 10.5).
     public var agents: Set<SourceKind>
 
     public init(codex: Bool = false, claudeCode: Bool = false, claudeDesktop: Bool = false, devinDesktop: Bool = false,
-                agents: Set<SourceKind> = []) {
+                qianwenApp: Bool = false, agents: Set<SourceKind> = []) {
         self.codex = codex
         self.claudeCode = claudeCode
         self.claudeDesktop = claudeDesktop
         self.devinDesktop = devinDesktop
+        self.qianwenApp = qianwenApp
         self.agents = agents
     }
 
@@ -27,6 +31,7 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
         case .claudeCode: claudeCode
         case .claudeDesktop: claudeDesktop
         case .devin: devinDesktop || agents.contains(.devin)
+        case .qianwenGo: qianwenApp || agents.contains(.qianwenGo)
         default: agents.contains(source)
         }
     }
@@ -38,15 +43,20 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
         if claudeCode { all.insert(.claudeCode) }
         if claudeDesktop { all.insert(.claudeDesktop) }
         if devinDesktop { all.insert(.devin) }
+        if qianwenApp { all.insert(.qianwenGo) }
         return all
     }
 
     /// The Codex app's own executable, never an agent process (METRICS 10.5).
     static let codexApp = ["/Applications/Codex.app/Contents/MacOS/Codex"]
     static let devinApp = ["/Applications/Devin.app/Contents/MacOS/Devin"]
+    /// The Qianwen app, wherever it is installed: `<app>/Contents/MacOS/Qianwen` of the bundle `com.alibaba.tongyi`.
+    static let qianwenExecutable = "/Contents/MacOS/Qianwen"
+    static let qianwenBundle = "com.alibaba.tongyi"
 
-    /// From the traffic process table (METRICS 10.5): its live roots and the apps' main processes.
-    static func of(_ table: ProcessTable) -> QuotaApps {
+    /// From the traffic process table (METRICS 10.5): its live roots and the apps' main processes. `inspector` reads the
+    /// bundle id of a process that may be the Qianwen app.
+    static func of(_ table: ProcessTable, inspector: ProcessInspector? = nil) -> QuotaApps {
         var apps = QuotaApps()
         let platform = table.rules.platform
         let codexPrefixes = codexApp.map { platform.normalize($0) }
@@ -69,6 +79,10 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
                    devinPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
                     apps.devinDesktop = true
                 }
+                if !apps.qianwenApp, !platform.isWindows, record.executable.hasSuffix(qianwenExecutable),
+                   inspector?.bundleIdentifier(of: record.entry, executable: record.executable) == qianwenBundle {
+                    apps.qianwenApp = true
+                }
             }
         }
         return apps
@@ -88,7 +102,7 @@ public final class QuotaProcessScan: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         table.refresh(reader.list(nowMs: nowMs), inspector: reader, nowMs: nowMs)
-        return QuotaApps.of(table)
+        return QuotaApps.of(table, inspector: reader)
     }
 }
 

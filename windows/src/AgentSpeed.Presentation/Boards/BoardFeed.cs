@@ -38,6 +38,12 @@ public sealed record BoardData(
     /// <summary>The live cost of the board's billable sources (METRICS 9.5, 9.4).</summary>
     public CostReading Cost { get; init; } = CostReading.Zero;
 
+    /// <summary>
+    /// <see cref="Groups"/> are the board's resting rows (DESIGN 2c, <i>Resting rows</i>): idle groups of one agent each, outside
+    /// the ranking, that never expand and never end in <c>boards.moreGroups</c>.
+    /// </summary>
+    public bool Resting { get; init; }
+
     public double Heat => HeatMath.Heat(Value, Redline);
 
     public double Overdrive => HeatMath.Overdrive(Value, Redline);
@@ -81,6 +87,9 @@ public sealed class BoardFeed
     /// <summary>When the tier or title hold ends without new data (the window asks again then).</summary>
     public double? NextDeadline => _feed.NextDeadline;
 
+    /// <summary>The effects preview drives the snapshots: no resting rows (DESIGN 2c, <i>Resting rows</i>).</summary>
+    public bool Previewing { get; set; }
+
     public void Configure(SourceSet? sources, SpeedMetric metric, double redline, long nowMs, bool created = false, IReadOnlySet<string>? hosts = null)
     {
         if (sources != _feed.Sources || metric != _feed.Metric || !(hosts is null ? _feed.Hosts is null : _feed.Hosts is not null && hosts.SetEquals(_feed.Hosts)))
@@ -101,7 +110,8 @@ public sealed class BoardFeed
     /// <summary>
     /// Applies a snapshot: the hero values every time, the ranking at most once per engine tick. A subset board's own new
     /// peak fires here; an all-sources board's comes from the engine's <see cref="SpeedEvent.NewPeak"/> (<see cref="Accepts"/>).
-    /// Costs count only the <paramref name="billable"/> sources (every source when null; METRICS 9.4).
+    /// Costs count only the <paramref name="billable"/> sources (every source when null; METRICS 9.4). Without agents the
+    /// groups are the board's resting rows, and the hero's 性能 is theirs.
     /// </summary>
     public BoardData Update(SpeedSnapshot snapshot, double nowSeconds, SourceSet? billable = null)
     {
@@ -128,12 +138,15 @@ public sealed class BoardFeed
             tools += agent.Phase == AgentPhase.Tools ? 1 : 0;
         }
 
-        Data = new BoardData(_feed.Value, _feed.Tier, _feed.Title, _feed.Redline, Arrange(groups, _order), events, generating, tools,
+        var resting = Previewing ? [] : BoardResting.Agents(snapshot, reading, _feed.Sources, _feed.Hosts);
+        var shown = resting.Count > 0 ? BoardGrouping.Group(resting, _feed.Metric) : Arrange(groups, _order);
+        Data = new BoardData(_feed.Value, _feed.Tier, _feed.Title, _feed.Redline, shown, events, generating, tools,
             reading.Today.Output, _feed.PeakToday, newPeak)
         {
             Intelligence = reading.Intelligence,
-            Score = Highest(reading.Agents),
+            Score = Highest(resting.Count > 0 ? resting : reading.Agents),
             Cost = OrbSubset.Cost(snapshot, _feed.Sources, _feed.Hosts, counted),
+            Resting = resting.Count > 0,
         };
         return Data;
     }
