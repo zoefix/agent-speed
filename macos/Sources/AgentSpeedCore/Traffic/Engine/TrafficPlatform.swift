@@ -53,7 +53,7 @@ struct TrafficPlatform: Sendable {
             normalized = normalizedHome + normalized.dropFirst()
         }
         if !normalizedEnvironment.isEmpty, normalized.utf8.contains(UInt8(ascii: "%")) {
-            for (token, value) in normalizedEnvironment where normalized.contains(token) {
+            for (token, value) in normalizedEnvironment {
                 normalized = normalized.replacingOccurrences(of: token, with: value)
             }
         }
@@ -83,19 +83,17 @@ struct TrafficPlatform: Sendable {
         return prefixes.contains { Self.normalizedPath(candidate, isUnderNormalized: normalize($0)) }
     }
 
-    /// Compares a pre-normalized path against pre-normalized prefixes using UTF-8 bytes without extra allocations.
+    /// `isUnder` for paths and a prefix both normalized already. ASCII is compared byte by byte; anything else keeps
+    /// String's comparison, where composed and decomposed forms are equal.
     static func normalizedPath(_ candidate: String, isUnderNormalized prefix: String) -> Bool {
         let c = candidate.utf8
         let p = prefix.utf8
-        if p.isEmpty { return true }
-        guard c.count >= p.count else { return false }
-        var ci = c.startIndex
-        var pi = p.startIndex
-        while pi < p.endIndex {
-            if c[ci] != p[pi] { return false }
-            c.formIndex(after: &ci)
-            p.formIndex(after: &pi)
+        guard c.allSatisfy({ $0 < 0x80 }), p.allSatisfy({ $0 < 0x80 }) else {
+            return (candidate + "/").hasPrefix(prefix + "/")
         }
-        return ci == c.endIndex || c[ci] == UInt8(ascii: "/")
+        // An empty prefix is the root folder: it holds every absolute path.
+        if p.isEmpty { return c.isEmpty || c.first == UInt8(ascii: "/") }
+        guard c.count >= p.count, c.starts(with: p) else { return false }
+        return c.count == p.count || c[c.index(c.startIndex, offsetBy: p.count)] == UInt8(ascii: "/")
     }
 }

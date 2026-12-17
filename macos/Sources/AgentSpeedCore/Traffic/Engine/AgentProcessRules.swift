@@ -9,6 +9,13 @@ struct AgentProcessRules: Sendable {
     static let hermesScripts: Set<String> = ["hermes", "hermes-agent", "hermes-acp"]
 
     let platform: TrafficPlatform
+    /// `claudeDesktopApp`, normalized.
+    let claudeDesktopAppPrefixes: [String]
+
+    init(platform: TrafficPlatform) {
+        self.platform = platform
+        claudeDesktopAppPrefixes = Self.claudeDesktopApp(platform).map { platform.normalize($0) }
+    }
 
     private var claudeDesktopCode: [String] {
         platform.isWindows
@@ -16,7 +23,7 @@ struct AgentProcessRules: Sendable {
             : ["~/Library/Application Support/Claude/claude-code/"]
     }
 
-    private var claudeDesktopApp: [String] {
+    private static func claudeDesktopApp(_ platform: TrafficPlatform) -> [String] {
         platform.isWindows ? ["%LOCALAPPDATA%/AnthropicClaude/"] : ["/Applications/Claude.app/Contents/MacOS/Claude"]
     }
 
@@ -102,17 +109,12 @@ struct AgentProcessRules: Sendable {
     }
 
     func isClaudeDesktopApp(_ executable: String) -> Bool {
-        let normalized = platform.normalize(executable)
-        return isClaudeDesktopApp(normalized: normalized, executable: executable,
-                                  normalizedPrefixes: claudeDesktopApp.map { platform.normalize($0) })
+        isClaudeDesktopApp(normalized: platform.normalize(executable), executable: executable)
     }
 
-    func claudeDesktopAppPrefixes() -> [String] {
-        claudeDesktopApp.map { platform.normalize($0) }
-    }
-
-    func isClaudeDesktopApp(normalized: String, executable: String, normalizedPrefixes: [String]) -> Bool {
-        if normalizedPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
+    /// `normalized`: `executable`, normalized.
+    func isClaudeDesktopApp(normalized: String, executable: String) -> Bool {
+        if claudeDesktopAppPrefixes.contains(where: { TrafficPlatform.normalizedPath(normalized, isUnderNormalized: $0) }) {
             return true
         }
         return platform.isWindows && platform.name(executable) == "claude"

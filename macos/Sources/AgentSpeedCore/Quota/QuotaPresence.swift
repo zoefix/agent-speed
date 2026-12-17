@@ -49,7 +49,6 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
     static func of(_ table: ProcessTable) -> QuotaApps {
         var apps = QuotaApps()
         let platform = table.rules.platform
-        let claudePrefixes = table.rules.claudeDesktopAppPrefixes()
         let codexPrefixes = codexApp.map { platform.normalize($0) }
         let devinPrefixes = devinApp.map { platform.normalize($0) }
         for record in table.records.values where record.alive {
@@ -59,9 +58,7 @@ public struct QuotaApps: Equatable, Hashable, Sendable {
                 apps.agents.insert(processClass.source)
             } else if record.processClass == nil, !record.executable.isEmpty {
                 let normalized = platform.normalize(record.executable)
-                if !apps.claudeDesktop,
-                   table.rules.isClaudeDesktopApp(normalized: normalized, executable: record.executable,
-                                                  normalizedPrefixes: claudePrefixes) {
+                if !apps.claudeDesktop, table.rules.isClaudeDesktopApp(normalized: normalized, executable: record.executable) {
                     apps.claudeDesktop = true
                 }
                 if !apps.codex,
