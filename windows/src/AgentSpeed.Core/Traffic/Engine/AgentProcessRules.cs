@@ -22,6 +22,12 @@ internal sealed class AgentProcessRules
     /// <summary>Qoder IDE's agent core: <c>resources/bin/&lt;platform&gt;/Qoder</c> inside the IDE; the IDE's own executable is not (METRICS 10.5).</summary>
     private static readonly Regex QoderCore = new("/resources/bin/[^/]+/[^/]+$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    /// <summary>
+    /// Qianwen Go's agent host on macOS, by its versioned path or through the framework's <c>Helpers</c> link (METRICS 10.5).
+    /// </summary>
+    private static readonly Regex QianwenMacHost = new(
+        "/Qianwen Framework\\.framework/(Versions/[^/]+/)?Helpers/agent_host\\.app/Contents/MacOS/agent_host$", RegexOptions.CultureInvariant);
+
     private static readonly string[] CodexTargets = ["x86_64", "aarch64", "apple-darwin", "linux", "windows"];
     private static readonly string[] OpenCodeTargets = ["darwin", "linux", "windows"];
 
@@ -172,6 +178,26 @@ internal sealed class AgentProcessRules
         return string.Join(' ', arguments.Skip(1).Select(a => a.Contains('/') || a.Contains('\\') ? _platform.Normalize(a) : a));
     }
 
+    /// <summary>
+    /// Qianwen Go's dedicated agent host (METRICS 10.5). The browser, its helpers and the proxy also serve ordinary Qianwen chats
+    /// and never count.
+    /// </summary>
+    private bool IsQianwenGoHost(string executable, string name)
+    {
+        if (!_platform.IsWindows)
+        {
+            return name == "agent_host" && QianwenMacHost.IsMatch(_platform.Normalize(executable));
+        }
+
+        if (name is not ("agent_host" or "agent_node_launcher"))
+        {
+            return false;
+        }
+
+        var path = _platform.Normalize(executable);
+        return path.Contains("/qianwenapp/", StringComparison.Ordinal) && path.EndsWith("/agent_host/" + name + ".exe", StringComparison.Ordinal);
+    }
+
     /// <summary>The source whose row matches; <paramref name="ancestorExecutables"/> are the process's ancestors, nearest first.</summary>
     /// <param name="bundle">macOS: the bundle id of the executable's app, read only when a rule needs it.</param>
     public SourceKind? Source(string executable, Func<IReadOnlyList<string>?> arguments, IReadOnlyList<string> ancestorExecutables,
@@ -183,15 +209,9 @@ internal sealed class AgentProcessRules
         }
 
         var name = _platform.Name(executable);
-        // The browser and proxy also serve ordinary Qianwen chats. Only the dedicated Go host counts.
-        if (_platform.IsWindows && name is "agent_host" or "agent_node_launcher")
+        if (IsQianwenGoHost(executable, name))
         {
-            var path = _platform.Normalize(executable);
-            if (path.Contains("/qianwenapp/", StringComparison.Ordinal)
-                && path.EndsWith("/agent_host/" + name + ".exe", StringComparison.Ordinal))
-            {
-                return SourceKind.QianwenGo;
-            }
+            return SourceKind.QianwenGo;
         }
 
         if (name == "claude")

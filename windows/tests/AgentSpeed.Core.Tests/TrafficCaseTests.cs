@@ -26,6 +26,18 @@ public sealed class TrafficCaseTests
         return data;
     }
 
+    /// <summary>Qianwen Go's cases (METRICS 10.5), kept apart because Linux has no such source.</summary>
+    public static TheoryData<string> QianwenGoCaseNames()
+    {
+        var data = new TheoryData<string>();
+        foreach (var item in Document.Value["qianwenGo"]!["cases"]!.AsArray())
+        {
+            data.Add(item!["name"]!.GetValue<string>());
+        }
+
+        return data;
+    }
+
     public static TheoryData<string, double, string> FormatRows()
     {
         var data = new TheoryData<string, double, string>();
@@ -86,6 +98,17 @@ public sealed class TrafficCaseTests
     public void CaseMatches(string name)
     {
         var testCase = Document.Value["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!.AsObject();
+        var result = new TrafficCaseRunner(testCase).Run();
+        var failures = new List<string>();
+        Diff(string.Empty, testCase["expected"], result, failures);
+        Assert.True(failures.Count == 0, $"{name}: {string.Join("; ", failures)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(QianwenGoCaseNames))]
+    public void QianwenGoCaseMatches(string name)
+    {
+        var testCase = Document.Value["qianwenGo"]!["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!.AsObject();
         var result = new TrafficCaseRunner(testCase).Run();
         var failures = new List<string>();
         Diff(string.Empty, testCase["expected"], result, failures);
