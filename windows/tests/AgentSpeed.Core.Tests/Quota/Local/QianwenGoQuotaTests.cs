@@ -9,6 +9,7 @@ public sealed class QianwenGoQuotaTests
 {
     private const long Now = 1_795_000_000_000;
     private const string Key = "_https://p.qianwen.com\0\u0001qwen-vip-pc-v3-detail-data-v1:ucuid:test:points-account";
+    private const string OtherKey = "_https://p.qianwen.com\0\u0001qwen-vip-pc-v3-detail-data-v1:ucuid:test:other";
     private const string Body = """
         {"expireAt":1795000600000,"data":{"totalBalance":12345,"scopes":[
           {"scope":"WEEKLY","usedPercent":34,"refreshAt":1795500000000},
@@ -79,6 +80,45 @@ public sealed class QianwenGoQuotaTests
         Assert.Null(reader.Poll(Now + 60000));
     }
 
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(0, 0, false)]
+    [InlineData(1, 1, false)]
+    [InlineData(1, 0, false)]
+    public void IndexEntriesMustPointToIncreasingSeparateBlocks(int first, int second, bool valid)
+    {
+        var table = Table([(InternalKey(OtherKey, 2), Storage(Body)), (InternalKey(Key, 3), Storage(Body))], [first, second]);
+        var cache = new QianwenPointsCache();
+        using var stream = new MemoryStream(table);
+        if (valid)
+        {
+            cache.ReadTable(stream, table.Length);
+            Assert.Equal(12345, cache.Snapshot?.AvailablePoints);
+        }
+        else
+        {
+            Assert.Throws<InvalidDataException>(() => cache.ReadTable(stream, table.Length));
+        }
+    }
+
+    [Fact]
+    public void APollInflatesAtMost64MiBAcrossAllTables()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllBytes(temp.Combine("000001.ldb"), Table(3, Storage(Body)));
+        var filler = Table([(InternalKey(OtherKey, 2), new byte[(4 << 20) - 1024])]);
+        for (var i = 2; i <= 16; i++)
+        {
+            File.WriteAllBytes(temp.Combine($"{i:D6}.ldb"), filler);
+        }
+
+        var reader = new QianwenGoQuotaReader(temp.Path);
+        Assert.Equal(12345, reader.Poll(Now)?.AvailablePoints);
+        File.WriteAllBytes(temp.Combine("000017.ldb"), filler);
+        File.WriteAllBytes(temp.Combine("000018.ldb"), filler);
+        Assert.Null(reader.Poll(Now + 30000));
+    }
+
     private static byte[] Storage(string json, bool wide = true) =>
         wide ? [0, .. Encoding.Unicode.GetBytes(json)] : [1, .. Encoding.Latin1.GetBytes(json)];
 
@@ -113,32 +153,52 @@ public sealed class QianwenGoQuotaTests
         });
     }
 
-    // A synthetic LevelDB table with one compressed data block and an uncompressed index.
-    private static byte[] Table(ulong sequence, byte[] value)
+    private static byte[] InternalKey(string key, ulong sequence) =>
+        Bytes(w => { w.Write(Encoding.UTF8.GetBytes(key)); w.Write((sequence << 8) | 1); });
+
+    // One block of unshared entries with a single restart point, followed by its type and checksum.
+    private static byte[] Block(IEnumerable<(byte[] Key, byte[] Value)> entries, bool compress)
     {
-        var key = Bytes(w => { w.Write(Encoding.UTF8.GetBytes(Key)); w.Write((sequence << 8) | 1); });
-        byte[] Block(byte[] content, bool compress)
+        var raw = Bytes(w =>
         {
-            var raw = Bytes(w =>
+            foreach (var (key, value) in entries)
             {
                 w.Write7BitEncodedInt(0);
                 w.Write7BitEncodedInt(key.Length);
-                w.Write7BitEncodedInt(content.Length);
+                w.Write7BitEncodedInt(value.Length);
                 w.Write(key);
-                w.Write(content);
-                w.Write(0);
-                w.Write(1);
-            });
-            byte[] block = compress ? [.. Snappy.CompressToArray(raw), 1] : [.. raw, 0];
-            return Bytes(w => { w.Write(block); w.Write(QianwenPointsCache.Checksum(block)); });
+                w.Write(value);
+            }
+
+            w.Write(0);
+            w.Write(1);
+        });
+        byte[] block = compress ? [.. Snappy.CompressToArray(raw), 1] : [.. raw, 0];
+        return Bytes(w => { w.Write(block); w.Write(QianwenPointsCache.Checksum(block)); });
+    }
+
+    private static byte[] Table(ulong sequence, byte[] value) => Table([(InternalKey(Key, sequence), value)]);
+
+    // A synthetic LevelDB table: one compressed data block per record, then an uncompressed index listing them in `order`.
+    private static byte[] Table((byte[] Key, byte[] Value)[] records, int[]? order = null)
+    {
+        var data = records.Select(r => Block([r], true)).ToArray();
+        var offsets = new int[data.Length + 1];
+        for (var i = 0; i < data.Length; i++)
+        {
+            offsets[i + 1] = offsets[i] + data[i].Length;
         }
 
-        var data = Block(value, true);
-        var index = Block(Bytes(w => { w.Write7BitEncodedInt(0); w.Write7BitEncodedInt(data.Length - 5); }), false);
-        var footer = Bytes(w => { w.Write((ushort)0); w.Write7BitEncodedInt(data.Length); w.Write7BitEncodedInt(index.Length - 5); });
+        var index = Block((order ?? [.. Enumerable.Range(0, data.Length)]).Select(i => (records[i].Key,
+            Bytes(w => { w.Write7BitEncodedInt(offsets[i]); w.Write7BitEncodedInt(data[i].Length - 5); }))), false);
+        var footer = Bytes(w => { w.Write((ushort)0); w.Write7BitEncodedInt(offsets[^1]); w.Write7BitEncodedInt(index.Length - 5); });
         return Bytes(w =>
         {
-            w.Write(data);
+            foreach (var block in data)
+            {
+                w.Write(block);
+            }
+
             w.Write(index);
             w.Write(footer);
             w.Write(new byte[40 - footer.Length]);

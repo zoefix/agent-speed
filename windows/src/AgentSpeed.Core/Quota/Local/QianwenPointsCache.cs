@@ -13,8 +13,10 @@ internal sealed class QianwenPointsCache
     private static ReadOnlySpan<byte> Prefix => "_https://p.qianwen.com\0\u0001qwen-vip-pc-v3-detail-data-v1:ucuid:"u8;
     private static ReadOnlySpan<byte> Suffix => ":points-account"u8;
     private const int MaxBlock = 4 << 20;
+    private const long MaxInflated = 64L << 20;
     private const int LogBlock = 32768;
     private ulong _sequence;
+    private long _inflated;
     public QuotaSnapshot? Snapshot { get; private set; }
 
     private void Consider(ulong sequence, ReadOnlySpan<byte> key, ReadOnlySpan<byte> value)
@@ -47,7 +49,8 @@ internal sealed class QianwenPointsCache
         ReadOnlySpan<byte> handles = footer[..40];
         Varint(ref handles); // metaindex
         Varint(ref handles);
-        var index = new Entries(Block(stream, handles));
+        long start = 0, next = 0;
+        var index = new Entries(Block(stream, handles, ref start));
         while (index.Next(out var separator, out var handle))
         {
             if (separator.Length < 8)
@@ -61,7 +64,7 @@ internal sealed class QianwenPointsCache
                 continue;
             }
 
-            var entries = new Entries(Block(stream, handle));
+            var entries = new Entries(Block(stream, handle, ref next));
             while (entries.Next(out var key, out var value))
             {
                 if (key.Length >= 8)
@@ -78,14 +81,16 @@ internal sealed class QianwenPointsCache
         }
     }
 
-    private static byte[] Block(Stream stream, ReadOnlySpan<byte> handle)
+    // Index entries must point to increasing, separate blocks, and one poll inflates at most MaxInflated bytes.
+    private byte[] Block(Stream stream, ReadOnlySpan<byte> handle, ref long next)
     {
         int offset = Varint(ref handle), size = Varint(ref handle);
-        if (size > MaxBlock || offset > stream.Length - 5 - size)
+        if (size > MaxBlock || offset < next || offset > stream.Length - 5 - size)
         {
             throw new InvalidDataException();
         }
 
+        next = (long)offset + size + 5;
         stream.Position = offset;
         var bytes = new byte[size + 5];
         stream.ReadExactly(bytes);
@@ -95,17 +100,19 @@ internal sealed class QianwenPointsCache
             throw new InvalidDataException();
         }
 
-        if (bytes[size] == 0)
+        var inflated = bytes[size] switch
         {
-            return compressed.ToArray();
-        }
-
-        if (bytes[size] != 1 || Snappy.GetUncompressedLength(compressed) > MaxBlock)
+            0 => size,
+            1 => Snappy.GetUncompressedLength(compressed),
+            _ => throw new InvalidDataException(),
+        };
+        _inflated += inflated;
+        if (inflated is < 0 or > MaxBlock || _inflated > MaxInflated)
         {
             throw new InvalidDataException();
         }
 
-        return Snappy.DecompressToArray(compressed);
+        return bytes[size] == 0 ? compressed.ToArray() : Snappy.DecompressToArray(compressed);
     }
 
     // Entries are prefix-compressed against the preceding key, followed by a restart-offset array.
