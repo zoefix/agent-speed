@@ -223,14 +223,14 @@ struct QianwenGoQuotaTests {
     @Test func listsOnlyNumberedRegularTablesAndLogs() throws {
         let temp = try TempDirectory()
         let outside = try TempDirectory()
-        try Data(F.table(3, F.storage(F.body))).write(to: temp.file("000003.sst"))
+        try Data(F.table(3, F.storage(F.body))).write(to: temp.file("000003.ldb"))
         try Data(F.table(9, F.storage(F.body(points: "9")))).write(to: outside.file("000009.ldb"))
         try FileManager.default.createSymbolicLink(at: temp.file("000009.ldb"), withDestinationURL: outside.file("000009.ldb"))
-        for name in ["LOCK", "CURRENT", "LOG", "LOG.old", "MANIFEST-000001", ".ldb", "12a.ldb", "000001.ldb.bak", "000004.LDB"] {
+        for name in ["LOCK", "CURRENT", "LOG", "LOG.old", "MANIFEST-000001", ".ldb", "12a.ldb", "000001.ldb.bak", "000004.LDB", "000006.sst"] {
             try Data(F.table(8, F.storage(F.body(points: "8")))).write(to: temp.file(name))
         }
         try FileManager.default.createDirectory(at: temp.file("000005.log"), withIntermediateDirectories: false)
-        #expect(QianwenGoQuotaReader.list(temp.path)?.map(\.name) == ["000003.sst"])
+        #expect(QianwenGoQuotaReader.list(temp.path)?.map(\.name) == ["000003.ldb"])
         var reader = QianwenGoQuotaReader(folder: temp.url)
         reader.refresh()
         #expect(reader.quota?.availablePoints == 12345)

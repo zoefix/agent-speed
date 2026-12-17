@@ -82,8 +82,8 @@ public struct QianwenGoQuotaReader: Sendable {
         }
     }
 
-    /// The regular files named `<digits>.ldb`, `.sst` or `.log`, by name; nil when the folder cannot be listed. Listing
-    /// stops one file past the limit.
+    /// The regular files named `<digits>.ldb` or `<digits>.log` (QUOTAS 9.11), by name; nil when the folder cannot be
+    /// listed. Listing stops one file past the limit.
     static func list(_ folder: String) -> [ListedFile]? {
         guard let directory = opendir(folder) else { return nil }
         defer { closedir(directory) }
@@ -107,6 +107,6 @@ public struct QianwenGoQuotaReader: Sendable {
         let bytes = Array(name.utf8)
         guard let dot = bytes.lastIndex(of: UInt8(ascii: ".")), dot > 0,
               bytes[..<dot].allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) else { return false }
-        return ["ldb", "sst", "log"].contains(String(decoding: bytes[(dot + 1)...], as: UTF8.self))
+        return ["ldb", "log"].contains(String(decoding: bytes[(dot + 1)...], as: UTF8.self))
     }
 }
