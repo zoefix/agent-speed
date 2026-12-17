@@ -2781,42 +2781,131 @@ used: cost follows section 9.
   Verification target: per session, the token sums against Command Code's `/usage`, and `inputTokens ≥
   cacheReadTokens + cacheWriteTokens` on every line.
 
-### 4.23 Qianwen Go (Windows)
+### 4.23 Qianwen Go
 
-Tested with the desktop app's local tasks (5.4.2.326, thread log schema 2). This is separate from Qwen Code
-and Qoder. Read only `<account>/projects/<project>/sessions/<session>/thread-events.jsonl` under the data
-root, or `<project>/sessions/<session>/thread-events.jsonl` under a selected account's `projects`.
-Ignore dot folders, reparse points, shell logs, snapshots, media, preferences and tool decisions. Each file
-is one agent. The probe accepts `--qianwen-go PATH`. No cloud retrieval.
+Qianwen Go (千问 Go!) is the local agent of the Qianwen desktop app (Alibaba; Windows and macOS, a Chromium-based
+browser with an embedded Node engine). It is separate from Qwen Code and from Qoder. Only its local task sessions are
+read: cloud tasks and ordinary chats leave no local record, and nothing is fetched from the service. Evidence: a
+running Windows app 5.4.2.326 (thread log schema 2; 5.4.5 logs read alike), and for macOS a static reading of the
+Qianwen for Mac 5.4.5.332 bundle (`com.alibaba.tongyi`; its engine bundle writes the same events with the same schema,
+**not yet verified with a real Mac account**). Fixtures: `spec/tools/qianwen_fixtures.py` (`spec/fixtures/qianwen`,
+`qianwen-expected.json`, checked by `spec/tools/qianwen_reference.py`). The probes accept `--qianwen-go PATH`. Linux
+has no Qianwen app and no such source.
 
-- Only top-level events with a valid timestamp count. `session_meta.payload.session` supplies the basename of
-  `cwd`, model and selected effort. `turn_started` starts generation at `payload.createdAt` or the event time.
-  `turn_completed` ends it, including an interruption.
-- A response is one `canonical_item` with `payload.item.kind = usage` and `usageSource = provider`.
-  The key is `qianwenGo:` plus `llmId`, falling back to `reqId`. Item ids and step numbers repeat across
-  prompts. Ignore `compact-snapshot`, nested history replacements and repeats. Use the call's model.
-- Input is the sum of `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` (3.2),
-  with the latter two also recorded as cache reads and writes. Use `output_tokens` as written. Zero-usage rows
-  add no requests.
-- Reasoning is part of output. Use a nonnegative integer `reasoning_tokens` or `thinking_tokens` in `usage`,
-  `output_tokens_details` or `completion_tokens_details`, in that order. Honor explicit zero and cap at output.
-- The 5.4.2 and 5.4.5 thread logs observed on Windows omit this breakdown. Match preceding canonical items by
-  turn and model call, deduplicating item ids within each kind. Let R be the weight of `reasoning.text` and V the
-  weight of assistant message text, original tool names and serialized tool inputs. Use the desktop app's relative
-  text weights (6 per Han character in U+3400–4DBF, U+4E00–9FFF or U+F900–FAFF, 1 per other UTF-16 code unit).
-  When R is positive, estimate `output × R / (R + V)`, rounded to nearest with ties up. No reasoning item means
-  no estimate. Exclude signatures, user text, approval revisions and tool results. Only lengths and ids are needed
-  between events. Discard pending items on completion, the next turn or a file reset.
-- Use these counts in 6.9 and 6.11. Mark estimated thinking rates with `≈` on the performance card and live
-  readouts. History conservatively marks Qianwen Go rates because daily aggregates omit per-call provenance.
-- `finishedAt` or the event time ends the call. Its `createdAt` is also the completion time. The start is
-  the turn boundary or the last outstanding tool's result within the same turn. Without a valid start, keep
-  usage without a speed. Add `first_content_ms` to the start for latency when it fits inside this interval.
-- The original `tool-call` (revision zero or absent) records an action by `callId`, tool name and input digest
-  (6.10). Match the first `tool-output` and its `isError` flag. Wait for all parallel results before generating.
-  Tool approval updates and auxiliary execution events add no actions.
-- For traffic, match the dedicated `agent_host.exe` and `agent_node_launcher.exe` inside
-  `QianwenApp/<version>/agent_host`. Exclude the shared browser and proxy. For points and limits see QUOTAS 5.7.
+#### Roots and discovery
+
+- Root (section 2): the data root `qwen-agent` in the app's Chromium user data folder: Windows
+  `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`; macOS `~/Library/Application Support/Qianwen/qwen-agent` (the Mac
+  user data folder has no `User Data` level). The engine places it there itself: neither `QWEN_AGENT_HOME` nor the
+  `workspaceDir` of `~/.qwen-agent/preferences.json` moves it.
+- Layout: `<root>/<account>/projects/<project>/sessions/<session>/thread-events.jsonl`, one folder per signed-in
+  account (`anonymous` before signing in), one log per task session.
+- Discovery: regular files named exactly `thread-events.jsonl` (never symlinks) at exactly that depth, where
+  `projects` and `sessions` are folders with exactly those names (names compare exactly, also on a file system that
+  ignores case) and `<account>`, `<project>` and `<session>` are folders whose names do not start with `.`; no folder below the location may be a symbolic link (Windows: a reparse
+  point). A location whose own name is `projects` (compared case-insensitively) is one account's `projects` folder and
+  is read from `<project>` down; any other location is a data root. At most 20 000 files per root, newest first. The
+  watcher accepts exactly these paths. Nothing else is opened: shell logs (`shell-runtime.jsonl`), snapshots, media,
+  preferences, tool decisions, skills and bundled tools, and the app's rotating guest folders
+  `.anonymous-guest-<uuid>` (dot folders).
+- Each file is one agent (agent id = its path), a main session: never a sub-agent and without a parent (6.7).
+  Detected when the root exists. The session count (DESIGN 5) is the number of thread logs.
+
+#### Lines
+
+Every line is one JSON object (3.6: other lines are malformed). A line counts only when `schemaVersion` is the integer
+2, `timestamp` is a valid timestamp (3.1) and `payload` is an object; other lines are skipped without counting as
+malformed. In these rules a string member counts only when it is a non-empty string, an integer member only when it
+is an integer from 0 through 2^63 − 1, and a time member only when it is a valid timestamp; otherwise it is absent.
+The line's turn is the top-level `turnId`, else (for `canonical_item`) `payload.item.turnId`. By `type`:
+
+1. `session_meta` with an object `payload.session`: the project is the basename of its `cwd` (when it has one); the
+   agent's model becomes its `model` unless that is `default`; its `effort` sets the effort context (EXECUTION-MODES).
+2. `turn_started` at `payload.createdAt`, else `timestamp`: a prompt starts. Pending parts and pending tool calls are
+   discarded, the line's turn becomes the open turn (absent included), the agent's model becomes `payload.model` unless
+   that is absent or `default`, the line's time is the pending start, and the phase is `generating` from that time.
+3. `turn_completed` at `payload.finishedAt`, else `timestamp`: when no turn is open or its turn equals the open one,
+   the prompt ends, whatever its `status` (`completed`, an interruption `aborted_streaming`, `error`): pending parts
+   and tool calls and the pending start are discarded, no turn is open, and the phase is `idle`. A different turn's
+   completion changes nothing.
+4. `canonical_item` with an object `payload.item`, by its `kind`; the item's time is its `finishedAt`, else the line's
+   `timestamp`, and its *call id* is `llmId`, else `reqId` (`id` and `turnSeq` restart with every prompt and never
+   identify a call):
+   - `reasoning`, and `message` with `role` `assistant`: a part of the call (*Reasoning*).
+   - `usage` with `usageSource` `provider` and an object `usage`: the usage of one model call (*Responses*).
+     `compact-snapshot` usage rows restate the context after a compaction and are skipped, as are other sources.
+   - `tool-call` with a `callId` whose `revision` is 0 or absent: an original tool call, at its `createdAt`, else the
+     line's `timestamp`. Revisions 1 and up are the approval updates of the same call and are skipped.
+   - `tool-output` with a `callId`: a tool result; `isError` true or false, else unknown.
+   - any other kind (user messages, auxiliary execution events): skipped.
+5. anything else is skipped, including `history_replacement`, whose `replacementItems` restate earlier items after a
+   compaction, and progress events.
+
+Every line of items 1–4 that is not skipped there is an *event*, even when it changes nothing else (a repeated
+usage row, a part without a call id, another turn's completion): it raises `lastLineMs` to its time (the time named
+above) when that is later. Skipped and malformed lines leave `lastLineMs` alone. The phase starts `idle`.
+
+#### Responses
+
+A `usage` item with a call id is one model call:
+
+1. A usage item without a call id, or whose call id was already read in this file (the engine repeats rows), adds
+   nothing more. Otherwise the call id is remembered, whatever steps 2 and 4 decide.
+2. Key `qianwenGo:<call id>`. The first file to read a key owns it (section 5), even when its row adds no request; in
+   any other file the row changes nothing further.
+3. The start is the pending start when the item's turn equals the open turn and the pending start is before the
+   item's time; otherwise the call has no start (its usage counts without a speed: a file read from the middle, a call
+   whose prompt start was not read). The pending start is cleared, the item's turn becomes the open turn and the
+   agent's model becomes the item's `model` when it has one.
+4. Tokens (3.2): input = `input_tokens` + `cache_read_input_tokens` + `cache_creation_input_tokens`, the latter two
+   also as cache reads and writes; output = `output_tokens`. A row whose input and output are both 0 adds no response.
+5. Otherwise a final response: end = the item's time (`createdAt` and `finishedAt` of a usage item are both the
+   completion time), model = the item's `model`, else the agent's; reasoning as below; `firstMs` = start +
+   `first_content_ms` when there is a start and `first_content_ms` ≤ end − start, else null.
+6. With or without a response, the phase becomes `tools` when `stopReason` is `tool_use` or a tool call is pending,
+   else `idle`.
+
+Tool calls are written before the usage of the call that made them. An original tool call whose `callId` is not
+pending becomes pending; one that is pending changes nothing. When a result clears the last pending call, its turn
+becomes the open turn, its time the pending start, and the phase `generating` from then: with parallel tools the next
+call starts at the last result. A result for a call that is not pending (a second result, or a late one after an
+interruption) starts nothing.
+
+#### Reasoning
+
+Reasoning is part of output (3.2). The provider's count is the first integer among `reasoning_tokens` and then
+`thinking_tokens` of `usage`, then of `usage.output_tokens_details`, then of `usage.completion_tokens_details`;
+reasoning = min(count, output). An explicit 0 is 0.
+
+The thread logs observed from 5.4.2 and 5.4.5 have no such count; then the call's output is split by the weight of
+its text, as the desktop app weighs text for its own token estimates:
+
+- *Parts* are kept per (turn, call id) for calls whose usage was not read yet: `reasoning` items (R) and assistant
+  `message` items (V) with the weight of their `text`, and each original tool call when it becomes pending (V) with
+  the weight of its `toolName` plus the weight of its `input`'s JSON text exactly as the line stores it (spaces and
+  escapes as written, a string with its quotes, `null` as 4). Each part counts once per kind and `id` (tool calls:
+  `callId`); a part without an `id` always counts. A part without a call id, of weight 0, or whose call's usage was
+  already read adds nothing. Signatures, user text, approval revisions and tool results never count.
+- The weight of a text (the decoded string; tool input: its raw JSON text) is 6 per Han character (U+3400–4DBF,
+  U+4E00–9FFF, U+F900–FAFF) and 1 per other UTF-16 code unit (a character above U+FFFF counts 2).
+- The usage of a call takes its parts: reasoning = output × R / (R + V), rounded to the nearest integer with ties up
+  (computed exactly); 0 when R is 0 or the call has no parts. `turn_started`, a `turn_completed` that ends the prompt
+  and a file reset (section 5) discard every pending part. Only weights and ids are kept between lines.
+- Such a response's reasoning is *estimated* when it is above 0: 6.9 and 6.11 use it like any count, and DESIGN 12
+  marks the rates it feeds with `≈`.
+
+#### Actions, modes, traffic and quota
+
+- Actions (6.10): an original tool call when it becomes pending, with `toolName`, the 6.10 digest of `input` and its
+  time, taking the agent's model at that line (the call's usage comes later); the first `tool-output` with its
+  `callId` is its result, with that item's time and `isError`.
+- Reasoning effort (EXECUTION-MODES, *Qianwen Go*): `session_meta`'s `effort`, selected for the session. No speed.
+- Traffic (10.5): the dedicated agent host only, never the shared browser or its helpers.
+- Points and the 5-hour and 7-day limits come from the app's own cache (QUOTAS 9.11), not from these logs.
+
+Verification targets: on macOS, a real session log under `~/Library/Application Support/Qianwen/qwen-agent` and its
+account folders; on both platforms, per call, the estimated reasoning against a provider count once a log has one,
+and `first_content_ms` against the measured first token.
 
 ## 5. Reading files
 
