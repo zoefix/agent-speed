@@ -35,10 +35,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         tabs.select(target)
         if !window.isVisible {
             window.contentView?.layoutSubtreeIfNeeded()
-            tabs.fitWindowToSelectedPane(animated: false)
             if let topLeft = lastTopLeft {
+                // On its last display first, so the height fits that display.
                 window.setFrameTopLeftPoint(topLeft)
+                tabs.fitWindowToSelectedPane(animated: false)
             } else {
+                tabs.fitWindowToSelectedPane(animated: false)
                 window.center()
             }
         }
