@@ -98,7 +98,7 @@ public static class HeatPalette
         SourceKind.CodeBuddyCode => Rgba.FromHex("#18AB06"),
         SourceKind.OpenBitFun => Rgba.FromHex("#F637F6"),
         SourceKind.CommandCode => Rgba.FromHex("#B675C6"),
-        SourceKind.QianwenGo => Rgba.FromHex("#6A61F6"),
+        SourceKind.QianwenGo => Rgba.FromHex("#793AFA"),
         _ => Neutral,
     };
 

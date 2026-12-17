@@ -304,7 +304,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | CodeBuddy Code | `#18AB06` leaf |
 | OpenBitFun | `#F637F6` fuchsia |
 | Command Code | `#B675C6` mauve |
-| Qianwen Go (Windows) | `#6A61F6` violet |
+| Qianwen Go (Windows) | `#793AFA` electric violet |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -368,6 +368,14 @@ pink, 0.130 from the slate and farther from the rest — as close as coral and a
 (0.111) — and reads on both appearances (contrast against `#1E1E1E`: 5.0; against white: 3.3). Like every source it
 has no icon and no short name: its dot and `source.commandCode` "Command Code", in source order (METRICS 1) after
 OpenBitFun.
+
+Qianwen Go takes electric violet `#793AFA` (OKLCH L 0.55, C 0.26, h 290°), near the purple of the Qianwen app. The
+blue-violet stretch is crowded: purples like the app's own `#6A61F6` sit within 0.05 (OKLab) of DeepSeek blue (0.041)
+and ZCode cobalt (0.047). Electric violet is at least 0.10 from every other source color and from the slate `#7C8798`
+(closest: Pi violet 0.101, DeepSeek blue 0.102, ZCode cobalt 0.106, Qoder CLI's heather 0.133) and reads on both
+appearances (contrast against `#1E1E1E`: 3.0; against white: 5.5). Like every source it has no icon and no short name:
+its dot and `source.qianwenGo` "Qianwen Go", in source order (METRICS 1) after Command Code; only the Windows app
+reads it.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
