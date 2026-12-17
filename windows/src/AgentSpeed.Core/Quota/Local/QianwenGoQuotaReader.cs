@@ -17,6 +17,9 @@ public sealed class QianwenGoQuotaReader(string folder)
     private QuotaSnapshot? _snapshot;
     private (string File, long Length, DateTime Time)[]? _files;
 
+    internal Func<string, Stream> OpenFile { get; init; } = static path =>
+        new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Qianwen", "User Data", "Default", "Local Storage", "leveldb");
 
@@ -56,7 +59,7 @@ public sealed class QianwenGoQuotaReader(string folder)
             var cache = new QianwenPointsCache();
             foreach (var (path, length, _) in files)
             {
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var stream = OpenFile(path);
                 if (path.EndsWith(".log", StringComparison.Ordinal))
                 {
                     cache.ReadLog(stream, (int)length);
@@ -69,6 +72,11 @@ public sealed class QianwenGoQuotaReader(string folder)
 
             _files = files;
             _snapshot = cache.Snapshot;
+        }
+        catch (Exception e) when (e is FileNotFoundException or EndOfStreamException)
+        {
+            // Qianwen compacted a file away after the listing: keep the last value and list the folder again.
+            _files = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {

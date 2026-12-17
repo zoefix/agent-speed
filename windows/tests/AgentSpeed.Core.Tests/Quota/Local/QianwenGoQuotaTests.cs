@@ -119,6 +119,45 @@ public sealed class QianwenGoQuotaTests
         Assert.Null(reader.Poll(Now + 30000));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileCompactedAwayDuringAPollKeepsTheLastQuota(bool truncated)
+    {
+        using var temp = new TempDirectory();
+        var compacted = temp.Combine("000002.ldb");
+        File.WriteAllBytes(temp.Combine("000001.ldb"), Table(3, Storage(Body)));
+        var compacting = false;
+        var reader = new QianwenGoQuotaReader(temp.Path)
+        {
+            OpenFile = path =>
+            {
+                if (compacting && Path.GetFileName(path) == "000002.ldb")
+                {
+                    if (truncated)
+                    {
+                        File.WriteAllBytes(path, [1, 2, 3]);
+                    }
+                    else
+                    {
+                        File.Delete(path);
+                    }
+                }
+
+                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            },
+        };
+        Assert.Equal(12345, reader.Poll(Now)?.AvailablePoints);
+
+        File.WriteAllBytes(compacted, Table(4, Storage(Body.Replace("12345", "4321", StringComparison.Ordinal))));
+        compacting = true;
+        Assert.Equal(12345, reader.Poll(Now + 30000)?.AvailablePoints);
+
+        compacting = false;
+        File.WriteAllBytes(compacted, Table(5, Storage(Body.Replace("12345", "678", StringComparison.Ordinal))));
+        Assert.Equal(678, reader.Poll(Now + 60000)?.AvailablePoints);
+    }
+
     private static byte[] Storage(string json, bool wide = true) =>
         wide ? [0, .. Encoding.Unicode.GetBytes(json)] : [1, .. Encoding.Latin1.GetBytes(json)];
 
