@@ -217,7 +217,9 @@ struct TranscriptParser: Sendable {
         }
     }
 
-    /// Moves `machine` out temporarily so mutating its associated value keeps refcount 1 (zero copy-on-write).
+    /// Moves `machine` out so a case body can take its parser with refcount 1: bind it with `guard case .x(var p) =
+    /// current`, set `current = .empty`, mutate, store it back. Never switch on a tuple holding `current` — the tuple keeps
+    /// a second reference and every mutation copies the parser's collections.
     @inline(__always)
     private mutating func withMachine<R>(_ body: (inout Machine) -> R) -> R {
         var current = Machine.empty
@@ -358,30 +360,40 @@ struct TranscriptParser: Sendable {
     /// `tools`: the line's tool calls and results (METRICS 6.10).
     mutating func consume(_ line: DecodedLine, tools: [ToolEvent] = [], deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
         withMachine { current in
-            switch (line, current) {
-            case (.codex(let extraction), .codex(var p)):
+            switch line {
+            case .codex(let extraction):
+                guard case .codex(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .codex(p)
-            case (.claude(let extraction), .claude(var p)):
+            case .claude(let extraction):
+                guard case .claude(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .claude(p)
-            case (.dsh(let extraction), .dsh(var p)):
+            case .dsh(let extraction):
+                guard case .dsh(var p) = current else { return }
                 current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .dsh(p)
-            case (.gemini(let extraction), .gemini(var p)):
+            case .gemini(let extraction):
+                guard case .gemini(var p) = current else { return }
                 current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .gemini(p)
-            case (.omp(let extraction), .omp(var p)):
+            case .omp(let extraction):
+                guard case .omp(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .omp(p)
-            case (.workbuddy(let extraction), .workbuddy(var p)):
+            case .workbuddy(let extraction):
+                guard case .workbuddy(var p) = current else { return }
                 current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .workbuddy(p)
-            case (.kimi(let extraction), .kimi(var p)):
+            case .kimi(let extraction):
+                guard case .kimi(var p) = current else { return }
                 current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .kimi(p)
-            case (.grokBuild(let extraction), .grokBuild(var p)):
+            case .grokBuild(let extraction):
+                guard case .grokBuild(var p) = current else { return }
                 current = .empty; p.consume(extraction, deduper: &deduper, emit: emit); current = .grokBuild(p)
-            case (.pi(let extraction), .pi(var p)):
+            case .pi(let extraction):
+                guard case .pi(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .pi(p)
-            case (.droid(let line), .droid(var p)):
+            case .droid(let line):
+                guard case .droid(var p) = current else { return }
                 current = .empty; p.consume(line, tools: tools, deduper: &deduper); current = .droid(p)
-            case (.commandCode(let extraction), .commandCode(var p)):
+            case .commandCode(let extraction):
+                guard case .commandCode(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .commandCode(p)
-            default: break
             }
         }
     }
@@ -412,62 +424,71 @@ struct TranscriptParser: Sendable {
     ) {
         func toolsOf(_ index: Int) -> [ToolEvent] { index < tools.count ? tools[index] : [] }
         withMachine { current in
-            switch (lines, current) {
-            case (.codex(let extractions), .codex(var p)):
+            switch lines {
+            case .codex(let extractions):
+                guard case .codex(var p) = current else { return }
                 current = .empty
                 for (index, extraction) in extractions.enumerated() {
                     p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .codex(p)
-            case (.claude(let extractions), .claude(var p)):
+            case .claude(let extractions):
+                guard case .claude(var p) = current else { return }
                 current = .empty
                 for (index, extraction) in extractions.enumerated() {
                     p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .claude(p)
-            case (.dsh(let extractions), .dsh(var p)):
+            case .dsh(let extractions):
+                guard case .dsh(var p) = current else { return }
                 current = .empty
                 for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
                 current = .dsh(p)
-            case (.gemini(let extractions), .gemini(var p)):
+            case .gemini(let extractions):
+                guard case .gemini(var p) = current else { return }
                 current = .empty
                 for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
                 current = .gemini(p)
-            case (.omp(let extractions), .omp(var p)):
+            case .omp(let extractions):
+                guard case .omp(var p) = current else { return }
                 current = .empty
                 for (index, extraction) in extractions.enumerated() {
                     p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .omp(p)
-            case (.antigravity(let batch), .antigravity(var p)):
-                if let batch {
-                    current = .empty
-                    p.consume(batch, deduper: &deduper, emit: emit)
-                    current = .antigravity(p)
-                }
-            case (.workbuddy(let extractions), .workbuddy(var p)):
+            case .antigravity(let batch):
+                guard let batch, case .antigravity(var p) = current else { return }
+                current = .empty
+                p.consume(batch, deduper: &deduper, emit: emit)
+                current = .antigravity(p)
+            case .workbuddy(let extractions):
+                guard case .workbuddy(var p) = current else { return }
                 current = .empty
                 for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
                 current = .workbuddy(p)
-            case (.kimi(let extractions), .kimi(var p)):
+            case .kimi(let extractions):
+                guard case .kimi(var p) = current else { return }
                 current = .empty
                 for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
                 current = .kimi(p)
-            case (.grokBuild(let extractions), .grokBuild(var p)):
+            case .grokBuild(let extractions):
+                guard case .grokBuild(var p) = current else { return }
                 current = .empty
                 for extraction in extractions { p.consume(extraction, deduper: &deduper, emit: emit) }
                 current = .grokBuild(p)
-            case (.pi(let extractions), .pi(var p)):
+            case .pi(let extractions):
+                guard case .pi(var p) = current else { return }
                 current = .empty
                 for (index, extraction) in extractions.enumerated() {
                     p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .pi(p)
-            case (.droid(let lines, let start), .droid(var p)):
+            case .droid(let lines, let start):
+                guard case .droid(var p) = current else { return }
                 current = .empty
                 p.noteReadStart(start)
                 for (index, line) in lines.enumerated() {
@@ -475,14 +496,14 @@ struct TranscriptParser: Sendable {
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .droid(p)
-            case (.commandCode(let extractions), .commandCode(var p)):
+            case .commandCode(let extractions):
+                guard case .commandCode(var p) = current else { return }
                 current = .empty
                 for (index, extraction) in extractions.enumerated() {
                     p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .commandCode(p)
-            default: break
             }
         }
     }
