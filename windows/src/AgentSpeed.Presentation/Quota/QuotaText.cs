@@ -11,6 +11,10 @@ public static class QuotaText
     private const long HourMs = 60 * MinuteMs;
     private const long DayMs = 24 * HourMs;
 
+    /// <summary>Available points in full with grouping, like other counts (DESIGN 12, <i>Number formats</i>): <c>12,345 points left</c>.</summary>
+    public static string Points(QuotaSnapshot snapshot, Localizer loc) =>
+        snapshot.AvailablePoints is { } count ? loc.Format("quota.qianwenGo.points", count.ToString("N0", loc.Culture)) : string.Empty;
+
     public static QuotaLabels Labels(Localizer loc)
     {
         ArgumentNullException.ThrowIfNull(loc);

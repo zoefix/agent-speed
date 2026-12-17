@@ -43,6 +43,8 @@ public sealed partial class QuotaPresence : IDisposable
 
     public bool ClaudeDesktop { get; private set; }
 
+    public bool QianwenGo { get; private set; }
+
     /// <summary>Claude Desktop's main process appeared in the latest listing (it was not in the one before).</summary>
     public bool ClaudeDesktopStarted { get; private set; }
 
@@ -57,6 +59,7 @@ public sealed partial class QuotaPresence : IDisposable
         SourceKind.Codex => Codex,
         SourceKind.ClaudeCode => ClaudeCode,
         SourceKind.ClaudeDesktop => ClaudeDesktop,
+        SourceKind.QianwenGo => QianwenGo || Agents.Contains(source),
         SourceKind.Devin => DevinDesktop || Agents.Contains(SourceKind.Devin),
         _ => Agents.Contains(source),
     };
@@ -75,6 +78,11 @@ public sealed partial class QuotaPresence : IDisposable
             if (ClaudeDesktop)
             {
                 all.Add(SourceKind.ClaudeDesktop);
+            }
+
+            if (QianwenGo)
+            {
+                all.Add(SourceKind.QianwenGo);
             }
 
             if (DevinDesktop)
@@ -102,7 +110,7 @@ public sealed partial class QuotaPresence : IDisposable
         }
 
         _table.Refresh(_entries, _lister, nowMs);
-        bool codex = false, code = false, desktop = false, devin = false;
+        bool codex = false, code = false, desktop = false, devin = false, qianwen = false;
         var agents = new HashSet<SourceKind>();
         foreach (var record in _table.Records.Values)
         {
@@ -121,12 +129,15 @@ public sealed partial class QuotaPresence : IDisposable
             if (record.Executable.Length > 0)
             {
                 desktop |= IsClaudeDesktopMain(record.Executable);
+                qianwen |= _platform.IsWindows && _platform.Normalize(record.Executable).EndsWith("/qianwenapp/qianwen.exe", StringComparison.Ordinal);
                 codex |= IsCodexApp(record.Executable);
                 devin |= _platform.IsWindows && DevinApp().IsMatch(_platform.Normalize(record.Executable));
             }
         }
 
-        var changed = codex != Codex || code != ClaudeCode || desktop != ClaudeDesktop || devin != DevinDesktop || !agents.SetEquals(Agents);
+        var changed = codex != Codex || code != ClaudeCode || desktop != ClaudeDesktop || devin != DevinDesktop
+            || qianwen != QianwenGo || !agents.SetEquals(Agents);
+        QianwenGo = qianwen;
         ClaudeDesktopStarted = desktop && !ClaudeDesktop;
         (Codex, ClaudeCode, ClaudeDesktop, DevinDesktop, Agents) = (codex, code, desktop, devin, agents);
         return changed;

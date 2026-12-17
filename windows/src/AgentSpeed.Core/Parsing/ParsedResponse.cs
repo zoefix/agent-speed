@@ -22,10 +22,13 @@ internal sealed record ParsedResponse(
     public ExecutionModes Modes { get; init; } = ExecutionModes.Empty;
 
     /// <summary>
-    /// When the response's first content was written, or its first token arrived (METRICS 3.3); null for every source but Claude,
-    /// Codex, Devin, and WorkBuddy and CodeBuddy Code calls with a measured attempt.
+    /// When the response's first content was written or its first token arrived (METRICS 3.3).
+    /// Available for sources listed in <see cref="Perf.PerfSources.RecordsLatency"/> when timing is known.
     /// </summary>
     public long? FirstMs { get; init; }
+
+    /// <summary>The reasoning share was inferred from output parts, with the provider's total unchanged.</summary>
+    public bool EstimatedReasoning { get; init; }
 
     /// <summary><c>local</c>, or the id of the remote host the response was read on (REMOTE 2.2).</summary>
     public string Host { get; init; } = Remote.RemoteHost.LocalId;

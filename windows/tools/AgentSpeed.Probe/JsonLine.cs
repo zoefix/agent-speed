@@ -121,6 +121,7 @@ internal sealed class JsonLine
         SourceKind.CodeBuddyCode => "codebuddyCode",
         SourceKind.OpenBitFun => "openbitfun",
         SourceKind.CommandCode => "commandCode",
+        SourceKind.QianwenGo => "qianwenGo",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

@@ -280,15 +280,16 @@ internal sealed class SpeedEngine
         var cells = TracksCells ? new LiveCells() : null;
 
         // Every contribution counts for its source, its own agent and its model (METRICS 6.9, Live thinking).
-        void AddIntelligence(SourceKind source, string agentId, double weight, double reasoning, string? model, string? provider)
+        void AddIntelligence(SourceKind source, string agentId, double weight, double reasoning, string? model, string? provider,
+            bool estimatedReasoning)
         {
             ref var sums = ref intelligence[(int)source];
-            sums = sums.Add(source, weight, reasoning);
+            sums = sums.Add(source, weight, reasoning, estimatedReasoning);
             if (weight > 0)
             {
-                agentIntelligence[agentId] = agentIntelligence.GetValueOrDefault(agentId).Add(source, weight, reasoning);
+                agentIntelligence[agentId] = agentIntelligence.GetValueOrDefault(agentId).Add(source, weight, reasoning, estimatedReasoning);
                 var key = new ModelSumKey(model ?? string.Empty, provider);
-                modelIntelligence[key] = modelIntelligence.GetValueOrDefault(key).Add(source, weight, reasoning);
+                modelIntelligence[key] = modelIntelligence.GetValueOrDefault(key).Add(source, weight, reasoning, estimatedReasoning);
             }
         }
 
@@ -327,12 +328,14 @@ internal sealed class SpeedEngine
                     sourceCosts[(int)response.Source] += new LiveCost(cost * fraction, output);
                 }
 
-                AddIntelligence(response.Source, response.AgentId, output, ReasoningOf(response.Tokens) * fraction, response.Model, response.Provider);
+                var reasoning = ReasoningOf(response.Tokens) * fraction;
+                AddIntelligence(response.Source, response.AgentId, output, reasoning, response.Model, response.Provider,
+                    response.EstimatedReasoning);
                 if (cells is not null)
                 {
                     var cell = new HostSource(response.Host, response.Source);
                     cells.Add(cell, output, response.Tokens.Total * fraction, estimated: false);
-                    cells.AddIntelligence(cell, output, ReasoningOf(response.Tokens) * fraction);
+                    cells.AddIntelligence(cell, output, reasoning, response.EstimatedReasoning);
                     if (response.CostMicroUsd is { } cellCost)
                     {
                         cells.AddCost(cell, new LiveCost(cellCost * fraction, output));
@@ -358,12 +361,12 @@ internal sealed class SpeedEngine
                 sourceCosts[(int)source] += new LiveCost(rate * overlap / 1000.0, output);
             }
 
-            AddIntelligence(source, agentId, output, output * reference.ThinkingShare, model, provider);
+            AddIntelligence(source, agentId, output, output * reference.ThinkingShare, model, provider, reference.EstimatedReasoning);
             if (cells is not null)
             {
                 var cell = new HostSource(host, source);
                 cells.Add(cell, output, reference.Total * overlap / 1000.0, estimated: true);
-                cells.AddIntelligence(cell, output, output * reference.ThinkingShare);
+                cells.AddIntelligence(cell, output, output * reference.ThinkingShare, reference.EstimatedReasoning);
                 if (reference.CostRate is { } cellRate)
                 {
                     cells.AddCost(cell, new LiveCost(cellRate * overlap / 1000.0, output));
@@ -1044,11 +1047,13 @@ internal sealed class SpeedEngine
 
     /// <param name="CostRate">micro-USD per second of the same reference responses (METRICS 9.5); null when none has a known cost.</param>
     /// <param name="ThinkingShare">The reasoning share of the same reference responses' output (METRICS 6.9 <c>share_ref</c>).</param>
-    private readonly record struct SpeedPair(double Output, double Total, double? CostRate = null, double ThinkingShare = 0);
+    private readonly record struct SpeedPair(double Output, double Total, double? CostRate = null, double ThinkingShare = 0,
+        bool EstimatedReasoning = false);
 
     /// <summary>Sums over a reference set (METRICS 6.2), the cost of its priced members (9.5) and its reasoning (6.9).</summary>
     private readonly record struct ReferenceSums(
-        int Count, double Output, double Total, double Seconds, long CostMicroUsd, double CostSeconds, bool HasCost, double Reasoning)
+        int Count, double Output, double Total, double Seconds, long CostMicroUsd, double CostSeconds, bool HasCost, double Reasoning,
+        bool EstimatedReasoning)
     {
         public ReferenceSums Add(Stored stored)
         {
@@ -1062,7 +1067,8 @@ internal sealed class SpeedEngine
                 CostMicroUsd + (cost ?? 0),
                 CostSeconds + (cost is null ? 0 : seconds),
                 HasCost || cost is not null,
-                Reasoning + ReasoningOf(stored.Response.Tokens));
+                Reasoning + ReasoningOf(stored.Response.Tokens),
+                EstimatedReasoning || stored.Response.EstimatedReasoning);
         }
 
         public SpeedPair? Estimate() => Seconds > 0
@@ -1070,7 +1076,7 @@ internal sealed class SpeedEngine
                 Output / Seconds,
                 Total / Seconds,
                 HasCost && CostSeconds > 0 ? CostMicroUsd / CostSeconds : null,
-                Output > 0 ? Reasoning / Output : 0)
+                Output > 0 ? Reasoning / Output : 0, EstimatedReasoning)
             : null;
     }
 

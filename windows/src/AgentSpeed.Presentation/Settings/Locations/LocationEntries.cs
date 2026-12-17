@@ -69,6 +69,7 @@ public static class LocationEntries
         LocationFolder.CodeBuddyCode => "settings.sources.codebuddyCodeHint",
         LocationFolder.OpenBitFun => "settings.sources.openbitfunHint",
         LocationFolder.CommandCode => "settings.sources.commandCodeHint",
+        LocationFolder.QianwenGo => "settings.sources.qianwenGoHint",
         _ => null,
     };
 

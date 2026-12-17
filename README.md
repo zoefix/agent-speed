@@ -119,6 +119,11 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | CodeBuddy Code (`codebuddy`, `cbc`) | `~/.codebuddy/projects` (or `$CODEBUDDY_CONFIG_DIR/projects`) |
 | OpenBitFun (desktop app and `openbitfun`) | the ledger `openbitfun/data/token_usage/records` in the app data folder (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`; or `$OPENBITFUN_USER_ROOT`) and `~/.openbitfun` (or `$OPENBITFUN_HOME`) |
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
+| Qianwen Go (千问 Go!, Windows desktop, local tasks) | `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent` or one account's `projects` folder |
+
+Qianwen Go records usage when each model call completes. The live estimate uses recent calls. Timing resumes after the last parallel tool result. The points balance and the 5-hour and 7-day limits come from the desktop app's latest local cache, separate from session folders. Open the quota panel in Qianwen Go to refresh the cache. Its reader has a separate switch in Settings → Data Sources. Cloud tasks and ordinary chats are excluded.
+
+Thinking speed uses the provider's reasoning count when available. Otherwise, `≈` marks an estimate based on the relative weighted lengths of reasoning, replies and tool calls within the same response. Reasoning is part of total output. The score card requires three responses with reasoning among the latest 20 timed responses in 30 minutes.
 
 Grok Build supplies native per-turn model batches: token counts, API duration and the actual number of model calls enter the same speed engine. Child usage is already included in its parent and is counted once; child activity remains visible. Its individual-call timeline is not stored, so intra-batch concurrency cannot be reconstructed.
 

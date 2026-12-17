@@ -49,6 +49,9 @@ public sealed record QuotaWindow(QuotaWindowKind Kind, string? Name, int? Minute
 /// </summary>
 public sealed record QuotaSnapshot(SourceKind Source, long ObservedMs, IReadOnlyList<QuotaWindow> Windows)
 {
+    /// <summary>Qianwen Go's local point balance. It is independent of both limit windows and API costs.</summary>
+    public long? AvailablePoints { get; init; }
+
     public bool HasWindows => Windows.Count > 0;
 
     /// <summary>A window's time (QUOTAS 2): its own <see cref="QuotaWindow.ObservedMs"/>, else the snapshot's.</summary>
@@ -59,9 +62,10 @@ public sealed record QuotaSnapshot(SourceKind Source, long ObservedMs, IReadOnly
     }
 
     public bool Equals(QuotaSnapshot? other) =>
-        other is not null && Source == other.Source && ObservedMs == other.ObservedMs && Windows.SequenceEqual(other.Windows);
+        other is not null && Source == other.Source && ObservedMs == other.ObservedMs && AvailablePoints == other.AvailablePoints
+        && Windows.SequenceEqual(other.Windows);
 
-    public override int GetHashCode() => HashCode.Combine(Source, ObservedMs, Windows.Count);
+    public override int GetHashCode() => HashCode.Combine(Source, ObservedMs, AvailablePoints, Windows.Count);
 }
 
 /// <summary>A window as drawn (QUOTAS 2): its label, the rounded percent, the bar's share and the reset, all reset-aware.</summary>

@@ -368,6 +368,25 @@ arrive in the order of their times, and an old cache value never lands after a n
 **Known approximation.** The bridge and the cache take their values from different responses of the same counters;
 within a window the higher value is shown, so a difference in rounding between the two shows as the higher one.
 
+### 5.7 Qianwen Go desktop (Windows)
+
+The `quotaQianwenGo` switch defaults on and requires the source to be enabled. Every 30 seconds check for
+changes under `%LOCALAPPDATA%\Qianwen\User Data\Default\Local Storage\leveldb`. This cache is separate
+from the selected transcript roots. The reader opens shared read handles on numbered table and log files.
+It never opens a database connection, takes its lock, contacts the service or stores account identifiers.
+
+Match the Chromium local-storage origin `https://p.qianwen.com` and only
+`qwen-vip-pc-v3-detail-data-v1:ucuid:<account>:points-account`. The highest LevelDB sequence wins across
+accounts. A deletion clears the observation. Validate block checksums, skip incomplete log tails, and bound
+the bytes read and decompressed. The storage value is Latin-1 or UTF-16LE JSON. The observed time is
+estimated from `expireAt` minus the ten-minute cache lifetime observed in 5.4.2.326. Opening the app's
+quota panel refreshes this cache. It can be stale and an app update may change its format.
+
+Use `data.scopes[]` entries `5H` and `WEEKLY` with their own `usedPercent` and millisecond `refreshAt`.
+A reset within one second of the observation marks an unstarted window. Show `data.totalBalance` once
+as available points. Points have no percentage or dollar cap and do not enter estimates or reports.
+The character card uses the desktop app's presence and the same 24-hour freshness check as Claude Desktop.
+
 ## 6. Running and signed in
 
 The 額度 card lists a source only while its app runs, it is signed in to a subscription, and it has a snapshot with

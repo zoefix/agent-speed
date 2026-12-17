@@ -67,7 +67,7 @@ public sealed class BoardTexts
         }
 
         var thinking = sums.LiveThinking;
-        return new BoardHeroReadouts(score, SpeedFormat.Speed(thinking), false, ThinkingZeroHold.ReadsZero(thinking), money);
+        return new BoardHeroReadouts(score, PerfText.ThinkingSpeed(sums), false, ThinkingZeroHold.ReadsZero(thinking), money);
     }
 
     /// <summary>

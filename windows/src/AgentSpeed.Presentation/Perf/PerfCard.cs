@@ -249,7 +249,12 @@ public sealed record PerfCard(
 
         var value = PerfText.Measure(id, measure, loc);
         var meaning = loc[key + ".desc"];
-        if (id == PerfComponentId.N)
+        if (id == PerfComponentId.R && component.Estimated)
+        {
+            value = "≈" + value;
+            meaning = loc["perf.comp.reasoning.estimated"];
+        }
+        else if (id == PerfComponentId.N)
         {
             meaning += " · " + loc.Format("perf.comp.pace.count", evaluation.Tools);
         }

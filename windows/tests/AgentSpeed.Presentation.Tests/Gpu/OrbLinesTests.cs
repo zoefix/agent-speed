@@ -280,6 +280,31 @@ public partial class OrbLinesTests
         Assert.InRange(fits, 1, 128);
     }
 
+    [Theory]
+    [InlineData(OrbStyle.Led)]
+    [InlineData(OrbStyle.Needle)]
+    public void AnEstimatedThinkingLineMakesRoomForItsMark(OrbStyle style)
+    {
+        var draw = new OrbLinesDraw(new FakeGlyphs());
+        var placement = OrbLinesPlacement.For(style);
+        var measured = Intelligence(Long, ZhHant).Content!;
+        var estimated = Intelligence(Long with { EstimatedThinking = true }, ZhHant).Content!;
+        Assert.Equal("≈" + measured.Second.Number, estimated.Second.Number);
+        var narrower = 0;
+        for (var s = 64.0; s <= 320; s += 2)
+        {
+            var t = placement.TextSize(s);
+            var (intelligence, thinking) = draw.WidestLines(placement, s, measured);
+            var (sameIntelligence, wider) = draw.WidestLines(placement, s, estimated);
+            Assert.Equal(intelligence, sameIntelligence);
+            Assert.Equal(thinking + Advance("≈", t), wider, 3);
+            Assert.True(draw.Fits(placement, s, measured) || !draw.Fits(placement, s, estimated));
+            narrower += draw.Fits(placement, s, measured) && !draw.Fits(placement, s, estimated) ? 1 : 0;
+        }
+
+        Assert.True(narrower > 0);
+    }
+
     [Fact]
     public void TheNeedlesLinesKeepTheirBottomCornersInsideTheHub()
     {

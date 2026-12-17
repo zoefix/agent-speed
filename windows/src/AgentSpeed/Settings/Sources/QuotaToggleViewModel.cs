@@ -29,6 +29,7 @@ internal sealed class QuotaToggleViewModel : QuotaRowViewModel
     {
         QuotaSwitch.Codex => "settings.quota.codex",
         QuotaSwitch.ClaudeDesktop => "settings.quota.claudeDesktop",
+        QuotaSwitch.QianwenGo => "settings.quota.qianwenGo",
         _ => "settings.quota.claudeCli",
     }];
 
@@ -36,6 +37,7 @@ internal sealed class QuotaToggleViewModel : QuotaRowViewModel
     {
         QuotaSwitch.Codex => "settings.quota.codex.hint",
         QuotaSwitch.ClaudeDesktop => "settings.quota.claudeDesktop.hint",
+        QuotaSwitch.QianwenGo => "settings.quota.qianwenGo.hint",
         _ => "settings.quota.claudeCli.hint",
     }];
 
@@ -77,6 +79,7 @@ internal sealed class QuotaToggleViewModel : QuotaRowViewModel
         {
             QuotaSwitch.Codex => settings.Quota.Codex,
             QuotaSwitch.ClaudeDesktop => settings.Quota.ClaudeDesktop,
+            QuotaSwitch.QianwenGo => settings.Quota.QianwenGo,
             _ => settings.Quota.ClaudeCli,
         };
         ShowOn(on);
@@ -84,8 +87,19 @@ internal sealed class QuotaToggleViewModel : QuotaRowViewModel
         {
             QuotaSwitch.Codex => settings.IsSourceEnabled(SourceKind.Codex),
             QuotaSwitch.ClaudeDesktop => settings.IsSourceEnabled(SourceKind.ClaudeDesktop),
+            QuotaSwitch.QianwenGo => settings.IsSourceEnabled(SourceKind.QianwenGo),
             _ => true,
         };
+
+        if (Switch == QuotaSwitch.QianwenGo)
+        {
+            Status = !on || !CanSwitch ? string.Empty
+                : context.State.Of(SourceKind.QianwenGo) is { } quota
+                    ? (quota.AvailablePoints is null ? string.Empty : QuotaText.Points(quota, Loc) + " · ")
+                        + QuotaText.Updated(quota.ObservedMs, context.NowMs, Loc)
+                    : Loc["settings.quota.qianwenGo.waiting"];
+            return;
+        }
 
         if (Switch != QuotaSwitch.ClaudeCli)
         {

@@ -41,7 +41,7 @@ public static class OrbLinesText
             return new OrbLinesSample(OrbLinesKind.Intelligence, null, false);
         }
 
-        var thinking = SpeedFormat.Speed(sums.LiveThinking);
+        var thinking = PerfText.ThinkingSpeed(sums);
         var content = new OrbLinesContent(
             OrbLinesKind.Intelligence,
             new OrbLine(localizer["intel.glyph"], score.Compact, string.Empty),
@@ -51,6 +51,7 @@ public static class OrbLinesText
             Tooltip(score, localizer))
         {
             ThinkingZero = ThinkingZeroHold.ReadsZero(sums.LiveThinking),
+            ThinkingEstimated = sums.EstimatedThinking,
             SpokenAlone = score.Sentence(null, localizer),
             Score = OrbLineScore.Of(score),
         };

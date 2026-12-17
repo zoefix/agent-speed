@@ -48,6 +48,7 @@ public sealed class HarnessSourceSettingsTests
     [InlineData(SourceKind.CodeBuddyCode, ".codebuddy")]
     [InlineData(SourceKind.OpenBitFun, ".openbitfun")]
     [InlineData(SourceKind.CommandCode, ".commandcode")]
+    [InlineData(SourceKind.QianwenGo, "qwen-agent")]
     public void ALocationAndToggleRoundTripAndReachTheMonitor(SourceKind kind, string relative)
     {
         var folder = LocationFolders.Of(kind);
@@ -75,6 +76,7 @@ public sealed class HarnessSourceSettingsTests
     [InlineData(SourceKind.CodeBuddyCode, """{ "version": 1, "sources": { "codex": true, "qoder": true, "qoderCli": false } }""")]
     [InlineData(SourceKind.OpenBitFun, """{ "version": 1, "sources": { "codex": true, "qoderCli": true, "codebuddyCode": false } }""")]
     [InlineData(SourceKind.CommandCode, """{ "version": 1, "sources": { "codex": true, "codebuddyCode": true, "openbitfun": false } }""")]
+    [InlineData(SourceKind.QianwenGo, """{ "version": 1, "sources": { "codex": true, "commandCode": false } }""")]
     public void OlderSettingsFilesKeepANewSourceOnWithItsAutomaticRoots(SourceKind kind, string json)
     {
         var s = SettingsSerializer.Deserialize(json);

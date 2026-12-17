@@ -150,7 +150,7 @@ public sealed record BarIntelligenceBlock(
 
         // Nothing generated in the window (Σ w = 0): the thinking number is `–` (DESIGN 10, Quiet state).
         var zero = ThinkingZeroHold.ReadsZero(sums.LiveThinking);
-        var thinking = !sums.IsActive ? Dash : zero ? "0" : SpeedFormat.Speed(sums.LiveThinking);
+        var thinking = !sums.IsActive ? Dash : zero ? "0" : PerfText.ThinkingSpeed(sums);
         var alone = score.Sentence(null, localizer);
         return new BarIntelligenceBlock(localizer["intel.glyph"], localizer["intel.thinking.glyph"], score.Compact, thinking,
             localizer["unit.tokS"], score.Form, thinking == Dash || zero, thinking == Dash ? alone : score.Sentence(thinking, localizer))

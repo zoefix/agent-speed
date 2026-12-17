@@ -173,6 +173,7 @@ public class DisplayTextTests
     [InlineData(SourceKind.CodeBuddyCode, "source.codebuddyCode", "CodeBuddy Code")]
     [InlineData(SourceKind.OpenBitFun, "source.openbitfun", "OpenBitFun")]
     [InlineData(SourceKind.CommandCode, "source.commandCode", "Command Code")]
+    [InlineData(SourceKind.QianwenGo, "source.qianwenGo", "Qianwen Go")]
     public void EverySourceHasItsOwnName(SourceKind source, string key, string english)
     {
         Assert.Equal(key, DisplayText.SourceKey(source));

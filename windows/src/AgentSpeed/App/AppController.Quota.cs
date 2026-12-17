@@ -214,7 +214,12 @@ internal sealed partial class AppController
     {
         public void Set(QuotaSwitch quota, bool on) => app._settings.Update(s => s with
         {
-            Quota = quota == QuotaSwitch.Codex ? s.Quota with { Codex = on } : s.Quota with { ClaudeDesktop = on },
+            Quota = quota switch
+            {
+                QuotaSwitch.Codex => s.Quota with { Codex = on },
+                QuotaSwitch.QianwenGo => s.Quota with { QianwenGo = on },
+                _ => s.Quota with { ClaudeDesktop = on },
+            },
         });
 
         public bool EnableClaudeCli() => app.EnableClaudeCliQuota();

@@ -81,13 +81,35 @@ public class BarQuotaBlockTests
     [Fact]
     public void OnlyAQuotaSourceIsAChoice()
     {
-        Assert.Equal(13, QuotaSettings.Sources.Count);
+        Assert.Equal(14, QuotaSettings.Sources.Count);
         Assert.Null((AppSettings.Default with { BarQuota = SourceKind.DeepSeek }).Validated().BarQuota);
         Assert.Equal(BarQuotaPercent.Used, (AppSettings.Default with { BarQuotaPercent = (BarQuotaPercent)7 }).Validated().BarQuotaPercent);
         Assert.Equal("off", BarQuotaSettings.Key(SourceKind.OpenCode));
         Assert.Equal(["codex", "claudeCode", "claudeDesktop", "gemini", "antigravity", "workbuddy", "zcode", "kimi", "grokBuild", "droid", "devin",
-            "qoder", "qoderCli"], QuotaSettings.Sources.Select(s => BarQuotaSettings.Key(s)));
+            "qoder", "qoderCli", "qianwenGo"], QuotaSettings.Sources.Select(s => BarQuotaSettings.Key(s)));
         Assert.All(QuotaSettings.Sources, s => Assert.Equal(s, BarQuotaSettings.Parse(BarQuotaSettings.Key(s))));
+    }
+
+    [Fact]
+    public void QianwenGoKeepsItsPointsSeparateFromWindowPercentages()
+    {
+        var kind = SourceKind.QianwenGo;
+        var snapshot = new QuotaSnapshot(kind, Now, [Five, Week]) { AvailablePoints = 12345 };
+        var state = new QuotaState { Snapshots = QuotaState.Empty.Snapshots.Add(kind, snapshot), Active = [kind] };
+        var settings = AppSettings.Default with { BarQuota = kind };
+        var block = Block(settings, state, En);
+        Assert.Equal(["68%", "42%"], block.Lines.Select(l => l.Number));
+        Assert.Contains("12,345 points left", block.TooltipLines);
+        Assert.Equal("12,345 points left", QuotaLines.Of(snapshot, Now, En)[0].Amount);
+        Assert.Equal("可用積分 12,345", QuotaText.Points(snapshot, ZhHant));
+        Assert.Equal("1,234,567 points left", QuotaText.Points(snapshot with { AvailablePoints = 1_234_567 }, En));
+        Assert.Equal(string.Empty, QuotaLines.Of(snapshot, Now, En)[1].Amount);
+        Assert.Equal(snapshot, Assert.Single(state.CardSources([kind])));
+        Assert.NotEqual(snapshot, snapshot with { AvailablePoints = 100 });
+        var off = settings with { Quota = settings.Quota with { QianwenGo = false } };
+        Assert.False(SettingsSerializer.Deserialize(SettingsSerializer.Serialize(off)).ShowsQuota(kind));
+        Assert.False(settings.WithSourceEnabled(kind, false).ShowsQuota(kind));
+        Assert.Equal(BarQuotaForm.Off, Block(off, state).Form);
     }
 
     // MARK: Lines

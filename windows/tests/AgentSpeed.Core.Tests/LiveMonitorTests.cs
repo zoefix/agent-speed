@@ -174,7 +174,8 @@ public sealed class LiveMonitorTests : IDisposable
         QoderCliRoot: _temp.Combine("home", ".qoder"),
         CodeBuddyCodeRoot: _temp.Combine("home", ".codebuddy"),
         OpenBitFunRoot: _temp.Combine("home", ".openbitfun"),
-        CommandCodeRoot: _temp.Combine("home", ".commandcode"));
+        CommandCodeRoot: _temp.Combine("home", ".commandcode"),
+        QianwenGoRoot: _temp.Combine("home", "qwen-agent"));
 
     private sealed class HubProbe
     {

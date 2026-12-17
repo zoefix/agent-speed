@@ -144,6 +144,11 @@ public sealed record BarQuotaBlock(SourceKind Source, BarQuotaForm Form, IReadOn
             return new BarQuotaLine(w.Label, QuotaText.Percent(remaining ? 100 - w.Percent : w.Percent), w.Estimated, pale,
                 !pale && w.Tone == QuotaTone.Critical);
         }).ToList();
+        if (snapshot.AvailablePoints is not null)
+        {
+            words.Add(QuotaText.Points(snapshot, loc));
+        }
+
         var spoken = loc.Format("a11y.bar.quota", name, string.Join(separator, words));
         return new BarQuotaBlock(source, BarQuotaForm.Windows, drawn, status is null ? spoken : spoken + separator + status)
         {

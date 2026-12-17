@@ -66,6 +66,7 @@ public static class HistoryCsv
         SourceKind.CodeBuddyCode => "codebuddy-code",
         SourceKind.OpenBitFun => "openbitfun",
         SourceKind.CommandCode => "command-code",
+        SourceKind.QianwenGo => "qianwen-go",
         _ => "unknown",
     };
 

@@ -81,8 +81,8 @@ internal sealed class LiveCells
 
     public void AddCost(HostSource cell, LiveCost value) => _cost[cell] = _cost.GetValueOrDefault(cell) + value;
 
-    public void AddIntelligence(HostSource cell, double weight, double reasoning) =>
-        _intelligence[cell] = _intelligence.GetValueOrDefault(cell).Add(cell.Source, weight, reasoning);
+    public void AddIntelligence(HostSource cell, double weight, double reasoning, bool estimatedReasoning) =>
+        _intelligence[cell] = _intelligence.GetValueOrDefault(cell).Add(cell.Source, weight, reasoning, estimatedReasoning);
 
     /// <summary>Merges an agent's performance value into its cell (METRICS 6.9 <i>Sets and groups</i>).</summary>
     public void AddScore(HostSource cell, Perf.PerfSetValue score)

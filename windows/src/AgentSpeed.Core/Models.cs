@@ -56,6 +56,9 @@ public enum SourceKind
 
     /// <summary>Command Code (CLI and its VS Code extension): one session transcript per agent, METRICS 4.22.</summary>
     CommandCode,
+
+    /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
+    QianwenGo,
 }
 
 public enum AgentPhase
@@ -358,6 +361,7 @@ public abstract record SpeedEvent
 /// <param name="CodeBuddyCodeRoot">A CodeBuddy Code config folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="OpenBitFunRoot">An OpenBitFun user data folder, its <c>data/token_usage</c> folder or a home in place of its list.</param>
 /// <param name="CommandCodeRoot">A Command Code config folder or its <c>projects</c> folder in place of its list.</param>
+/// <param name="QianwenGoRoot">A Qianwen Go <c>qwen-agent</c> data folder in place of its list.</param>
 public sealed record MonitorConfiguration(
     IReadOnlySet<SourceKind> EnabledSources,
     string? CodexRoot = null,
@@ -381,7 +385,8 @@ public sealed record MonitorConfiguration(
     string? QoderCliRoot = null,
     string? CodeBuddyCodeRoot = null,
     string? OpenBitFunRoot = null,
-    string? CommandCodeRoot = null)
+    string? CommandCodeRoot = null,
+    string? QianwenGoRoot = null)
 {
     public static MonitorConfiguration Default { get; } =
         new(new HashSet<SourceKind>(Enum.GetValues<SourceKind>()));
@@ -417,6 +422,7 @@ public sealed record MonitorConfiguration(
         LocationFolder.CodeBuddyCode => CodeBuddyCodeRoot,
         LocationFolder.OpenBitFun => OpenBitFunRoot,
         LocationFolder.CommandCode => CommandCodeRoot,
+        LocationFolder.QianwenGo => QianwenGoRoot,
         _ => null,
     };
 

@@ -28,6 +28,7 @@ public enum LocationFolder
     CodeBuddyCode,
     OpenBitFun,
     CommandCode,
+    QianwenGo,
 }
 
 public static class LocationFolders
@@ -61,6 +62,7 @@ public static class LocationFolders
         LocationFolder.CodeBuddyCode => "codebuddyCode",
         LocationFolder.OpenBitFun => "openbitfun",
         LocationFolder.CommandCode => "commandCode",
+        LocationFolder.QianwenGo => "qianwenGo",
         _ => throw new ArgumentOutOfRangeException(nameof(folder)),
     };
 
@@ -107,6 +109,7 @@ public static class LocationFolders
         SourceKind.CodeBuddyCode => LocationFolder.CodeBuddyCode,
         SourceKind.OpenBitFun => LocationFolder.OpenBitFun,
         SourceKind.CommandCode => LocationFolder.CommandCode,
+        SourceKind.QianwenGo => LocationFolder.QianwenGo,
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 

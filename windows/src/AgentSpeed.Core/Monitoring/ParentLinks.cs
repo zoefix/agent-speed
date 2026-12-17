@@ -59,6 +59,9 @@ internal enum LinkKind : byte
 
     /// <summary>Command Code: no parent; forks and clones are sessions of their own (METRICS 4.22).</summary>
     CommandCodeSession,
+
+    /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
+    QianwenGoSession,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>
@@ -78,6 +81,7 @@ internal readonly record struct AgentLink(
         Pi.PiParser pi => new AgentLink(pi.AgentId, LinkKind.PiPath, null, pi.ParentPath, pi.HeaderMs),
         Droid.DroidParser droid => new AgentLink(droid.AgentId, LinkKind.DroidPath, null, droid.ParentPath, null),
         CommandCode.CommandCodeParser commandCode => new AgentLink(commandCode.AgentId, LinkKind.CommandCodeSession, null, null, null),
+        QianwenGo.QianwenGoParser qianwenGo => new AgentLink(qianwenGo.AgentId, LinkKind.QianwenGoSession, null, null, null),
         OpenClaw.OpenClawParser openClaw => new AgentLink(openClaw.AgentId, LinkKind.OpenClawWindow, openClaw.AgentId, openClaw.ParentId, openClaw.HeaderMs),
         AntigravityParser antigravity => new AgentLink(
             antigravity.AgentId,

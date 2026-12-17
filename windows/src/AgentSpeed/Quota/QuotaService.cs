@@ -72,6 +72,7 @@ internal sealed class QuotaService : IDisposable
     private readonly object _gate = new();
     private readonly Timer _timer;
     private readonly DesktopQuotaReader _desktop;
+    private readonly QianwenGoQuotaReader? _qianwen;
     private readonly ClaudeCliQuotaReader _cli;
     private readonly ClaudeCodeUsageCache _cliCache = ClaudeCodeUsageCache.ForThisComputer();
     private readonly QuotaSignIn _signIn = QuotaSignIn.ForThisComputer();
@@ -114,6 +115,7 @@ internal sealed class QuotaService : IDisposable
         _estimator = estimator;
         Bridge = new ClaudeCliBridge(ClaudeCliPaths.Default(dataFolder: AppPaths.DataDirectory), OpenHelper);
         _desktop = new DesktopQuotaReader(DesktopCacheFolders);
+        _qianwen = sandboxed ? null : new QianwenGoQuotaReader(QianwenGoQuotaReader.DefaultFolder);
         _cli = new ClaudeCliQuotaReader(Bridge.Paths.QuotaFile);
         _zcodeKeys = sandboxed || !OperatingSystem.IsWindows() ? new MemoryZcodeKeyStore() : new CredentialManagerZcodeKeyStore();
         _antigravity = OperatingSystem.IsWindows() && !sandboxed ? new AntigravityProcessLocator(Home) : null;
@@ -478,6 +480,15 @@ internal sealed class QuotaService : IDisposable
             snapshots[SourceKind.ClaudeDesktop] = desktop;
         }
 
+        if (!shown.Contains(SourceKind.QianwenGo))
+        {
+            _qianwen?.Reset();
+        }
+        else if (_qianwen?.Poll(now) is { } qianwen)
+        {
+            snapshots[SourceKind.QianwenGo] = qianwen;
+        }
+
         if (shown.Contains(SourceKind.ClaudeCode) && ClaudeCodeRoutes.Join(_cli.Snapshot, _cliCache.Snapshot) is { } cli)
         {
             snapshots[SourceKind.ClaudeCode] = cli;
@@ -507,6 +518,11 @@ internal sealed class QuotaService : IDisposable
             if (DesktopOnCard(p.ClaudeDesktop, snapshots.GetValueOrDefault(SourceKind.ClaudeDesktop), now))
             {
                 active.Add(SourceKind.ClaudeDesktop);
+            }
+
+            if (DesktopOnCard(p.Runs(SourceKind.QianwenGo), snapshots.GetValueOrDefault(SourceKind.QianwenGo), now))
+            {
+                active.Add(SourceKind.QianwenGo);
             }
 
             foreach (var source in snapshots.Keys.Where(s => !IsPhaseOne(s)))
@@ -547,9 +563,10 @@ internal sealed class QuotaService : IDisposable
             return ImmutableDictionary<QuotaEstimateKey, QuotaWindowEstimate>.Empty;
         }
 
-        estimator.SetEnabled(shown);
+        // The points account has no dollar cap. Keep the balance and window percentages local.
+        estimator.SetEnabled(shown.Where(s => s != SourceKind.QianwenGo));
         estimator.RefreshSignIns(now, shown.Contains(SourceKind.Codex), shown.Contains(SourceKind.ClaudeCode) || shown.Contains(SourceKind.ClaudeDesktop));
-        foreach (var snapshot in snapshots.Values)
+        foreach (var snapshot in snapshots.Values.Where(s => s.Source != SourceKind.QianwenGo))
         {
             estimator.Snapshot(snapshot, snapshot.Source == SourceKind.ClaudeDesktop ? _desktop.Organization : null);
         }
@@ -614,7 +631,8 @@ internal sealed class QuotaService : IDisposable
         return estimator.Entries(nowMs, origin, s => inputs.Shown.Contains(s) || inputs.HostShown.Contains(s));
     }
 
-    private static bool IsPhaseOne(SourceKind source) => source is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop;
+    private static bool IsPhaseOne(SourceKind source) =>
+        source is SourceKind.Codex or SourceKind.ClaudeCode or SourceKind.ClaudeDesktop or SourceKind.QianwenGo;
 
     /// <summary>Claude Desktop is on the 額度 card while it runs and its snapshot is at most <see cref="DesktopSignedInMs"/> old.</summary>
     internal static bool DesktopOnCard(bool runs, QuotaSnapshot? snapshot, long nowMs) =>

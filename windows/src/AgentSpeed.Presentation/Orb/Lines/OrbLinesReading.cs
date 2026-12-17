@@ -26,6 +26,9 @@ public sealed record OrbLinesContent(OrbLinesKind Kind, OrbLine First, OrbLine S
     /// <summary>Intelligence: the thinking line's value reads 0, so it hides after its hold (<see cref="OrbThinkingFade"/>).</summary>
     public bool ThinkingZero { get; init; }
 
+    /// <summary>Intelligence: the thinking value includes estimated reasoning, so it may carry <see cref="Perf.PerfText.EstimateMark"/>.</summary>
+    public bool ThinkingEstimated { get; init; }
+
     /// <summary>Intelligence: what the label adds while the thinking line is hidden (<c>a11y.orb.intel.only</c>).</summary>
     public string? SpokenAlone { get; init; }
 
