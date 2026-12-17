@@ -94,6 +94,7 @@ void MonitorWorker::startMonitor(qint64 now) {
     monitor_->setPerfBaselines(baselines_);
     monitor_->setScoreSubsets(allSets());
     monitor_->setPeakSubsets(orbSets());
+    monitor_->setRestingSubsets(boardSets());
     monitor_->start(now, localMidnightMs(now));
     // A new monitor takes every host's received state as seeded, without reconnecting (REMOTE 7 Monitor restart).
     if (options_.remoteFeed) monitor_->applyRemote(options_.remoteFeed->attach(), now);
@@ -602,6 +603,7 @@ void MonitorWorker::tick() {
         appliedOrbs_ = options_.orbs;
         monitor_->setScoreSubsets(allSets());
         monitor_->setPeakSubsets(orbSets());
+        monitor_->setRestingSubsets(boardSets());
     }
     {
         std::lock_guard lock(optionsMutex_);
@@ -675,6 +677,12 @@ std::vector<agentspeed::hosts::Subset> MonitorWorker::allSets() const {
     for (const auto& sources : sets_) sets.push_back({sources, std::nullopt});
     for (const auto& board : options_.boards) sets.push_back({board.sources, board.hosts});
     for (const auto& orb : options_.orbs) sets.push_back({orb.sources, orb.hosts});
+    return sets;
+}
+
+std::vector<agentspeed::hosts::Subset> MonitorWorker::boardSets() const {
+    std::vector<agentspeed::hosts::Subset> sets;
+    for (const auto& board : options_.boards) sets.push_back({board.sources, board.hosts});
     return sets;
 }
 

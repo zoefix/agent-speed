@@ -137,6 +137,7 @@ if(AGENTSPEED_BUILD_APP)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Network Widgets)
     add_executable(agentspeed_app_tests
         app/board_fade_test.cpp
+        app/board_resting_test.cpp
         app/character_library_test.cpp
         app/character_live_test.cpp
         app/character_quota_test.cpp
@@ -157,6 +158,7 @@ if(AGENTSPEED_BUILD_APP)
         app/source_location_settings_test.cpp
         app/system_usage_service_test.cpp
         ../app/src/board/board_store.cpp
+        ../app/src/board/board_view.cpp
         ../app/src/characters/character_library.cpp
         ../app/src/characters/character_transport.cpp
         ../app/src/lan/lan_connection.cpp
@@ -165,6 +167,7 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/lan/lan_server.cpp
         ../app/src/lan/lan_targets.cpp
         ../app/src/format.cpp
+        ../app/src/heat.cpp
         ../app/src/orb/character/character_activity.cpp
         ../app/src/orb/character/character_live.cpp
         ../app/src/orb/character/character_quota.cpp
@@ -174,6 +177,7 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/orb/orb_idle.cpp
         ../app/src/orbs/orbs_store.cpp
         ../app/src/orbs/size_slider_action.cpp
+        ../app/src/perf_card.cpp
         ../app/src/preferences.cpp
         ../app/src/quota/quota_estimate_text.cpp
         ../app/src/quota/quota_text.cpp

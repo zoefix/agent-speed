@@ -142,6 +142,7 @@ private:
     OrbViews orbs_;
     // The requested score sets, then one per board, then one per orb (with their hosts, DESIGN 13).
     std::vector<agentspeed::hosts::Subset> allSets() const;
+    std::vector<agentspeed::hosts::Subset> boardSets() const;
     std::vector<agentspeed::hosts::Subset> orbSets() const;
     // The same by sources only (the demo snapshot).
     std::vector<std::optional<std::vector<agentspeed::SourceKind>>> sourceSets() const;
