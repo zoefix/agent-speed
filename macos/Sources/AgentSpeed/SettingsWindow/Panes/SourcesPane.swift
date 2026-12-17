@@ -156,7 +156,7 @@ private struct SourceStatusLabel: View {
 
 /// A source's location list (DESIGN 5, METRICS 2.1): one row per entry, then Add Folder… and Reset. A pick that is in
 /// the list already, that the automatic entry reads already, or beyond the limit changes nothing and says why.
-private struct SourceLocationList: View {
+struct SourceLocationList: View {
     let folder: TranscriptFolder
     let model: AppModel
     @State private var host = HostWindow()

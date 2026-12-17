@@ -12,6 +12,8 @@ enum IntelligencePreviews {
     struct Scenario {
         var score: PerfSetReading
         var thinking: Double
+        /// Qianwen Go's estimated reasoning: the rate reads `≈` (DESIGN 12).
+        var estimated = false
     }
 
     static func score(_ form: PerfValueForm, _ shown: Int?, provisional: Bool = false, count: Int = 1) -> PerfSetReading {
@@ -20,17 +22,18 @@ enum IntelligencePreviews {
     }
 
     /// The prototype's gallery: live (the top of four), provisional, a compact five-digit score, resting pale on one
-    /// line, and none while an agent has fewer than three timed requests.
+    /// line, none while an agent has fewer than three timed requests, and an estimated thinking rate.
     static let scenarios = [
         Scenario(score: score(.live, 1286, count: 4), thinking: 128),
         Scenario(score: score(.live, 1048, provisional: true), thinking: 64),
         Scenario(score: score(.live, 12_840), thinking: 41),
         Scenario(score: score(.resting, 1452), thinking: 0),
         Scenario(score: .none, thinking: 22),
+        Scenario(score: score(.live, 1042), thinking: 4.8, estimated: true),
     ]
 
     static func content(_ scenario: Scenario) -> OrbLineContent {
-        .intelligence(score: scenario.score, thinking: SpeedFormat.speed(scenario.thinking))
+        .intelligence(score: scenario.score, thinking: SpeedFormat.thinking(scenario.thinking, estimated: scenario.estimated))
     }
 
     static func render(model: AppModel, into directory: URL) {
