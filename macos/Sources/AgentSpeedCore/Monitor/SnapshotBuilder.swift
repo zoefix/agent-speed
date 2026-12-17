@@ -119,7 +119,7 @@ enum SnapshotBuilder {
 
     static func running(_ output: EngineOutput, context: SnapshotContext) -> SpeedSnapshot {
         let agents = output.agents.map(agentStatus(from:))
-        let recentAgents = output.recentAgents.map(agentStatus(from:))
+        let restingAgents = output.restingAgents.map(agentStatus(from:))
         let sources = SourceKind.allCases.map { kind in
             let info = context.sources[kind]
             return SourceStatus(
@@ -166,7 +166,7 @@ enum SnapshotBuilder {
         if !context.remote.hosts.isEmpty {
             (snapshot.hosts, snapshot.hostSources) = hosts(output, context: context)
         }
-        snapshot.recentAgents = recentAgents
+        snapshot.restingAgents = restingAgents
         snapshot.codexQuota = context.codexQuota
         return snapshot
     }

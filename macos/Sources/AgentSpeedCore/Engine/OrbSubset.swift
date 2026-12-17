@@ -224,15 +224,6 @@ public enum OrbSubset {
         !status.enabled || (!status.available && status.today.requests == 0 && status.live == .zero)
     }
 
-    /// Sources within `sources` (nil = every source) that are currently available on `snapshot`.
-    static func availableSources(_ snapshot: SpeedSnapshot, sources: SourceSet?) -> SourceSet {
-        var included = (sources ?? .everything).intersection(.everything)
-        for status in snapshot.sources where included.contains(status.kind) && isUnavailable(status) {
-            included.remove(SourceSet(status.kind))
-        }
-        return included
-    }
-
     static func filtered(_ agents: [AgentStatus], to sources: SourceSet, hosts: Set<String>? = nil) -> [AgentStatus] {
         var kept = agents.filter { sources.contains($0.source) && (hosts?.contains($0.host) ?? true) }
         let ids = Set(kept.map(\.id))

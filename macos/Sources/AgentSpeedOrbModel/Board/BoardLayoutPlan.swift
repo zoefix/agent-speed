@@ -99,9 +99,12 @@ public enum BoardLayoutPlanner {
     /// An expanded group shows up to this many sub rows.
     public static let expandedLimit = 8
 
-    public static func plan(_ all: [BoardPlanGroup], metrics m: BoardLayoutMetrics, expanded: String? = nil) -> [BoardPlannedRow] {
+    /// `rest`: groups that do not fit are summed up in a `boards.moreGroups` row; without it (resting rows, DESIGN 2c)
+    /// they are left out.
+    public static func plan(_ all: [BoardPlanGroup], metrics m: BoardLayoutMetrics, expanded: String? = nil,
+                            rest: Bool = true) -> [BoardPlannedRow] {
         var shown = min(all.count, m.groupLimit)
-        func restRow() -> Double { all.count > shown ? m.moreHeight : 0 }
+        func restRow() -> Double { rest && all.count > shown ? m.moreHeight : 0 }
         while shown > 1, Double(shown) * m.groupHeight + restRow() > m.room { shown -= 1 }
         var free = m.room - Double(shown) * m.groupHeight - restRow()
 
@@ -153,7 +156,7 @@ public enum BoardLayoutPlanner {
                 y += m.moreHeight
             }
         }
-        if all.count > shown {
+        if rest, all.count > shown {
             let hidden = all[shown...]
             rows.append(BoardPlannedRow(kind: .moreGroups(count: hidden.count, live: hidden.reduce(0) { $0 + max(0, $1.live) }),
                                         key: "#rest", y: y, height: m.moreHeight))
