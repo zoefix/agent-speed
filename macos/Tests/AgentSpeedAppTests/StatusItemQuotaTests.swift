@@ -302,7 +302,9 @@ struct StatusItemQuotaTests {
         let l10n = Localizer(preference: .zhHant)
         #expect(l10n("settings.bar.quota") == "顯示額度")
         #expect(BarQuotaPercent.allCases.map { l10n($0.titleKey) } == ["已用", "剩餘"])
-        #expect(QuotaController.sources.count == 13, "every quota source is offered")
+        #expect(QuotaController.sources.count == 14 && QuotaController.sources.last == .qianwenGo,
+                "every quota source is offered")
+        #expect(AppSettings.barQuotaSource("qianwenGo") == .qianwenGo)
     }
 
     // MARK: With the other blocks

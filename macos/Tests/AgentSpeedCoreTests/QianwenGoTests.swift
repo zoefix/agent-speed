@@ -425,6 +425,43 @@ struct QianwenGoTests {
         }
     }
 
+    // MARK: - Quota (QUOTAS 6, 9.11)
+
+    @Test func theAppRunsByItsBundleWhereverItIsInstalled() {
+        func apps(_ rows: [[String: Any]]) -> QuotaApps {
+            let inspector = FixtureInspector()
+            let all: [[String: Any]] = [["pid": 1, "ppid": 0, "start": 0, "exe": "/sbin/launchd"]] + rows
+            inspector.update(all)
+            let table = ProcessTable(platform: TrafficPlatform(kind: .macos, home: "/Users/dev"))
+            table.refresh(all.map(FixtureInspector.entry), inspector: inspector, nowMs: 1000)
+            return QuotaApps.of(table, inspector: inspector)
+        }
+        let app = "/Users/dev/Applications/Qianwen.app/Contents/MacOS/Qianwen"
+        let host = "/Applications/Qianwen.app/Contents/Frameworks/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host"
+        #expect(apps([["pid": 10, "ppid": 1, "start": 100, "exe": app, "bundle": "com.alibaba.tongyi"]]).runs(.qianwenGo))
+        #expect(!apps([["pid": 10, "ppid": 1, "start": 100, "exe": app, "bundle": "com.example.other"]]).runs(.qianwenGo))
+        let agent = apps([["pid": 11, "ppid": 1, "start": 100, "exe": host, "bundle": "com.alibaba.tongyi.agent-host"]])
+        #expect(agent.runs(.qianwenGo) && !agent.qianwenApp && agent.agents == [.qianwenGo])
+        #expect(!QuotaApps.none.runs(.qianwenGo))
+    }
+
+    @Test func theReaderGivesTheWindowsWithThePoints() throws {
+        let temp = try TempDirectory()
+        try Data(QianwenFixture.log([QianwenFixture.batch(5, [(QianwenFixture.key, QianwenFixture.storage(QianwenFixture.body))])]))
+            .write(to: temp.file("000003.log"))
+        var reader = QianwenGoQuotaReader(folder: temp.url)
+        #expect(reader.snapshot == nil)
+        let changed = reader.refresh()
+        #expect(changed)
+        let snapshot = try #require(reader.snapshot)
+        #expect(snapshot.source == .qianwenGo && snapshot.observedMs == QianwenFixture.now && snapshot.availablePoints == 12345)
+        #expect(snapshot.windows.map(\.kind) == [.fiveHour, .sevenDay])
+        reader.reset()
+        #expect(reader.snapshot == nil)
+        #expect(QianwenGoQuotaReader.defaultFolder(home: URL(fileURLWithPath: "/Users/dev")).path
+            == "/Users/dev/Library/Application Support/Qianwen/Default/Local Storage/leveldb")
+    }
+
     @Test func sourceOrderAndRegistrations() {
         #expect(SourceKind.allCases.last == .qianwenGo && TranscriptFolder.allCases.last == .qianwenGo)
         #expect(SourceSet(.qianwenGo).rawValue == 1 << 23)

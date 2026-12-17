@@ -7,6 +7,12 @@ extension Localizer {
         QuotaFormat(strings: QuotaStrings { self($0) }, locale: locale)
     }
 
+    /// Qianwen Go's available points (DESIGN 4, *Points*): `quota.qianwenGo.points` with the whole number in the locale's
+    /// digit grouping, never compact (`12,345 points left`).
+    func quotaPoints(_ count: Int64) -> String {
+        self("quota.qianwenGo.points", count.formatted(.number.locale(locale).grouping(.automatic)) as NSString)
+    }
+
     /// `a11y.quota.window`: `7d 已用 94%，週五 09:00 重置`, or `a11y.quota.windowNoReset` without a reset time.
     func quotaWindowSpoken(_ window: QuotaShownWindow, nowMs: Int64) -> String {
         guard let resets = window.resetsAtMs else { return self("a11y.quota.windowNoReset", window.label, window.percent) }

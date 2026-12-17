@@ -4,7 +4,7 @@ import Foundation
 /// Qianwen Go's points-account cache (QUOTAS 5.7) in the app's Chromium local storage. The folder is never opened as a
 /// database, which would take the app's lock and could create files: only numbered tables and logs are read, and only
 /// when the listing changed. The caller sets the cadence.
-struct QianwenGoQuotaReader: Sendable {
+public struct QianwenGoQuotaReader: Sendable {
     static let maxFiles = 128
     static let maxFileBytes: Int64 = 32 << 20
     static let maxTotalBytes: Int64 = 128 << 20
@@ -23,25 +23,31 @@ struct QianwenGoQuotaReader: Sendable {
     private var files: [ListedFile]?
     private(set) var quota: QianwenGoQuota?
 
-    init(folder: URL) {
+    public init(folder: URL) {
         self.folder = folder
+    }
+
+    /// The windows with the available points, as the quota lines show them (QUOTAS 2, 9.11).
+    public var snapshot: QuotaSnapshot? {
+        quota.map { QuotaSnapshot(source: .qianwenGo, observedMs: $0.observedMs, windows: $0.windows,
+                                  availablePoints: $0.availablePoints) }
     }
 
     /// `~/Library/Application Support/Qianwen/Default/Local Storage/leveldb`: on macOS Chromium's user data folder has no
     /// `User Data` level.
-    static func defaultFolder(home: URL) -> URL {
+    public static func defaultFolder(home: URL) -> URL {
         home.appendingPathComponent("Library/Application Support/Qianwen/Default/Local Storage/leveldb", isDirectory: true)
     }
 
     /// Forgets the value and the listing.
-    mutating func reset() {
+    public mutating func reset() {
         files = nil
         quota = nil
     }
 
     /// Lists the folder and reads it again when a file was added, removed or changed. True when the quota changed.
     @discardableResult
-    mutating func refresh() -> Bool {
+    public mutating func refresh() -> Bool {
         let previous = quota
         poll()
         return quota != previous

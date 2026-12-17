@@ -2,8 +2,8 @@ import AgentSpeedCore
 import Foundation
 
 /// The quota readers' file work, off the main thread (QUOTAS 4–6): the Claude Desktop cache, the Claude CLI's quota
-/// file joined with Claude Code's usage cache (5.6), the bridge's status, the signed-in markers and the light process
-/// listing. One serial queue runs it.
+/// file joined with Claude Code's usage cache (5.6), Qianwen Go's points cache (9.11), the bridge's status, the
+/// signed-in markers and the light process listing. One serial queue runs it.
 final class QuotaWorker: @unchecked Sendable {
     /// What one round should look at.
     struct Request: Sendable {
@@ -11,6 +11,8 @@ final class QuotaWorker: @unchecked Sendable {
         var desktop: Bool
         var desktopRunning: Bool
         var desktopStarted: Bool
+        /// Qianwen Go's source is enabled and its switch on; off forgets the cache's listing and value.
+        var qianwen = false
         var cli: Bool
         var bridgeStatus: Bool
         /// Each marker only for an enabled source with its quota on (QUOTAS 9.1).
@@ -22,6 +24,7 @@ final class QuotaWorker: @unchecked Sendable {
     /// What it found; nil fields were not looked at.
     struct Result: Sendable {
         var desktop: QuotaSnapshot??
+        var qianwen: QuotaSnapshot??
         var cli: QuotaSnapshot??
         var cliReceivedMs: Int64??
         var bridgeStatus: StatusLineSettings.Status?
@@ -36,6 +39,8 @@ final class QuotaWorker: @unchecked Sendable {
     let queue = DispatchQueue(label: "AgentSpeed.quota", qos: .utility)
     let bridge: ClaudeStatusLineBridge
     private let desktopReader: DesktopQuotaReader
+    private var qianwenReader: QianwenGoQuotaReader
+    private var qianwenCheckedMs: Int64?
     private var cliReader: ClaudeCliQuotaReader
     private var usageCache: ClaudeCodeUsageCache
     private var codexSignIn: QuotaSignIn
@@ -44,13 +49,18 @@ final class QuotaWorker: @unchecked Sendable {
     /// The estimate's keys (QUOTAS 10.1); nil leaves the ids unused.
     private var keys: QuotaAccountKeys?
 
+    /// Qianwen's cache is looked at no more often than this (QUOTAS 9.11).
+    static let qianwenIntervalMs: Int64 = 30_000
+
     init(bridge: ClaudeStatusLineBridge, desktopFolder: URL = DesktopQuotaReader.defaultFolder,
+         qianwenFolder: URL = QianwenGoQuotaReader.defaultFolder(home: FileManager.default.homeDirectoryForCurrentUser),
          signInFiles: (codex: URL, claude: URL) = (QuotaSignIn.codexFile, QuotaSignIn.claudeFile)) {
         self.bridge = bridge
         codexSignIn = QuotaSignIn(.codex, file: signInFiles.codex)
         claudeSignIn = QuotaSignIn(.claudeCode, file: signInFiles.claude)
         usageCache = ClaudeCodeUsageCache(file: signInFiles.claude)
         desktopReader = DesktopQuotaReader(folder: desktopFolder)
+        qianwenReader = QianwenGoQuotaReader(folder: qianwenFolder)
         cliReader = ClaudeCliQuotaReader(file: bridge.quotaFile)
     }
 
@@ -80,6 +90,16 @@ final class QuotaWorker: @unchecked Sendable {
             if let keys, let organization = desktopReader.organization {
                 result.desktopOrgKey = keys.desktop(organization: organization)
             }
+        }
+        if request.qianwen {
+            if qianwenCheckedMs.map({ request.nowMs < $0 || request.nowMs - $0 >= Self.qianwenIntervalMs }) ?? true {
+                qianwenCheckedMs = request.nowMs
+                qianwenReader.refresh()
+            }
+            result.qianwen = .some(qianwenReader.snapshot)
+        } else if qianwenCheckedMs != nil {
+            qianwenReader.reset()
+            qianwenCheckedMs = nil
         }
         if request.cli {
             cliReader.refresh()

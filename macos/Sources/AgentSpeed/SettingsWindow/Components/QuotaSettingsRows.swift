@@ -3,7 +3,8 @@ import AppKit
 import SwiftUI
 
 /// The 額度 switches of a source group in Settings → Data Sources (DESIGN 5, *額度*), after its source toggles:
-/// Codex in the Codex group; Claude Desktop and the Claude CLI's status line bridge in the Claude group.
+/// Codex in the Codex group; Claude Desktop and the Claude CLI's status line bridge in the Claude group; Qianwen Go's
+/// cache in its group.
 struct QuotaSwitches: View {
     let folder: TranscriptFolder
     let model: AppModel
@@ -22,6 +23,8 @@ struct QuotaSwitches: View {
                 .disabled(!settings.isEnabled(.claudeDesktop))
             // The bridge stays switchable while Claude Code is off, so it can always be restored.
             ClaudeCliQuotaRow(model: model)
+        case .qianwenGo:
+            QianwenGoQuotaRow(model: model)
         default:
             QuotaVendorSwitches(folder: folder, model: model)
         }

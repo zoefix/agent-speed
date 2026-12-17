@@ -35,9 +35,11 @@ struct SourceQuotaLine: Identifiable, Equatable {
     /// The estimate's tooltip lines (DESIGN 4 *Tooltip*) and its closing note.
     var estimateDetails: [String] = []
     var estimateNote: String?
+    /// Qianwen Go's available points on the first line (QUOTAS 9.11): in the amount cell, and the tooltip's last line.
+    var points: String?
 
     var tooltip: String {
-        (tooltipHead + estimateDetails + [estimateNote].compactMap { $0 }).joined(separator: "\n")
+        (tooltipHead + estimateDetails + [estimateNote, points].compactMap { $0 }).joined(separator: "\n")
     }
 
     /// The lines above the tooltip's hairline.
@@ -147,7 +149,7 @@ extension AppModel {
         let format = l10n.quotaFormat
         let age = format.age(observedMs: snapshot.observedMs, nowMs: now)
         let updated = l10n("quota.updated", Self.quotaTime(snapshot.observedMs, nowMs: now, locale: l10n.locale))
-        return snapshot.shown(nowMs: now, words: format.strings.words).map { shown in
+        var lines = snapshot.shown(nowMs: now, words: format.strings.words).map { shown in
             // A joined Claude Code window has its own time (QUOTAS 2, 5.6).
             let time = snapshot.time(of: shown.window)
             let ownAge = time == snapshot.observedMs ? age : format.age(observedMs: time, nowMs: now)
@@ -175,6 +177,13 @@ extension AppModel {
             if let estimate { applyEstimate(estimate, to: &line) }
             return line
         }
+        if let points = snapshot.availablePoints, !lines.isEmpty {
+            let text = l10n.quotaPoints(points)
+            lines[0].amount = text
+            lines[0].points = text
+            lines[0].spoken += l10n("list.separator") + text
+        }
+        return lines
     }
 
     private func applyEstimate(_ estimate: QuotaEstimateDisplay, to line: inout SourceQuotaLine) {

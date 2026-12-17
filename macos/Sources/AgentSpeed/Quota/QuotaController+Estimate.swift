@@ -29,7 +29,7 @@ extension QuotaController {
                 }
             }
         }
-        estimator.setEnabled(Set(Self.sources.filter(settings.showsQuota)))
+        estimator.setEnabled(Set(Self.estimatedSources.filter(settings.showsQuota)))
     }
 
     /// A window's estimate, when the account has one.
@@ -70,7 +70,7 @@ extension QuotaController {
                 next[QuotaEstimateLineKey(source: snapshot.source, host: host, window: window)] = display
             }
         }
-        for source in Self.sources {
+        for source in Self.estimatedSources {
             if let snapshot = lines(source) { add(snapshot, host: nil) }
         }
         for (host, state) in hostQuotas {
@@ -95,7 +95,7 @@ extension QuotaController {
     /// The phase 2 readers' snapshots (QUOTAS 10.4: each vendor response).
     func feedEstimate(vendor readings: QuotaVendorReadings) {
         guard let estimator else { return }
-        for source in Self.sources where !Self.phaseOneSources.contains(source) {
+        for source in Self.estimatedSources where !Self.phaseOneSources.contains(source) {
             if let snapshot = readings.snapshot(source) { estimator.snapshot(snapshot) }
         }
         refreshEstimateLines()

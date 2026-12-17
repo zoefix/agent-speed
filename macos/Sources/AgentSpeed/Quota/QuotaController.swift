@@ -3,7 +3,8 @@ import AppKit
 import Observation
 
 /// The subscription quotas the UI shows (QUOTAS; DESIGN 4 *Quota lines*, 2a.6 *額度*, 5 *額度*): Codex from the
-/// engine's snapshot, Claude Desktop from its cache, the Claude CLI through the status line bridge, the phase 2 readers
+/// engine's snapshot, Claude Desktop and Qianwen Go from their apps' caches, the Claude CLI through the status line
+/// bridge, the phase 2 readers
 /// (QUOTAS 9) through the vendor service, every remote host's sources (REMOTE 11), and which of their apps run and are
 /// signed in. Display only: nothing here is reported or sent anywhere (QUOTAS 1).
 @MainActor
@@ -12,9 +13,13 @@ final class QuotaController {
     /// Every source with a quota, in source order.
     static let sources: [SourceKind] = SourceKind.allCases.filter {
         [.codex, .claudeCode, .claudeDesktop, .grokBuild, .devin, .antigravity, .kimi, .gemini, .droid, .zcode, .qoder,
-         .qoderCli, .workbuddy].contains($0)
+         .qoderCli, .workbuddy, .qianwenGo].contains($0)
     }
     static let phaseOneSources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop]
+    /// Qianwen Go's windows and points have no dollar cap: they never reach the estimate or a report (QUOTAS 9.11).
+    static let unestimatedSources: Set<SourceKind> = [.qianwenGo]
+    /// The sources the estimate follows.
+    static var estimatedSources: [SourceKind] { sources.filter { !unestimatedSources.contains($0) } }
     static let tickInterval: TimeInterval = 5
     /// Desktop only refreshes its cached response while signed in and in use (when its window comes to the front, then
     /// every few minutes while it stays there), so a Desktop left in the background keeps an older one (QUOTAS 6).
@@ -28,6 +33,8 @@ final class QuotaController {
     }
 
     private(set) var desktop: QuotaSnapshot?
+    /// Qianwen Go's cached windows with its available points (QUOTAS 9.11).
+    private(set) var qianwen: QuotaSnapshot?
     private(set) var cli: QuotaSnapshot?
     /// When the Claude CLI's quota file last changed a value (`settings.quota.cli.ok`).
     private(set) var cliReceivedMs: Int64?
@@ -97,6 +104,7 @@ final class QuotaController {
     init(settings: AppSettings, store: SpeedStore, traffic: TrafficStore, data: URL,
          claudeSettings: URL = ClaudeStatusLineBridge.defaultSettings,
          desktopFolder: URL = DesktopQuotaReader.defaultFolder,
+         qianwenFolder: URL = QianwenGoQuotaReader.defaultFolder(home: FileManager.default.homeDirectoryForCurrentUser),
          userAgent: String = "AgentSpeed/\(UpdateConfiguration.bundleVersion) (macOS)",
          zcodeKeys: any ZcodeKeyStoring = KeychainZcodeKeyStore(),
          vendorEnvironment: QuotaVendorEnvironment? = nil,
@@ -106,7 +114,7 @@ final class QuotaController {
         self.traffic = traffic
         self.zcodeKeys = zcodeKeys
         worker = QuotaWorker(bridge: ClaudeStatusLineBridge(settings: claudeSettings, data: data), desktopFolder: desktopFolder,
-                             signInFiles: signInFiles)
+                             qianwenFolder: qianwenFolder, signInFiles: signInFiles)
         vendorService = QuotaVendorService(environment: vendorEnvironment
             ?? QuotaVendorEnvironment(userAgent: userAgent, zcodeKey: { zcodeKeys.read() }))
         minuteMs = Self.minute(Self.nowMs())
@@ -122,6 +130,7 @@ final class QuotaController {
         switch source {
         case .codex: return store.snapshot.codexQuota
         case .claudeDesktop: return desktop
+        case .qianwenGo: return qianwen
         case .claudeCode: return cli
         default: return vendor.snapshot(source)
         }
@@ -146,8 +155,10 @@ final class QuotaController {
             return (apps.runs(.antigravity) || vendor.antigravityRuns) && vendor.signedIn(.antigravity)
         }
         guard apps.runs(source) else { return false }
-        if source == .claudeDesktop {
-            return desktop.map { clockMs - $0.observedMs <= Self.desktopSignedInMs } ?? false
+        if source == .claudeDesktop || source == .qianwenGo {
+            // Both apps refresh their cache only while signed in and in use: 24 hours (QUOTAS 6).
+            let cached = source == .claudeDesktop ? desktop : qianwen
+            return cached.map { clockMs - $0.observedMs <= Self.desktopSignedInMs } ?? false
         }
         if !Self.phaseOneSources.contains(source) { return vendor.signedIn(source) }
         return signedIn.contains(source)
@@ -186,7 +197,8 @@ final class QuotaController {
         // A switch turned on reads at once.
         loops.append(ObservationLoop { [weak self] in
             guard let self else { return }
-            _ = (self.settings.quotaClaudeDesktop, self.settings.quotaClaudeCli, self.settings.quotaCodex)
+            _ = (self.settings.quotaClaudeDesktop, self.settings.quotaClaudeCli, self.settings.quotaCodex,
+                 self.settings.quotaQianwenGo)
             _ = self.settings.enabledSources
             _ = (self.settings.quotaRoutes, self.settings.quotaZcodeRegion, self.settings.networkEnabled)
             _ = self.barSource
@@ -229,7 +241,7 @@ final class QuotaController {
             minuteMs = minute
             refreshEstimateLines()
         }
-        estimator?.setEnabled(Set(Self.sources.filter(settings.showsQuota)))
+        estimator?.setEnabled(Set(Self.estimatedSources.filter(settings.showsQuota)))
         // The vendor service keeps its own cadence and runs beside the file round.
         if force { runVendorRound(nowMs: now) }
         guard !roundInFlight else { return }
@@ -248,6 +260,7 @@ final class QuotaController {
             desktop: settings.showsQuota(.claudeDesktop),
             desktopRunning: apps.claudeDesktop || !appsKnown,
             desktopStarted: desktopStartedSinceLastRound(),
+            qianwen: settings.showsQuota(.qianwenGo),
             cli: settings.showsQuota(.claudeCode),
             bridgeStatus: settings.quotaClaudeCli && everyMinute,
             codexSignIn: every15s && settings.showsQuota(.codex),
@@ -269,6 +282,9 @@ final class QuotaController {
         feedEstimate(result, desktop: readsDesktop, cli: readsCli)
         if let desktop = result.desktop, readsDesktop, self.desktop != desktop { self.desktop = desktop }
         if !readsDesktop, desktop != nil { desktop = nil }
+        let readsQianwen = settings.showsQuota(.qianwenGo)
+        if let qianwen = result.qianwen, readsQianwen, self.qianwen != qianwen { self.qianwen = qianwen }
+        if !readsQianwen, qianwen != nil { qianwen = nil }
         if let cli = result.cli, readsCli, self.cli != cli { self.cli = cli }
         if let received = result.cliReceivedMs, readsCli, cliReceivedMs != received { cliReceivedMs = received }
         if !readsCli {
@@ -370,7 +386,7 @@ final class QuotaController {
     // MARK: Previews
 
     /// Sample state for previews and screenshots; never used by live runs.
-    func preview(desktop: QuotaSnapshot?, cli: QuotaSnapshot?, cliReceivedMs: Int64? = nil,
+    func preview(desktop: QuotaSnapshot?, cli: QuotaSnapshot?, qianwen: QuotaSnapshot? = nil, cliReceivedMs: Int64? = nil,
                  status: StatusLineSettings.Status? = nil, failure: BridgeFailure? = nil, apps: QuotaApps = .none,
                  signedIn: Set<SourceKind> = [], vendor: QuotaVendorReadings = QuotaVendorReadings(),
                  hosts: [String: HostQuotaState] = [:], zcodeKeySaved: Bool = false, nowMs: Int64 = QuotaController.nowMs()) {
@@ -379,6 +395,7 @@ final class QuotaController {
         hostQuotas = hosts
         self.zcodeKeySaved = zcodeKeySaved
         self.desktop = desktop
+        self.qianwen = qianwen
         self.cli = cli
         self.cliReceivedMs = cliReceivedMs
         bridgeStatus = status

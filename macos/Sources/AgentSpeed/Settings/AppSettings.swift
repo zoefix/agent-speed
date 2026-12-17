@@ -112,6 +112,8 @@ final class AppSettings {
     /// bridge off until the user confirms it.
     var quotaCodex: Bool { didSet { store(quotaCodex, .quotaCodex) } }
     var quotaClaudeDesktop: Bool { didSet { store(quotaClaudeDesktop, .quotaClaudeDesktop) } }
+    /// Qianwen Go's points and limits from the app's own cache (QUOTAS 9.11), on by default.
+    var quotaQianwenGo: Bool { didSet { store(quotaQianwenGo, .quotaQianwenGo) } }
     var quotaClaudeCli: Bool { didSet { store(quotaClaudeCli, .quotaClaudeCli) } }
     /// The dashboard's Claude Code invitation was dismissed for good (`quotaCliInvite` = `"dismissed"`).
     var quotaCliInviteDismissed: Bool {
@@ -208,6 +210,7 @@ final class AppSettings {
         heroLastTitle = defaults.string(forKey: Key.heroLastTitle.rawValue)
         quotaCodex = defaults.object(forKey: Key.quotaCodex.rawValue) as? Bool ?? true
         quotaClaudeDesktop = defaults.object(forKey: Key.quotaClaudeDesktop.rawValue) as? Bool ?? true
+        quotaQianwenGo = defaults.object(forKey: Key.quotaQianwenGo.rawValue) as? Bool ?? true
         quotaClaudeCli = defaults.object(forKey: Key.quotaClaudeCli.rawValue) as? Bool ?? false
         quotaCliInviteDismissed = defaults.string(forKey: Key.quotaCliInvite.rawValue) == Self.inviteDismissed
         func flag(_ key: Key, _ fallback: Bool) -> Bool { defaults.object(forKey: key.rawValue) as? Bool ?? fallback }
@@ -304,6 +307,7 @@ final class AppSettings {
         switch source {
         case .codex: quotaCodex
         case .claudeDesktop: quotaClaudeDesktop
+        case .qianwenGo: quotaQianwenGo
         case .claudeCode: quotaClaudeCli
         case .grokBuild: quotaGrokBuild
         case .devin: quotaDevin
@@ -369,7 +373,7 @@ final class AppSettings {
         case heroLastTitle
         case remoteHosts
         case lan
-        case quotaCodex, quotaClaudeDesktop, quotaClaudeCli, quotaCliInvite
+        case quotaCodex, quotaClaudeDesktop, quotaQianwenGo, quotaClaudeCli, quotaCliInvite
         case quotaGrokBuild, quotaGrokBuildLive, quotaDevin, quotaAntigravity, quotaKimi, quotaGemini, quotaDroid
         case quotaZcode, quotaZcodeRegion, quotaQoder, quotaWorkBuddy
     }
