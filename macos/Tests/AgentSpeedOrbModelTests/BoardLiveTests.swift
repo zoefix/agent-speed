@@ -207,6 +207,161 @@ struct BoardLiveTests {
                                 layout: Self.layout, previewing: true)
         #expect(frame.value == 50)
     }
+
+    // MARK: Resting rows (DESIGN 2c)
+
+    /// A root the engine reports as resting, with its line at `line` seconds.
+    static func resting(_ id: String, line: Double, source: SourceKind = .claudeCode, host: String = RemoteHost.localId,
+                        score: Double? = nil) -> AgentStatus {
+        var agent = AgentStatus(id: id, source: source, project: "p-\(id)", model: "m", phase: .idle, isSubagent: false,
+                                live: .zero, recentSpeed: nil, lastActivity: Date(timeIntervalSince1970: line), host: host)
+        if let score {
+            agent.intelligence.score = PerfSetValue(form: .resting, score: score, agentId: id, lastLineMs: Int64(line * 1000))
+        }
+        return agent
+    }
+
+    static func isMoreGroups(_ row: BoardPlannedRow) -> Bool {
+        if case .moreGroups = row.kind { return true }
+        return false
+    }
+
+    @Test func anIdleBoardShowsItsFiveLatestRestingRootsUntilAnAgentIsListed() {
+        var live = BoardLive(sources: .all)
+        let large = BoardLayoutMetrics.of(.neon, .large)
+        let active = (1...6).map { Self.agent("a\($0)", output: Double(70 - $0 * 10), active: Double(1000 + $0), phase: .generating) }
+        _ = live.ingest(Self.snapshot(at: 1000, sources: [Self.source(.claudeCode, output: 100)], agents: active),
+                        metric: .output, layout: large)
+
+        var idle = Self.snapshot(at: 2000, sources: [Self.source(.claudeCode, output: 0)], agents: [])
+        idle.restingAgents = [6, 1, 2, 3, 4, 5].map { Self.resting("a\($0)", line: Double(1100 - $0)) }
+        let frame = live.ingest(idle, metric: .output, layout: large)
+        #expect(frame.resting)
+        #expect(frame.groups.map(\.id) == ["a6", "a1", "a2", "a3", "a4"])
+        #expect(frame.rows.map(\.key) == ["a6", "a1", "a2", "a3", "a4"])
+        #expect(frame.groups.allSatisfy { $0.subs.isEmpty && $0.live == 0 && $0.generating == 0 && $0.root.phase == .idle })
+        #expect(frame.events.isEmpty)
+        #expect(frame.value == 0 && frame.generating == 0 && frame.tools == 0)
+        #expect(live.replan(layout: large, expanded: "a6").rows == frame.rows)
+
+        var preview = idle
+        preview.timestamp = Date(timeIntervalSince1970: 2050)
+        #expect(live.ingest(preview, metric: .output, layout: large, previewing: true).groups.isEmpty)
+
+        var resumed = Self.snapshot(at: 2100, sources: [Self.source(.claudeCode, output: 30)],
+                                    agents: [Self.agent("new1", output: 30, active: 2100, phase: .generating)])
+        resumed.restingAgents = idle.restingAgents
+        let normal = live.ingest(resumed, metric: .output, layout: large)
+        #expect(!normal.resting)
+        #expect(normal.groups.map(\.id) == ["new1"])
+        #expect(normal.events.isEmpty)
+        #expect(normal.generating == 1)
+
+        var gone = Self.snapshot(at: 2200, sources: [Self.source(.claudeCode, output: 0)], agents: [])
+        gone.restingAgents = []
+        let empty = live.ingest(gone, metric: .output, layout: large)
+        #expect(empty.groups.isEmpty && empty.rows.isEmpty && !empty.resting)
+    }
+
+    @Test func restingRowsDrawOnlyWhatFitsWithoutAMoreGroupsRow() {
+        var snapshot = Self.snapshot(at: 2000, sources: [Self.source(.claudeCode, output: 0)], agents: [])
+        snapshot.restingAgents = (1...5).map { Self.resting("a\($0)", line: Double(1000 - $0)) }
+        for style in BoardStyle.allCases {
+            for size in BoardSize.allCases {
+                var live = BoardLive(sources: .all)
+                let layout = BoardLayoutMetrics.of(style, size)
+                let frame = live.ingest(snapshot, metric: .output, layout: layout)
+                #expect(frame.groups.count == 5, "\(style) \(size)")
+                #expect(!frame.rows.contains(where: Self.isMoreGroups), "\(style) \(size)")
+                #expect(frame.rows.map(\.key) == Array(frame.groups.prefix(frame.rows.count).map(\.id)), "\(style) \(size)")
+                let room = Int(((layout.room + 0.001) / layout.groupHeight).rounded(.down))
+                #expect(frame.rows.count == max(1, min(5, layout.groupLimit, room)), "\(style) \(size)")
+                #expect(!live.replan(layout: layout, expanded: nil).rows.contains(where: Self.isMoreGroups))
+            }
+        }
+        // The same groups ranked normally would sum up the rest.
+        let small = BoardLayoutMetrics.of(.glass, .small)
+        let plan = (1...5).map { BoardPlanGroup(id: "a\($0)", live: 0, subs: []) }
+        #expect(BoardLayoutPlanner.plan(plan, metrics: small).contains(where: Self.isMoreGroups))
+    }
+
+    @Test func theHeroScoreOfRestingRowsIsTheirHighestRestingScore() {
+        var live = BoardLive(sources: .all)
+        var snapshot = Self.snapshot(at: 2000, sources: [Self.source(.claudeCode, output: 0)], agents: [])
+        snapshot.restingAgents = [
+            Self.resting("a1", line: 900, score: 800), Self.resting("a2", line: 800, score: 1200), Self.resting("a3", line: 700),
+        ]
+        let frame = live.ingest(snapshot, metric: .output, layout: Self.layout)
+        #expect(frame.intelligence.score.form == .resting)
+        #expect(frame.intelligence.score.agentId == "a2")
+        #expect(frame.intelligence.score.shown == 1200)
+        #expect(frame.intelligence.output == 0 && frame.intelligence.thinking == 0)
+        #expect(frame.groups.map { $0.intelligenceReading.shown } == [800, 1200, nil])
+
+        snapshot.timestamp = Date(timeIntervalSince1970: 2001)
+        snapshot.restingAgents = [Self.resting("a3", line: 700)]
+        #expect(live.ingest(snapshot, metric: .output, layout: Self.layout).intelligence.score.form == .none)
+    }
+
+    @Test func restingRowsFollowTheBoardsAvailableSources() {
+        var snapshot = Self.snapshot(
+            at: 2000,
+            sources: [Self.source(.claudeCode, output: 0), Self.source(.codex, output: 0)],
+            agents: []
+        )
+        snapshot.restingAgents = [
+            Self.resting("c1", line: 800), Self.resting("x1", line: 700, source: .codex), Self.resting("c2", line: 600),
+        ]
+        var allBoard = BoardLive(sources: .all)
+        #expect(allBoard.ingest(snapshot, metric: .output, layout: Self.layout).groups.map(\.id) == ["c1", "x1", "c2"])
+        var codexBoard = BoardLive(sources: Self.codexOnly)
+        #expect(codexBoard.ingest(snapshot, metric: .output, layout: Self.layout).groups.map(\.id) == ["x1"])
+
+        // A board's own agents (even a lone sub-agent) keep the normal ranking whatever rests elsewhere.
+        var busy = snapshot
+        busy.timestamp = Date(timeIntervalSince1970: 2001)
+        busy.agents = [Self.agent("x-sub", parent: "x-root", output: 25, active: 2001, phase: .generating, source: .codex)]
+        let ranked = codexBoard.ingest(busy, metric: .output, layout: Self.layout)
+        #expect(ranked.groups.map(\.id) == ["x-sub"] && !ranked.resting)
+
+        var claudeOnly = snapshot
+        claudeOnly.timestamp = Date(timeIntervalSince1970: 2002)
+        claudeOnly.restingAgents = [Self.resting("c1", line: 800)]
+        #expect(codexBoard.ingest(claudeOnly, metric: .output, layout: Self.layout).groups.isEmpty)
+
+        var codexDisabled = snapshot
+        codexDisabled.timestamp = Date(timeIntervalSince1970: 2003)
+        codexDisabled.sources = [Self.source(.claudeCode, output: 0), Self.source(.codex, output: 0, enabled: false)]
+        #expect(allBoard.ingest(codexDisabled, metric: .output, layout: Self.layout).groups.map(\.id) == ["c1", "c2"])
+        let unavailable = codexBoard.ingest(codexDisabled, metric: .output, layout: Self.layout)
+        #expect(unavailable.state == .allDisabled && unavailable.groups.isEmpty)
+    }
+
+    @Test func restingRowsFollowTheBoardsHosts() {
+        let remote = "h2"
+        var snapshot = Self.snapshot(at: 2000, sources: [Self.source(.claudeCode, output: 0)], agents: [])
+        snapshot.hosts = [
+            HostStatus(id: RemoteHost.localId, name: RemoteHost.localId, isConnected: true),
+            HostStatus(id: remote, name: "devbox", remote: RemoteHostStatus(status: .connected), isConnected: true),
+        ]
+        snapshot.hostSources = [
+            HostSourceStatus(cell: HostSource(host: RemoteHost.localId, source: .claudeCode), available: true),
+            HostSourceStatus(cell: HostSource(host: remote, source: .claudeCode), available: true),
+        ]
+        snapshot.restingAgents = [
+            Self.resting("r1", line: 900, host: remote), Self.resting("l1", line: 800), Self.resting("r2", line: 700, host: remote),
+        ]
+        var remoteBoard = BoardLive(sources: .all, hosts: .explicit([remote]))
+        #expect(remoteBoard.ingest(snapshot, metric: .output, layout: Self.layout).groups.map(\.id) == ["r1", "r2"])
+        var localBoard = BoardLive(sources: .all, hosts: .explicit([RemoteHost.localId]))
+        #expect(localBoard.ingest(snapshot, metric: .output, layout: Self.layout).groups.map(\.id) == ["l1"])
+
+        // Every selected host offline: the board is unavailable and shows no rows.
+        snapshot.timestamp = Date(timeIntervalSince1970: 2001)
+        snapshot.hosts[1].isConnected = false
+        let offline = remoteBoard.ingest(snapshot, metric: .output, layout: Self.layout)
+        #expect(offline.state == .hostsOffline && offline.groups.isEmpty)
+    }
 }
 
 @Suite("Board expansion and announcements")

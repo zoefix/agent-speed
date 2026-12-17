@@ -62,8 +62,9 @@ final class BoardRuntime {
 
     // MARK: Expansion
 
-    /// A click on a group row toggles its expansion (DESIGN 2c Layout per size).
+    /// A click on a group row toggles its expansion (DESIGN 2c Layout per size); resting rows do not expand.
     func toggleExpansion(of group: String, model: AppModel, now: TimeInterval) {
+        guard !frame.resting else { return }
         expansion.toggle(group, now: now)
         replan(model: model)
     }

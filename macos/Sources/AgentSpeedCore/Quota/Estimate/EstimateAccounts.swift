@@ -57,8 +57,16 @@ public enum QuotaAccounts {
         return hex(HMAC<SHA256>.authenticationCode(for: Data(key.utf8), using: secret).prefix(8))
     }
 
+    private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
+
     static func hex(_ bytes: some Sequence<UInt8>) -> String {
-        bytes.map { String(format: "%02x", $0) }.joined()
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.underestimatedCount * 2)
+        for byte in bytes {
+            out.append(hexDigits[Int(byte >> 4)])
+            out.append(hexDigits[Int(byte & 0x0F)])
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     /// Whether Claude Desktop spends on the CLI's account: the organization (compared by its `claudeDesktop` key)

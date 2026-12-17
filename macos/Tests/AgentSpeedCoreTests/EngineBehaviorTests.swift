@@ -168,4 +168,123 @@ struct EngineBehaviorTests {
         #expect(output.averageToday == 50)
         #expect(output.agents.isEmpty || output.agents.first?.recentSpeed == 50)
     }
+
+    // MARK: Resting rows (DESIGN 2c)
+
+    static func root(_ id: String, _ source: SourceKind = .claudeCode, line: Int64, host: String = RemoteHost.localId,
+                     parent: String? = nil, subagent: Bool = false) -> EngineAgent {
+        var agent = EngineAgent(id: id, source: source, project: "p-\(id)", isSubagent: subagent, lastLineMs: line,
+                                parentId: parent)
+        agent.host = host
+        return agent
+    }
+
+    static let today = base - 3_600_000
+    /// Past the agents list's ten minutes for lines at `base`: nothing is listed (METRICS 6.7).
+    static let restingNow = base + SpeedEngine.agentListWindowMs + 60_000
+
+    @Test func restingAgentsAreEachCellsLatestFiveRootsOfTheDay() {
+        var engine = SpeedEngine()
+        for index in 0..<7 { engine.setAgent(Self.root("c\(index)", line: Self.base + Int64(index) * 1000)) }
+        engine.setAgent(Self.root("a-tie", .codex, line: Self.base + 500))
+        engine.setAgent(Self.root("B-tie", .codex, line: Self.base + 500))
+        engine.setAgent(Self.root("x-yesterday", .codex, line: Self.today - 1))
+        engine.setAgent(Self.root("c6-sub", line: Self.base + 9000, parent: "c6", subagent: true))
+        engine.setAgent(Self.root("c-marked", line: Self.base + 9100, subagent: true))
+        engine.setAgent(Self.root("c-linked", line: Self.base + 9200, parent: "c0"))
+        engine.setAgent(Self.root("c-orphan", line: Self.base + 9300, parent: "untracked"))
+        let output = engine.advance(nowMs: Self.restingNow, todayStartMs: Self.today, emitsEvents: false)
+        #expect(output.agents.isEmpty)
+        // Latest line first, then id (ordinal: "B" before "a"); five per cell, sub-agents and yesterday's left out.
+        #expect(output.restingAgents.map(\.agent.id) == ["c-orphan", "c6", "c5", "c4", "c3", "B-tie", "a-tie"])
+        #expect(output.restingAgents.allSatisfy {
+            $0.phase == .idle && $0.live == .zero && $0.parentId == nil && $0.signals == WorkSignals.none && $0.recentSpeed == nil
+        })
+        let again = engine.advance(nowMs: Self.restingNow + 500, todayStartMs: Self.today, emitsEvents: false)
+        #expect(again.restingAgents == output.restingAgents)
+    }
+
+    @Test func restingAgentsLeaveAtTheDayChange() {
+        var engine = SpeedEngine()
+        engine.setAgent(Self.root("c1", line: Self.base))
+        let before = engine.advance(nowMs: Self.restingNow, todayStartMs: Self.today, emitsEvents: false)
+        #expect(before.restingAgents.map(\.agent.id) == ["c1"])
+        let tomorrow = Self.today + 86_400_000
+        let after = engine.advance(nowMs: tomorrow + 1000, todayStartMs: tomorrow, emitsEvents: false)
+        #expect(after.restingAgents.isEmpty)
+    }
+
+    @Test func aCellWithAListedAgentHasNoRestingAgentsUntilItRestsAgain() {
+        var engine = SpeedEngine()
+        engine.setAgent(Self.root("c1", line: Self.base))
+        engine.setAgent(Self.root("x1", .codex, line: Self.base))
+        _ = engine.advance(nowMs: Self.restingNow, todayStartMs: Self.today, emitsEvents: false)
+        let now = Self.restingNow + 1000
+        engine.setAgent(Self.root("c2", line: now - 1000))
+        let busy = engine.advance(nowMs: now, todayStartMs: Self.today, emitsEvents: false)
+        #expect(busy.agents.map(\.agent.id) == ["c2"])
+        #expect(busy.restingAgents.map(\.agent.id) == ["x1"])
+        for tick in 1...4 {
+            var line = Self.root("c2", line: now + Int64(tick) * 500)
+            line.phase = .generating
+            engine.setAgent(line)
+            let next = engine.advance(nowMs: now + Int64(tick) * 500, todayStartMs: Self.today, emitsEvents: false)
+            #expect(next.restingAgents.map(\.agent.id) == ["x1"])
+        }
+        var done = Self.root("c2", line: now + 2000)
+        done.phase = .idle
+        engine.setAgent(done)
+        let later = engine.advance(nowMs: now + 2000 + SpeedEngine.agentListWindowMs + 1,
+                                   todayStartMs: Self.today, emitsEvents: false)
+        #expect(later.agents.isEmpty)
+        #expect(later.restingAgents.map(\.agent.id) == ["c2", "c1", "x1"])
+    }
+
+    @Test func restingAgentsFollowChangesRemovalsParentsAndHosts() {
+        var engine = SpeedEngine()
+        engine.setAgent(Self.root("c1", line: Self.base))
+        engine.setAgent(Self.root("c2", line: Self.base + 1000))
+        engine.setAgent(Self.root("r1", .codex, line: Self.base + 2000, host: "h2"))
+        let first = engine.advance(nowMs: Self.restingNow, todayStartMs: Self.today, emitsEvents: false)
+        #expect(first.restingAgents.map(\.agent.id) == ["r1", "c2", "c1"])
+
+        var renamed = Self.root("c1", line: Self.base)
+        renamed.project = "renamed"
+        engine.setAgent(renamed)
+        engine.removeAgent(id: "c2")
+        engine.removeHost("h2")
+        let second = engine.advance(nowMs: Self.restingNow + 1000, todayStartMs: Self.today, emitsEvents: false)
+        #expect(second.restingAgents.map(\.agent.id) == ["c1"])
+        #expect(second.restingAgents.first?.agent.project == "renamed")
+
+        engine.setAgent(Self.root("c3", line: Self.base + 3000))
+        engine.setParents(["c3": "c1"])
+        let third = engine.advance(nowMs: Self.restingNow + 2000, todayStartMs: Self.today, emitsEvents: false)
+        #expect(third.restingAgents.map(\.agent.id) == ["c1"])
+        engine.setParents([:])
+        let fourth = engine.advance(nowMs: Self.restingNow + 3000, todayStartMs: Self.today, emitsEvents: false)
+        #expect(fourth.restingAgents.map(\.agent.id) == ["c3", "c1"])
+    }
+
+    @Test func restingAgentsKeepTheirRestingScoreUntilItsResponsesLeaveTheWindow() {
+        var engine = SpeedEngine()
+        engine.setAgent(Self.root("c1", line: Self.base + 6000))
+        for index in 0..<3 {
+            let start = Self.base + Int64(index * 2000)
+            engine.upsert(Self.record("r\(index)", agent: "c1", start: start, end: start + 1500, output: 150),
+                          project: "p", isCompletion: true, emitsEvents: false)
+        }
+        let rested = engine.advance(nowMs: Self.base + 12 * 60_000, todayStartMs: Self.today, emitsEvents: false)
+        let row = rested.restingAgents.first
+        #expect(row?.perf?.score != nil)
+        #expect(row?.intelligence.score.form == .resting)
+        #expect(row?.intelligence.score.agentId == "c1")
+
+        let last = Self.base + 1500 + PerfEvaluation.windowMs
+        let still = engine.advance(nowMs: last, todayStartMs: Self.today, emitsEvents: false)
+        #expect(still.restingAgents.first?.intelligence.score.form == .resting)
+        let expired = engine.advance(nowMs: last + 1, todayStartMs: Self.today, emitsEvents: false)
+        #expect(expired.restingAgents.first?.perf?.n == 2)
+        #expect(expired.restingAgents.first?.intelligence.score.form == PerfValueForm.none)
+    }
 }

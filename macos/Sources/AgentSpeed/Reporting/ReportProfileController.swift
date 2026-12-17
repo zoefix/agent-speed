@@ -17,6 +17,7 @@ final class ReportProfileController {
     @ObservationIgnored weak var owner: ReportController?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var taskIsPairing = false
     @ObservationIgnored private var poll: Task<Void, Never>?
 
     var capabilities: ReportExtensions { owner?.discovery?.extensions ?? .none }
@@ -55,6 +56,13 @@ final class ReportProfileController {
         poll?.cancel(); poll = nil
         pairing = nil; pairingIsInvitation = false
     }
+    /// When the pairing views go away (a tab switch, the window closing): stops pairing and its polling, but lets a
+    /// request about the profile itself (an avatar upload, a rename) finish.
+    func stopPairing() {
+        if task != nil, taskIsPairing { generation += 1; task?.cancel(); task = nil; busy = false }
+        poll?.cancel(); poll = nil
+        pairing = nil; pairingIsInvitation = false
+    }
     func networkOff() { generation += 1; task?.cancel(); task = nil; busy = false; closePairing() }
 
     private func perform(_ operation: ReportProfileOperation, polling: Bool = false) {
@@ -64,6 +72,7 @@ final class ReportProfileController {
         let api = owner.api, hash = snapshot?.avatar?.sha256
         let timestamp = ReportClock.unixMs / 1000 + owner.clockCorrection
         busy = true
+        taskIsPairing = Self.isPairing(operation)
         if !polling { failureKey = nil }
         task = Task { [weak self, weak owner] in
             let result = await api.profile(operation, document: document, builder: builder, signer: signer, timestamp: timestamp, avatarHash: hash)
@@ -116,6 +125,13 @@ final class ReportProfileController {
                     } else { self.poll?.cancel(); self.poll = nil; self.pairing?.code = nil }
                 }
             }
+        }
+    }
+
+    private static func isPairing(_ operation: ReportProfileOperation) -> Bool {
+        switch operation {
+        case .createPairing, .claimPairing, .pairing, .approvePairing, .cancelPairing: true
+        default: false
         }
     }
 

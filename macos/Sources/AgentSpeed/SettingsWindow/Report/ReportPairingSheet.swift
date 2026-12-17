@@ -87,7 +87,7 @@ struct ReportPairingSheet: View {
         }
         .padding(26)
         .frame(width: 480)
-        .onDisappear { profile.closePairing() }
+        .onDisappear { profile.stopPairing() }
     }
 
     private func stateKey(_ state: ReportPairingSnapshot.State) -> String {

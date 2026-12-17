@@ -1641,7 +1641,8 @@ All three styles show the same content; the style decides its look (Styles, belo
    sparkline, timing 30 one-second bars, neon a 24-segment LED bar lit to the heat with today's peak marked. With the
    live metrics on (the default), the hero's right side is the sub-gauge — 性能, 思考 and 費用 — and glass and timing
    draw their history as a full-width strip under the hero (*Live metrics*, below).
-2. **Ranking**: the agents of the board's sources (METRICS 6.7 list rules, filtered by 6.8), grouped by their root: a
+2. **Ranking**: the agents of the board's sources (METRICS 6.7 list rules, filtered by 6.8; with none, its resting
+   rows, *Resting rows* below), grouped by their root: a
    group is a root agent and all its descendants (a sub-agent whose parent is not listed is its own root). Group speed
    = the sum of its members' live values. Groups are ranked (Ranking stability, below); each group row shows the rank,
    the root's phase badge in its source color (section 4), its project, model and `boards.subCount` when it has
@@ -1670,6 +1671,26 @@ that tick, ignoring places gained because others left or entered) and `newLeader
 Sub rows sort by live value, latest activity, id; they emit nothing. Shared cases:
 `spec/fixtures/board-ranking-cases.json`, generated and checked by `spec/tools/board_ranking.py`.
 
+**Resting rows.** (PR #115; user's choices, 2026-12-17.) A ranking does not go empty when the board's work ends. While
+the board's agents `A` (METRICS 6.8) are none, the board is available (some source of its set enabled and detected,
+some host of its set connected) and it is not previewing an effect, it shows up to 5 *resting rows*: its sources' and
+hosts' root agents with a line today, most recent first.
+- **Who.** Tracked agents of the board's sources and hosts (a remote host's while the host is in Settings) that are not
+  sub-agents — no parent link to a tracked agent and not marked a sub-agent by their source (METRICS 6.7) — and whose
+  `lastLineMs` is at or after `todayStartMs` (METRICS 6.6). Ordered by `lastLineMs` descending, then agent id
+  (ordinal); the first 5 are taken, whatever the size.
+- **Look.** Each is drawn as an idle group of that one agent, like an idle group of the normal ranking: rank, the idle
+  phase badge, project (else the source name), the model on the second line, its effort capsule, the value of an idle
+  group and its own 性能 (METRICS 6.9: its resting score while it has one, else none). No sub rows, no
+  `boards.subCount`, no expansion on click. Only the rows that fit the size are drawn, without a `boards.moreGroups`
+  line. They emit no ranking events; entering and leaving rows animate as any row (*Motion*).
+- **Hero.** With resting rows, the hero's 性能 is the highest resting score among them (else none); its value,
+  `agents.context`, 思考 and 費用 remain those of the empty `A`.
+- **Leaving.** As soon as any agent of the board's sources and hosts is in the 6.7 list, the normal ranking returns at
+  that tick and every resting row leaves. A resting row also leaves at the day change, when its file disappears (as
+  6.7), when its source is disabled or its host removed from Settings, and when a more recent root takes its place.
+  Changing the board's sources or hosts recomputes them at the next tick.
+
 ### Live metrics (性能 · 思考 · 費用)
 
 User's choice (2026-10-28): layout **B, 副錶**, in every style. The right side of the hero becomes a small
@@ -1688,7 +1709,7 @@ otherwise; baselines are rounded to 0.5 pt from the macOS fonts of the prototype
 
 | Readout | Value | Shown as | Label |
 | --- | --- | --- | --- |
-| 性能 | METRICS 6.9 over the board's agents `A` (6.8): the highest live score, else the highest resting score, else none | integer (section 12, *Number formats*: compact in glass's dial, full in neon and timing); resting pale; none → `–`; the provisional mark under a provisional score (section 12) | `intel.glyph` (性能 / 性能 / Perf / 性能) |
+| 性能 | METRICS 6.9 over the board's agents `A` (6.8): the highest live score, else the highest resting score, else none; with resting rows (*Content*), the highest resting score among them | integer (section 12, *Number formats*: compact in glass's dial, full in neon and timing); resting pale; none → `–`; the provisional mark under a provisional score (section 12) | `intel.glyph` (性能 / 性能 / Perf / 性能) |
 | 思考 | METRICS 6.9, *Live thinking*: `liveThinking` over `A` | METRICS 7 · `unit.tokS` | `intel.thinking.glyph` (思考 / 思考 / TH / 思考) |
 | 費用 | METRICS 9.5 `liveCost` and `liveCostKnownShare` over the billable sources of `A` | section 9 rate form in the display currency (METRICS 9.8) · `cost.unitPerSecond` | `cost.glyph` (費用 / 费用 / Cost / 費用) |
 | row 性能 | group row: METRICS 6.9 over the group (its highest member score); sub row: the sub-agent's own value | compact form; live, resting (pale) or none, with the provisional mark (section 12) | caption `intel.glyph` |

@@ -53,6 +53,8 @@ struct SpeedEngine: Sendable {
     var remoteResponseLimit = RemoteLimits.responses
     /// The quota estimate's ledger follows every priced response (QUOTAS 10.3).
     var spendSink: (any QuotaSpendSink)?
+    /// Boards' resting rows (DESIGN 2c).
+    private var resting = RestingAgents()
 
     init(pricing: PriceBook? = nil) {
         self.pricing = pricing
@@ -62,17 +64,25 @@ struct SpeedEngine: Sendable {
     // MARK: - Inputs
 
     mutating func setAgent(_ agent: EngineAgent) {
-        agents[agent.id] = agent
+        guard let old = agents.updateValue(agent, forKey: agent.id) else {
+            // A new agent can be the parent of others.
+            resting.invalidateAll()
+            return
+        }
+        resting.invalidate(old)
+        resting.invalidate(agent)
     }
 
     mutating func removeAgent(id: String) {
-        agents[id] = nil
+        guard agents.removeValue(forKey: id) != nil else { return }
+        resting.invalidateAll()
     }
 
     /// Replaces the parent link of every agent (METRICS 6.7).
     mutating func setParents(_ parents: [String: String]) {
         for (id, agent) in agents where agent.parentId != parents[id] {
             agents[id]?.parentId = parents[id]
+            resting.invalidateAll()
         }
     }
 
@@ -97,6 +107,8 @@ struct SpeedEngine: Sendable {
                 ? pricing.cost(of: record, day: dayLabeler.label(forMs: record.endMs)) : nil
         }
         let old = responses.updateValue(record, forKey: record.key)
+        if old == record, !isCompletion { return nil }
+        resting.invalidate(agents[record.agentId])
         projects[record.key] = project
         ledger?.replace(old, with: record)
         spendSink?.spend(record)
@@ -145,9 +157,10 @@ struct SpeedEngine: Sendable {
         let measured = timed.filter(\.record.isFinal)
         let unmeasured = timed.filter { !$0.record.isFinal }
         let references = SpeedReferences(timed: measured, nowMs: nowMs)
+        let latestEnds = latestEndsByAgent()
         let window = LiveWindow(
             nowMs: nowMs, measured: measured, unmeasured: unmeasured, agents: agents,
-            latestEnds: latestEndsByAgent(), references: references, providers: agentProviders, cells: tracksCells
+            latestEnds: latestEnds, references: references, providers: agentProviders, cells: tracksCells
         )
         let history = Self.history(nowMs: nowMs, measured: measured, estimates: window.estimates)
 
@@ -176,7 +189,7 @@ struct SpeedEngine: Sendable {
         previousPeakOutput = peak.output
 
         let listing = agentList(nowMs: nowMs, todayStartMs: todayStartMs, window: window, references: references,
-                                measured: measured)
+                                measured: measured, latestEnds: latestEnds)
         var report = reportFacts(nowMs: nowMs)
         report.perf = perfFacts(listing.agents, window: window, all: listing.intelligence)
 
@@ -196,6 +209,7 @@ struct SpeedEngine: Sendable {
             intelligence: listing.intelligence,
             sourceIntelligence: listing.sourceIntelligence,
             agents: listing.agents,
+            restingAgents: listing.resting,
             history: history,
             today: ledger?.totals ?? TokenTotals(),
             todayBySource: ledger?.bySource ?? [:],
@@ -339,6 +353,7 @@ struct SpeedEngine: Sendable {
     mutating func setPerfHistory(_ records: [PerfDayRecord]) {
         perfHistory = records
         perfBaselines = PerfBaselineCache()
+        resting.invalidateScores()
     }
 
     // MARK: - Hosts (REMOTE 7)
@@ -356,10 +371,12 @@ struct SpeedEngine: Sendable {
         for (id, agent) in agents where agent.host == host { agents[id] = nil }
         for (key, record) in responses where record.host == host { removeResponse(key) }
         remoteResponseCounts[host] = nil
+        resting.invalidateAll()
     }
 
     private mutating func removeResponse(_ key: String) {
         guard let old = responses.removeValue(forKey: key) else { return }
+        resting.invalidate(agents[old.agentId])
         projects[key] = nil
         ledger?.replace(old, with: nil)
     }
@@ -422,6 +439,7 @@ struct SpeedEngine: Sendable {
     private mutating func prune(nowMs: Int64, todayStartMs: Int64) {
         let cutoff = min(todayStartMs, nowMs - Self.retentionMs)
         guard responses.values.contains(where: { $0.endMs < cutoff }) else { return }
+        for record in responses.values where record.endMs < cutoff { resting.invalidate(agents[record.agentId]) }
         responses = responses.filter { $0.value.endMs >= cutoff }
         projects = projects.filter { responses[$0.key] != nil }
         recountRemote()
@@ -489,19 +507,18 @@ struct SpeedEngine: Sendable {
 
     // MARK: - Agents list
 
-    /// The agents list (METRICS 6.7) with each agent's performance score, and the window's thinking sums with the
-    /// highest value of the listed agents, in total and per source (6.9 *Sets and groups*).
+    /// The agents list (METRICS 6.7) with each agent's performance score, the window's thinking sums with the highest
+    /// value of the listed agents, in total and per source (6.9 *Sets and groups*), and the boards' resting rows.
     private mutating func agentList(nowMs: Int64, todayStartMs: Int64, window: LiveWindow, references: SpeedReferences,
-                                    measured: [TimedResponse])
+                                    measured: [TimedResponse], latestEnds ends: [String: Int64])
         -> (agents: [EngineAgentStatus], intelligence: IntelligenceSums, sourceIntelligence: [SourceKind: IntelligenceSums],
-            cellIntelligence: [HostSource: EngineCell]) {
+            cellIntelligence: [HostSource: EngineCell], resting: [EngineAgentStatus]) {
         var samples: [String: [ResponseRecord]] = [:]
         for response in measured where response.endMs <= nowMs { samples[response.record.agentId, default: []].append(response.record) }
         let today = dayLabeler.label(forMs: todayStartMs)
         var baselines = perfBaselines
         defer { perfBaselines = baselines }
         let history = perfHistory
-        let ends = latestEndsByAgent()
         func status(of agent: EngineAgent) -> EngineAgentStatus {
             let isFresh = agent.lastLineMs.map { nowMs - $0 <= Self.staleMs } ?? false
             let phase = isFresh ? agent.phase : .idle
@@ -527,10 +544,13 @@ struct SpeedEngine: Sendable {
             )
         }
         var listed: [String: EngineAgentStatus] = [:]
+        let recentCutoff = nowMs - Self.agentListWindowMs
         for agent in agents.values {
-            let row = status(of: agent)
-            let isRecent = agent.lastLineMs.map { $0 >= nowMs - Self.agentListWindowMs } ?? false
-            if isRecent || row.phase == .generating { listed[agent.id] = row }
+            let lastLine = agent.lastLineMs
+            let isRecent = lastLine.map { $0 >= recentCutoff } ?? false
+            let isGenerating = agent.phase == .generating && (lastLine.map { nowMs - $0 <= Self.staleMs } ?? false)
+            guard isRecent || isGenerating else { continue }
+            listed[agent.id] = status(of: agent)
         }
         // Ancestors of a listed agent are listed too, even when inactive.
         for id in Array(listed.keys) {
@@ -551,7 +571,9 @@ struct SpeedEngine: Sendable {
                     .intelligence.score.merge(row.intelligence.score)
             }
         }
-        return (AgentListOrder.arrange(listed), all, bySource, byCell)
+        let restingRows = resting.statuses(agents: agents, listed: listed, samples: samples, todayStartMs: todayStartMs,
+                                           nowMs: nowMs, status: status(of:))
+        return (AgentListOrder.arrange(listed), all, bySource, byCell, restingRows)
     }
 
     /// The result time of the newest tool result when it was read live and failed right after the agent's previous

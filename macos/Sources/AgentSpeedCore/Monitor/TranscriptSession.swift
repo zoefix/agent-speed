@@ -85,6 +85,8 @@ final class TranscriptSession {
     static let databaseReadIntervalNs: UInt64 = 500_000_000
     /// Database connections unused this long are closed, and at most `maxOpenDatabases` stay open (METRICS 5.4).
     static let databaseIdleNs: UInt64 = 60_000_000_000
+    /// Idle Antigravity databases untouched this long drop their in-memory step/generation dictionaries until next write.
+    static let databaseHibernateNs: UInt64 = 300_000_000_000
     static let maxOpenDatabases = 16
     /// Deduplication owners of the database sources by list position (METRICS 2.1): OpenCode −1, −3, …, ZCode −2, −4,
     /// …; transcript files count up from 0, OpenClaw windows from `.min`.
@@ -97,6 +99,21 @@ final class TranscriptSession {
     private let configuration: MonitorConfiguration
     private(set) var roots: [Root]
     private var files: [String: TrackedFile] = [:]
+    /// Paths of databases throttled with pending changes (`isDirty == true`).
+    private var dirtyDatabasePaths: Set<String> = []
+    /// Paths of databases whose SQLite connection is currently open.
+    private var openDatabasePaths: Set<String> = []
+    /// Paths of Antigravity databases currently holding live (non-hibernated) parser tables.
+    private var activeAntigravityPaths: Set<String> = []
+    /// Candidate hot paths polled by the 1-second fallback, avoiding full scans of all tracked files.
+    private var hotFilePaths: Set<String> = []
+    /// Cached summary over `files.values` so 500 ms `SnapshotContext` builds do not rescan thousands of files.
+    private var fileSummaryDirty = true
+    private var cachedFileCounts: [SourceKind: Int] = [:]
+    private var cachedFileCountsDay: Int64 = .min
+    private var cachedFileMalformedLines = 0
+    private var cachedAntigravityUnsupported = false
+    private var hibernatedSinceRelief = 0
     /// Incremental directory walks, by root path.
     private var indexes: [String: DirectoryIndex] = [:]
     private var deduper = Deduper()
@@ -387,6 +404,9 @@ final class TranscriptSession {
         decoder.waitForWorkers()
         let seededAt = DispatchTime.now().uptimeNanoseconds
         closeIdleDatabases(nowNs: seededAt)
+        // The monitor returns the freed pages after seeding.
+        let seededMs = clock()
+        _ = hibernateIdleDatabases { seededMs - $0.lastStat.modifiedMs > Self.hotWindowMs }
         if let opencode, opencode.exists {
             summary.filesDiscovered += opencode.existingCount
             summary.filesRead += opencode.readyCount
@@ -505,24 +525,64 @@ final class TranscriptSession {
     /// Reads the databases whose changes arrived while their reads were throttled (METRICS 5.4).
     @discardableResult
     func readDirtyDatabases() -> Bool {
+        guard !dirtyDatabasePaths.isEmpty else { return false }
         let now = DispatchTime.now().uptimeNanoseconds
         var changed = false
-        for file in files.values.filter(\.isDirty).sorted(by: { $0.path < $1.path })
-        where now &- file.lastReadNs >= Self.databaseReadIntervalNs {
-            changed = read(file, live: true) || changed
+        for path in dirtyDatabasePaths.sorted() {
+            guard let file = files[path], file.isDirty else {
+                dirtyDatabasePaths.remove(path)
+                continue
+            }
+            if now &- file.lastReadNs >= Self.databaseReadIntervalNs {
+                changed = read(file, live: true) || changed
+            }
         }
         return changed
     }
 
     /// Closes database connections idle for a minute, then the least recently changed beyond the limit.
     private func closeIdleDatabases(nowNs: UInt64) {
-        var open = files.values.filter { $0.family.isDatabase && !$0.wholeReadInFlight && $0.reader.hasOpenConnection }
+        guard !openDatabasePaths.isEmpty else { return }
+        var open: [TrackedFile] = []
+        open.reserveCapacity(openDatabasePaths.count)
+        for path in Array(openDatabasePaths) {
+            guard let file = files[path], file.family.isDatabase, file.reader.hasOpenConnection else {
+                openDatabasePaths.remove(path)
+                continue
+            }
+            if !file.wholeReadInFlight { open.append(file) }
+        }
         guard !open.isEmpty else { return }
-        for file in open where nowNs &- file.lastReadNs >= Self.databaseIdleNs { file.reader.closeConnection() }
+        for file in open where nowNs &- file.lastReadNs >= Self.databaseIdleNs {
+            file.reader.closeConnection()
+            openDatabasePaths.remove(file.path)
+        }
         open = open.filter { $0.reader.hasOpenConnection }
         guard open.count > Self.maxOpenDatabases else { return }
         open.sort { $0.lastStat.modifiedNs != $1.lastStat.modifiedNs ? $0.lastStat.modifiedNs < $1.lastStat.modifiedNs : $0.path < $1.path }
-        for file in open.prefix(open.count - Self.maxOpenDatabases) { file.reader.closeConnection() }
+        for file in open.prefix(open.count - Self.maxOpenDatabases) {
+            file.reader.closeConnection()
+            openDatabasePaths.remove(file.path)
+        }
+    }
+
+    /// Drops the step and generation tables of idle Antigravity databases that `isCold` accepts, keeping their state.
+    /// Returns how many released tables.
+    private func hibernateIdleDatabases(where isCold: (TrackedFile) -> Bool) -> Int {
+        guard !activeAntigravityPaths.isEmpty else { return 0 }
+        var released = 0
+        for path in Array(activeAntigravityPaths) {
+            guard let file = files[path], file.family.isDatabase else {
+                activeAntigravityPaths.remove(path)
+                continue
+            }
+            guard !file.wholeReadInFlight, !file.isDirty, file.state.phase == .idle, !file.reader.hasOpenDatabaseSteps,
+                  isCold(file) else { continue }
+            if file.hibernateDatabase() { released += 1 }
+            openDatabasePaths.remove(path)
+            activeAntigravityPaths.remove(path)
+        }
+        return released
     }
 
     /// The 1-second fallback: stat files modified in the last two minutes.
@@ -538,7 +598,19 @@ final class TranscriptSession {
         if let devin { changed = apply(devin.poll(deduper: &deduper), live: true) || changed }
         if let qoder { changed = apply(qoder.poll(deduper: &deduper), source: .qoder, live: true) || changed }
         if let openbitfun { changed = apply(openbitfun.poll(), source: .openbitfun, live: true) || changed }
-        let hot = files.values.filter { nowMs - $0.lastStat.modifiedMs <= Self.hotWindowMs }
+        var hot: [TrackedFile] = []
+        for path in Array(hotFilePaths) {
+            guard let file = files[path] else {
+                hotFilePaths.remove(path)
+                continue
+            }
+            let age = nowMs - file.lastStat.modifiedMs
+            if age <= Self.hotWindowMs {
+                hot.append(file)
+            } else {
+                hotFilePaths.remove(path)
+            }
+        }
         for file in hot.sorted(by: { $0.path < $1.path }) {
             guard let stat = file.family.stat(file.path) else {
                 untrack(file.path)
@@ -548,7 +620,15 @@ final class TranscriptSession {
             if file.hasChanged(comparedTo: stat) { changed = read(file, live: true) || changed }
         }
         changed = readDirtyDatabases() || changed
-        closeIdleDatabases(nowNs: DispatchTime.now().uptimeNanoseconds)
+        let nowNs = DispatchTime.now().uptimeNanoseconds
+        closeIdleDatabases(nowNs: nowNs)
+        hibernatedSinceRelief += hibernateIdleDatabases {
+            $0.lastReadNs != 0 && nowNs &- $0.lastReadNs >= Self.databaseHibernateNs
+        }
+        if hibernatedSinceRelief >= 8 {
+            hibernatedSinceRelief = 0
+            malloc_zone_pressure_relief(nil, 0)
+        }
         return changed
     }
 
@@ -588,6 +668,8 @@ final class TranscriptSession {
             var upserts: [ResponseUpsert] = []
             if file.parser.refreshMetadata(deduper: &deduper, emit: { upserts.append($0) }) {
                 for upsert in upserts { deliver(upsert, project: projectName(of: file), live: true, agent: agentState(of: file)) }
+                // The metadata can change `isSubagent`, which the session counts read.
+                fileSummaryDirty = true
                 syncAgent(file)
                 changed = true
             }
@@ -680,7 +762,9 @@ final class TranscriptSession {
             }
             file.wholeReadInFlight = true
             file.isDirty = false
+            dirtyDatabasePaths.remove(file.path)
             if let stat = file.family.stat(file.path) { file.lastStat = stat }
+            hotFilePaths.insert(file.path)
             schedule(WholeFileRead(path: file.path, family: file.family, fileID: file.fileID, reader: file.reader))
             return false
         }
@@ -733,9 +817,11 @@ final class TranscriptSession {
         let now = DispatchTime.now().uptimeNanoseconds
         if live, file.lastReadNs != 0, now &- file.lastReadNs < Self.databaseReadIntervalNs {
             file.isDirty = true
+            dirtyDatabasePaths.insert(file.path)
             return false
         }
         file.isDirty = false
+        dirtyDatabasePaths.remove(file.path)
         file.lastReadNs = now
         let (batch, result) = file.reader.readDatabase()
         if result.failed, file.family.stat(file.path) == nil {
@@ -805,6 +891,18 @@ final class TranscriptSession {
         } else if let stat = result.stat {
             file.lastStat = stat
         }
+        if file.family.isDatabase {
+            if file.reader.hasOpenConnection {
+                openDatabasePaths.insert(file.path)
+            } else {
+                openDatabasePaths.remove(file.path)
+            }
+            if !file.parser.isHibernated {
+                activeAntigravityPaths.insert(file.path)
+            }
+        }
+        hotFilePaths.insert(file.path)
+        fileSummaryDirty = true
         syncAgent(file)
     }
 
@@ -855,8 +953,35 @@ final class TranscriptSession {
     /// Responses currently held by the engine.
     var responses: [ResponseRecord] { engine.storedResponses }
 
+    private func refreshFileSummary(todayStartMs: Int64) {
+        guard fileSummaryDirty || cachedFileCountsDay != todayStartMs else { return }
+        var counts: [SourceKind: Int] = [:]
+        var malformed = 0
+        var antigravityUnsupported = false
+        let checkAntigravityUnsupported = enabledSources.contains(.antigravity)
+        for file in files.values {
+            let state = file.state
+            malformed += state.malformedLines
+            if checkAntigravityUnsupported, !antigravityUnsupported, file.family.isDatabase, file.parser.isUnsupported {
+                antigravityUnsupported = true
+            }
+            guard let last = state.lastLineMs, last >= todayStartMs, enabledSources.contains(state.source) else { continue }
+            if file.family.writesWorkBuddyFormat || [.kimi, .grokBuild, .pi, .droid, .qoderCli].contains(file.family),
+               state.isSubagent {
+                continue
+            }
+            counts[state.source, default: 0] += 1
+        }
+        cachedFileCounts = counts
+        cachedFileCountsDay = todayStartMs
+        cachedFileMalformedLines = malformed
+        cachedAntigravityUnsupported = antigravityUnsupported
+        fileSummaryDirty = false
+    }
+
     var malformedLines: Int {
-        files.values.reduce(removedMalformedLines) { $0 + $1.state.malformedLines } + (opencode?.malformedRows ?? 0)
+        refreshFileSummary(todayStartMs: todayStartMs)
+        return removedMalformedLines + cachedFileMalformedLines + (opencode?.malformedRows ?? 0)
             + (openclaw?.malformedRows ?? 0) + (hermes?.malformedLines ?? 0) + (devin?.malformedLines ?? 0)
             + (qoder?.malformedLines ?? 0) + (openbitfun?.malformedLines ?? 0)
     }
@@ -869,15 +994,16 @@ final class TranscriptSession {
 
     /// Antigravity databases whose connection is open.
     var openDatabaseCount: Int {
-        files.values.filter { $0.family.isDatabase && $0.reader.hasOpenConnection }.count
+        openDatabasePaths.count
     }
 
     /// Sources with data this version cannot read: OpenCode, or an Antigravity database without its tables.
     var unsupportedSources: [SourceKind] {
+        refreshFileSummary(todayStartMs: todayStartMs)
         var sources: [SourceKind] = []
         if opencode?.hasUnsupported == true { sources.append(.opencode) }
         if zcode?.hasUnsupported == true { sources.append(.zcode) }
-        if enabledSources.contains(.antigravity), files.values.contains(where: { $0.family.isDatabase && $0.parser.isUnsupported }) {
+        if enabledSources.contains(.antigravity), cachedAntigravityUnsupported {
             sources.append(.antigravity)
         }
         if openclaw?.hasUnsupportedDatabase == true { sources.append(.openclaw) }
@@ -889,16 +1015,8 @@ final class TranscriptSession {
     /// Agents of each source with at least one line today; WorkBuddy, Kimi Code CLI, Grok Build, Pi, Factory Droid,
     /// Qoder CLI and CodeBuddy Code count main sessions only (DESIGN 5).
     func sessionCounts(todayStartMs: Int64) -> [SourceKind: Int] {
-        var counts: [SourceKind: Int] = [:]
-        for file in files.values {
-            let state = file.state
-            guard let last = state.lastLineMs, last >= todayStartMs, enabledSources.contains(state.source) else { continue }
-            if file.family.writesWorkBuddyFormat || [.kimi, .grokBuild, .pi, .droid, .qoderCli].contains(file.family),
-               state.isSubagent {
-                continue
-            }
-            counts[state.source, default: 0] += 1
-        }
+        refreshFileSummary(todayStartMs: todayStartMs)
+        var counts = cachedFileCounts
         if let opencode, enabledSources.contains(.opencode) {
             counts[.opencode] = opencode.activeSessionCount(todayStartMs: todayStartMs)
         }
@@ -1099,11 +1217,20 @@ final class TranscriptSession {
         nextFileID &+= 1
         if spendSink != nil, family == .codex { tracked.collectsQuotaLines = true }
         files[file.path] = tracked
+        if file.stat.modifiedMs >= clock() - Self.hotWindowMs || start != .end(file.stat.size) {
+            hotFilePaths.insert(file.path)
+        }
+        fileSummaryDirty = true
         return tracked
     }
 
     private func untrack(_ path: String) {
         guard let file = files.removeValue(forKey: path) else { return }
+        dirtyDatabasePaths.remove(path)
+        openDatabasePaths.remove(path)
+        activeAntigravityPaths.remove(path)
+        hotFilePaths.remove(path)
+        fileSummaryDirty = true
         removedMalformedLines += file.state.malformedLines
         unreadablePaths.remove(path)
         removeAgent(path)

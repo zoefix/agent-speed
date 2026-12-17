@@ -13,6 +13,8 @@ public struct BoardLiveFrame: Equatable, Sendable {
     public var history: [Double]
     /// Ranked groups, first place first, and the rows planned for them.
     public var groups: [BoardGroup]
+    /// `groups` are resting rows (DESIGN 2c): the board's agents are none.
+    public var resting: Bool
     public var rows: [BoardPlannedRow]
     /// The passes of this tick (none when the snapshot was already seen).
     public var events: [BoardRankEvent]
@@ -30,7 +32,7 @@ public struct BoardLiveFrame: Equatable, Sendable {
     public var intelligence: IntelligenceSums
 
     public init(value: Double = 0, metric: SpeedMetric = .output, generating: Int = 0, tools: Int = 0,
-                history: [Double] = [], groups: [BoardGroup] = [], rows: [BoardPlannedRow] = [],
+                history: [Double] = [], groups: [BoardGroup] = [], resting: Bool = false, rows: [BoardPlannedRow] = [],
                 events: [BoardRankEvent] = [], newPeak: Bool = false, punch: Double? = nil, todayOutput: Int = 0,
                 peak: Double = 0, state: SubsetState = .available, unavailable: [SourceKind] = [],
                 intelligence: IntelligenceSums = .zero) {
@@ -40,6 +42,7 @@ public struct BoardLiveFrame: Equatable, Sendable {
         self.tools = tools
         self.history = history
         self.groups = groups
+        self.resting = resting
         self.rows = rows
         self.events = events
         self.newPeak = newPeak
@@ -62,6 +65,8 @@ public struct BoardLive: Sendable {
     public static let quietPeriodMs = SubsetPeakTracker.quietPeriodMs
     public static let punchShare = 0.08
     public static let punchMinimum = 20.0
+    /// Resting rows a board keeps, whatever its size (DESIGN 2c).
+    public static let restingLimit = 5
 
     public private(set) var sources: OrbSourceSelection
     public private(set) var hosts: OrbHostSelection
@@ -110,8 +115,9 @@ public struct BoardLive: Sendable {
                                 expanded: String? = nil, engineNewPeak: Bool = false,
                                 previewing: Bool = false) -> BoardLiveFrame {
         let set = previewing ? nil : sources.subsetKey(hosts: hosts)
-        let reading = OrbSubset.reading(snapshot, sources: previewing ? nil : sources.sourceSet,
-                                        hosts: previewing ? nil : hosts.hostSet)
+        let selectedSources = previewing ? nil : sources.sourceSet
+        let selectedHosts = previewing ? nil : hosts.hostSet
+        let reading = OrbSubset.reading(snapshot, sources: selectedSources, hosts: selectedHosts)
         let available = reading.state == .available
         let value = available ? max(0, reading.live.value(for: metric)) : 0
         let nowMs = Int64((snapshot.timestamp.timeIntervalSince1970 * 1000).rounded())
@@ -136,12 +142,21 @@ public struct BoardLive: Sendable {
         var byID: [String: BoardGroup] = [:]
         for group in groups where byID[group.id] == nil { byID[group.id] = group }
         let known = Set(order)
-        let ranked = order.compactMap { byID[$0] } + groups.filter { !known.contains($0.id) }
+        var ranked = order.compactMap { byID[$0] } + groups.filter { !known.contains($0.id) }
+        var intelligence = available ? reading.intelligence : .zero
+        let restingAgents = previewing ? [] : Self.restingAgents(snapshot, reading: reading, sources: selectedSources,
+                                                                  hosts: selectedHosts)
+        if !restingAgents.isEmpty {
+            ranked = BoardGrouping.groups(restingAgents, metric: metric)
+            intelligence.score = PerfSetValue.highest(restingAgents.map(\.intelligence.score))
+        }
+        let resting = !restingAgents.isEmpty
         let plan = ranked.map { group in
             BoardPlanGroup(id: group.id, live: group.live,
                            subs: group.subs.map { BoardPlanSub(id: $0.id, live: max(0, $0.live.value(for: metric))) })
         }
-        let rows = BoardLayoutPlanner.plan(plan, metrics: layout, expanded: expanded.flatMap { byID[$0] == nil ? nil : $0 })
+        let shownExpanded = resting ? nil : expanded.flatMap { byID[$0] == nil ? nil : $0 }
+        let rows = BoardLayoutPlanner.plan(plan, metrics: layout, expanded: shownExpanded, rest: !resting)
 
         var newPeak = false
         var punch: Double?
@@ -177,6 +192,7 @@ public struct BoardLive: Sendable {
             tools: agents.reduce(0) { $0 + ($1.phase == .tools ? 1 : 0) },
             history: history.values,
             groups: ranked,
+            resting: resting,
             rows: rows,
             events: events,
             newPeak: newPeak,
@@ -185,9 +201,26 @@ public struct BoardLive: Sendable {
             peak: peak,
             state: reading.state,
             unavailable: reading.unavailable,
-            intelligence: available ? reading.intelligence : .zero
+            intelligence: intelligence
         )
         return frame
+    }
+
+    /// The board's resting rows (DESIGN 2c *Resting rows*) while its agents are none and it is available: the
+    /// snapshot's resting agents of its available sources on its hosts, the latest first, at most `restingLimit`.
+    static func restingAgents(_ snapshot: SpeedSnapshot, reading: SubsetReading, sources: SourceSet?,
+                              hosts: Set<String>?) -> [AgentStatus] {
+        guard reading.state == .available, reading.agents.isEmpty, !snapshot.restingAgents.isEmpty else { return [] }
+        var included = (sources ?? .everything).intersection(.everything)
+        for kind in reading.unavailable { included.remove(SourceSet(kind)) }
+        for status in snapshot.sources where !status.enabled { included.remove(SourceSet(status.kind)) }
+        var rows: [AgentStatus] = []
+        for agent in snapshot.restingAgents
+        where included.contains(agent.source) && hosts.map({ $0.contains(agent.host) }) ?? true {
+            rows.append(agent)
+            if rows.count == restingLimit { break }
+        }
+        return rows
     }
 
     /// Plans the rows again for a new expansion without a new tick.
@@ -197,8 +230,8 @@ public struct BoardLive: Sendable {
             BoardPlanGroup(id: group.id, live: group.live,
                            subs: group.subs.map { BoardPlanSub(id: $0.id, live: max(0, $0.live.value(for: metric))) })
         }
-        let present = expanded.flatMap { id in frame.groups.contains { $0.id == id } ? id : nil }
-        frame.rows = BoardLayoutPlanner.plan(plan, metrics: layout, expanded: present)
+        let present = frame.resting ? nil : expanded.flatMap { id in frame.groups.contains { $0.id == id } ? id : nil }
+        frame.rows = BoardLayoutPlanner.plan(plan, metrics: layout, expanded: present, rest: !frame.resting)
         frame.events = []
         frame.newPeak = false
         frame.punch = nil

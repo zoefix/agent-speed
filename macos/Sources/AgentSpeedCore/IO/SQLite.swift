@@ -42,6 +42,10 @@ final class SQLiteConnection {
         sqlite3_extended_result_codes(db, 1)
         if mode != .readWriteCreate {
             try execute("PRAGMA query_only = 1")
+            // A smaller page cache is optional: never wait for a locked database to set it.
+            sqlite3_busy_timeout(db, 0)
+            try? execute("PRAGMA cache_size = -512")
+            sqlite3_busy_timeout(db, busyTimeoutMs)
         }
     }
 

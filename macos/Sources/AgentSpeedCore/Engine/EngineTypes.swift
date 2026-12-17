@@ -132,6 +132,8 @@ struct EngineOutput: Sendable {
     var intelligence: IntelligenceSums = .zero
     var sourceIntelligence: [SourceKind: IntelligenceSums] = [:]
     var agents: [EngineAgentStatus]
+    /// Boards' resting rows: the latest root agents of the day of each cell without a listed agent (DESIGN 2c).
+    var restingAgents: [EngineAgentStatus] = []
     var history: [HistoryPoint]
     var today: TokenTotals
     var todayBySource: [SourceKind: TokenTotals]

@@ -39,6 +39,11 @@ final class SettingsTabViewController: NSTabViewController {
         fatalError("init(coder:) is not supported")
     }
 
+    func stop() {
+        titleLoop?.cancel()
+        titleLoop = nil
+    }
+
     var selectedPane: SettingsPane {
         let panes = SettingsPane.allCases
         return panes.indices.contains(selectedTabViewItemIndex) ? panes[selectedTabViewItemIndex] : .general

@@ -63,8 +63,15 @@ struct TranscriptReader: Sendable {
     /// An Antigravity database whose `mode=ro` connection is open.
     var hasOpenConnection: Bool { database?.hasOpenConnection == true }
 
+    /// An Antigravity database that currently tracks in-flight steps.
+    var hasOpenDatabaseSteps: Bool { database?.hasOpenSteps == true }
+
     mutating func closeConnection() {
         database?.closeConnection()
+    }
+
+    mutating func hibernateDatabase() {
+        database?.hibernate()
     }
 
     /// Reads an Antigravity conversation database (METRICS 5.4); nil batch when nothing could be read.

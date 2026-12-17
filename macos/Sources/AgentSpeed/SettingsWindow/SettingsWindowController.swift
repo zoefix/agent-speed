@@ -3,17 +3,18 @@ import SwiftUI
 
 /// The native settings window: toolbar tabs, one grouped form per pane, sized to the selected pane.
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static let lastPaneKey = "settings.lastPane"
 
     private let model: AppModel
     private var window: SettingsWindow?
     private var tabs: SettingsTabViewController?
-    private var hasCentered = false
+    private var lastTopLeft: NSPoint?
     private var activationObserver: NSObjectProtocol?
 
     init(model: AppModel) {
         self.model = model
+        super.init()
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
@@ -34,15 +35,32 @@ final class SettingsWindowController {
         tabs.select(target)
         if !window.isVisible {
             window.contentView?.layoutSubtreeIfNeeded()
-            tabs.fitWindowToSelectedPane(animated: false)
-            if !hasCentered {
+            if let topLeft = lastTopLeft {
+                // On its last display first, so the height fits that display.
+                window.setFrameTopLeftPoint(topLeft)
+                tabs.fitWindowToSelectedPane(animated: false)
+            } else {
+                tabs.fitWindowToSelectedPane(animated: false)
                 window.center()
-                hasCentered = true
             }
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         if !NSApp.isActive { window.orderFrontRegardless() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? SettingsWindow, closing === window else { return }
+        lastTopLeft = NSPoint(x: closing.frame.minX, y: closing.frame.maxY)
+        // Release the SwiftUI tab hosting controllers once closed so hidden settings panes stop observing live snapshots.
+        DispatchQueue.main.async { [weak self, weak closing] in
+            guard let self, let closing, self.window === closing, !closing.isVisible else { return }
+            self.tabs?.stop()
+            closing.contentViewController = nil
+            closing.delegate = nil
+            self.tabs = nil
+            self.window = nil
+        }
     }
 
     private var storedPane: SettingsPane? {
@@ -63,6 +81,7 @@ final class SettingsWindowController {
             backing: .buffered,
             defer: true
         )
+        window.delegate = self
         window.contentViewController = tabs
         window.toolbarStyle = .preference
         window.titleVisibility = .visible

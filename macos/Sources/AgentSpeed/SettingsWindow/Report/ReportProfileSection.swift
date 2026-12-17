@@ -61,6 +61,6 @@ struct ReportProfileSection: View {
                   profile.canRequest else { return }
             profile.refresh()
         }
-        .onDisappear { profile.closePairing() }
+        .onDisappear { profile.stopPairing() }
     }
 }
