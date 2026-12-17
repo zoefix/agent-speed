@@ -15,6 +15,21 @@ public enum SpeedFormat {
         return compact(value)
     }
 
+    /// Marks a rate that includes estimated reasoning (DESIGN 12, *Estimated thinking mark*).
+    public static let estimateMark = "≈"
+
+    /// A thinking rate as shown: `≈` directly before the number while it includes estimated reasoning, never on a rate
+    /// that reads 0.
+    public static func thinking(_ value: Double, estimated: Bool) -> String {
+        let shown = speed(value)
+        return estimated && shown.contains(where: { $0 != "0" && $0 != "." }) ? estimateMark + shown : shown
+    }
+
+    /// A thinking rate's sums as shown (METRICS 6.9 *Live thinking*).
+    public static func thinking(_ sums: IntelligenceSums) -> String {
+        thinking(sums.thinking, estimated: sums.estimatedThinking)
+    }
+
     public static func tokens(_ value: Int) -> String {
         guard value > 0 else { return "0" }
         if value < 1000 { return String(value) }

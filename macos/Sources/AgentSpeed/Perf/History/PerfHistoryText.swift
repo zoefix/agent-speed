@@ -39,9 +39,19 @@ enum PerfHistoryText {
         case .score: row.shown.map(PerfFormat.full) ?? absent
         case .usual: row.usualShown.map(PerfFormat.full) ?? absent
         case .timed: PerfFormat.grouped(row.n)
-        case .component(let id): row.measure(id).map { PerfScoreText.value(id, $0, l10n) } ?? absent
+        case .component(let id): row.measure(id).map { value(row, id, $0, l10n) } ?? absent
         case .parts: parts(row, l10n)
         }
+    }
+
+    /// The daily records keep no per-response provenance (METRICS 6.11), so Qianwen Go's pooled thinking rate, the only
+    /// one that can hold an estimate, is always marked (DESIGN 12, *Estimated thinking mark*).
+    static func isEstimated(_ row: PerfHistoryRow, _ id: PerfComponentId) -> Bool {
+        id == .R && row.source == .qianwenGo
+    }
+
+    static func value(_ row: PerfHistoryRow, _ id: PerfComponentId, _ measure: Double, _ l10n: Localizer) -> String {
+        (isEstimated(row, id) ? SpeedFormat.estimateMark : "") + PerfScoreText.value(id, measure, l10n)
     }
 
     /// A cell's tooltip: why a value is missing, or a component's sub-score.
@@ -61,6 +71,7 @@ enum PerfHistoryText {
     static func componentHint(_ row: PerfHistoryRow, _ id: PerfComponentId, _ l10n: Localizer) -> String? {
         guard let component = row.component(id) else { return nil }
         if let sub = component.subScore, component.isPresent {
+            if isEstimated(row, id) { return l10n("perf.comp.reasoning.estimated") }
             return l10n(id.titleKey) + " · " + PerfFormat.full(perfRoundHalfAway(sub))
         }
         return component.reason == .notRecorded
@@ -74,7 +85,7 @@ enum PerfHistoryText {
               let sub = component.subScore else {
             return l10n(id.titleKey) + " · " + (componentHint(row, id, l10n) ?? absent)
         }
-        return [l10n(id.titleKey), PerfScoreText.value(id, measure, l10n), PerfFormat.full(perfRoundHalfAway(sub))]
+        return [l10n(id.titleKey), value(row, id, measure, l10n), PerfFormat.full(perfRoundHalfAway(sub))]
             .joined(separator: " · ")
     }
 
@@ -99,7 +110,7 @@ enum PerfHistoryText {
     /// Line 3: the present components as `label value` with the History column names.
     static func listComponents(_ row: PerfHistoryRow, _ l10n: Localizer) -> String {
         PerfComponentId.cardOrder.compactMap { id in
-            row.measure(id).map { l10n(id.columnKey) + " " + PerfScoreText.value(id, $0, l10n) }
+            row.measure(id).map { l10n(id.columnKey) + " " + value(row, id, $0, l10n) }
         }.joined(separator: " · ")
     }
 

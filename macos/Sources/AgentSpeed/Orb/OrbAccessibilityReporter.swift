@@ -161,7 +161,7 @@ final class OrbAccessibilityReporter {
         let now = Clock.now
         guard now >= reading.shownAt, !reading.isGone(at: now) || now < reading.quietAt,
               OrbLineMetrics.fits(.of(config.style), diameter: CGFloat(config.size), format: lines.format,
-                                  language: l10n.language) else { return nil }
+                                  language: l10n.language, estimated: reading.content.thinkingEstimated) else { return nil }
         switch reading.content {
         case .traffic(let rx, let tx):
             return l10n("a11y.orb.traffic", TrafficText.spoken(rx), TrafficText.spoken(tx))

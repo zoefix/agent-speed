@@ -80,8 +80,14 @@ enum PerfCardText {
                            : l10n("perf.reason.fewSamples.hint", PerfFormula.minimumSamples))
         }
         var meaning = l10n(component.id.meaningKey)
+        var value = PerfScoreText.value(component.id, measure, l10n)
+        if component.id == .R, component.estimated {
+            // Reasoning allocated by text length (DESIGN 12, *Estimated thinking mark*).
+            value = SpeedFormat.estimateMark + value
+            meaning = l10n("perf.comp.reasoning.estimated")
+        }
         if component.id == .N { meaning += " · " + l10n("perf.comp.pace.count", tools) }
-        return Row(id: component.id, label: label, value: PerfScoreText.value(component.id, measure, l10n), present: true,
+        return Row(id: component.id, label: label, value: value, present: true,
                    meter: PerfFormat.scale(sub), subScore: PerfFormat.full(PerfScoreText.rounded(sub)), meaning: meaning)
     }
 

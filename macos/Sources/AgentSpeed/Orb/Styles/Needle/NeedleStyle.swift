@@ -61,7 +61,10 @@ final class NeedleStyle: OrbStyleRenderer {
     func step(_ frame: OrbFrame) {
         let content = frame.content
         unitOnDial = content.showsReadout && !content.valueOnly && !content.isThumbnail
-            && content.lines.map { OrbLineMetrics.fits(linePlacement, diameter: frame.s, format: $0.format, language: content.language) } == true
+            && content.lines.map {
+                OrbLineMetrics.fits(linePlacement, diameter: frame.s, format: $0.format, language: content.language,
+                                    estimated: $0.reading?.content.thinkingEstimated == true)
+            } == true
         let dt = frame.dt
         let level = frame.effects.level
         let active = !frame.isIdle && !frame.unavailable

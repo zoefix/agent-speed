@@ -102,7 +102,8 @@ final class OrbLineReadout {
     /// hidden; never moves for the new-peak pill.
     func stackShift(_ frame: OrbFrame, placement: OrbLinePlacement, layout: OrbReadoutLayout) -> CGFloat {
         guard let lines = frame.content.lines, let reading = lines.reading, !frame.unavailable,
-              OrbLineMetrics.fits(placement, diameter: frame.s, format: lines.format, language: frame.content.language) else { return 0 }
+              OrbLineMetrics.fits(placement, diameter: frame.s, format: lines.format, language: frame.content.language,
+                                  estimated: reading.content.thinkingEstimated) else { return 0 }
         let shown = reading.alpha(at: frame.time, reduceMotion: frame.effects.reduceMotion)
         let shift = placement.stackShift(layout: layout, diameter: frame.s, format: lines.format, single: single(reading, frame))
         return shift * CGFloat(Easing.smoothstep(0, 1, shown))
@@ -118,7 +119,8 @@ final class OrbLineReadout {
         guard let lines = frame.content.lines, let reading = lines.reading, !frame.unavailable else { return }
         let alpha = alpha(reading, frame, yieldsToPill: yieldsToPill) * frame.alpha
         guard alpha > 0.01,
-              OrbLineMetrics.fits(placement, diameter: frame.s, format: lines.format, language: frame.content.language) else { return }
+              OrbLineMetrics.fits(placement, diameter: frame.s, format: lines.format, language: frame.content.language,
+                                  estimated: reading.content.thinkingEstimated) else { return }
         let ink = Ink(alpha: alpha, palette: palette, clip: clip)
         switch reading.content {
         case .traffic(let rx, let tx):

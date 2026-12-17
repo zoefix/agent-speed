@@ -90,7 +90,7 @@ struct BoardMetricsTick: Equatable {
                      costUnit: String, thinkingHidden: Bool) -> BoardMetricsTick {
         let quiet = !(sums.output > 0)
         return BoardMetricsTick(readouts: readouts, intelligence: PerfSetReading(score: sums.score, agents: agents),
-                                thinking: quiet ? "–" : SpeedFormat.speed(sums.thinking), quiet: quiet,
+                                thinking: quiet ? "–" : SpeedFormat.thinking(sums), quiet: quiet,
                                 thinkingHidden: thinkingHidden && readouts.thinkingMayHide, cost: cost, costUnit: costUnit)
     }
 }

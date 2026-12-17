@@ -21,6 +21,12 @@ public enum OrbLineContent: Equatable, Sendable {
         return OrbThinkingLine.readsZero(thinking)
     }
 
+    /// The thinking rate as shown carries the estimate mark (DESIGN 12, *Estimated thinking mark*).
+    public var thinkingEstimated: Bool {
+        guard case .intelligence(_, let thinking) = self else { return false }
+        return thinking.hasPrefix(SpeedFormat.estimateMark)
+    }
+
     /// The intelligence readout's score; nil for network speed.
     public var score: PerfSetReading? {
         guard case .intelligence(let score, _) = self else { return nil }
@@ -167,11 +173,14 @@ public struct OrbLineQuietRule: Sendable {
     /// One engine tick of the orb's set (DESIGN 10, Performance readout, revised quiet rule): loud while 性能 is live or
     /// resting or one of its agents generates, so a resting score stays pale for as long as its agents are listed; a
     /// generating set without a score shows `–`. Once neither holds, the last score holds until the readout has faded.
+    /// `estimated`: the rate includes estimated reasoning, so it reads `≈` before the number (DESIGN 12).
     @discardableResult
-    public mutating func apply(score: PerfSetReading, thinking: Double, generating: Bool, at time: TimeInterval) -> Bool {
+    public mutating func apply(score: PerfSetReading, thinking: Double, estimated: Bool = false, generating: Bool,
+                               at time: TimeInterval) -> Bool {
         let loud = score.form != .none || generating
         let shown = loud ? score : heldScore(at: time) ?? score
-        return apply(.intelligence(score: shown, thinking: SpeedFormat.speed(thinking)), loud: loud, at: time)
+        return apply(.intelligence(score: shown, thinking: SpeedFormat.thinking(thinking, estimated: estimated)), loud: loud,
+                     at: time)
     }
 
     private func heldScore(at time: TimeInterval) -> PerfSetReading? {
