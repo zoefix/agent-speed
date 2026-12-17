@@ -42,7 +42,7 @@ struct ReportDeviceManagementSheet: View {
             Button(l10n("profile.identity.unlink"), role: .destructive) { profile.unlink() }
             Button(l10n("history.cancel"), role: .cancel) {}
         } message: { Text(l10n("profile.identity.unlinkNote")) }
-        .onDisappear { profile.closePairing() }
+        .onDisappear { profile.stopPairing() }
     }
 
     @ViewBuilder
