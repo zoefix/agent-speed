@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 15,
-  "updated": "2026-12-11",
+  "version": 16,
+  "updated": "2026-12-14",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -3752,6 +3752,24 @@ enum BundledPriceAssets {
       "checked": "2026-10-22"
     },
     {
+      "id": "qwen4-max",
+      "provider": "alibaba",
+      "name": "Qwen4-Max",
+      "status": "current",
+      "prices": {
+        "input": 1.5,
+        "cachedInput": 0.075,
+        "cacheWrite": 1.875,
+        "output": 4.5
+      },
+      "aliases": [
+        "qwen4-max-preview"
+      ],
+      "source": "https://www.alibabacloud.com/help/en/model-studio/model-routing",
+      "checked": "2026-12-14",
+      "note": "International (Singapore) API prices. The 5-minute cache write rate is estimated at 125% of input per https://www.alibabacloud.com/help/en/model-studio/explicit-cache-qwen4. The preview id now routes to qwen4-max."
+    },
+    {
       "id": "qwen3.8-max",
       "provider": "alibaba",
       "name": "Qwen3.8-Max",
@@ -4340,6 +4358,19 @@ enum BundledPriceAssets {
       "source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       "checked": "2026-10-22",
       "note": "International (Singapore) prices; tiers count all input tokens of the request; implicit cache hits cost 20 % of input."
+    },
+    {
+      "id": "glm-5.4",
+      "provider": "zhipu",
+      "name": "GLM-5.4",
+      "status": "current",
+      "prices": {
+        "input": 1.4,
+        "cachedInput": 0.26,
+        "output": 4.4
+      },
+      "source": "https://docs.z.ai/guides/overview/pricing",
+      "checked": "2026-12-14"
     },
     {
       "id": "glm-5.3",
@@ -5209,6 +5240,10 @@ enum BundledPriceAssets {
       "expect": "mistral-large-2411"
     },
     {
+      "model": "qwen4-max-preview",
+      "expect": "qwen4-max"
+    },
+    {
       "model": "qwen3-max",
       "expect": "qwen3-max"
     },
@@ -5291,6 +5326,10 @@ enum BundledPriceAssets {
     {
       "model": "hy4-preview",
       "expect": "hy4-preview"
+    },
+    {
+      "model": "glm-5.4",
+      "expect": "glm-5.4"
     },
     {
       "model": "glm-5.0",
