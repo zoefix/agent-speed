@@ -84,7 +84,8 @@ public sealed class OrbLinesDraw
 
     /// <summary>
     /// Intelligence at diameter <paramref name="s"/>: the widths the two lines reach with their widest numbers, the 性能 line
-    /// with <c>8,888</c> (the widest compact score) and the thinking line with <c>8.88</c> (and <c>tok/s</c> where it carries it).
+    /// with <c>8,888</c> (the widest compact score) and the thinking line with <c>8.88</c>, <c>≈8.88</c> while the value is
+    /// estimated (and <c>tok/s</c> where it carries it).
     /// </summary>
     public (double Intelligence, double Thinking) WidestLines(OrbLinesPlacement placement, double s, OrbLinesContent content)
     {
@@ -92,8 +93,9 @@ public sealed class OrbLinesDraw
         ArgumentNullException.ThrowIfNull(content);
         var t = placement.TextSize(s);
         var p = placement.ScoreScale * t;
+        var thinking = DecimalCell(t) + (content.ThinkingEstimated ? NumberWidth(PerfText.EstimateMark, t, 0) : 0);
         return (Width(content.First, p, OrbLinesPlacement.IntelligenceGap * p, NumberWidth(PerfNumber.WidestCompact, p, 0), unit: false),
-            Width(content.Second, t, OrbLinesPlacement.Gap * t, DecimalCell(t), placement.ThinkingUnit));
+            Width(content.Second, t, OrbLinesPlacement.Gap * t, thinking, placement.ThinkingUnit));
     }
 
     /// <summary>

@@ -25,9 +25,12 @@ public sealed record PerfChip(string Text, PerfChipTone Tone);
 /// <summary>The score's words on every surface (DESIGN 12, <i>Score card</i>, <i>Accessibility</i>) and the card's value formats.</summary>
 public static class PerfText
 {
+    /// <summary>Marks a thinking speed that includes reasoning allocated by length.</summary>
+    public const string EstimateMark = "≈";
+
     /// <summary>Keep the estimate marker when a readout combines more than one source.</summary>
     public static string ThinkingSpeed(IntelligenceSums sums) =>
-        (sums.EstimatedThinking && !Formatting.ThinkingZeroHold.ReadsZero(sums.LiveThinking) ? "≈" : string.Empty)
+        (sums.EstimatedThinking && !Formatting.ThinkingZeroHold.ReadsZero(sums.LiveThinking) ? EstimateMark : string.Empty)
         + SpeedFormat.Speed(sums.LiveThinking);
 
     /// <summary>The card's rows in their order: 速度 (T, L, R), then 效率 (N, U, S, H).</summary>

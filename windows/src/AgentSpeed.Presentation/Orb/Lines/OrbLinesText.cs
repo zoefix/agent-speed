@@ -51,6 +51,7 @@ public static class OrbLinesText
             Tooltip(score, localizer))
         {
             ThinkingZero = ThinkingZeroHold.ReadsZero(sums.LiveThinking),
+            ThinkingEstimated = sums.EstimatedThinking,
             SpokenAlone = score.Sentence(null, localizer),
             Score = OrbLineScore.Of(score),
         };
