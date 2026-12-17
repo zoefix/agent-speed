@@ -67,11 +67,8 @@ struct RemoteIngest: Sendable {
             case .response(let response, let live):
                 let record = response.record
                 guard enabledSources.contains(record.source) else { continue }
-                let effort = engine.agents[record.agentId].flatMap {
-                    EffortAndSpeed(facts: $0.modes, session: $0.sessionModes, configured: $0.configuredModes).effort
-                }
                 if let event = engine.upsert(record, project: response.project, isCompletion: response.isCompletion,
-                                             emitsEvents: live, nowMs: live ? nowMs() : nil, currentEffort: effort) {
+                                             emitsEvents: live, nowMs: live ? nowMs() : nil) {
                     result.events.append(event)
                 }
             case .tool(let tool):

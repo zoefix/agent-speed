@@ -745,14 +745,6 @@ final class TranscriptSession {
         return state
     }
 
-    /// The agent's current effort, for the report ledger.
-    private func currentEffort(_ state: AgentState?, agentId: String) -> ExecutionModeAttribution? {
-        if let state { return EffortAndSpeed(facts: state.modes, session: state.sessionModes, configured: state.configuredModes).effort }
-        return engine.agents[agentId].flatMap {
-            EffortAndSpeed(facts: $0.modes, session: $0.sessionModes, configured: $0.configuredModes).effort
-        }
-    }
-
     /// Candidate paths of a root, limited to the most recently modified ones when there are too many.
     private func boundedCandidates(_ root: Root) -> [String] {
         let candidates = scan(root)
@@ -1052,9 +1044,10 @@ final class TranscriptSession {
     private func deliver(_ upsert: ResponseUpsert, project: String, live: Bool, agent: @autoclosure () -> AgentState?) {
         guard enabledSources.contains(upsert.record.source) else { return }
         let nowMs = live ? clock() : nil
-        let id = upsert.record.agentId
         if let event = engine.upsert(upsert.record, project: project, isCompletion: upsert.isCompletion, emitsEvents: live,
-                                     nowMs: nowMs, currentEffort: currentEffort(agent(), agentId: id)) {
+                                     nowMs: nowMs, currentModes: agent().map {
+                                         EffortAndSpeed(facts: $0.modes, session: $0.sessionModes, configured: $0.configuredModes)
+                                     }) {
             pendingEvents.append(event)
         }
     }
