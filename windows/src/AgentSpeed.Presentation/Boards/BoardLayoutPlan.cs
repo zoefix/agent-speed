@@ -47,12 +47,13 @@ public sealed record BoardEntry(
 /// Which rows a board shows (DESIGN 2c, Layout per size): groups first, at most the size's count and only as many whole
 /// rows as fit with the more line; sub rows then fill the room that remains in rank order, so a sub row never pushes a
 /// group out and no row is ever cut in half. An expanded group shows up to 8 of its sub-agents in that room and the other
-/// groups' sub rows collapse.
+/// groups' sub rows collapse. Resting rows (DESIGN 2c, <i>Resting rows</i>) show only those that fit, without the more line.
 /// </summary>
 public static class BoardLayoutPlan
 {
     public static IReadOnlyList<BoardEntry> Arrange(
-        IReadOnlyList<BoardGroup> ranked, BoardSizeLimits limits, BoardMetrics metrics, SpeedMetric metric, string? expanded = null)
+        IReadOnlyList<BoardGroup> ranked, BoardSizeLimits limits, BoardMetrics metrics, SpeedMetric metric, string? expanded = null,
+        bool resting = false)
     {
         ArgumentNullException.ThrowIfNull(ranked);
         ArgumentNullException.ThrowIfNull(limits);
@@ -63,7 +64,7 @@ public static class BoardLayoutPlan
         var room = metrics.Room;
 
         var count = Math.Min(Math.Max(0, limits.Groups), ranked.Count);
-        double RestRow() => ranked.Count > count ? moreH : 0;
+        double RestRow() => !resting && ranked.Count > count ? moreH : 0;
         while (count > 1 && count * rowH + RestRow() > room)
         {
             count--;
@@ -129,7 +130,7 @@ public static class BoardLayoutPlan
             }
         }
 
-        if (ranked.Count > count && count > 0)
+        if (!resting && ranked.Count > count && count > 0)
         {
             var restLive = 0.0;
             for (var i = count; i < ranked.Count; i++)

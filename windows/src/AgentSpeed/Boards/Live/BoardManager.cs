@@ -177,6 +177,7 @@ internal sealed class BoardManager : IDisposable
         foreach (var entry in _entries.Values)
         {
             entry.Expansion.Expire(now);
+            entry.Feed.Feed.Previewing = _speed.IsPreviewing;
             Push(entry, entry.Feed.Update(snapshot, now, texts, entry.Expansion.Current(now)), texts, now);
         }
 
@@ -375,6 +376,7 @@ internal sealed class BoardManager : IDisposable
         {
             if (entry.Feed.Last is null)
             {
+                entry.Feed.Feed.Previewing = _speed.IsPreviewing;
                 Push(entry, entry.Feed.Update(_speed.Snapshot, now, texts, entry.Expansion.Current(now)), texts, now);
             }
             else if (relayout && entry.Feed.Relayout(texts, entry.Expansion.Current(now)) is { } tick)
@@ -467,7 +469,8 @@ internal sealed class BoardManager : IDisposable
 
     private void OnRowClicked(string id, string key)
     {
-        if (!_entries.TryGetValue(id, out var entry))
+        // Resting rows never expand (DESIGN 2c, Resting rows).
+        if (!_entries.TryGetValue(id, out var entry) || entry.Feed.Last?.Resting == true)
         {
             return;
         }

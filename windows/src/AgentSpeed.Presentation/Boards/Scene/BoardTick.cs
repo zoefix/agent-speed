@@ -49,6 +49,9 @@ public sealed record BoardTick(
     /// <summary>The group whose sub-agents are expanded (DESIGN 2c, Layout per size), null when none is.</summary>
     public string? Expanded { get; init; }
 
+    /// <summary>The rows are the board's resting rows (DESIGN 2c, <i>Resting rows</i>): a click expands nothing.</summary>
+    public bool Resting { get; init; }
+
     /// <summary>The board's live metrics switches (DESIGN 2c, Live metrics); the entries were laid out for them.</summary>
     public BoardReadouts Readouts { get; init; } = BoardReadouts.None;
 

@@ -85,9 +85,11 @@ public sealed class BoardLiveFeed
         var board = _board;
         var metric = _feed.Metric;
         var readouts = board.Readouts;
-        var open = expanded is not null && data.Groups.Any(g => string.Equals(g.Id, expanded, StringComparison.Ordinal)) ? expanded : null;
+        var open = !data.Resting && expanded is not null && data.Groups.Any(g => string.Equals(g.Id, expanded, StringComparison.Ordinal))
+            ? expanded
+            : null;
         var entries = BoardReadoutRows.Word(BoardLayoutPlan.Arrange(data.Groups, BoardSizes.Limits(board.Size),
-            BoardMetrics.For(board.Style, board.Size, readouts), metric, open), readouts, texts);
+            BoardMetrics.For(board.Style, board.Size, readouts), metric, open, data.Resting), readouts, texts);
         var gauge = texts.Hero(data.Intelligence, data.Score, data.Cost);
         if (time is { } now)
         {
@@ -115,6 +117,7 @@ public sealed class BoardLiveFeed
             CostText = texts.TodayCost(board.TrackedHosts is { } hosts ? OrbSubset.Restricted(_snapshot, hosts) : _snapshot, board.TrackedSources),
             PeakText = texts.Peak(data.PeakToday),
             Expanded = open,
+            Resting = data.Resting,
             Readouts = readouts,
             Gauge = gauge,
             ThinkingHidden = _thinking.Hidden,
