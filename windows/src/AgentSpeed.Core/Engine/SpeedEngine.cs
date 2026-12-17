@@ -39,6 +39,7 @@ internal sealed class SpeedEngine
     private readonly Dictionary<string, Stored> _responses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AgentInfo> _agents = new(StringComparer.Ordinal);
     private readonly List<ParsedResponse> _completions = [];
+    private readonly RestingAgents _resting = new();
     private readonly TodayLedger _today;
 
     /// <summary>Prices responses as they arrive (METRICS 9.3, 9.7); without it, responses keep the cost they carry.</summary>
@@ -79,7 +80,20 @@ internal sealed class SpeedEngine
     }
 
     /// <summary>The 14-day baselines of the score card (METRICS 6.11), from the history store; null without a history.</summary>
-    public IPerfBaselines? PerfBaselines { get; set; }
+    public IPerfBaselines? PerfBaselines
+    {
+        get => _perfBaselines;
+        set
+        {
+            if (!ReferenceEquals(value, _perfBaselines))
+            {
+                _perfBaselines = value;
+                _resting.Reset();
+            }
+        }
+    }
+
+    private IPerfBaselines? _perfBaselines;
 
     public long TodayStartMs => _today.StartMs;
 
@@ -99,15 +113,35 @@ internal sealed class SpeedEngine
 
     public IReadOnlyDictionary<string, AgentInfo> Agents => _agents;
 
-    public void UpdateAgent(in AgentInfo agent) => _agents[agent.Id] = agent;
+    public void UpdateAgent(in AgentInfo agent)
+    {
+        if (_agents.TryGetValue(agent.Id, out var old))
+        {
+            _resting.Changed(old);
+            _resting.Changed(agent);
+        }
+        else
+        {
+            _resting.CameOrWent(agent);
+        }
 
-    public void RemoveAgent(string id) => _agents.Remove(id);
+        _agents[agent.Id] = agent;
+    }
+
+    public void RemoveAgent(string id)
+    {
+        if (_agents.Remove(id, out var removed))
+        {
+            _resting.CameOrWent(removed);
+        }
+    }
 
     public void SetParent(string id, string? parentId)
     {
         if (_agents.TryGetValue(id, out var agent) && !string.Equals(agent.ParentId, parentId, StringComparison.Ordinal))
         {
             _agents[id] = agent with { ParentId = parentId };
+            _resting.Changed(agent);
         }
     }
 
@@ -139,6 +173,11 @@ internal sealed class SpeedEngine
 
         _responses[response.Key] = new Stored(response);
         Spent?.Invoke(response);
+        if (_agents.TryGetValue(response.AgentId, out var owner))
+        {
+            _resting.Changed(owner);
+        }
+
         if (response.Provider is { } provider)
         {
             _agentProviders[response.AgentId] = provider;
@@ -195,6 +234,8 @@ internal sealed class SpeedEngine
         {
             _agents.Remove(id);
         }
+
+        _resting.Reset();
 
         foreach (var key in _responses.Where(r => r.Value.Response.Host == host).Select(r => r.Key).ToList())
         {
@@ -436,7 +477,9 @@ internal sealed class SpeedEngine
         }
 
         liveCost = PerSecond(liveCost, seconds);
-        var agents = BuildAgents(nowMs, measured, estimated, agentIntelligence, recent, valid, latestEnd, seconds, out var generating, out var tools);
+        var samples = Samples(valid, nowMs);
+        var agents = BuildAgents(nowMs, measured, estimated, agentIntelligence, recent, samples, latestEnd, seconds, out var generating, out var tools);
+        var resting = _resting.Update(_agents, agents, todayStartMs, nowMs, agent => RestingFrame(agent, samples, latestEnd, nowMs));
         AddPerfScores(intelligence, agents, cells);
         var history = BuildHistory(nowMs, valid, estimates);
         var events = DrainCompletions(nowMs);
@@ -482,6 +525,7 @@ internal sealed class SpeedEngine
             SourceUnpricedFacts = sourceUnpricedFacts,
             SourceIntelligence = intelligence,
             ModelIntelligence = modelIntelligence,
+            RestingAgents = resting,
             Report = ReportFacts(nowMs, agents, intelligence, modelIntelligence),
             Cells = cells?.Cells(seconds, _today.Cells) ?? EmptyCells,
         };
@@ -698,6 +742,7 @@ internal sealed class SpeedEngine
     private void RollDay(long todayStartMs)
     {
         _today.Reset(todayStartMs);
+        _resting.Reset();
         foreach (var stored in _responses.Values)
         {
             if (stored.Response.EndMs >= todayStartMs)
@@ -821,13 +866,12 @@ internal sealed class SpeedEngine
         Accumulator estimated,
         Dictionary<string, IntelligenceSums> intelligence,
         Dictionary<string, SpeedPair> recent,
-        List<Stored> validNewestFirst,
+        Dictionary<string, List<ParsedResponse>> samples,
         Dictionary<string, long> latestEnd,
         double seconds,
         out int generating,
         out int tools)
     {
-        var samples = Samples(validNewestFirst, nowMs);
         var list = AgentList.Build(_agents, nowMs, (agent, phase) =>
         {
             measured.AgentTotals.TryGetValue(agent.Id, out var m);
@@ -852,6 +896,26 @@ internal sealed class SpeedEngine
         generating = list.Count(a => a.Phase == AgentPhase.Generating);
         tools = list.Count(a => a.Phase == AgentPhase.Tools);
         return list;
+    }
+
+    /// <summary>
+    /// A resting row's agent (DESIGN 2c, <i>Resting rows</i>): idle, without live values, with its own resting score; and when
+    /// that score next changes, as the oldest response of its sample leaves the 30 minutes (METRICS 6.9).
+    /// </summary>
+    private (AgentFrame Frame, long ChangesAtMs) RestingFrame(
+        in AgentInfo agent, Dictionary<string, List<ParsedResponse>> samples, Dictionary<string, long> latestEnd, long nowMs)
+    {
+        var sample = samples.TryGetValue(agent.Id, out var own) ? own : [];
+        var perf = PerfEvaluator.Evaluate(agent.Source, idle: true, sample, agent.Work, nowMs, PerfBaselines);
+        var score = PerfSetValue.Of(agent.Id, agent.LastLineMs ?? 0, perf);
+        var frame = new AgentFrame(agent, AgentPhase.Idle, Rate.Zero, null)
+        {
+            Intelligence = new AgentIntelligence(IntelligenceSums.Zero with { Score = score }, score),
+            Perf = perf,
+            LastEndMs = latestEnd.TryGetValue(agent.Id, out var end) ? end : null,
+            RepeatFailureMs = RepeatFailure(agent.Work),
+        };
+        return (frame, sample.Count > 0 ? sample[^1].EndMs + PerfFormula.WindowMs + 1 : long.MaxValue);
     }
 
     /// <summary>
