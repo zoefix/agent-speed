@@ -134,6 +134,8 @@ public:
     // The same over (host, source) cells (DESIGN 13): a subset with hosts counts only those hosts' agents and responses.
     void setScoreSubsets(std::vector<hosts::Subset> sets) { scoreSets_ = std::move(sets); }
     void setPeakSubsets(std::vector<hosts::Subset> sets) { peakSets_ = std::move(sets); }
+    // The boards' sets whose resting rows (DESIGN 2c) every snapshot computes while none of their agents is listed.
+    void setRestingSubsets(std::vector<hosts::Subset> sets) { restingSets_ = std::move(sets); }
 
     // REMOTE 7: applies the remote feed's changes (the hosts' agents, parents, responses, tools, statuses and source
     // reports) between local reads. True when anything changed.
@@ -287,6 +289,7 @@ private:
     std::map<std::pair<SourceKind, std::string>, double> perfBaselines_;
     std::vector<hosts::Subset> scoreSets_{hosts::Subset{}};
     std::vector<hosts::Subset> peakSets_;
+    std::vector<hosts::Subset> restingSets_;
     // DESIGN 13 (monitor_hosts.cpp): the source rows' remote parts, the hosts and their cells.
     void addRemoteSources(Snapshot& snap) const;
     void addHosts(Snapshot& snap, const std::vector<engine::Response>& responses, const std::vector<engine::Agent>& agents,
@@ -304,6 +307,7 @@ private:
     std::unique_ptr<work::ActionReader> makeActions(const std::string& id, SourceKind source);
     void scoreAgents(Snapshot& snap, const std::vector<engine::Response>& recent, const std::vector<engine::Agent>& agents,
                      std::int64_t nowMs);
+    void addRestingRows(Snapshot& snap, const std::vector<engine::Response>& recent, std::int64_t nowMs, std::int64_t todayStartMs);
     bool openCodeSeeded_ = false, zcodeSeeded_ = false, openClawSeeded_ = false, hermesSeeded_ = false, devinSeeded_ = false,
          qoderSeeded_ = false, openBitFunSeeded_ = false;
     const std::int64_t epoch_;

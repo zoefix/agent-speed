@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "agentspeed/perf.hpp"
+
 namespace agentspeed::board {
 
 namespace {
@@ -60,6 +62,22 @@ std::pair<std::vector<std::string>, std::vector<RankEvent>> Ranking::tick(const 
     }
     order_ = order;
     return {order, events};
+}
+
+std::vector<std::string> restingRows(const std::vector<RestingCandidate>& roots, const hosts::Subset& set, std::int64_t todayStartMs) {
+    std::vector<const RestingCandidate*> kept;
+    for (const auto& r : roots) {
+        if (r.lastLineMs >= todayStartMs && set.contains(r.source, r.host)) kept.push_back(&r);
+    }
+    const auto later = [](const RestingCandidate* a, const RestingCandidate* b) {
+        if (a->lastLineMs != b->lastLineMs) return a->lastLineMs > b->lastLineMs;
+        return perf::ordinalLess(a->id, b->id);
+    };
+    const auto count = std::min(kept.size(), kRestingRows);
+    std::partial_sort(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(count), kept.end(), later);
+    std::vector<std::string> ids;
+    for (std::size_t i = 0; i < count; ++i) ids.push_back(kept[i]->id);
+    return ids;
 }
 
 }  // namespace agentspeed::board

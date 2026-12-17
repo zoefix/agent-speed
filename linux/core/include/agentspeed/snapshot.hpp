@@ -184,6 +184,9 @@ struct Snapshot {
     // One per requested set (Monitor::setScoreSets), then the board groups of the agents list.
     std::vector<ScoreSet> scoreSets;
     std::vector<ScoreGroup> scoreGroups;
+    // DESIGN 2c Resting rows, one per requested set (Monitor::setRestingSubsets): while none of the set's agents is
+    // listed, up to 5 of today's root agents of its sources and hosts, the latest first, idle, with their own 性能.
+    std::vector<std::vector<AgentRow>> restingSets;
     // METRICS 10: network traffic (this computer, sources, agents).
     traffic::View traffic;
     // Output tok/s of the last 120 one-second buckets, oldest first; the last one is the live value (METRICS 6.5).
