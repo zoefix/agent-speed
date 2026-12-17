@@ -49,7 +49,7 @@ final class HistoryViewModel {
 
     @ObservationIgnored private var needsRebuild = false
     @ObservationIgnored private var dataLoop: ObservationLoop?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     init(store: HistoryStore, l10n: Localizer, accessibility: AccessibilityState, cost: CostDisplay, traffic: TrafficStore) {
         self.store = store
@@ -90,6 +90,10 @@ final class HistoryViewModel {
                 MainActor.assumeIsolated { self?.rebuild() }
             })
         }
+    }
+
+    deinit {
+        observers.forEach(NotificationCenter.default.removeObserver)
     }
 
     var motion: Animation? { accessibility.reduceMotion ? nil : HistoryMotion.chart }
