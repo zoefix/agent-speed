@@ -190,7 +190,9 @@ public sealed class MinimaxCodeSourceTests : IDisposable
         Assert.Equal(LocationAddOutcome.Added, only.Add(DataFolder, LocationFolder.MinimaxCode, [key]).Outcome);
 
         var home = _temp.Path;
-        foreach (var name in new[] { ".minimax-work", ".minimax-Dev.2", ".minimax-a..b", ".minimax-end.", ".minimax-bad!name", ".minimax-", ".minimaxx" })
+        string[] names = [".minimax-work", ".minimax-Dev.2", ".minimax-a..b", ".minimax-bad!name", ".minimax-", ".minimaxx"];
+        // Windows drops a trailing dot from a folder name, so that case only exists elsewhere.
+        foreach (var name in OperatingSystem.IsWindows() ? names : [.. names, ".minimax-end."])
         {
             Directory.CreateDirectory(Path.Combine(home, name));
         }
