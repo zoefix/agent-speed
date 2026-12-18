@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 16,
-  "updated": "2026-12-14",
+  "version": 17,
+  "updated": "2026-12-18",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -2064,13 +2064,35 @@ enum BundledPriceAssets {
         "gemini 4 neon (medium)",
         "gemini 4 neon (high)",
         "gemini 4 neon (extra)",
+        "gemini 4 neon (xhigh)",
         "gemini 4 neon",
         "gemini-pro-orchestrator-neon",
         "orchestrator (neon)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-02",
+      "checked": "2026-12-18",
       "note": "Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
+    },
+    {
+      "id": "gemini-helium",
+      "provider": "google",
+      "name": "Gemini Helium",
+      "status": "current",
+      "prices": {
+        "input": 1.5,
+        "cachedInput": 0.075,
+        "output": 7.5
+      },
+      "aliases": [
+        "gemini helium (low)",
+        "gemini helium (medium)",
+        "gemini helium (high)",
+        "gemini helium (xhigh)",
+        "gemini helium"
+      ],
+      "source": "https://aistudio.google.com/docs/pricing",
+      "checked": "2026-12-18",
+      "note": "Implicit caching only."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -2087,12 +2109,13 @@ enum BundledPriceAssets {
         "gemini 4 hydrogen (medium)",
         "gemini 4 hydrogen (high)",
         "gemini 4 hydrogen (extra)",
+        "gemini 4 hydrogen (xhigh)",
         "gemini 4 hydrogen",
         "gemini-flash-worker-agy",
         "gemini 4 hydrogen (orchestrator)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-02",
+      "checked": "2026-12-18",
       "note": "Implicit caching only. Antigravity's Orchestrator executor records gemini-flash-worker-agy, display name Gemini 4 Hydrogen (Orchestrator); Antigravity 2.36 lists Hydrogen as the Gemini executor (issue #89)."
     },
     {
@@ -2121,8 +2144,8 @@ enum BundledPriceAssets {
         "gemini 3.8 flash (high)",
         "gemini 3.8 flash"
       ],
-      "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "checked": "2026-10-24",
+      "source": "https://aistudio.google.com/docs/pricing",
+      "checked": "2026-12-18",
       "note": "Announced price change on 2027-01-01."
     },
     {
@@ -5426,6 +5449,38 @@ enum BundledPriceAssets {
     {
       "model": "Gemini 4 Hydrogen (Extra)",
       "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "Gemini 4 Neon (XHigh)",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (XHigh)",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "gemini-helium",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "models/gemini-helium",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-helium-xhigh",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-helium-tiered-xhigh",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "Gemini Helium (XHigh)",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "Gemini Helium (Low)",
+      "expect": "gemini-helium"
     },
     {
       "model": "mimo-v2.6-pro",

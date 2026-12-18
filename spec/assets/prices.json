@@ -1,8 +1,8 @@
 {
   "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 16,
-  "updated": "2026-12-14",
+  "version": 17,
+  "updated": "2026-12-18",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -1947,13 +1947,35 @@
         "gemini 4 neon (medium)",
         "gemini 4 neon (high)",
         "gemini 4 neon (extra)",
+        "gemini 4 neon (xhigh)",
         "gemini 4 neon",
         "gemini-pro-orchestrator-neon",
         "orchestrator (neon)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-02",
+      "checked": "2026-12-18",
       "note": "Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
+    },
+    {
+      "id": "gemini-helium",
+      "provider": "google",
+      "name": "Gemini Helium",
+      "status": "current",
+      "prices": {
+        "input": 1.5,
+        "cachedInput": 0.075,
+        "output": 7.5
+      },
+      "aliases": [
+        "gemini helium (low)",
+        "gemini helium (medium)",
+        "gemini helium (high)",
+        "gemini helium (xhigh)",
+        "gemini helium"
+      ],
+      "source": "https://aistudio.google.com/docs/pricing",
+      "checked": "2026-12-18",
+      "note": "Implicit caching only."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -1970,12 +1992,13 @@
         "gemini 4 hydrogen (medium)",
         "gemini 4 hydrogen (high)",
         "gemini 4 hydrogen (extra)",
+        "gemini 4 hydrogen (xhigh)",
         "gemini 4 hydrogen",
         "gemini-flash-worker-agy",
         "gemini 4 hydrogen (orchestrator)"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-02",
+      "checked": "2026-12-18",
       "note": "Implicit caching only. Antigravity's Orchestrator executor records gemini-flash-worker-agy, display name Gemini 4 Hydrogen (Orchestrator); Antigravity 2.36 lists Hydrogen as the Gemini executor (issue #89)."
     },
     {
@@ -2004,8 +2027,8 @@
         "gemini 3.8 flash (high)",
         "gemini 3.8 flash"
       ],
-      "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "checked": "2026-10-24",
+      "source": "https://aistudio.google.com/docs/pricing",
+      "checked": "2026-12-18",
       "note": "Announced price change on 2027-01-01."
     },
     {
@@ -5293,6 +5316,38 @@
     {
       "model": "Gemini 4 Hydrogen (Extra)",
       "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "Gemini 4 Neon (XHigh)",
+      "expect": "gemini-4-neon"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (XHigh)",
+      "expect": "gemini-4-hydrogen"
+    },
+    {
+      "model": "gemini-helium",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "models/gemini-helium",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-helium-xhigh",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-helium-tiered-xhigh",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "Gemini Helium (XHigh)",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "Gemini Helium (Low)",
+      "expect": "gemini-helium"
     },
     {
       "model": "mimo-v2.6-pro",
