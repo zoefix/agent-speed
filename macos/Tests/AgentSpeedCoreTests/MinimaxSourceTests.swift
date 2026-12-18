@@ -337,5 +337,6 @@ struct MinimaxSourceTests {
         #expect(locations.add(home.file(".minimax").path, to: .minimaxCode, automatic: automatic) == .added,
                 "one data folder is narrower than the automatic entry")
         #expect(TranscriptFolder.minimaxCode.sources == [.minimaxCode])
+        #expect(CharacterVendors.fallback(for: .minimaxCode) == "minimax")
     }
 }
