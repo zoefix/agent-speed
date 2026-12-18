@@ -8,8 +8,8 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23). This is the append-only *source order*. |
-| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21.) |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23), `minimaxCode` (MiniMax Code: the `mcode` CLI and the desktop app's local mode, 4.24). This is the append-only *source order*. |
+| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21; MiniMax Code: one per session of a runtime database, 4.24.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
 
@@ -45,6 +45,7 @@ from cumulative session counters (4.16).
 | OpenBitFun (desktop app; command-line edition `openbitfun`) | the ledger `<U>/data/token_usage/records`, with `<U>` = `$OPENBITFUN_USER_ROOT`, else `<config>/openbitfun` (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `$XDG_CONFIG_HOME`, else `~/.config`), and the home `$OPENBITFUN_HOME`, else `~/.openbitfun` (4.21) | a user data folder or its `token_usage` folder (a ledger), a home (`.openbitfun`), or a folder that is both (4.21) |
 | Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
 | Qianwen Go (千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS) | the data root `qwen-agent` in the app's Chromium user data folder: Windows `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`, macOS `~/Library/Application Support/Qianwen/qwen-agent` (no `User Data` level); no variable moves it. Linux has no Qianwen app and no such source (4.23) | a folder named `projects` (compared case-insensitively): one account's `projects` folder; any other folder: a data root (4.23) |
+| MiniMax Code (`mcode`: interactive, `exec`, `acp`; the desktop app's local mode) | the database `<data>/v2/sqlite/runtime-state.sqlite` of the data folder `$MINIMAX_DATA_DIR`, else `$MAVIS_DATA_DIR`, else `~/.minimax`, and of every profile folder `~/.minimax-<profile>` (4.24) | a data folder, its `v2` folder or its `v2/sqlite` folder: one database (4.24) |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -56,7 +57,8 @@ CodeBuddy Code: fixed depths, see 4.9 and 4.20; OpenClaw: agent databases, see 4
 4.15; Factory Droid: one or two levels below the root, each transcript with its settings file, see 4.16; Devin: one
 SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18; OpenBitFun: ledger files and session
 folders at fixed depths, see 4.21; Command Code: one level below the root, see 4.22; Qianwen Go:
-`<account>/projects/<project>/sessions/<session>/thread-events.jsonl` at fixed depths, see 4.23),
+`<account>/projects/<project>/sessions/<session>/thread-events.jsonl` at fixed depths, see 4.23; MiniMax Code: one
+SQLite database per data folder, see 4.24),
 maximum depth 6, never follow symlinks, at most 20 000 files per root.
 A source is *detected* when any of its roots (Antigravity: any store; WorkBuddy: the data folder) exists or it has data
 today; what an undetected source shows is DESIGN 2b (unavailable sources), 4 and 5.
@@ -67,16 +69,17 @@ WorkBuddy.
 For OpenClaw, a source is detected when a state folder (or a user location) exists; its session count is the
 number of transcript windows that are not sub-agents (4.14).
 For Devin, a source is detected when a CLI database exists; its session count is the number of sessions with a row
-today (4.17). Qoder IDE likewise counts the chat sessions with a row today (4.18), and OpenBitFun its sessions with a
-response today, sub-agents not counted (4.21).
+today (4.17). Qoder IDE likewise counts the chat sessions with a row today (4.18), OpenBitFun its sessions with a
+response today, sub-agents not counted (4.21), and MiniMax Code its sessions with a row today, sub-agents not counted
+(4.24).
 
 ### 2.1 Location lists
 
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
 one, every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
-`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode` and, on Windows and macOS, `qianwenGo`
-(Linux has no Qianwen Go, so its app has no such list).
+`devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode`, on Windows and macOS `qianwenGo`
+(Linux has no Qianwen Go, so its app has no such list), and `minimaxCode`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
@@ -84,7 +87,8 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
   Antigravity: the native stores, T3 Code's stores and Orca's session folders; Pi: its sessions root and its custom session folder; OpenClaw: every state folder;
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
   folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home; Command Code: the
-  `.commandcode/projects` folder of its home; Qianwen Go: the app's `qwen-agent` data root) — or a *user location*: one absolute path, read as the table's
+  `.commandcode/projects` folder of its home; Qianwen Go: the app's `qwen-agent` data root; MiniMax Code: the database
+  of its data folder and of every profile folder) — or a *user location*: one absolute path, read as the table's
   last column says.
 - **Shape.** 1 to 8 entries, each at most once. A user location is absolute and normalized (no `.` or `..` segment, no
   trailing separator). `automatic` appears at most once and, when present, first; user locations keep the order in which
@@ -105,8 +109,8 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
   so the earliest database that has the session keeps it, and a database found later never takes a session from
   another. A copied or backed-up database therefore adds no agents, sessions or tokens. OpenClaw reads the agent
   databases of every root, each database once (4.14); Hermes Agent the log folders of every root, each folder once
-  (4.15). Devin reads one CLI database per root, like OpenCode and ZCode (4.17), and Qoder IDE one `local.db` per root
-  (4.18).
+  (4.15). Devin reads one CLI database per root, like OpenCode and ZCode (4.17), Qoder IDE one `local.db` per root
+  (4.18), and MiniMax Code one `runtime-state.sqlite` per data folder (4.24).
 - **Detected, counted, named.** A source is detected when any of its roots exists (OpenCode, ZCode: any database file;
   WorkBuddy: any data folder). Its session count covers every root, each file, database session and log session once.
   The path a source reports (DESIGN 4, the dashboard's source rows) is its first detected root in list order, else its
@@ -130,14 +134,16 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
      `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder (both name one `sessions.db`), a Qoder IDE data
      folder, its `SharedClientCache` folder and its `cache/db` folder (all name one `local.db`), a Qoder CLI config
      folder and its `projects` folder, a CodeBuddy Code or Command Code config folder and its `projects` folder, an
-     OpenBitFun user data folder and its `data/token_usage` folder when neither is a home (both name one ledger). A
+     OpenBitFun user data folder and its `data/token_usage` folder when neither is a home (both name one ledger), a
+     MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder (all name one `runtime-state.sqlite`). A
      Hermes home and its `logs` folder differ (the home has profiles), and so do a Qianwen Go data root and one
      account's `projects` folder in it (the root has every account);
   3. refused (*already in the default location*) when `automatic` is in the list and the location is the same as one of
      the roots the automatic entry reads now (Codex's OpenClaw Codex homes included);
   4. when `automatic` is not in the list and the location is the default location (the automatic entry's first root),
-     for every source but omp, Antigravity, Pi and OpenClaw: `automatic` is inserted first instead. For those four one
-     chosen folder is narrower than the automatic set, so it is added as a user location;
+     for every source but omp, Antigravity, Pi, OpenClaw and MiniMax Code: `automatic` is inserted first instead. For
+     those five one chosen folder is narrower than the automatic set (MiniMax Code: its profile folders), so it is added
+     as a user location;
   5. refused when the list has 8 entries;
   6. otherwise appended.
 
@@ -222,7 +228,7 @@ false (Codex records only the user's speed setting, not the tier a request was b
 - `firstMs` = when the response's first content was written (Claude 4.1, Codex 4.2), or its first token arrived
   (Devin 4.17; WorkBuddy and CodeBuddy Code when the call's attempts are measured, 4.9; OpenBitFun with exact timing,
   4.21; Qianwen Go: `startMs` plus the usage item's `first_content_ms` when that fits inside the call's interval,
-  4.23), else null: no other source's
+  4.23; MiniMax Code: `endMs` minus the step's decode time, 4.24), else null: no other source's
   log says it. `firstMs − startMs` is the response's first-content latency (6.9 L); it is never part of the interval.
 
 ### 3.4 Deduplication
@@ -264,7 +270,8 @@ is malformed (section 4).
 
 Each parser is a per-file state machine fed complete lines in order. It produces:
 - response upserts (`key`, `source`, `agentId`, `model`, `startMs`, `endMs`, `firstMs`, normalized tokens; `firstMs`
-  is null for every source but Claude, Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun and Qianwen Go)
+  is null for every source but Claude, Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun, Qianwen Go and MiniMax
+  Code)
 - the actions of 6.10 (sources with tool calls)
 - phase updates (`phase`, `phaseSinceMs`, `inFlightStartMs`; `inFlightStartMs` is null whenever the phase is not
   `generating`)
@@ -2907,6 +2914,203 @@ Verification targets: on macOS, a real session log under `~/Library/Application 
 account folders; on both platforms, per call, the estimated reasoning against a provider count once a log has one,
 and `first_content_ms` against the measured first token.
 
+### 4.24 MiniMax Code
+
+MiniMax Code is MiniMax's coding agent: the open-source CLI `mcode` (npm `@minimax-ai/code`; interactive, `mcode exec`,
+`mcode acp` for editors, its SDKs) and the local mode of the MiniMax Code desktop app (formerly MiniMax Agent; closed
+source, running the same runtime). The runtime keeps every session in one unencrypted SQLite database per data folder;
+its message rows hold each model step's usage with the request and decode times the runtime measured. The source
+`minimaxCode` reads that database: measured speed per call. Only usage numbers, times, model ids, tool names and
+digests of tool inputs are read, never message content, titles, credentials or logs. Evidence:
+`spec/research/minimax-code.md` (the source at commit `83d6ef82`, 2026-12-18, and `mcode exec` built from it and run
+against a local mock server); fixtures: `spec/tools/minimax_fixtures.py` (`spec/fixtures/minimax`,
+`spec/fixtures/minimax-expected.json`, checked by `spec/tools/minimax_reference.py`). Not read: the canonical histories
+`v2/sessions/…/messages.jsonl` (the same calls without times), `llm-call.json`, `config.yaml` and the sign-in files,
+`bunny/data/bunny.sqlite`, the database backups, the observability logs; the desktop app's cloud tasks and MiniMax Code
+on the web, which keep nothing locally. Linux has the CLI only (no desktop app); the source reads the same files there.
+
+#### Roots and discovery
+
+- **Data folders** (the automatic entry, section 2), in this order: the runtime's data folder — `$MINIMAX_DATA_DIR`
+  when it is not blank (trimmed, as the runtime does), else `$MAVIS_DATA_DIR` when not blank (the product's earlier
+  name), else `~/.minimax` (Windows `%USERPROFILE%\.minimax`) — then every profile folder `~/.minimax-<profile>`
+  (`mcode --profile <profile>`, `$MINIMAX_PROFILE`) whose `<profile>` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`,
+  contains no `..` and does not end with `.`, in ordinal order of names. `~` is the home folder even when a variable
+  names the first folder. Each folder's database is `<folder>/v2/sqlite/runtime-state.sqlite`; a folder without one
+  reads nothing (the installer's program folder `~/.minimax-code` is such a folder unless an early source build kept
+  its data there). `~/.mavis` is not looked for: MiniMax Code moves it to `~/.minimax` and leaves a link.
+- **User location**: a folder. Its database is the first that exists of `<folder>/v2/sqlite/runtime-state.sqlite` (a
+  data folder), `<folder>/sqlite/runtime-state.sqlite` (its `v2` folder) and `<folder>/runtime-state.sqlite` (its
+  `v2/sqlite` folder), looked up again at every rediscovery.
+- **Database**: a regular file named exactly `runtime-state.sqlite`, never a symbolic link (a data folder may be one).
+  Two roots naming the same file (resolved) are one database; a session id that an earlier database of the list has
+  is skipped in a later one (2.1 *Databases*). Nothing else is opened: not `session-index.sqlite`,
+  `usage-state.sqlite` or `legacy-import.sqlite` beside it, not the copies in `v2/sqlite/backups` and
+  `v2/migration/backups`.
+- **Detected**: a database exists. Agent Speed sees the variables only when its own environment has them (an app
+  started from the macOS Finder does not); such a folder is added as a user location. The desktop app keeps its local
+  sessions in the same `~/.minimax` (MiniMax's FAQ and Homebrew cask; **not verified with the app**); a Windows
+  desktop app moved to another data folder by its settings is added as a user location.
+
+#### Opening and rows
+
+- **Opening**: read-only with the WAL and immutable safeguards of 4.5, every read one short transaction; it never
+  creates `-wal` or `-shm` and never writes. The runtime keeps the database in WAL mode and checkpoints rarely (the
+  research run ended with a 1.4 MB database and a 4.1 MB `-wal`), so recent rows exist only in the `-wal`: a reader
+  that bypasses SQLite's WAL handling misses them. Required: `local_runtime_sessions(session_id, parent_session_id,
+  workspace_dir, extra_data_json, updated_at_ms)`, `local_runtime_message_rows(id, session_id, msg_id, role, turn_id,
+  created_at_ms, data_json)` and `local_runtime_token_usage(id, session_id, turn_id, model, ts, input_tokens,
+  output_tokens, cache_read_tokens, cache_write_tokens)`; `local_runtime_turn_ingress(turn_id, session_id, status,
+  completed_at_ms)` is read when present. A database without the required columns is unsupported (warning
+  `unsupportedFormat`) and contributes nothing. Rows of a session `local_runtime_sessions` does not list are not read.
+- **Message rows** (`local_runtime_message_rows`): a row's time is `created_at_ms` (Unix ms; an integer or a finite
+  real, truncated, 3.6). `data_json` is text of at most 32 MiB that is a JSON object (3.6); a row that breaks either, or
+  has no time, is malformed (it still counts toward `lastLineMs` when it has a time). Of the object only `kind`,
+  `usage` (`input_tokens`, `output_tokens`, `cache_read`, `cache_write`, `request_duration_ms`,
+  `decode_duration_ms`) and `tool_calls` (of each element `tool_call_id`, `tool_name`, `tool_call_status`,
+  `tool_call_args`, `parent_tool_call_id`) are read; the rest (text, thinking, tool results) is parsed with it and
+  discarded at once. `role` is the column. A row is, with *no kind* meaning `kind` absent or not a string:
+  - a **user row**: `role == "user"` and no kind (a queued message not yet delivered has kind `undelivered_user`);
+  - a **step row**: `role == "assistant"`, no kind and `usage` an object — a finished model step. MiniMax Code writes
+    `usage` on every finished assistant message (zero counts when the provider reported nothing), a step without tool
+    calls when its stream ends (1–4 ms later in the research run), a step with tool calls only after its last tool
+    ended (28 ms to 1.9 s after its stream in the run, the whole sub-agent for a `task` call);
+  - a **pending row**: `role == "assistant"`, no kind, no `usage` object — the snapshot of a step whose `run_code`
+    tool is running (programmatic tool calling, on by default). The finished step later replaces the row in place:
+    same `id`, new time, `usage` added;
+  - anything else (event rows with `role` null, compaction frames and advisor reviews, which have a kind, queued
+    messages, other roles): only `lastLineMs`.
+
+  A row whose `msg_id` is also held by a row of another session with a lower `id` is a fork's copy: a fork copies the
+  rows it keeps, with their `msg_id`, times and usage, into a new session after the original. It changes only
+  `lastLineMs`, whatever it is. Within one database the session of the lowest `id` of a `msg_id` therefore owns it.
+- **Token rows** (`local_runtime_token_usage`): one per finished step whose usage is not all zero, written when the
+  step is committed — at its end for a step with tool calls, a few milliseconds after its message row for one without.
+  `ts` (Unix ms; integer or finite real, truncated) is the step's request start (the message timestamp the runtime
+  takes just before it sends the request: 1–8 ms before the server received it in the run); `model` is
+  `<provider id>/<model id>`. A token row without such a `ts` is ignored. Failed, cut and aborted requests write
+  neither a step row nor a token row.
+- **Ingress rows** (`local_runtime_turn_ingress`): one per turn; `status` `accepted` while the turn runs, then
+  `completed`, `failed` or `aborted` with `completed_at_ms` (Unix ms, as above).
+
+#### Calls
+
+A step row whose `input` and `output` (below) are not both 0 is one model call. Key: `"minimaxCode:" + msg_id` (a
+UUID). The same key again in the same session updates the response (4.4) and counts no request (only a database read
+again, *Reading*, does that); a step row whose key another database owns (3.4) adds no response, no actions and no
+phase change, only `lastLineMs`.
+
+- **Tokens** (token values of 3.2): `input = input_tokens + cache_read + cache_write` (MiniMax Code's `input_tokens`
+  excludes both caches: the prompt minus its cached and cache-written tokens), `cachedInput = cache_read`,
+  `cacheWriteInput = cache_write` (each absent → 0: MiniMax Code writes them only when above 0),
+  `cacheWrite1hInput = 0`, `output = output_tokens`, `reasoning = 0`: the runtime keeps no reasoning count, and its
+  output counts include the thinking tokens.
+- **Match**: a step's token row is the first token row, by `id`, of the same session and the same non-null `turn_id`
+  whose `input_tokens`, `output_tokens`, `cache_read_tokens` and `cache_write_tokens` (token values) equal the step's
+  `input_tokens`, `output_tokens`, `cache_read` and `cache_write` (absent → 0) and that no earlier step of the session
+  matched. Only token rows read so far take part.
+- **Timing**, with `T` = the row's time, `R` = `usage.request_duration_ms` when it is a finite number whose truncated
+  value (3.6) is above 0, truncated (the request's whole time, time to first token included), else none, and `D` =
+  `usage.decode_duration_ms` when it is a finite number whose truncated value is at least 0, truncated (from the first
+  streamed text, thinking or tool-call token to the end), else none:
+  - a step without tool calls (`tool_calls` absent or an empty array): `endMs = T`; `startMs = T − R` with `R`, else
+    the matched row's `ts` when it is not later than `T`, else null;
+  - a step with tool calls: with a match and `R`, `startMs = ts` and `endMs = ts + R` (saturating); with `R` and no
+    match (the runtime writes token rows on a best-effort path), `endMs = T` and `startMs = T − R`: the duration is
+    exact, the position late by the tools' time; without `R`, `startMs` null and `endMs = T`;
+  - `firstMs = endMs − D` when `startMs` is set and `D ≤ endMs − startMs`, else null.
+
+  In the research run these gave `startMs` 8 ms before to 1 ms after the server received the request, `endMs` 1–20 ms
+  after the server ended the stream and `firstMs` 1–17 ms after its first chunk, for every call.
+- **Model**: the matched token row's `model`, else the `model` of the first token row of the same session and turn
+  (a turn runs one model), else the session's `extra_data_json.effectiveModel` when it is a string; trimmed, blank →
+  none. A value with a `/` that is neither its first nor its last character is `<provider>/<model>`: `model` is the
+  part after the first `/` and `provider` (3.2) the part before it (`minimax`, the managed models; `minimax_api`, the
+  user's MiniMax key; `custom_provider:<name>`, the user's own providers). Any other value is the model, `provider`
+  null. `fast` false, `final` true, one request. MiniMax's own model ids (`MiniMax-M3`, `MiniMax-M3.1-Flash`,
+  `MiniMax-M4`, …) resolve by 9.2's exact step to the price table's `minimax` entries (an id the table does not list
+  yet is unknown); a user's own provider's ids resolve like any other source's.
+
+#### Agents and phase
+
+- One agent per session with a row read; agent id `<database path>#<session id>`. `project` = the last path component
+  of `workspace_dir` (split on `/` and `\`), else the session id; `cwdPath` = `workspace_dir`; `model` = the model of
+  the latest call, else the session's model (above); `lastLineMs` = the latest of its row times and of the `ts` and
+  `completed_at_ms` that changed its phase. A session whose `parent_session_id` is not blank is a sub-agent (a `task`
+  sub-agent, a side chat); its parent is `<database path>#<parent_session_id>` when that session is tracked. Hidden
+  sessions are read like the others: their calls happened.
+- **Phase**. Within a read, rows are applied in time order — message rows by their time, token rows by `ts`, ingress
+  rows by `completed_at_ms` — ties: message rows, then token rows, then ingress rows, each by `id` (ingress rows by
+  `turn_id`, ordinal); a row without a time changes no phase. A change whose time is earlier than the time of the
+  change that last set the phase changes nothing.
+  - a user row → `generating` from its time (`inFlightStartMs` = its time);
+  - a step row with tool calls → `generating` from its time: its tools have ended and the next request follows (26 ms
+    later in the run);
+  - a step row without tool calls → `idle` from its time;
+  - a token row for which no step row of the same session and turn with the same four counts (as in *Match*) was
+    applied before it — a step that ended and whose tools run, since its row comes after them — → `tools` from its
+    `ts`, the step's start (its end is not stored until its row is written);
+  - an ingress row of the session whose `status` is `completed`, `failed` or `aborted` and that has a
+    `completed_at_ms` → `idle` from `completed_at_ms` (a failed or aborted turn writes no step row);
+  - pending rows and other rows change nothing.
+- Settings (DESIGN 5) count today's sessions: sessions that are not sub-agents with a row today.
+
+#### Reading
+
+- **Startup**, per database: the sessions whose `updated_at_ms` is `todayStartMs − 15 min` or later (the runtime
+  updates it with the session's state, at the latest when a turn ends), with all their message, token and ingress
+  rows, processed as above; the key owners come from the lowest `id` of each `msg_id` in the whole table. A session
+  left out (a turn that started before the window and still runs) is tracked once its new rows are read.
+- **While running**, a change of the database or its `-wal` (watcher, the 1-second fallback, rediscovery) reads the
+  message rows above the highest `id` seen, the token rows above the highest token `id` seen, the pending rows again
+  (`id IN (…)`), the `local_runtime_sessions` rows of sessions not yet known, and the ingress rows of the sessions
+  whose agents are not `idle` or that this read finds first. A pending row that now has `usage` is a step row (applied at its new time); one that is
+  gone, or that has no `usage` while its turn's ingress row is no longer `accepted`, stops being pending.
+- A database that is replaced (another identity) or shrinks is read again like at startup; its keys update their
+  responses. Other rows changed in place, and deleted rows, are not noticed until then: a rewind deletes the rewound
+  turns' message and token rows, and an output retry the discarded attempt's step rows. Their calls keep counting
+  while the app runs; the history (8) no longer has them.
+
+#### History
+
+The analysis (8) reads every row of every database with the same rules, databases in list order, key owners as at
+startup. Contributions are kept per session (key `<database path>#<session id>`; identity: the count and highest `id`
+of its message rows and of its token rows, and its `updated_at_ms`); a session whose identity changed is read again,
+an unchanged one is not read. Adding the source needs no analysis version.
+
+#### Effort, actions, traffic
+
+- Effort and speed: none (EXECUTION-MODES). A session's thinking selection lives in its own settings, and no step
+  records one.
+- Actions (6.10): each element of a call's `tool_calls` that has a string `tool_call_id` and a string `tool_name` and
+  no `parent_tool_call_id` (absent or null; a tool that `run_code` called, not the model), each id once per agent;
+  `digest` over `tool_call_args` (a JSON string, hashed as text; any other value hashes as empty text); `callMs` = the
+  call's `endMs`; `model` = the call's model.
+  `resultMs` = the row's time when `tool_call_status` is 2 (finished) or 3 (failed) — the row is written when the
+  step's last tool ended, so each of its tools ends then — else null; `failed` = (`tool_call_status == 3`). A step row
+  that adds no call adds no actions.
+- Traffic (10.5): a script host whose arguments contain `/@minimax-ai/code/`.
+
+#### Known approximations
+
+- A step with tool calls is written after its tools ran: it reaches the engine late, with its true interval when its
+  token row matched. Until then the agent shows `tools` from the step's start.
+- The first request of a turn shows `generating` from the user row, which the runtime writes before it prepares the
+  request (about 250 ms in the run; longer with memory recall, skills or MCP servers).
+- `request_duration_ms` starts at the runtime's request wrapper, a few milliseconds before `ts`, so `endMs` of a step
+  with tool calls is up to about 20 ms late; `firstMs` is up to about 20 ms late too (the decode time starts at the
+  first token the runtime processed).
+- Not counted: interrupted, failed and cut requests (no row; their partial output is dropped by the runtime too),
+  context compaction, advisor reviews, session titles and the runtime's other calls outside a session's steps.
+- Reasoning is not stored apart from output (6.9 R is not recorded).
+- A single-step turn read before its token row takes the session's model (`effectiveModel`); the history, which reads
+  the token row, takes the turn's.
+- Derived from the code of commit `83d6ef82` and `mcode exec` runs with a user's own (BYOK) provider; the TUI,
+  `mcode acp`, programmatic tool calling, MiniMax's managed models and the desktop app were not run, and their model
+  keys (`minimax/MiniMax-M4`, …) are read from the code. Verification target (by hand): for one session, the sums of
+  its responses against the TUI's `/usage`; on macOS and Windows, that the desktop app's local sessions land in
+  `~/.minimax/v2/sqlite/runtime-state.sqlite`.
+
 ## 5. Reading files
 
 - Startup reading order (it decides which file owns a duplicated key): files sorted by modification time ascending,
@@ -3087,6 +3291,8 @@ Parent links (`parentId`, an agent id or null):
 - Command Code: none. It writes no sub-agent transcripts, and a fork's or clone's `parentSession` is not a parent
   (4.22).
 - Qianwen Go: none. Each session's thread log is an agent of its own, and the log names no parent session (4.23).
+- MiniMax Code: a session whose `parent_session_id` is not blank has the parent `<database path>#<parent_session_id>`
+  when that session is a tracked agent (4.24).
 - Self references and cycles resolve to null.
 
 List:
@@ -3190,12 +3396,13 @@ Per agent `a` at `nowMs`, evaluated on every engine tick (500 ms) with that tick
 - **Sub-score** of a present component = `1000 × r_i` (clamped): the score that component alone would give. The card
   shows it beside the measure.
 - **Absent components** carry a reason: `notRecorded` when the agent's source never records what the component
-  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun and Qianwen Go
-  (no `firstMs`, 3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun from round timing,
-  4.21, Qianwen Go from `first_content_ms`, 4.23); N, U and S
+  measures — L for every source but Claude (both), Codex, Devin, WorkBuddy, CodeBuddy Code, OpenBitFun, Qianwen Go
+  and MiniMax Code (no `firstMs`, 3.3; WorkBuddy and CodeBuddy Code have it from measured attempts, 4.9, OpenBitFun
+  from round timing, 4.21, Qianwen Go from `first_content_ms`, 4.23, MiniMax Code from the decode time, 4.24); N, U
+  and S
   for sources without
-  actions (6.10); R for DeepSeek Harness and Command Code, whose output does not split out reasoning (the sources
-  *Live thinking* leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
+  actions (6.10); R for DeepSeek Harness, Command Code and MiniMax Code, whose output does not split out reasoning (the
+  sources *Live thinking* leaves out of `w'`); H for Hermes Agent, whose log line states a cache read only when the provider reported one
   (4.15) — and `fewSamples` otherwise (including `n < 3`, when every component is absent). Each component also
   reports its `samples`: `n` for T, the latency values for L, `|C|` for N, U and S, the responses that count for R and
   H.
@@ -3290,7 +3497,8 @@ sources, or an orb's `A`, 6.8):
 
 `share_ref` is Σ `min(reasoning, output)` ÷ Σ `output` over the agent's reference set (the set 6.2 used for
 `estimatedSpeed`, as 9.5 uses it for `costRate`), 0 when that output is 0. A source that does not record reasoning
-apart from output (DeepSeek Harness, 4.3; Command Code, 4.22) adds its `w` but nothing to the reasoning share: its
+apart from output (DeepSeek Harness, 4.3; Command Code, 4.22; MiniMax Code, 4.24) adds its `w` but nothing to the
+reasoning share: its
 weight is left out of `w'`.
 
 A contribution's `ρ` is *estimated* when it is above 0 and its source records reasoning, and either it is a measured
@@ -3334,12 +3542,14 @@ of that call into its outcome `(resultMs, failed)`, matched by call id:
 | Factory Droid | assistant `message` line, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` line, block `tool_result` with that `tool_use_id` | `is_error == true` |
 | Command Code | assistant `message` entry, `message.content[]` block `tool_use` (each `id` once per file) | `name`; `input` | user `message` entry, block `tool_result` with that `tool_use_id` | unknown (no error flag is written, 4.22) |
 | Qianwen Go | `canonical_item` whose `payload.item.kind` is `tool-call`, the original only (`revision` 0 or absent; approval updates repeat the `callId` with a higher revision), each `callId` once per file (4.23) | `toolName`; `input` | the first `canonical_item` of kind `tool-output` with that `callId` | `isError == true`; unknown when `isError` is not a boolean |
+| MiniMax Code | an element of a call's `tool_calls` with a string `tool_call_id` and `tool_name` and no `parent_tool_call_id`, each id once per agent (4.24) | `tool_name`; `tool_call_args` | the same element, when its `tool_call_status` is 2 or 3 (the row is written after the step's tools ended) | `tool_call_status == 3` |
 | others | — (no actions; no signals, no tool components) | | | |
 
 - A call needs a string id and a string tool name; an id the file already had adds nothing.
 - `callMs` is the time (3.1) of the line that holds the call, `resultMs` the time of the line that holds its first
   result (null until one is read). Command Code writes a round's lines after its tools ran, so its `callMs` is the
-  end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`). Qianwen Go
+  end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`); MiniMax Code
+  times a call at its step's `endMs` and its result at the step row's time (4.24). Qianwen Go
   times both from the item (4.23): `callMs` is the `tool-call` item's `createdAt`, `resultMs` the `tool-output` item's
   `finishedAt`, each else the event `timestamp`. Only the
   first result of a call counts: a later result with the same id is ignored, and so is a result whose id names no
@@ -3396,7 +3606,7 @@ keeps per local day, source and raw model (the model as logged; the empty string
 | --- | --- |
 | `n`, `outputSum`, `durationMsSum` | the measured responses (3.3) whose `endMs` falls on the day (local date, as 8), Σ `output`, Σ `endMs − startMs'` |
 | `latencyBins` | 64 counts of `firstMs − startMs` over those responses that have both with `firstMs ≥ startMs` (below) |
-| `reasonN`, `reasonOutput`, `reasonDurationMsSum` | those with `min(reasoning, output) > 0` of every source but DeepSeek Harness and Command Code (6.9 R; Qianwen Go's estimated reasoning counts, 4.23), Σ `min(reasoning, output)`, Σ durations |
+| `reasonN`, `reasonOutput`, `reasonDurationMsSum` | those with `min(reasoning, output) > 0` of every source but DeepSeek Harness, Command Code and MiniMax Code (6.9 R; Qianwen Go's estimated reasoning counts, 4.23), Σ `min(reasoning, output)`, Σ durations |
 | `cacheN`, `cacheInput`, `cacheCached` | those with `input > 0` of every source but Hermes Agent (6.9 H), Σ `input`, Σ `cachedInput` |
 | `toolN`, `toolLnSum`, `toolFailed` | the tool calls (6.10) with a result and `0 ≤ d = resultMs − callMs ≤ 15 min`, on the day of `resultMs`, under the action's `model` (the model of the response that issued it); Σ `ln max(d, 50)` (a double); the calls whose `failed` is true |
 | `activeMs` | the online union rule (below) |
@@ -3514,7 +3724,7 @@ performance records of 6.11 — are stored, never requests, keys in plain text, 
 Scope: every discovered file of every enabled source with no date filter and no file-count limit (Codex `.jsonl.zst`,
 all Gemini roots with legacy `.json`, every omp root including profiles, every Antigravity conversation database
 of every store, both WorkBuddy roots, CodeBuddy Code's, Command Code's and every Qianwen Go account's sessions, the rotated logs of every Hermes Agent profile, every Factory Droid session
-with its sidecar, every row of Devin's and Qoder IDE's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
+with its sidecar, every row of Devin's, Qoder IDE's and MiniMax Code's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of the sessions root) and the whole OpenCode
 database. Parsing uses exactly the rules of section 4 (same state machines, dedupe, copied-history rules) over whole
 files and complete database reads, in startup order (5; an Antigravity database's time is the newer of its `.db` and
 `-wal`, 5.4).
@@ -3570,6 +3780,9 @@ Command Code (4.22): per file, like Pi. Adding the source needs no new analysis 
 Qianwen Go (4.23, Windows and macOS): per thread log, like Pi; its `reasoning` totals include the 4.23 length-weighted
 estimates, and the day rows keep no mark of which are estimates (6.11 *Pooled score*). Adding the source needs no new
 analysis version: no earlier build read its files.
+
+MiniMax Code (4.24): contributions are kept per session, with the identity of 4.24 *History*. Adding the source needs
+no new analysis version.
 
 Cost (9.7): every row also has `costMicroUsd` and `unpricedRequests`, every model `costMicroUsd` and
 `unpricedRequests`, and every date a `priceVersion`. The cost feature bumps the store version; days kept from an
@@ -4158,6 +4371,7 @@ desktop app that runs its agent on its own executable, so its row needs the argu
 | `openbitfun` | `name == openbitfun` (the command-line edition, Linux) or `name == openbitfun-desktop`: the desktop app's own executable (macOS `OpenBitFun.app/Contents/MacOS/openbitfun-desktop`, bundle id `com.openbitfun.desktop`, observed in the 1.0.12 bundle; Windows and Linux assumed the same name), whose process runs OpenBitFun's agent runtime and makes the model calls (4.21). The whole app tree counts, as DeepSeek Harness's. |
 | `commandCode` | A script host whose arguments contain `/node_modules/command-code/dist/`: the npm package's `dist/index.mjs`, which the `cmd`, `cmdc`, `command-code` and `commandcode` links start (npm, pnpm, bun, Volta, `npx`; Windows: npm's shims run `node.exe` on the same path) and which loads `dist/cli.mjs` into the same process; `/reload` starts the same script again as a child, which counts as part of it. A source checkout (`…/command-code/dist/` outside `node_modules`) is not a row. The VS Code extension runs the agent inside the editor's extension host, a process shared with other extensions, so its traffic is not attributed. Read from the npm package (4.22); not verified with a running CLI. |
 | `qianwenGo` | Windows and macOS only (Linux has no Qianwen app): the dedicated agent host of the Qianwen desktop app's local agent tasks (4.23). Windows: `name` `agent_host` or `agent_node_launcher` whose path (`/` separators, compared case-insensitively) has a `QianwenApp` folder and ends `/agent_host/<name>.exe` — the app's versioned `QianwenApp\<version>\agent_host\` folder, wherever the app is installed (observed with 5.4.2.326). macOS: `name == agent_host` whose path ends `/Qianwen Framework.framework/Versions/<version>/Helpers/agent_host.app/Contents/MacOS/agent_host` or, through the framework's `Helpers` link, `/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host`, wherever `Qianwen.app` is (bundle id `com.alibaba.tongyi.agent-host`, an unmodified Node; there is no `agent_node_launcher`: the app's `node` and `npx` scripts `exec` agent_host, so such a script under the agent counts as part of it). The app's own processes — the browser (`QianwenApp\Qianwen.exe` and its versioned `Qianwen.exe` helpers on Windows, `Qianwen.app/Contents/MacOS/Qianwen` and its `Qianwen Helper` apps on macOS) and its proxy — also serve ordinary Qianwen chats and are never rows. The Windows rule is from a running 5.4.2.326; the macOS rule from the 5.4.5.332 bundle, not run. Not verified on either: the engine that calls the model may run in a shared `Qianwen Helper` utility process (5.4.5's `quantum_peer` host, 10.12) rather than in agent_host, which would leave the model traffic unattributed. |
+| `minimaxCode` | A script host whose arguments contain `/@minimax-ai/code/`: the npm package's `cli.js`, which the `mcode` link starts (npm, pnpm; Windows: npm's shims run `node.exe` on the same path) and which the install scripts also install, with their own Node.js, under `~/.minimax-code` (`%USERPROFILE%\.minimax-code`). The CLI runs its runtime in the same process (`exec` and `acp` too); a source checkout's `dist/cli.js` is not a row. The desktop app's processes are not rows: which of them makes the local mode's model calls is not known (4.24). Read from the source and the npm package layout; not verified with a running CLI. |
 
 The desktop apps' own processes are **not** agent processes, nor are their Electron or Tauri helpers: macOS
 `/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE}.app/Contents/MacOS/<name>`; Windows executables directly in
@@ -4226,7 +4440,7 @@ parent's process). Each tick, for every root agent process `P` of source `s` wit
 latest `cwd`; Pi, OpenClaw and Command Code: header `cwd`; Factory Droid: `session_start.cwd`; Devin:
 `sessions.working_directory`; Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI and CodeBuddy Code: the
 latest `cwd`; OpenBitFun: the session's `workspacePath`; Qianwen Go: the latest `session_meta` `payload.session.cwd`
-(4.23).
+(4.23); MiniMax Code: `local_runtime_sessions.workspace_dir` (4.24).
 Null when absent.
 It is metadata only (no effect on tokens or history).
 

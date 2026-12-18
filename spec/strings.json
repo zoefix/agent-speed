@@ -5897,7 +5897,13 @@
     "zh-Hans": "千问 Go!",
     "en": "Qianwen Go",
     "ja": "千問 Go!"
+  },  "source.minimaxCode": {
+    "zh-Hant": "MiniMax Code",
+    "zh-Hans": "MiniMax Code",
+    "en": "MiniMax Code",
+    "ja": "MiniMax Code"
   },
+
   "source.commandCode": {
     "zh-Hant": "Command Code",
     "zh-Hans": "Command Code",
@@ -5981,7 +5987,13 @@
     "zh-Hans": "选择千问 Go! 的 qwen-agent 数据目录或单个账号的 projects 文件夹。只统计本地会话，每次模型调用完成时更新实测速度。",
     "en": "Choose the Qianwen Go qwen-agent data folder or one account's projects folder. Only local sessions count. Measured speed updates when each model call finishes.",
     "ja": "千問 Go! の qwen-agent データフォルダ、または 1 つのアカウントの projects フォルダを選択します。ローカルセッションのみを集計し、モデル呼び出しの完了時に実測速度を更新します。"
+  },  "settings.sources.minimaxCodeHint": {
+    "zh-Hant": "MiniMax Code 的資料夾，通常是 ~/.minimax（Windows 為 %USERPROFILE%\\.minimax）；用 --profile 選項建立的 ~/.minimax-<name> 資料夾也會一起讀取，也可以選擇其中的 v2/sqlite 資料夾。會計入 mcode 命令列工具和桌面版本機模式的工作階段，雲端任務不會計入。資料庫只會以唯讀方式讀取。有執行工具的步驟，要等工具執行完才會顯示速度。",
+    "zh-Hans": "MiniMax Code 的数据文件夹，通常位于 ~/.minimax（Windows 为 %USERPROFILE%\\.minimax）；通过 --profile 选项创建的 ~/.minimax-<name> 文件夹也会一并读取，也可以选择其中的 v2/sqlite 文件夹。会计入 mcode 命令行工具和桌面应用本地模式的会话，云端任务不计入。数据库只会以只读方式读取。运行工具的步骤，要等工具运行完才会显示速度。",
+    "en": "MiniMax Code's data folder, usually ~/.minimax (Windows: %USERPROFILE%\\.minimax); the ~/.minimax-<name> folders of its --profile option are read too. You can also choose its v2/sqlite folder. Sessions of the mcode command-line tool and of the desktop app's local mode are counted; cloud tasks are not. The database is only read, never written. A step that runs tools shows its speed once its tools finish.",
+    "ja": "MiniMax Code のデータフォルダです。通常は ~/.minimax（Windows では %USERPROFILE%\\.minimax）にあり、--profile オプションで作成された ~/.minimax-<name> フォルダも一緒に読み込まれます。その中の v2/sqlite フォルダも選べます。mcode コマンドラインツールと、デスクトップアプリのローカルモードのセッションは集計されますが、クラウドタスクは集計されません。データベースは読み取り専用で読み込みます。ツールを実行するステップでは、ツールの実行が終わってから速度が表示されます。"
   },
+
   "settings.sources.commandCodeHint": {
     "zh-Hant": "Command Code 的工作階段資料夾，通常是 ~/.commandcode/projects，也可以選擇 .commandcode 資料夾。VS Code 擴充功能的工作階段也會讀取；對話紀錄只會讀取、不會變更。Command Code 在每一輪的工具執行完後才寫入紀錄，所以速度會晚一點出現；子 agent 和背景工作不會計入。",
     "zh-Hans": "Command Code 的会话文件夹，通常是 ~/.commandcode/projects，也可以选择 .commandcode 文件夹。VS Code 扩展的会话也会读取；对话记录只会读取、不会更改。Command Code 在每一轮的工具运行完后才写入记录，所以速度会晚一点出现；子 agent 和后台任务不计入。",

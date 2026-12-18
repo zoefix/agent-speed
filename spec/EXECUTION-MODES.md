@@ -87,6 +87,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - Qianwen Go: each `session_meta` line's `payload.session.effort` is the effort the session has selected for its next
   calls (METRICS 4.23); no call records its own effort, and no speed or service tier is written. Windows and macOS
   write the same thread log (schema 2). See *Reasoning effort and speed*.
+- MiniMax Code: no effort and no speed are recorded with a call (METRICS 4.24). A session's thinking selection
+  (`effectiveModelThinking`) is kept in the session's own settings, not with its steps, and `-highspeed` model ids are
+  models of their own.
 
 ## Reasoning effort and speed
 
@@ -273,6 +276,8 @@ facts, and one that names no effort has no effort facts.
   response takes the context in effect when its usage item is read: the session's selection at that call, never a
   recorded per-call value. No speed facts. Current: the context. No session-current fact and no configured value:
   the app keeps its settings in its own profile, which is not read.
+- **MiniMax Code** (METRICS 4.24): no facts and no current or configured values. Its message and token rows name no
+  effort or tier; the session's thinking selection is a setting of the session row, which is read for the model only.
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -420,6 +425,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | OpenBitFun | no local data | no local data | yes |
 | Command Code | selected, recorded per request | no local data | yes |
 | Qianwen Go | selected session effort from `session_meta` in effect at the call | no local data | Windows: no (5.4.2.326 logs); macOS: the 5.4.5.332 bundle writes the same events |
+| MiniMax Code | no local data | no local data | no (`mcode exec` with a BYOK provider) |
 
 What would settle the rules checked only against shipped code:
 

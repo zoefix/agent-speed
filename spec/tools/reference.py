@@ -7,6 +7,7 @@
                                               [--workbuddy-ai PATH] [--openclaw PATH] [--hermes PATH]
                                               [--droid PATH] [--devin PATH] [--qoder PATH] [--qoder-cli PATH]
                                               [--openbitfun PATH] [--command-code PATH] [--qianwen-go PATH]
+                                              [--minimax-code PATH]
   python3 spec/tools/reference.py --dump-history [--utc] [--prices PATH] [...]
   python3 spec/tools/reference.py --write-history-fixture
   python3 spec/tools/reference.py --dump-unpriced [--days N | --first YYYY-MM-DD --last YYYY-MM-DD | --live]
@@ -48,6 +49,7 @@ import devin_reference as devin  # noqa: E402
 import qoder_reference as qoder  # noqa: E402
 import openbitfun_reference as openbitfun  # noqa: E402
 import qianwen_reference as qianwen  # noqa: E402
+import minimax_reference as minimax  # noqa: E402
 import unpriced as diagnostics  # noqa: E402
 import execution_modes_reference as modes  # noqa: E402
 import tool_actions  # noqa: E402
@@ -4016,15 +4018,15 @@ def thinking_groups(agents):
 
 def perf_parents(states):
     """6.7 parent links (OpenClaw windows link inside their database, 4.14; Hermes Agent has none, 4.15; Qoder IDE
-    and OpenBitFun sessions name their parent, 4.18 and 4.21)."""
+    and OpenBitFun and MiniMax Code sessions name their parent, 4.18, 4.21 and 4.24)."""
     parents = resolve_parents([s for s in states if s.source not in ("openclaw", "hermes", "antigravity", "devin",
-                                                                      "qoder", "openbitfun")])
+                                                                      "qoder", "openbitfun", "minimaxCode")])
     for s in states:
         if s.source == "openclaw":
             parents[s.path] = s.parent_session
         elif s.source in ("hermes", "devin"):
             parents[s.path] = None
-        elif s.source in ("qoder", "openbitfun"):
+        elif s.source in ("qoder", "openbitfun", "minimaxCode"):
             parents[s.path] = s.parent_id
     ag = [s for s in states if s.source == "antigravity"]
     if ag:
@@ -4225,6 +4227,7 @@ def check_fixtures():
     failures += ["unpriced: " + e for e in diagnostics.check_cases()]
     failures += ["harnesses: " + e for e in harnesses.check_fixtures(root)]
     failures += devin.check_fixtures(root)
+    failures += minimax.check_fixtures(root)
     failures += qoder.check_fixtures(root)
     failures += openbitfun.check_fixtures(root)
     failures += qianwen.check_fixtures(root)
@@ -5218,7 +5221,7 @@ def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
                table=pricing.TABLE, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(), openclaw_dbs=(),
                codex_roots=None, hermes_dirs=(), droid_roots=(), agents_out=None, devin_locations=(),
                qoder_locations=(), qoder_cli_roots=(), openbitfun_locations=(), now_ms=None, commandcode_roots=(),
-               qianwen_roots=()):
+               qianwen_roots=(), minimax_locations=()):
     """Today's responses as the engine seeds them (the `--dump-today` rows), with files and bytes read; `agents_out`
     receives the parser state of every seeded agent (METRICS 6.9). `now_ms` is the startup time (OpenBitFun's waiting
     records, 4.21)."""
@@ -5294,7 +5297,8 @@ def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
             rows.append(dict(record, source=source, agentId=agent,
                              costMicroUsd=index.price(record) if has_day(record["endMs"]) else None,
                              **harness_modes[record["key"]]))
-    for module, locations in ((devin, devin_locations), (qoder, qoder_locations), (openbitfun, openbitfun_locations)):
+    for module, locations in ((devin, devin_locations), (qoder, qoder_locations), (openbitfun, openbitfun_locations),
+                              (minimax, minimax_locations)):
         db_agents = (openbitfun.collect(locations, since_ms=today_start - 15 * 60_000, now_ms=now_ms)
                      if module is openbitfun else module.collect(locations, since_ms=today_start - 15 * 60_000))
         if agents_out is not None:
@@ -5312,7 +5316,8 @@ def today_rows(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
 def dump_today(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), ag_stores=(), wb_roots=(),
                table=pricing.TABLE, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(), openclaw_dbs=(),
                codex_roots=None, hermes_dirs=(), droid_roots=(), now_ms=None, devin_locations=(), qoder_locations=(),
-               qoder_cli_roots=(), openbitfun_locations=(), commandcode_roots=(), qianwen_roots=()):
+               qoder_cli_roots=(), openbitfun_locations=(), commandcode_roots=(), qianwen_roots=(),
+               minimax_locations=()):
     started = time.time()
     seeded = []
     rows, read_files, read_bytes = today_rows(codex_root, claude_root, dsh_root, gemini_dirs, omp_dirs, ag_stores,
@@ -5321,7 +5326,8 @@ def dump_today(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=(), a
                                               devin_locations=devin_locations, qoder_locations=qoder_locations,
                                               qoder_cli_roots=qoder_cli_roots,
                                               openbitfun_locations=openbitfun_locations, now_ms=now_ms,
-                                              commandcode_roots=commandcode_roots, qianwen_roots=qianwen_roots)
+                                              commandcode_roots=commandcode_roots, qianwen_roots=qianwen_roots,
+                                              minimax_locations=minimax_locations)
     for r in rows:
         print(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
     now = now_ms if now_ms is not None else int(time.time() * 1000)
@@ -5344,7 +5350,7 @@ def collect_all(codex_root, claude_root, dsh_root, opencode_db, gemini_dirs=(), 
                 wb_roots=(), include_archived=True, zcode_root=None, kimi_root=None, grok_root=None, pi_dirs=(),
                 openclaw_dbs=(), codex_roots=None, hermes_dirs=(), hermes_tz=None, droid_roots=(), droid_memory=None,
                 droid_skipped=None, perf_out=None, devin_locations=(), qoder_locations=(), qoder_cli_roots=(),
-                openbitfun_locations=(), commandcode_roots=(), qianwen_roots=()):
+                openbitfun_locations=(), commandcode_roots=(), qianwen_roots=(), minimax_locations=()):
     """Parses every log completely (METRICS 8) and returns all responses with their source and agent. A Droid session
     whose parent counters are unknown is skipped (listed in `droid_skipped`); `droid_memory` keeps the signatures of
     unreadable parent sidecars from one analysis to the next (METRICS 4.16 Own counters). `perf_out` receives every
@@ -5401,6 +5407,10 @@ def collect_all(codex_root, claude_root, dsh_root, opencode_db, gemini_dirs=(), 
         for source, agent, r in collected:
             by_agent.setdefault((source, agent), []).append({"response": r})
         perf_out += [{"id": agent, "source": source, "events": events} for (source, agent), events in by_agent.items()]
+    minimax_agents = minimax.collect(minimax_locations)
+    out += [(agent.source, agent.id, dict(r)) for agent in minimax_agents.values() for r in agent.responses.values()]
+    if perf_out is not None:
+        perf_out += perf_agents(minimax_agents.values())
     return out
 
 
@@ -5527,6 +5537,10 @@ def main():
                         help="Qianwen Go location: the qwen-agent data folder or one account's projects folder, or "
                              "@auto for the automatic root (repeatable; replaces the automatic entry unless @auto is "
                              "given)")
+    parser.add_argument("--minimax-code", action="append", default=None,
+                        help="MiniMax Code location: a data folder (~/.minimax), its v2 or v2/sqlite folder, or @auto "
+                             "for the automatic data folders and profiles (repeatable; replaces the automatic entry "
+                             "unless @auto is given)")
     parser.add_argument("--write-history-fixture", action="store_true")
     parser.add_argument("--prices", default=pricing.TABLE, help="price table for --dump-history (METRICS 9)")
     parser.add_argument("--dump-unpriced", action="store_true", help="unpriced diagnostics text (METRICS 9.10)")
@@ -5566,6 +5580,7 @@ def main():
     devin_locations = args.devin or ["@auto"]
     qoder_locations = args.qoder or ["@auto"]
     openbitfun_locations = args.openbitfun or ["@auto"]
+    minimax_locations = args.minimax_code or ["@auto"]
     qoder_cli_roots = list(OrderedDict.fromkeys(root for location in args.qoder_cli or ["@auto"] for root in (
         qoder.cli_roots() if location == "@auto" else [qoder.cli_location(location)])))
     commandcode_roots = [commandcode_root(home, args.command_code)]
@@ -5594,7 +5609,7 @@ def main():
                                     droid_roots=droid_roots, devin_locations=devin_locations,
                                     qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
                                     openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots,
-                                    qianwen_roots=qianwen_roots)
+                                    qianwen_roots=qianwen_roots, minimax_locations=minimax_locations)
             parts = diagnostics.live_parts([(r["source"], r) for r in rows], first)
         else:
             parts = diagnostics.history_parts(daily_history(
@@ -5604,7 +5619,7 @@ def main():
                             droid_roots=droid_roots, devin_locations=devin_locations,
                             qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
                             openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots,
-                            qianwen_roots=qianwen_roots),
+                            qianwen_roots=qianwen_roots, minimax_locations=minimax_locations),
                 day_pricing=pricing.DayPricing([pricing.load(args.prices)])))
         dump_unpriced(parts, args.prices, view, first, last, args.source)
         return
@@ -5617,7 +5632,8 @@ def main():
                                          perf_out=agents, devin_locations=devin_locations,
                                          qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
                                          openbitfun_locations=openbitfun_locations,
-                                         commandcode_roots=commandcode_roots, qianwen_roots=qianwen_roots),
+                                         commandcode_roots=commandcode_roots, qianwen_roots=qianwen_roots,
+                                         minimax_locations=minimax_locations),
                              tz=timezone.utc if args.utc else None,
                              day_pricing=pricing.DayPricing([pricing.load(args.prices)]))
         for row in rows:
@@ -5633,7 +5649,7 @@ def main():
                    hermes_dirs=hermes_dirs, droid_roots=droid_roots, now_ms=args.now, devin_locations=devin_locations,
                    qoder_locations=qoder_locations, qoder_cli_roots=qoder_cli_roots,
                    openbitfun_locations=openbitfun_locations, commandcode_roots=commandcode_roots,
-                   qianwen_roots=qianwen_roots)
+                   qianwen_roots=qianwen_roots, minimax_locations=minimax_locations)
     else:
         parser.print_help()
 

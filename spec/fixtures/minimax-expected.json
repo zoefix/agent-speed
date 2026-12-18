@@ -1,0 +1,860 @@
+{
+ "_comment": "Written by spec/tools/minimax_fixtures.py; checked by spec/tools/minimax_reference.py (METRICS 4.24). Times are Unix ms (2026-12-17 UTC). `automatic` runs the automatic entry with the given environment and the home minimax/home; `scenarios` read a location list once (`sinceMs`: the startup read, else the history read); `live` copies each state over minimax/live in turn and reads it again with the same reader.",
+ "resolve": {
+  "minimax/home/.minimax": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+  "minimax/home/.minimax/v2": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+  "minimax/home/.minimax/v2/sqlite": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+  "minimax/home": null,
+  "minimax/home/.minimax-code": null,
+  "minimax/custom": "minimax/custom/v2/sqlite/runtime-state.sqlite"
+ },
+ "automatic": {
+  "default": {
+   "env": {
+    "MINIMAX_DATA_DIR": "",
+    "MAVIS_DATA_DIR": ""
+   },
+   "databases": [
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ]
+  },
+  "minimaxDataDir": {
+   "env": {
+    "MINIMAX_DATA_DIR": "minimax/custom",
+    "MAVIS_DATA_DIR": ""
+   },
+   "databases": [
+    "minimax/custom/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ]
+  },
+  "mavisDataDir": {
+   "env": {
+    "MINIMAX_DATA_DIR": "   ",
+    "MAVIS_DATA_DIR": "minimax/custom"
+   },
+   "databases": [
+    "minimax/custom/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ]
+  }
+ },
+ "scenarios": {
+  "history": {
+   "locations": [
+    "@auto"
+   ],
+   "databases": [
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ],
+   "agents": {
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "MiniMax-M3",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797501930000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-a",
+       "startMs": 1797501600300,
+       "endMs": 1797501601037,
+       "firstMs": 1797501600727,
+       "input": 11101,
+       "cachedInput": 1303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 213,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-b",
+       "startMs": 1797501601099,
+       "endMs": 1797501602055,
+       "firstMs": 1797501601503,
+       "input": 12178,
+       "cachedInput": 2303,
+       "cacheWriteInput": 77,
+       "cacheWrite1hInput": 0,
+       "output": 223,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-c",
+       "startMs": 1797501660250,
+       "endMs": 1797501660983,
+       "firstMs": 1797501660675,
+       "input": 13101,
+       "cachedInput": 3303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 233,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-d",
+       "startMs": 1797501663028,
+       "endMs": 1797501663800,
+       "firstMs": 1797501663434,
+       "input": 16024,
+       "cachedInput": 6303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 263,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "read",
+       "digest": "90cbf6407b032695",
+       "callMs": 1797501601037,
+       "resultMs": 1797501601070,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "task",
+       "digest": "42f803243aed2086",
+       "callMs": 1797501660983,
+       "resultMs": 1797501663000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "MiniMax-M3",
+     "isSubagent": true,
+     "parentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas",
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797501662920,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-s2a",
+       "startMs": 1797501661100,
+       "endMs": 1797501661816,
+       "firstMs": 1797501661509,
+       "input": 13303,
+       "cachedInput": 4303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 243,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore"
+      },
+      {
+       "key": "minimaxCode:uuid-s2b",
+       "startMs": 1797501661956,
+       "endMs": 1797501662910,
+       "firstMs": 1797501662361,
+       "input": 14303,
+       "cachedInput": 5303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 253,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "read",
+       "digest": "7d6441497d2a000b",
+       "callMs": 1797501661816,
+       "resultMs": 1797501661900,
+       "failed": true,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork": {
+     "project": "beta",
+     "cwdPath": "C:\\work\\beta",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797505209010,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-e",
+       "startMs": null,
+       "endMs": 1797505205000,
+       "firstMs": null,
+       "input": 5000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork"
+      },
+      {
+       "key": "minimaxCode:uuid-g",
+       "startMs": 1797505208600,
+       "endMs": 1797505209000,
+       "firstMs": null,
+       "input": 5100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 80,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "bash",
+       "digest": "9178ac939ad908d8",
+       "callMs": 1797505205000,
+       "resultMs": 1797505205000,
+       "failed": false,
+       "model": null
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s4failed": {
+     "project": "mvs_s4failed",
+     "cwdPath": null,
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797508802000,
+     "malformedLines": 3,
+     "responses": [],
+     "actions": []
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s5old": {
+     "project": "old",
+     "cwdPath": "/srv/old",
+     "model": "MiniMax-M2.7-highspeed",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797462001005,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-y",
+       "startMs": 1797462000100,
+       "endMs": 1797462001000,
+       "firstMs": null,
+       "input": 100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 10,
+       "reasoning": 0,
+       "model": "MiniMax-M2.7-highspeed",
+       "provider": "minimax_api",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s5old"
+      }
+     ],
+     "actions": []
+    },
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma": {
+     "project": "gamma",
+     "cwdPath": "/home/dev/gamma",
+     "model": "qwen3-coder:30b",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797512405000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-p",
+       "startMs": 1797512400210,
+       "endMs": 1797512404210,
+       "firstMs": 1797512400710,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 400,
+       "reasoning": 0,
+       "model": "qwen3-coder:30b",
+       "provider": "custom_provider:my-ollama",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma"
+      }
+     ],
+     "actions": []
+    }
+   }
+  },
+  "startup": {
+   "locations": [
+    "@auto"
+   ],
+   "sinceMs": 1797464700000,
+   "databases": [
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ],
+   "agents": {
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "MiniMax-M3",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797501930000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-a",
+       "startMs": 1797501600300,
+       "endMs": 1797501601037,
+       "firstMs": 1797501600727,
+       "input": 11101,
+       "cachedInput": 1303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 213,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-b",
+       "startMs": 1797501601099,
+       "endMs": 1797501602055,
+       "firstMs": 1797501601503,
+       "input": 12178,
+       "cachedInput": 2303,
+       "cacheWriteInput": 77,
+       "cacheWrite1hInput": 0,
+       "output": 223,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-c",
+       "startMs": 1797501660250,
+       "endMs": 1797501660983,
+       "firstMs": 1797501660675,
+       "input": 13101,
+       "cachedInput": 3303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 233,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      },
+      {
+       "key": "minimaxCode:uuid-d",
+       "startMs": 1797501663028,
+       "endMs": 1797501663800,
+       "firstMs": 1797501663434,
+       "input": 16024,
+       "cachedInput": 6303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 263,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "read",
+       "digest": "90cbf6407b032695",
+       "callMs": 1797501601037,
+       "resultMs": 1797501601070,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "task",
+       "digest": "42f803243aed2086",
+       "callMs": 1797501660983,
+       "resultMs": 1797501663000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "MiniMax-M3",
+     "isSubagent": true,
+     "parentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s1atlas",
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797501662920,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-s2a",
+       "startMs": 1797501661100,
+       "endMs": 1797501661816,
+       "firstMs": 1797501661509,
+       "input": 13303,
+       "cachedInput": 4303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 243,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore"
+      },
+      {
+       "key": "minimaxCode:uuid-s2b",
+       "startMs": 1797501661956,
+       "endMs": 1797501662910,
+       "firstMs": 1797501662361,
+       "input": 14303,
+       "cachedInput": 5303,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 253,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s2explore"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "read",
+       "digest": "7d6441497d2a000b",
+       "callMs": 1797501661816,
+       "resultMs": 1797501661900,
+       "failed": true,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork": {
+     "project": "beta",
+     "cwdPath": "C:\\work\\beta",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797505209010,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-e",
+       "startMs": null,
+       "endMs": 1797505205000,
+       "firstMs": null,
+       "input": 5000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork"
+      },
+      {
+       "key": "minimaxCode:uuid-g",
+       "startMs": 1797505208600,
+       "endMs": 1797505209000,
+       "firstMs": null,
+       "input": 5100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 80,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s3fork"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "bash",
+       "digest": "9178ac939ad908d8",
+       "callMs": 1797505205000,
+       "resultMs": 1797505205000,
+       "failed": false,
+       "model": null
+      }
+     ]
+    },
+    "minimax/home/.minimax/v2/sqlite/runtime-state.sqlite#mvs_s4failed": {
+     "project": "mvs_s4failed",
+     "cwdPath": null,
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797508802000,
+     "malformedLines": 3,
+     "responses": [],
+     "actions": []
+    },
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma": {
+     "project": "gamma",
+     "cwdPath": "/home/dev/gamma",
+     "model": "qwen3-coder:30b",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797512405000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-p",
+       "startMs": 1797512400210,
+       "endMs": 1797512404210,
+       "firstMs": 1797512400710,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 400,
+       "reasoning": 0,
+       "model": "qwen3-coder:30b",
+       "provider": "custom_provider:my-ollama",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma"
+      }
+     ],
+     "actions": []
+    }
+   }
+  },
+  "unsupported": {
+   "locations": [
+    "minimax/old",
+    "minimax/home/.minimax-work"
+   ],
+   "databases": [
+    "minimax/old/v2/sqlite/runtime-state.sqlite",
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite"
+   ],
+   "agents": {
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma": {
+     "project": "gamma",
+     "cwdPath": "/home/dev/gamma",
+     "model": "qwen3-coder:30b",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797512405000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-p",
+       "startMs": 1797512400210,
+       "endMs": 1797512404210,
+       "firstMs": 1797512400710,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 400,
+       "reasoning": 0,
+       "model": "qwen3-coder:30b",
+       "provider": "custom_provider:my-ollama",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma"
+      },
+      {
+       "key": "minimaxCode:uuid-b",
+       "startMs": 1797512404900,
+       "endMs": 1797512405000,
+       "firstMs": 1797512404950,
+       "input": 1,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 1,
+       "reasoning": 0,
+       "model": "qwen3-coder:30b",
+       "provider": "custom_provider:my-ollama",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_p1gamma"
+      }
+     ],
+     "actions": []
+    },
+    "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_s5old": {
+     "project": "delta",
+     "cwdPath": "/home/dev/delta",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797514202000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-q",
+       "startMs": 1797514201000,
+       "endMs": 1797514202000,
+       "firstMs": 1797514201200,
+       "input": 300,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 30,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/home/.minimax-work/v2/sqlite/runtime-state.sqlite#mvs_s5old"
+      }
+     ],
+     "actions": []
+    }
+   }
+  }
+ },
+ "live": {
+  "sinceMs": 1797464700000,
+  "states": [
+   "state-1.sqlite",
+   "state-2.sqlite",
+   "state-3.sqlite"
+  ],
+  "steps": [
+   {
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "tools",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498001000,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    }
+   },
+   {
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498005000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-x",
+       "startMs": 1797498000300,
+       "endMs": 1797498001200,
+       "firstMs": 1797498000800,
+       "input": 9000,
+       "cachedInput": 1000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      },
+      {
+       "key": "minimaxCode:uuid-y",
+       "startMs": 1797498004500,
+       "endMs": 1797498005000,
+       "firstMs": 1797498004700,
+       "input": 9150,
+       "cachedInput": 1150,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "run_code",
+       "digest": "f0a623210c563340",
+       "callMs": 1797498001200,
+       "resultMs": 1797498004000,
+       "failed": false,
+       "model": "MiniMax-M4"
+      }
+     ]
+    }
+   },
+   {
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498005000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-x",
+       "startMs": 1797498000300,
+       "endMs": 1797498001200,
+       "firstMs": 1797498000800,
+       "input": 9000,
+       "cachedInput": 1000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      },
+      {
+       "key": "minimaxCode:uuid-y",
+       "startMs": 1797498004500,
+       "endMs": 1797498005000,
+       "firstMs": 1797498004700,
+       "input": 9150,
+       "cachedInput": 1150,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "run_code",
+       "digest": "f0a623210c563340",
+       "callMs": 1797498001200,
+       "resultMs": 1797498004000,
+       "failed": false,
+       "model": "MiniMax-M4"
+      }
+     ]
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live2": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498060800,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    }
+   }
+  ]
+ }
+}

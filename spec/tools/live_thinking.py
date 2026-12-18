@@ -20,7 +20,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reference as engine  # noqa: E402
 
-NO_SEPARATE_REASONING = ("deepseek", "commandCode")  # output does not split out reasoning (METRICS 4.3, 4.22)
+# Output does not split out reasoning (METRICS 4.3, 4.22, 4.24).
+NO_SEPARATE_REASONING = ("deepseek", "commandCode", "minimaxCode")
 
 
 class Window:

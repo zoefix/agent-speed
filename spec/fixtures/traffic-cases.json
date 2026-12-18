@@ -1236,6 +1236,49 @@
         "--type=utility",
         "--utility-sub-type=node.mojom.NodeService"
        ]
+      },
+      {
+       "pid": 2000,
+       "ppid": 101,
+       "start": 11000,
+       "exe": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+       "args": [
+        "node",
+        "/opt/homebrew/lib/node_modules/@minimax-ai/code/cli.js"
+       ]
+      },
+      {
+       "pid": 2001,
+       "ppid": 2000,
+       "start": 11010,
+       "exe": "/bin/zsh",
+       "args": [
+        "/bin/zsh",
+        "-c",
+        "pnpm test"
+       ]
+      },
+      {
+       "pid": 2002,
+       "ppid": 100,
+       "start": 11020,
+       "exe": "/Users/dev/.minimax-code/node/bin/node",
+       "args": [
+        "node",
+        "/Users/dev/.minimax-code/lib/node_modules/@minimax-ai/code/cli.js",
+        "exec",
+        "fix the build"
+       ]
+      },
+      {
+       "pid": 2003,
+       "ppid": 100,
+       "start": 11030,
+       "exe": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+       "args": [
+        "node",
+        "/Users/dev/src/minimax-code/dist/cli.js"
+       ]
       }
      ]
     }
@@ -1360,7 +1403,11 @@
      "1903": "commandCode/agent",
      "1904": "commandCode/agent",
      "1905": null,
-     "1906": null
+     "1906": null,
+     "2000": "minimaxCode/agent",
+     "2001": "minimaxCode/tool",
+     "2002": "minimaxCode/agent",
+     "2003": null
     }
    }
   },
@@ -1873,6 +1920,29 @@
        "args": [
         "powershell.exe"
        ]
+      },
+      {
+       "pid": 2000,
+       "ppid": 100,
+       "start": 11000,
+       "exe": "C:\\Program Files\\nodejs\\node.exe",
+       "args": [
+        "node.exe",
+        "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\@minimax-ai\\code\\cli.js",
+        "acp"
+       ]
+      },
+      {
+       "pid": 2001,
+       "ppid": 2000,
+       "start": 11010,
+       "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+       "args": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "npm test"
+       ]
       }
      ]
     }
@@ -1933,7 +2003,9 @@
      "1800": "openbitfun/agent",
      "1801": "openbitfun/tool",
      "1900": "commandCode/agent",
-     "1901": "commandCode/tool"
+     "1901": "commandCode/tool",
+     "2000": "minimaxCode/agent",
+     "2001": "minimaxCode/tool"
     }
    }
   },
@@ -2693,6 +2765,27 @@
        "ppid": 1,
        "start": 6000,
        "exe": "/usr/bin/openbitfun-miniapp-shell"
+      },
+      {
+       "pid": 200,
+       "ppid": 1,
+       "start": 11000,
+       "exe": "/home/dev/.minimax-code/node/bin/node",
+       "args": [
+        "node",
+        "/home/dev/.minimax-code/lib/node_modules/@minimax-ai/code/cli.js"
+       ]
+      },
+      {
+       "pid": 201,
+       "ppid": 200,
+       "start": 11010,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "/usr/bin/bash",
+        "-c",
+        "make"
+       ]
       }
      ]
     }
@@ -2707,7 +2800,9 @@
      "104": "openbitfun/tool",
      "110": "openbitfun/agent",
      "111": "openbitfun/tool",
-     "120": null
+     "120": null,
+     "200": "minimaxCode/agent",
+     "201": "minimaxCode/tool"
     }
    }
   },
