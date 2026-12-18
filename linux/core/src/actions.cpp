@@ -127,6 +127,7 @@ bool hasActions(SourceKind source) {
         case SourceKind::OpenClaw:
         case SourceKind::Droid:
         case SourceKind::CommandCode:
+        case SourceKind::MiniMaxCode:
             return true;
         default:
             return false;

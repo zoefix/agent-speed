@@ -12,7 +12,7 @@ namespace agentspeed {
 
 namespace {
 
-constexpr std::array<std::pair<RootFamily, std::string_view>, 22> kNames = {{
+constexpr std::array<std::pair<RootFamily, std::string_view>, 23> kNames = {{
     {RootFamily::Codex, "codex"},
     {RootFamily::Claude, "claude"},
     {RootFamily::DeepSeek, "dsh"},
@@ -35,6 +35,7 @@ constexpr std::array<std::pair<RootFamily, std::string_view>, 22> kNames = {{
     {RootFamily::CodeBuddyCode, "codebuddyCode"},
     {RootFamily::OpenBitFun, "openbitfun"},
     {RootFamily::CommandCode, "commandCode"},
+    {RootFamily::MiniMaxCode, "minimaxCode"},
 }};
 
 const LocationList& automaticOnly() {
@@ -104,6 +105,7 @@ LocationLists::LocationLists(const RootSettings& s) {
         {RootFamily::CodeBuddyCode, &s.codeBuddyCode},
         {RootFamily::OpenBitFun, &s.openBitFun},
         {RootFamily::CommandCode, &s.commandCode},
+        {RootFamily::MiniMaxCode, &s.miniMaxCode},
     };
     for (const auto& [family, path] : chosen) {
         if (*path) set(family, {DataLocation::at(**path)});

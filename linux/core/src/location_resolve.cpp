@@ -40,6 +40,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::CodeBuddyCode: return SourceKind::CodeBuddyCode;
         case RootFamily::OpenBitFun: return SourceKind::OpenBitFun;
         case RootFamily::CommandCode: return SourceKind::CommandCode;
+        case RootFamily::MiniMaxCode: return SourceKind::MiniMaxCode;
     }
     return SourceKind::Codex;
 }
@@ -153,6 +154,12 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             const auto a = openbitfun::automatic(environment, home);
             return {paths::normalizeRoot(a.ledger), paths::normalizeRoot(a.home)};
         }
+        // The data folder, then every profile folder.
+        case RootFamily::MiniMaxCode: {
+            std::vector<std::string> roots;
+            for (const auto& folder : minimax::automaticFolders(environment, home)) roots.push_back(paths::normalizeRoot(folder));
+            return roots;
+        }
         default: return {main};
     }
 }
@@ -164,7 +171,7 @@ AutomaticKeys automaticKeys(RootFamily list, const LocationLists& lists, const E
         std::string named = root;
         if (list == RootFamily::OpenCode) named = opencode::Database::databasePath(root);
         if (list == RootFamily::ZCode) named = harness::zcodeDatabase(root);
-        if (list == RootFamily::OpenClaw) named = locationKey(root, list);
+        if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode) named = locationKey(root, list);
         auto key = list == RootFamily::Devin   ? devin::Root::database(root).locationKey()
                    : list == RootFamily::Qoder ? qoder::Root::database(root).locationKey()
                                                : resolvedPath(named);
@@ -259,6 +266,20 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         for (const auto& database : qoder::automaticDatabases(environment, home)) addQoder(qoder::Root::database(paths::normalizeRoot(database)));
     }
 
+    for (const auto& entry : lists[RootFamily::MiniMaxCode]) {
+        std::vector<minimax::Root> roots;
+        if (entry.automatic) {
+            roots = {minimax::Root::folder(paths::normalizeRoot(minimax::dataFolder(environment, home))), minimax::Root::profiles(home)};
+        } else {
+            roots = {minimax::Root::location(paths::normalizeRoot(entry.path))};
+        }
+        for (auto& root : roots) {
+            if (!root.path.empty() && std::find(l.miniMaxRoots.begin(), l.miniMaxRoots.end(), root) == l.miniMaxRoots.end()) {
+                l.miniMaxRoots.push_back(std::move(root));
+            }
+        }
+    }
+
     const auto addOpenBitFun = [&](openbitfun::Root root) {
         if (!root.path.empty() && std::find(l.openBitFunRoots.begin(), l.openBitFunRoots.end(), root) == l.openBitFunRoots.end()) {
             l.openBitFunRoots.push_back(std::move(root));
@@ -342,7 +363,7 @@ bool SourceLocations::readsSame(const SourceLocations& other) const {
     return fileRoots() == other.fileRoots() && geminiSettings == other.geminiSettings && openCodeRoots == other.openCodeRoots &&
            zcodeRoots == other.zcodeRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
-           openBitFunRoots == other.openBitFunRoots &&
+           openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&
            piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic;
 }

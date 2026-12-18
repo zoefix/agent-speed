@@ -26,13 +26,17 @@ public enum TranscriptFolder: String, CaseIterable, Sendable {
     case openbitfun
     case commandCode
     case qianwenGo
+    case minimaxCode
 
     /// The sources read through this folder's list, in source order.
     public var sources: [SourceKind] { SourceKind.allCases.filter { $0.transcriptFolder == self } }
 
-    /// omp, Antigravity, Pi and OpenClaw: one chosen folder is narrower than the automatic set, so choosing the default
-    /// location adds it as a user location instead of bringing the automatic entry back.
-    public var automaticIsWiderThanDefault: Bool { self == .omp || self == .antigravity || self == .pi || self == .openclaw }
+    /// omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one chosen folder is narrower than the
+    /// automatic set, so choosing the default location adds it as a user location instead of bringing the automatic
+    /// entry back.
+    public var automaticIsWiderThanDefault: Bool {
+        self == .omp || self == .antigravity || self == .pi || self == .openclaw || self == .minimaxCode
+    }
 
     /// The picker also accepts a database file: `openclaw-agent.sqlite` (DESIGN 5).
     public var acceptsDatabaseFile: Bool { self == .openclaw }
@@ -65,6 +69,7 @@ extension SourceKind {
         case .openbitfun: .openbitfun
         case .commandCode: .commandCode
         case .qianwenGo: .qianwenGo
+        case .minimaxCode: .minimaxCode
         }
     }
 }

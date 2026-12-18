@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**看見你的 AI agent 全速奔跑。** 為 Codex、Claude Code、Claude Desktop、DSH（DeepSeek Harness）、OpenCode、Gemini CLI、omp、Antigravity、WorkBuddy、WorkBuddy AI、ZCode、Kimi Code CLI 與 Grok Build 打造的原生即時 token 速度儀表——閒置時安靜，衝到紅線時全面燃燒。
+**看見你的 AI agent 全速奔跑。** 為 Codex、Claude Code、Claude Desktop、DSH（DeepSeek Harness）、OpenCode、Gemini CLI、omp、Antigravity、WorkBuddy、WorkBuddy AI、ZCode、Kimi Code CLI、Grok Build 與 MiniMax Code 打造的原生即時 token 速度儀表——閒置時安靜，衝到紅線時全面燃燒。
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -116,6 +116,7 @@ Agent Speed 只讀取 agent 本來就寫在你電腦上的紀錄：
 | OpenBitFun（桌面版與 `openbitfun`） | 應用程式資料夾裡的帳本 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`；或 `$OPENBITFUN_USER_ROOT`），以及 `~/.openbitfun`（或 `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`、`cmdc`；CLI 與 VS Code 擴充功能） | `~/.commandcode/projects`（有設定 `HOME` 時為 `$HOME/.commandcode/projects`，Windows 也一樣） |
 | 千問 Go!（桌面版的本機任務，Windows 與 macOS） | 應用程式資料夾中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可以選擇單一帳號的 `projects` 資料夾 |
+| MiniMax Code（`mcode` 命令列與桌面版的本機模式） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows 為 `%USERPROFILE%\.minimax`；或 `$MINIMAX_DATA_DIR`、`$MAVIS_DATA_DIR`），以及每個設定檔資料夾 `~/.minimax-<設定檔>` |
 
 千問 Go! 每次模型呼叫完成時寫入用量，生成時以近期速度估算。並行工具的最後一筆結果回來後才重新計時。積分、5 小時和 7 天額度來自千問桌面版最近一次的快取，與工作階段資料夾分開。開啟千問 Go! 的額度面板可更新快取，也能在 Agent Speed「設定 → 資料來源」單獨關閉讀取。雲端任務與一般聊天不計入。千問沒有 Linux 版，因此 Linux 版沒有千問 Go! 來源。
 
@@ -127,7 +128,7 @@ Grok Build 提供每回合、每模型的原生批次紀錄：Token、API 耗時
 
 完整且可測試的規格見 [`spec/METRICS.md`](spec/METRICS.md)。三個平台的程式都以同一份測試資料，以及一份獨立的[參考實作](spec/tools/reference.py)交叉驗證。
 
-Claude Desktop 一般聊天對話不會存在本機，因此無法統計；WorkBuddy 在雲端執行的對話也不會計入。
+Claude Desktop 一般聊天對話不會存在本機，因此無法統計；WorkBuddy 在雲端執行的對話，以及 MiniMax Code 桌面版的雲端任務與網頁版也不會計入。
 
 Qoder CLI 與 Qoder 桌面 App 使用 Qoder 自家的模型時，Qoder 不會把 token 用量存到本機（記錄裡的數字都是 0），只看得到工作階段和狀態。以 `QODER_EXPOSE_TOKEN_USAGE=1`（國內版 `QODERCN_EXPOSE_TOKEN_USAGE=1`）啟動 `qodercli` 就會有 token 和速度；桌面 App 要把這個環境變數設給 App 本身再重新開啟：Mac 在終端機執行 `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1`（登出或重新開機後要再執行一次），Windows 新增同名的使用者環境變數。
 

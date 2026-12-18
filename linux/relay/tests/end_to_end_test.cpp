@@ -411,8 +411,9 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     EXPECT_EQ(sources.size(), MonitorConfig::allSources().size());
     for (const auto& s : sources) {
         const auto id = *s["source"].string();
-        // The harness, Devin, Qoder IDE and OpenBitFun fixtures are not laid out in this fake home.
-        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun";
+        // The harness, Devin, Qoder IDE, OpenBitFun and MiniMax Code fixtures are not laid out in this fake home.
+        const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun" &&
+                                   id != "minimaxCode";
         EXPECT_EQ(s["available"].isTrue(), fixtureSource) << id;
         if (id == "antigravity") {
             EXPECT_TRUE(s["unsupported"].isTrue());
@@ -668,6 +669,121 @@ TEST(RelayEndToEnd, ReadsOpenBitFunFromItsAutomaticFolders) {
     EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
     // Reading changed nothing in OpenBitFun's folders.
     for (const auto& name : fixtures::listFiles(fs::path(home.path()) / ".openbitfun")) EXPECT_EQ(name.find(".tmp"), std::string::npos) << name;
+    fs::remove_all(temp);
+}
+
+// METRICS 4.24 on a remote host: the relay reads MiniMax Code's data folder (`~/.minimax`) and its profile folder
+// (`~/.minimax-work`), laid out from spec/fixtures/minimax, as minimax-expected.json's `startup` and `history` scenarios
+// read them.
+TEST(RelayEndToEnd, ReadsMiniMaxCodeFromItsDataAndProfileFolders) {
+    const auto temp = makeTempDir("agentspeed-relay-minimax");
+    const FakeHome home(temp / "home", {{"minimax/home/.minimax", ".minimax"}, {"minimax/home/.minimax-work", ".minimax-work"}},
+                        "minimax-expected.json");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "minimax-expected.json");
+    ASSERT_TRUE(expected.ok);
+    const auto startup = expected.root()["scenarios"]["startup"];
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+
+    const auto dayStart = *startup["sinceMs"].truncated() + 15 * 60'000;
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()}, {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(dayStart) +
+                           R"(,"sources":["minimaxCode"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    const auto status = next(relay, std::chrono::seconds(10));
+    ASSERT_TRUE(status);
+    ASSERT_EQ(status->type(), "status");
+    const auto sources = status->root()["sources"].elements();
+    ASSERT_EQ(sources.size(), 1u);
+    EXPECT_TRUE(sources[0]["source"].equals("minimaxCode"));
+    EXPECT_TRUE(sources[0]["available"].isTrue());
+    EXPECT_EQ(fixtures::optInt(status->root()["malformed"]), 3) << "the failed turn's broken rows";
+
+    // Every agent of the startup read with its fields and tool calls, and every response.
+    std::set<std::string> wantKeys;
+    for (const auto& [id, want] : startup["agents"].members()) {
+        SCOPED_TRACE(id);
+        const auto agentId = *home.toHome(id);
+        const auto agent = received.agents.find(agentId);
+        ASSERT_NE(agent, received.agents.end());
+        const auto a = agent->second->root()["a"];
+        EXPECT_TRUE(a["source"].equals("minimaxCode"));
+        EXPECT_EQ(fixtures::optString(a["project"]), fixtures::optString(want["project"]));
+        EXPECT_EQ(fixtures::optString(a["model"]), fixtures::optString(want["model"]));
+        EXPECT_EQ(fixtures::optString(a["cwd"]), fixtures::optString(want["cwdPath"]));
+        EXPECT_EQ(a["subagent"].isTrue(), want["isSubagent"].isTrue());
+        EXPECT_EQ(*a["phase"].string(), *want["phase"].string());
+        EXPECT_EQ(fixtures::optInt(a["inFlightStartMs"]), fixtures::optInt(want["inFlightStartMs"]));
+        EXPECT_EQ(fixtures::optInt(a["lastLineMs"]), fixtures::optInt(want["lastLineMs"]));
+        const auto parent = received.parents.find(agentId);
+        EXPECT_EQ(parent == received.parents.end() ? std::nullopt : std::optional<std::string>(home.toFixture(parent->second)),
+                  fixtures::optString(want["parentId"]));
+        for (const auto& r : want["responses"].elements()) {
+            const auto key = *r["key"].string();
+            wantKeys.insert(key);
+            const auto line = received.responses.find(key);
+            ASSERT_NE(line, received.responses.end()) << key;
+            EXPECT_TRUE(line->second->root()["r"]["agent"].equals(agentId)) << key;
+            expectResponse(line->second->root()["r"], r);
+        }
+        const auto actions = a["actions"].elements();
+        const auto wantActions = want["actions"].elements();
+        ASSERT_EQ(actions.size(), wantActions.size());
+        for (std::size_t i = 0; i < actions.size(); ++i) {
+            EXPECT_TRUE(actions[i]["tool"].equals(*wantActions[i]["tool"].string()));
+            EXPECT_TRUE(actions[i]["digest"].equals(*wantActions[i]["digest"].string()));
+            EXPECT_EQ(fixtures::optInt(actions[i]["callMs"]), fixtures::optInt(wantActions[i]["callMs"]));
+            EXPECT_EQ(fixtures::optInt(actions[i]["resultMs"]), fixtures::optInt(wantActions[i]["resultMs"]));
+            EXPECT_EQ(actions[i]["failed"].isTrue(), wantActions[i]["failed"].isTrue());
+            EXPECT_TRUE(actions[i]["seeded"].isTrue());
+        }
+    }
+    std::set<std::string> sentKeys;
+    for (const auto& [key, line] : received.responses) sentKeys.insert(key);
+    EXPECT_EQ(sentKeys, wantKeys);
+
+    // History (8.2): every session of both databases, by UTC day.
+    std::map<std::string, std::pair<std::int64_t, std::int64_t>> wantDays;
+    for (const auto& [id, want] : expected.root()["scenarios"]["history"]["agents"].members()) {
+        for (const auto& r : want["responses"].elements()) {
+            auto& day = wantDays[isoOf(*r["endMs"].truncated()).substr(0, 10)];
+            ++day.first;
+            day.second += *r["output"].truncated();
+        }
+    }
+    ASSERT_TRUE(relay.send(R"({"t":"history","digests":{}})"));
+    const auto answer = readHistory(relay);
+    ASSERT_TRUE(answer.done);
+    std::map<std::string, std::pair<std::int64_t, std::int64_t>> gotDays;
+    for (const auto& d : answer.days) {
+        EXPECT_TRUE(d->root()["source"].equals("minimaxCode"));
+        const auto aggregate = d->root()["aggregate"];
+        gotDays[*d->root()["day"].string()] = {*fixtures::optInt(aggregate["requests"]), *fixtures::optInt(aggregate["output"])};
+    }
+    EXPECT_EQ(gotDays, wantDays);
+
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    // Reading created nothing next to the databases.
+    for (const auto& name : fixtures::listFiles(fs::path(home.path()))) {
+        EXPECT_FALSE(name.ends_with("-wal") || name.ends_with("-shm") || name.ends_with("-journal")) << name;
+    }
     fs::remove_all(temp);
 }
 

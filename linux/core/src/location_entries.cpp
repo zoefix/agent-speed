@@ -19,6 +19,8 @@ bool locationExists(RootFamily list, const std::string& path) {
     if (list == RootFamily::Devin) return devin::databaseOf(path).has_value();
     // A Qoder IDE folder counts when it holds `local.db` in one of the IDE's layouts.
     if (list == RootFamily::Qoder) return qoder::databaseOf(path).has_value();
+    // A MiniMax Code folder counts when it holds the runtime database in one of the runtime's layouts.
+    if (list == RootFamily::MiniMaxCode) return minimax::resolveLocation(path).has_value();
     // An OpenBitFun folder counts when it names a ledger or a home.
     if (list == RootFamily::OpenBitFun) {
         const auto r = openbitfun::resolveLocation(path);
@@ -46,6 +48,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::QoderCli: return SourceLocations::defaultRoot(SourceKind::QoderCli, environment, home);
         case RootFamily::CodeBuddyCode: return SourceLocations::defaultRoot(SourceKind::CodeBuddyCode, environment, home);
         case RootFamily::CommandCode: return SourceLocations::defaultRoot(SourceKind::CommandCode, environment, home);
+        case RootFamily::MiniMaxCode: return SourceLocations::defaultRoot(SourceKind::MiniMaxCode, environment, home);
         default: return {};
     }
 }
@@ -75,6 +78,8 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
             auto a = openbitfun::automatic(environment, home);
             return {std::move(a.ledger), std::move(a.home)};
         }
+        // The data folder, then every profile folder.
+        case RootFamily::MiniMaxCode: return minimax::automaticFolders(environment, home);
         default: {
             const auto root = defaultOf(list, environment, home);
             return root.empty() ? std::vector<std::string>{} : std::vector<std::string>{root};
@@ -97,6 +102,8 @@ std::vector<std::string> automaticShown(RootFamily list, const Environment& envi
             if (list == RootFamily::Antigravity) return paths::antigravityStores(home + "/.gemini", std::nullopt);
             return defaults;
         }
+        // `~/.minimax` names the data folder and the profile folders.
+        case RootFamily::MiniMaxCode: return {minimax::dataFolder(environment, home)};
         default: return defaultLocations(list, environment, home);
     }
 }
@@ -116,7 +123,10 @@ LocationEntry locationEntry(RootFamily list, const DataLocation& location, const
     const bool automaticQoder = location.automatic && list == RootFamily::Qoder;
     // OpenBitFun's automatic entry names its ledger and its home; each is there when it is a folder.
     const bool automaticOpenBitFun = location.automatic && list == RootFamily::OpenBitFun;
+    // MiniMax Code's automatic entry reads the database of its data folder and of each profile folder.
+    const bool automaticMiniMax = location.automatic && list == RootFamily::MiniMaxCode;
     const auto isReadable = [&](const std::string& path) {
+        if (automaticMiniMax) return minimax::isDatabaseFile(minimax::databaseOf(path));
         if (automaticDevin) return devin::Root::database(devin::automaticDatabase(environment, home)).databaseNow().has_value();
         if (automaticQoder) return qoder::isDatabaseFile(fsx::join(path, qoder::kDatabaseName));
         if (automaticOpenBitFun) return fsx::isDirectory(path);

@@ -40,6 +40,8 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case commandCode
     /// Qianwen Go (千问 Go!): the local agent tasks of the Qianwen desktop app, one thread log per session.
     case qianwenGo
+    /// MiniMax Code (`mcode` and the desktop app's local mode): its runtime database, one agent per session.
+    case minimaxCode
 
     public var id: String { rawValue }
 }
@@ -463,6 +465,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
     var qoderAutomaticRoots: [QoderRoot]?
     /// Tests: OpenBitFun's automatic roots (its ledger and its home), instead of the process's own.
     var openbitfunAutomaticRoots: [OpenBitFunRoot]?
+    /// Tests: MiniMax Code's automatic roots (its data folder and profile folders), instead of the process's own.
+    var minimaxAutomaticRoots: [MinimaxRoot]?
 
     /// `locations`, with each named URL as that source's only user location (`[path]`, no automatic entry): the
     /// one-folder form tests and the probe use.
@@ -491,7 +495,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
         codebuddyCodeRoot: URL? = nil,
         openbitfunRoot: URL? = nil,
         commandCodeRoot: URL? = nil,
-        qianwenGoRoot: URL? = nil
+        qianwenGoRoot: URL? = nil,
+        minimaxCodeRoot: URL? = nil
     ) {
         self.enabledSources = enabledSources
         self.locations = locations
@@ -501,7 +506,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
             (.zcode, zcodeRoot), (.kimi, kimiRoot), (.grokBuild, grokBuildRoot), (.pi, piRoot), (.openclaw, openclawRoot),
             (.hermes, hermesRoot), (.droid, droidRoot), (.devin, devinRoot), (.qoder, qoderRoot), (.qoderCli, qoderCliRoot),
             (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot), (.commandCode, commandCodeRoot),
-            (.qianwenGo, qianwenGoRoot),
+            (.qianwenGo, qianwenGoRoot), (.minimaxCode, minimaxCodeRoot),
         ]
         for case let (folder, url?) in single { self.locations[folder] = [.path(url.path)] }
     }

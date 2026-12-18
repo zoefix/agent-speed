@@ -67,6 +67,7 @@ public static class HistoryCsv
         SourceKind.OpenBitFun => "openbitfun",
         SourceKind.CommandCode => "command-code",
         SourceKind.QianwenGo => "qianwen-go",
+        SourceKind.MinimaxCode => "minimax-code",
         _ => "unknown",
     };
 

@@ -40,6 +40,8 @@ add_executable(agentspeed_tests
     lan_frame_test.cpp
     lan_protocol_test.cpp
     lan_settings_test.cpp
+    minimax_fixture_test.cpp
+    minimax_source_test.cpp
     money_test.cpp
     model_attribution_test.cpp
     monitor_test.cpp
@@ -147,6 +149,7 @@ if(AGENTSPEED_BUILD_APP)
         app/commandcode_settings_test.cpp
         app/devin_settings_test.cpp
         app/lan_loopback_test.cpp
+        app/minimax_settings_test.cpp
         app/openbitfun_settings_test.cpp
         app/orb_character_test.cpp
         app/orb_hide_idle_test.cpp

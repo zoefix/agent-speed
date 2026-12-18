@@ -278,15 +278,15 @@ TEST(CodeBuddyRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
 
 TEST(CodeBuddyRoots, TheSourceAndItsListComeAfterQoderCli) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 22u);
-    EXPECT_EQ(*std::next(order.rbegin(), 2), RootFamily::CodeBuddyCode);
+    EXPECT_EQ(order.size(), 23u);
+    EXPECT_EQ(*std::next(order.rbegin(), 3), RootFamily::CodeBuddyCode);
     EXPECT_EQ(listName(RootFamily::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(listNamed("codebuddyCode"), RootFamily::CodeBuddyCode);
     EXPECT_EQ(familyOf(SourceKind::CodeBuddyCode), RootFamily::CodeBuddyCode);
     EXPECT_EQ(sourceId(SourceKind::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(sourceFromId("codebuddyCode"), SourceKind::CodeBuddyCode);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 2), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 23u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 3), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
 }
 
 // MARK: - Discovery

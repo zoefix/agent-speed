@@ -29,6 +29,7 @@ public enum LocationFolder
     OpenBitFun,
     CommandCode,
     QianwenGo,
+    MinimaxCode,
 }
 
 public static class LocationFolders
@@ -63,6 +64,7 @@ public static class LocationFolders
         LocationFolder.OpenBitFun => "openbitfun",
         LocationFolder.CommandCode => "commandCode",
         LocationFolder.QianwenGo => "qianwenGo",
+        LocationFolder.MinimaxCode => "minimaxCode",
         _ => throw new ArgumentOutOfRangeException(nameof(folder)),
     };
 
@@ -110,6 +112,7 @@ public static class LocationFolders
         SourceKind.OpenBitFun => LocationFolder.OpenBitFun,
         SourceKind.CommandCode => LocationFolder.CommandCode,
         SourceKind.QianwenGo => LocationFolder.QianwenGo,
+        SourceKind.MinimaxCode => LocationFolder.MinimaxCode,
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -118,11 +121,13 @@ public static class LocationFolders
         [.. Enum.GetValues<SourceKind>().Where(source => Of(source) == folder)];
 
     /// <summary>
-    /// omp, Antigravity, Pi and OpenClaw: one chosen folder is narrower than the automatic set, so adding the default location
-    /// adds it as a user location instead of bringing the automatic entry back (METRICS 2.1 Editing 4).
+    /// omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one chosen folder is narrower than the automatic
+    /// set, so adding the default location adds it as a user location instead of bringing the automatic entry back (METRICS 2.1
+    /// Editing 4).
     /// </summary>
     public static bool AutomaticIsWiderThanDefault(this LocationFolder folder) =>
-        folder is LocationFolder.Omp or LocationFolder.Antigravity or LocationFolder.Pi or LocationFolder.OpenClaw;
+        folder is LocationFolder.Omp or LocationFolder.Antigravity or LocationFolder.Pi or LocationFolder.OpenClaw
+            or LocationFolder.MinimaxCode;
 
     /// <summary>The picker also accepts a database file: <c>openclaw-agent.sqlite</c> (DESIGN 5).</summary>
     public static bool AcceptsDatabaseFile(this LocationFolder folder) => folder == LocationFolder.OpenClaw;

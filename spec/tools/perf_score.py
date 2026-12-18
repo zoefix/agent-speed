@@ -28,11 +28,11 @@ FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtur
 
 SOURCE_ORDER = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity",
                 "workbuddy", "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin",
-                "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo")
-LATENCY_SOURCES = ("codex", "claudeCode", "claudeDesktop", "devin", "workbuddy", "workbuddyAi",
-                   "codebuddyCode", "openbitfun", "qianwenGo")  # 4.1, 4.2, 4.17, 4.9, 4.21, 4.23: firstMs
+                "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+LATENCY_SOURCES = ("codex", "claudeCode", "claudeDesktop", "devin", "workbuddy", "workbuddyAi", "codebuddyCode",
+                   "openbitfun", "qianwenGo", "minimaxCode")  # 4.1, 4.2, 4.17, 4.9, 4.21, 4.23, 4.24: firstMs
 ACTION_SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid", "commandCode",
-                  "qianwenGo")  # 6.10
+                  "qianwenGo", "minimaxCode")  # 6.10
 NO_REASONING = thinking.NO_SEPARATE_REASONING                         # 4.3: output does not split out reasoning
 NO_CACHE = ("hermes",)                                                # 4.15: the cache read is optional on its line
 

@@ -20,7 +20,8 @@ public static class AutomaticLocations
 
     /// <summary>
     /// What the automatic entry's row names (DESIGN 5): omp and Pi only their default root although profiles and Pi's custom
-    /// session folder are read too; Antigravity the stores and Orca session folders found, or the three native stores when none is;
+    /// session folder are read too, MiniMax Code its data folder although its profile folders are read too; Antigravity the
+    /// stores and Orca session folders found, or the three native stores when none is;
     /// OpenClaw the state folders found, or the default one when none is; every other source all of its defaults.
     /// </summary>
     public static IReadOnlyList<string> Shown(LocationFolder folder)
@@ -31,6 +32,8 @@ public static class AutomaticLocations
                 return [LiveMonitor.DefaultOmpRoot];
             case LocationFolder.Pi:
                 return [LiveMonitor.DefaultPiRoot];
+            case LocationFolder.MinimaxCode:
+                return [.. All(folder).Take(1)];
             case LocationFolder.Antigravity:
             {
                 var found = All(folder).Where(root => IsReadable(folder, root)).ToList();
@@ -51,7 +54,8 @@ public static class AutomaticLocations
     /// <summary>
     /// A location of the folder exists and is read: a folder (OpenCode, ZCode and OpenClaw also a database file); an Antigravity
     /// <c>*-backup</c> store never is (METRICS 4.8); a Devin folder only while it holds the CLI's database (METRICS 4.17), a Qoder
-    /// IDE folder only while it holds the chat database (METRICS 4.18), a CodeBuddy Code config folder only while it holds
+    /// IDE folder only while it holds the chat database (METRICS 4.18), a MiniMax Code folder only while it names a runtime database
+    /// (METRICS 4.24), a CodeBuddy Code config folder only while it holds
     /// <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20), an OpenBitFun folder only while it is a ledger or
     /// a home (the automatic home while it exists, METRICS 4.21), a Command Code config folder only while it holds <c>projects</c>
     /// (DESIGN 5).
@@ -74,6 +78,11 @@ public static class AutomaticLocations
         if (folder == LocationFolder.Qoder)
         {
             return Qoder.QoderPaths.DatabaseOf(path) is not null;
+        }
+
+        if (folder == LocationFolder.MinimaxCode)
+        {
+            return MinimaxCode.MinimaxCodePaths.DatabaseOf(path) is not null;
         }
 
         if (folder is LocationFolder.CodeBuddyCode or LocationFolder.CommandCode)
@@ -99,10 +108,10 @@ public static class AutomaticLocations
         }
     }
 
-    /// <summary>The folder or file exists at all (Show in File Explorer works for it); a Devin or Qoder IDE folder holds the database.</summary>
+    /// <summary>The folder or file exists at all (Show in File Explorer works for it); a Devin, Qoder IDE or MiniMax Code folder holds the database.</summary>
     public static bool Exists(LocationFolder folder, string path)
     {
-        if (folder is LocationFolder.Devin or LocationFolder.Qoder)
+        if (folder is LocationFolder.Devin or LocationFolder.Qoder or LocationFolder.MinimaxCode)
         {
             return IsReadable(folder, path);
         }

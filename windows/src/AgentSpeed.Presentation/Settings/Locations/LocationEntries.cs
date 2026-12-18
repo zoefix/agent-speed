@@ -70,6 +70,7 @@ public static class LocationEntries
         LocationFolder.OpenBitFun => "settings.sources.openbitfunHint",
         LocationFolder.CommandCode => "settings.sources.commandCodeHint",
         LocationFolder.QianwenGo => "settings.sources.qianwenGoHint",
+        LocationFolder.MinimaxCode => "settings.sources.minimaxCodeHint",
         _ => null,
     };
 

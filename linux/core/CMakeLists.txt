@@ -75,6 +75,11 @@ add_library(agentspeed_base STATIC
     src/location_lists.cpp
     src/location_resolve.cpp
     src/locations.cpp
+    src/minimax_database.cpp
+    src/minimax_history.cpp
+    src/minimax_paths.cpp
+    src/minimax_source.cpp
+    src/minimax_state.cpp
     src/model.cpp
     src/modes.cpp
     src/money.cpp
@@ -83,6 +88,7 @@ add_library(agentspeed_base STATIC
     src/monitor_devin.cpp
     src/monitor_qoder.cpp
     src/monitor_openbitfun.cpp
+    src/monitor_minimax.cpp
     src/monitor_hosts.cpp
     src/monitor_remote.cpp
     src/monitor_snapshot.cpp

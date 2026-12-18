@@ -305,6 +305,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | OpenBitFun | `#F637F6` fuchsia |
 | Command Code | `#B675C6` mauve |
 | Qianwen Go | `#793AFA` electric violet |
+| MiniMax Code | `#D10065` raspberry |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -377,6 +378,13 @@ appearances (contrast against `#1E1E1E`: 3.0; against white: 5.5). Like every so
 its dot and `source.qianwenGo` "Qianwen Go" (千問 Go! / 千问 Go! / Qianwen Go / 千問 Go!), in source order (METRICS 1)
 after Command Code. The Windows and macOS apps read it; Qianwen has no Linux app, so the Linux app has no Qianwen Go
 source and none of its rows, switches or colors appear there (METRICS 4.23).
+
+MiniMax Code takes raspberry `#D10065` (OKLCH L 0.55, C 0.22, h 3°), the hue of MiniMax's own pink-red (`#FF5F7E`, the
+accent of its character), which itself sits 0.057 (OKLab) from Kimi rose. With twenty-four colors taken, raspberry is at
+least 0.10 from every other source color and from the slate `#7C8798` (closest: Qoder IDE's orchid 0.104, OpenClaw's
+lobster red 0.104, Antigravity pink 0.108, Kimi rose 0.150) and reads on both appearances (contrast against `#1E1E1E`:
+3.1; against white: 5.4). Like every source it has no icon and no short name: its dot and `source.minimaxCode`
+"MiniMax Code", in source order (METRICS 1) after Qianwen Go (on Linux, which has no Qianwen Go, after Command Code).
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -2487,6 +2495,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `openbitfun` | `openbitfun` |
 | `commandCode` | `command-code` |
 | `qianwenGo` | `qianwen-go` |
+| `minimaxCode` | `minimax-code` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2973,9 +2982,13 @@ with Mica). Sections:
     `~/Library/Application Support/Qianwen/qwen-agent` on macOS; caption `settings.sources.qianwenGoHint`, which also
     names the two folders a location may be and says that only local sessions count and that the measured speed
     updates when each model call finishes). The Qianwen Go group exists on Windows and macOS only: Qianwen has no
-    Linux app, so the Linux app has no such group (METRICS 4.23). Pi, OpenClaw, Hermes Agent, Factory Droid, Devin,
-    Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command Code and Qianwen Go sit in source order after Grok
-    Build. Devin's
+    Linux app, so the Linux app has no such group (METRICS 4.23). MiniMax Code its sessions with a row today,
+    sub-agents not counted (METRICS 4.24; its automatic entry is the database of `~/.minimax` and of every profile
+    folder `~/.minimax-<profile>`, named in the list by `~/.minimax`; caption `settings.sources.minimaxCodeHint`, which
+    also says that the CLI's and the desktop app's local sessions count but not cloud tasks, that the database is only
+    read, and that a step that runs tools shows its speed once its tools finish). Pi, OpenClaw, Hermes Agent, Factory
+    Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command Code, Qianwen Go and MiniMax Code sit in
+    source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -2989,7 +3002,8 @@ with Mica). Sections:
     that folder's `data/token_usage` folder or its home (`.openbitfun`) (`mac.settings.sources.chooseOpenbitfun`);
     Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
     Qianwen Go its data folder (`qwen-agent`) or one account's `projects` folder, a folder named `projects` being read
-    as one account's (`mac.settings.sources.chooseQianwenGo`);
+    as one account's (`mac.settings.sources.chooseQianwenGo`); MiniMax Code a data folder (`.minimax`, a profile's
+    `.minimax-<profile>`), its `v2` folder or its `v2/sqlite` folder (`mac.settings.sources.chooseMinimaxCode`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document

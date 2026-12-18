@@ -47,6 +47,7 @@ extension TranscriptFolder {
         case .openbitfun: LiveMonitor.defaultOpenbitfunRoots
         case .commandCode: [LiveMonitor.defaultCommandCodeRoot]
         case .qianwenGo: [LiveMonitor.defaultQianwenGoRoot]
+        case .minimaxCode: LiveMonitor.defaultMinimaxRoots
         }
     }
 
@@ -77,6 +78,7 @@ extension TranscriptFolder {
         case .openbitfun: "mac.settings.sources.chooseOpenbitfun"
         case .commandCode: "mac.settings.sources.chooseCommandCode"
         case .qianwenGo: "mac.settings.sources.chooseQianwenGo"
+        case .minimaxCode: "mac.settings.sources.chooseMinimaxCode"
         }
     }
 
@@ -106,6 +108,7 @@ extension TranscriptFolder {
         case .openbitfun: "settings.sources.openbitfunHint"
         case .commandCode: "settings.sources.commandCodeHint"
         case .qianwenGo: "settings.sources.qianwenGoHint"
+        case .minimaxCode: "settings.sources.minimaxCodeHint"
         }
     }
 
@@ -137,14 +140,14 @@ extension TranscriptFolder {
     }
 
     /// The folders the automatic entry names (DESIGN 5): omp and Pi only their default root although profiles and Pi's
-    /// custom session folder are read too; Antigravity the stores and Orca's session folder found, or the three native
+    /// custom session folder are read too, and MiniMax Code its data folder although its profile folders are read too; Antigravity the stores and Orca's session folder found, or the three native
     /// stores when none is; OpenClaw the state folders found, or `~/.openclaw` when none is; every other source all of
     /// its defaults.
     var automaticShownURLs: [URL] {
         switch self {
         case .omp:
             return [LiveMonitor.defaultOmpRoot]
-        case .pi:
+        case .pi, .minimaxCode:
             return [defaultURL]
         case .antigravity:
             let found = defaultURLs.filter(isReadable)
@@ -163,12 +166,13 @@ extension TranscriptFolder {
         locationExists(url) && (self != .antigravity || LiveMonitor.isReadableAntigravityStore(url))
     }
 
-    /// The folder exists; for OpenClaw an agent database file counts too; for Devin and Qoder IDE the folder must name
-    /// the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21).
+    /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE and MiniMax Code the
+    /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24).
     func locationExists(_ url: URL) -> Bool {
         if self == .devin { return LiveMonitor.devinLocationExists(url) }
         if self == .qoder { return LiveMonitor.qoderLocationExists(url) }
         if self == .openbitfun { return LiveMonitor.openbitfunLocationExists(url) }
+        if self == .minimaxCode { return LiveMonitor.minimaxLocationExists(url) }
         return Self.exists(url) || (acceptsDatabaseFile && FolderChooser.isOpenClawDatabase(url))
     }
 

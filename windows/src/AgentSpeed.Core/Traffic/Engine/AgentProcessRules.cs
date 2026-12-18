@@ -355,6 +355,13 @@ internal sealed class AgentProcessRules
             return SourceKind.CommandCode;
         }
 
+        // MiniMax Code's npm package (`mcode`, also under the installer's ~/.minimax-code), which runs its runtime in the same
+        // process; a source checkout's dist/cli.js is not the agent, and the desktop app's processes are not rows.
+        if (script.Contains("/@minimax-ai/code/", StringComparison.Ordinal))
+        {
+            return SourceKind.MinimaxCode;
+        }
+
         // WorkBuddy's embedded CLI, never its app, helper or daemon processes (the same executable without the CLI entry).
         if (WorkBuddyEdition(name, bundle ?? (() => null)) is { } edition && arguments() is { Count: > 1 } args
             && args.Skip(1).Any(a => _platform.Normalize(a).Contains(WorkBuddyCli, StringComparison.Ordinal)))

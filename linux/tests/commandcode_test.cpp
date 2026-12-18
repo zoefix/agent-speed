@@ -137,17 +137,17 @@ TEST(CommandCodeRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
         << "a config folder without projects is not found";
 }
 
-TEST(CommandCodeRoots, TheSourceAndItsListComeLast) {
+TEST(CommandCodeRoots, TheSourceAndItsListComeAfterOpenBitFun) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 22u);
-    EXPECT_EQ(order.back(), RootFamily::CommandCode);
+    EXPECT_EQ(order.size(), 23u);
+    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::CommandCode);
     EXPECT_EQ(listName(RootFamily::CommandCode), "commandCode");
     EXPECT_EQ(listNamed("commandCode"), RootFamily::CommandCode);
     EXPECT_EQ(familyOf(SourceKind::CommandCode), RootFamily::CommandCode);
     EXPECT_EQ(sourceId(SourceKind::CommandCode), "commandCode");
     EXPECT_EQ(sourceFromId("commandCode"), SourceKind::CommandCode);
-    EXPECT_EQ(*MonitorConfig::allSources().rbegin(), SourceKind::CommandCode) << "last in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 23u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::CommandCode) << "before MiniMax Code in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
 }
 
 // METRICS 6.9: no first token, reasoning inside the output like DeepSeek Harness, tool actions like Claude's.

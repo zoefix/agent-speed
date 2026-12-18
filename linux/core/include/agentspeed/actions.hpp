@@ -28,7 +28,7 @@ struct Action {
     std::uint64_t serial = 0;
 };
 
-// Claude (both), Codex, omp, Pi, OpenClaw, Factory Droid and Command Code; other sources record no actions.
+// Claude (both), Codex, omp, Pi, OpenClaw, Factory Droid, Command Code and MiniMax Code; other sources record no actions.
 bool hasActions(SourceKind source);
 
 // A tool call or a tool result of one line, by call id, as the source writes it (no parser state).
@@ -76,6 +76,10 @@ public:
 
     // Lines read while seeding add seeded actions (METRICS 6.10 Storage).
     void setSeeding(bool seeding) { seeding_ = seeding; }
+    // Calls and results a database source reads from its rows (MiniMax Code's steps), at `at`.
+    void record(const std::vector<ToolEvent>& events, std::int64_t at, const std::optional<std::string>& model) {
+        log_.record(events, at, model, seeding_);
+    }
     void setResultHandler(std::function<void(const Action&)> handler) { log_.setResultHandler(std::move(handler)); }
     const ActionLog& log() const { return log_; }
     const std::deque<Action>& actions() const { return log_.actions(); }

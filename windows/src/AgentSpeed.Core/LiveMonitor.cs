@@ -243,6 +243,12 @@ public sealed class LiveMonitor : IDisposable
     public static string DefaultQianwenGoRoot => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Qianwen", "User Data", "qwen-agent");
 
+    /// <summary>
+    /// MiniMax Code's data folders: <c>%MINIMAX_DATA_DIR%</c>, else <c>%MAVIS_DATA_DIR%</c>, else <c>~\.minimax</c>, then every profile
+    /// folder <c>~\.minimax-&lt;profile&gt;</c> (METRICS 2, 4.24).
+    /// </summary>
+    public static IReadOnlyList<string> DefaultMinimaxCodeFolders => MinimaxCode.MinimaxCodePaths.AutomaticFolders();
+
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();
 

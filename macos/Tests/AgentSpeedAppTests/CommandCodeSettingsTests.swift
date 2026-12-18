@@ -22,8 +22,8 @@ struct CommandCodeSettingsTests {
         let settings = AppSettings(defaults: defaults)
         #expect(settings.isEnabled(.commandCode) && !settings.isEnabled(.devin))
         #expect(settings.sourceLocations[.commandCode] == [.automatic])
-        #expect(TranscriptFolder.allCases.suffix(2) == [.commandCode, .qianwenGo]
-            && SourceKind.allCases.suffix(2) == [.commandCode, .qianwenGo])
+        #expect(TranscriptFolder.allCases.suffix(3) == [.commandCode, .qianwenGo, .minimaxCode]
+            && SourceKind.allCases.suffix(3) == [.commandCode, .qianwenGo, .minimaxCode])
     }
 
     @Test func theAutomaticEntryNamesTheProjectsFolder() {

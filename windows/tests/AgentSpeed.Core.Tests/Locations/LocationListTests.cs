@@ -38,9 +38,10 @@ public sealed class LocationListTests : IDisposable
         Assert.True(lists.IsAutomaticOnly);
         Assert.Equal([SourceKind.ClaudeCode, SourceKind.ClaudeDesktop], LocationFolder.Claude.Sources());
         Assert.All(Enum.GetValues<SourceKind>(), kind => Assert.Contains(kind, LocationFolders.Of(kind).Sources()));
-        Assert.Equal(23, LocationFolders.All.Count);
+        Assert.Equal(24, LocationFolders.All.Count);
         Assert.Equal(["codex", "claude", "dsh", "opencode", "gemini", "omp", "antigravity", "workbuddy", "workbuddyAi", "zcode", "kimi",
-            "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo"],
+            "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo",
+            "minimaxCode"],
             LocationFolders.All.Select(f => f.Key()));
     }
 
@@ -158,7 +159,7 @@ public sealed class LocationListTests : IDisposable
     [Fact]
     public void WhereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder()
     {
-        foreach (var folder in new[] { LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw })
+        foreach (var folder in new[] { LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw, LocationFolder.MinimaxCode })
         {
             var lists = LocationLists.FromLegacy([new(folder, P("other"))]);
             var (next, outcome) = lists.Add(P("u", "default"), folder, [P("u", "default"), P("u", "profile")]);
@@ -166,7 +167,7 @@ public sealed class LocationListTests : IDisposable
             Assert.Equal([At(P("other")), At(P("u", "default"))], next[folder]);
         }
 
-        Assert.Equal([LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw],
+        Assert.Equal([LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw, LocationFolder.MinimaxCode],
             LocationFolders.All.Where(f => f.AutomaticIsWiderThanDefault()));
     }
 

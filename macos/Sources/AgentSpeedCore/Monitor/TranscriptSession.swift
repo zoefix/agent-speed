@@ -147,6 +147,9 @@ final class TranscriptSession {
     /// OpenBitFun's ledgers and session folders, when that source is enabled (METRICS 4.21).
     let openbitfun: OpenBitFunSource?
     private var openbitfunLinks: [String: String] = [:]
+    /// MiniMax Code's runtime databases, when that source is enabled (METRICS 4.24).
+    let minimax: MinimaxSource?
+    private var minimaxLinks: [String: String] = [:]
     /// Today's start of the last seed or rediscovery, for databases found while running.
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
@@ -196,6 +199,7 @@ final class TranscriptSession {
         qoder = configuration.readsQoder ? QoderSource(roots: configuration.resolvedQoderRoots) : nil
         openbitfun = configuration.readsOpenbitfun
             ? OpenBitFunSource(roots: configuration.resolvedOpenbitfunRoots, clock: clock) : nil
+        minimax = configuration.readsMinimax ? MinimaxSource(roots: configuration.resolvedMinimaxRoots) : nil
         modeContext = AgentModeContext(roots: roots.filter { $0.enabled && $0.readable }.map { ($0.family, $0.path) },
                                        geminiSettings: configuration.resolvedGeminiSettings)
         refreshAvailability()
@@ -206,7 +210,7 @@ final class TranscriptSession {
     var hasAvailableRoot: Bool {
         roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true
             || openclaw?.detected == true || hermes?.detected == true || devin?.detected == true || qoder?.detected == true
-            || openbitfun?.detected == true
+            || openbitfun?.detected == true || minimax?.detected == true
     }
 
     var watchedPaths: [String] {
@@ -218,6 +222,7 @@ final class TranscriptSession {
         for directory in devin?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in qoder?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in openbitfun?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
+        for directory in minimax?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         return paths
     }
 
@@ -253,6 +258,13 @@ final class TranscriptSession {
         let root = openbitfun?.displayRoot ?? ""
         return (root.isEmpty ? configuration.resolvedOpenbitfunRoots.first?.displayFolder ?? "" : root,
                 openbitfun?.detected ?? false)
+    }
+
+    /// The MiniMax Code row's path (the first root that names a database now) and whether one does (METRICS 2.1).
+    var minimaxLocation: (path: String, available: Bool) {
+        let root = minimax?.displayRoot ?? ""
+        return (root.isEmpty ? configuration.resolvedMinimaxRoots.first?.displayFolder ?? "" : root,
+                minimax?.detected ?? false)
     }
 
     /// The OpenCode row's path (the first folder whose `opencode.db` exists) and whether any database exists.
@@ -449,6 +461,12 @@ final class TranscriptSession {
             summary.filesRead += openbitfun.filesRead
             summary.bytesRead += openbitfun.bytesRead
         }
+        if let minimax {
+            apply(minimax.seed(todayStartMs: todayStartMs, deduper: &deduper), live: false)
+            summary.filesDiscovered += minimax.filesDiscovered
+            summary.filesRead += minimax.filesRead
+            summary.bytesRead += minimax.bytesRead
+        }
         refreshModeContext()
         summary.partialHistory = partialHistory
         summary.durationMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
@@ -508,6 +526,9 @@ final class TranscriptSession {
         }
         if let openbitfun {
             changed = apply(openbitfun.handleChanges(atCanonicalPaths: paths), source: .openbitfun, live: true) || changed
+        }
+        if let minimax {
+            changed = apply(minimax.handleChanges(atCanonicalPaths: paths, deduper: &deduper), live: true) || changed
         }
         var handled: Set<String> = []
         for path in paths.sorted() {
@@ -598,6 +619,7 @@ final class TranscriptSession {
         if let devin { changed = apply(devin.poll(deduper: &deduper), live: true) || changed }
         if let qoder { changed = apply(qoder.poll(deduper: &deduper), source: .qoder, live: true) || changed }
         if let openbitfun { changed = apply(openbitfun.poll(), source: .openbitfun, live: true) || changed }
+        if let minimax { changed = apply(minimax.poll(deduper: &deduper), live: true) || changed }
         var hot: [TrackedFile] = []
         for path in Array(hotFilePaths) {
             guard let file = files[path] else {
@@ -699,6 +721,9 @@ final class TranscriptSession {
         }
         if let openbitfun {
             changed = apply(openbitfun.rediscover(todayStartMs: todayStartMs), source: .openbitfun, live: true) || changed
+        }
+        if let minimax {
+            changed = apply(minimax.rediscover(todayStartMs: todayStartMs, deduper: &deduper), live: true) || changed
         }
         return refreshModeContext() || changed
     }
@@ -915,6 +940,7 @@ final class TranscriptSession {
         if parentLinksAreStale {
             let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                 .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
+                .merging(minimaxLinks) { first, _ in first }
             parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
         }
         var parents = parentLinks
@@ -938,6 +964,7 @@ final class TranscriptSession {
             if parentLinksAreStale {
                 let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                     .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
+                .merging(minimaxLinks) { first, _ in first }
                 parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
             }
             engine.setParents(remote.hasHosts ? parentLinks.merging(remote.parents) { local, _ in local } : parentLinks)
@@ -983,13 +1010,13 @@ final class TranscriptSession {
         refreshFileSummary(todayStartMs: todayStartMs)
         return removedMalformedLines + cachedFileMalformedLines + (opencode?.malformedRows ?? 0)
             + (openclaw?.malformedRows ?? 0) + (hermes?.malformedLines ?? 0) + (devin?.malformedLines ?? 0)
-            + (qoder?.malformedLines ?? 0) + (openbitfun?.malformedLines ?? 0)
+            + (qoder?.malformedLines ?? 0) + (openbitfun?.malformedLines ?? 0) + (minimax?.malformedLines ?? 0)
     }
 
     var unreadableFileCount: Int {
         unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0)
             + (openclaw?.unreadableDatabaseCount ?? 0) + (hermes?.unreadableFileCount ?? 0) + (devin?.unreadableCount ?? 0)
-            + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0)
+            + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0) + (minimax?.unreadableCount ?? 0)
     }
 
     /// Antigravity databases whose connection is open.
@@ -1009,6 +1036,7 @@ final class TranscriptSession {
         if openclaw?.hasUnsupportedDatabase == true { sources.append(.openclaw) }
         if devin?.hasUnsupported == true { sources.append(.devin) }
         if qoder?.hasUnsupported == true { sources.append(.qoder) }
+        if minimax?.hasUnsupported == true { sources.append(.minimaxCode) }
         return sources
     }
 
@@ -1026,6 +1054,7 @@ final class TranscriptSession {
         if let devin { counts[.devin] = devin.activeSessionCount(todayStartMs: todayStartMs) }
         if let qoder { counts[.qoder] = qoder.activeSessionCount(todayStartMs: todayStartMs) }
         if let openbitfun { counts[.openbitfun] = openbitfun.activeSessionCount(todayStartMs: todayStartMs) }
+        if let minimax { counts[.minimaxCode] = minimax.activeSessionCount(todayStartMs: todayStartMs) }
         return counts
     }
 
@@ -1178,6 +1207,36 @@ final class TranscriptSession {
             if state.lastLineMs != nil, enabledSources.contains(source) {
                 engine.setAgent(EngineAgent(id: id, state: state,
                                             parentId: source == .qoder || source == .openbitfun ? parentLinks[id] : nil))
+            } else {
+                engine.removeAgent(id: id)
+            }
+        }
+        return true
+    }
+
+    /// MiniMax Code's runtime databases (METRICS 4.24): sub-agent sessions name their parent, and a call's tool
+    /// results count after the responses read before them.
+    @discardableResult
+    private func apply(_ update: MinimaxSource.Update, live: Bool) -> Bool {
+        guard !update.isEmpty else { return false }
+        if let links = minimax?.parentLinks, links != minimaxLinks {
+            minimaxLinks = links
+            parentLinksAreStale = true
+        }
+        var tools = update.toolResults[...]
+        for (index, entry) in update.upserts.enumerated() {
+            while let next = tools.first, next.afterUpserts <= index {
+                deliver(next.completion, agentId: next.agentId, source: .minimaxCode)
+                tools = tools.dropFirst()
+            }
+            deliver(entry.upsert, project: entry.project, live: live && !entry.seeded,
+                    agent: update.agents[entry.upsert.record.agentId])
+        }
+        for next in tools { deliver(next.completion, agentId: next.agentId, source: .minimaxCode) }
+        for id in update.removedAgents { engine.removeAgent(id: id) }
+        for (id, state) in update.agents {
+            if state.lastLineMs != nil, enabledSources.contains(.minimaxCode) {
+                engine.setAgent(EngineAgent(id: id, state: state, parentId: parentLinks[id]))
             } else {
                 engine.removeAgent(id: id)
             }

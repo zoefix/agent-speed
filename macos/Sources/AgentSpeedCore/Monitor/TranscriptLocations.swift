@@ -262,6 +262,11 @@ enum TranscriptLocations {
         OpenBitFunPaths.automaticRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
     }
 
+    /// MiniMax Code's automatic roots (METRICS 2, 4.24): the runtime's data folder, then every profile folder.
+    static var defaultMinimaxRoots: [MinimaxRoot] {
+        MinimaxPaths.automaticRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
+    }
+
     /// Qoder CLI's automatic roots (METRICS 2, 4.19): the `projects` folder of each edition's config folder.
     static var defaultQoderCliRoots: [URL] {
         QoderPaths.cliRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
