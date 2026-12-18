@@ -63,6 +63,9 @@ internal enum TranscriptNaming
 
     /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
     QianwenGoSession,
+
+    /// <summary><c>runtime-state.sqlite</c> and its WAL in one folder (MiniMax Code, METRICS 4.24); not enumerated.</summary>
+    MinimaxCodeDatabase,
 }
 
 /// <summary>Recursive transcript enumeration that never follows reparse points or symlinks (METRICS 2).</summary>
@@ -84,7 +87,7 @@ internal static class TranscriptDiscovery
             TranscriptNaming.GeminiSession => Gemini.GeminiDiscovery.IsSessionFileName(fileName),
             TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
                 or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
-                or TranscriptNaming.OpenBitFunFiles => false,
+                or TranscriptNaming.OpenBitFunFiles or TranscriptNaming.MinimaxCodeDatabase => false,
             TranscriptNaming.KimiSession => fileName.SequenceEqual("wire.jsonl"),
             TranscriptNaming.GrokBuildSession => fileName.SequenceEqual("updates.jsonl"),
             TranscriptNaming.OmpSession or TranscriptNaming.PiSession => Omp.OmpDiscovery.IsSessionFileName(fileName),
@@ -131,7 +134,7 @@ internal static class TranscriptDiscovery
 
         if (naming is TranscriptNaming.OpenCodeDatabase or TranscriptNaming.ZCodeDatabase or TranscriptNaming.OpenClawDatabase
             or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
-            or TranscriptNaming.OpenBitFunFiles)
+            or TranscriptNaming.OpenBitFunFiles or TranscriptNaming.MinimaxCodeDatabase)
         {
             return [];
         }

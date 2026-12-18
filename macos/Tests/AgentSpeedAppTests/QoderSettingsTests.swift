@@ -23,8 +23,8 @@ struct QoderSettingsTests {
         #expect(settings.isEnabled(.qoder) && settings.isEnabled(.qoderCli) && !settings.isEnabled(.devin))
         #expect(settings.sourceLocations[.qoder] == [.automatic] && settings.sourceLocations[.qoderCli] == [.automatic])
         #expect(SourceKind.qoder.transcriptFolder == .qoder && SourceKind.qoderCli.transcriptFolder == .qoderCli)
-        #expect(TranscriptFolder.allCases.suffix(6) == [.qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode,
-                                                        .qianwenGo])
+        #expect(TranscriptFolder.allCases.suffix(7) == [.qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode,
+                                                        .qianwenGo, .minimaxCode])
     }
 
     @Test func theAutomaticEntriesNameBothEditions() {

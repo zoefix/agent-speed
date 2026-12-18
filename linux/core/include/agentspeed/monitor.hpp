@@ -16,6 +16,7 @@
 #include "agentspeed/host_subset.hpp"
 #include "agentspeed/locations.hpp"
 #include "agentspeed/actions.hpp"
+#include "agentspeed/minimax_source.hpp"
 #include "agentspeed/mode_context.hpp"
 #include "agentspeed/openbitfun_source.hpp"
 #include "agentspeed/qoder_source.hpp"
@@ -249,6 +250,12 @@ private:
     bool refreshOpenBitFun(bool discover, std::int64_t nowMs, std::int64_t todayStartMs);
     bool applyOpenBitFun(const openbitfun::Update& update);
     std::pair<std::string, bool> openBitFunStatus() const;
+    // MiniMax Code (monitor_minimax.cpp).
+    void initMiniMax();
+    void seedMiniMax(std::int64_t todayStartMs);
+    bool refreshMiniMax(bool discover, std::int64_t todayStartMs);
+    bool applyMiniMax(const minimax::Update& update, bool seeded);
+    std::pair<std::string, bool> miniMaxStatus() const;
     void upsert(const ParsedResponse& response, bool completion, bool seeded);
     std::pair<std::string, bool> sourceStatus(SourceKind kind) const;
 
@@ -281,6 +288,8 @@ private:
     std::unique_ptr<qoder::Source> qoder_;
     std::map<std::string, qoder::Agent> qoderPushed_;
     std::unique_ptr<openbitfun::Source> openBitFun_;
+    std::unique_ptr<minimax::Source> miniMax_;
+    std::map<std::string, minimax::Agent> miniMaxPushed_;
     std::shared_ptr<const TimeZone> zone_;
     std::map<std::string, std::uint64_t> openClawPushed_, hermesPushed_;
     std::map<std::string, std::unique_ptr<work::ActionReader>> windowActions_;
@@ -309,7 +318,7 @@ private:
                      std::int64_t nowMs);
     void addRestingRows(Snapshot& snap, const std::vector<engine::Response>& recent, std::int64_t nowMs, std::int64_t todayStartMs);
     bool openCodeSeeded_ = false, zcodeSeeded_ = false, openClawSeeded_ = false, hermesSeeded_ = false, devinSeeded_ = false,
-         qoderSeeded_ = false, openBitFunSeeded_ = false;
+         qoderSeeded_ = false, openBitFunSeeded_ = false, miniMaxSeeded_ = false;
     const std::int64_t epoch_;
     std::shared_ptr<const report::Counters> reportCounters_ = std::make_shared<report::Counters>();
     std::uint64_t reportCountersVersion_ = 0;

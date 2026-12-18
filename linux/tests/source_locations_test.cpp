@@ -64,7 +64,7 @@ std::vector<std::string> rootsOf(const SourceLocations& l, RootFamily family) {
 
 TEST(LocationLists, EveryListStartsAutomaticOnly) {
     const LocationLists lists;
-    EXPECT_EQ(locationListOrder().size(), 22u);
+    EXPECT_EQ(locationListOrder().size(), 23u);
     for (const auto family : locationListOrder()) {
         EXPECT_EQ(lists[family], LocationList{kAutomatic}) << listName(family);
         EXPECT_EQ(listNamed(listName(family)), family);
@@ -164,7 +164,8 @@ TEST(LocationLists, WhereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder) {
     for (const auto family : locationListOrder()) {
         if (automaticIsWiderThanDefault(family)) wider.push_back(family);
     }
-    EXPECT_EQ(wider, (std::vector<RootFamily>{RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi, RootFamily::OpenClaw}));
+    EXPECT_EQ(wider, (std::vector<RootFamily>{RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi, RootFamily::OpenClaw,
+                                              RootFamily::MiniMaxCode}));
 }
 
 TEST(LocationLists, AtMostEightEntriesAndAtLeastOne) {

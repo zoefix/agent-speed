@@ -14,6 +14,7 @@ namespace agentspeed {
 enum class SourceKind : std::uint8_t {
     Codex, ClaudeCode, ClaudeDesktop, Deepseek, OpenCode, Gemini, Omp, Antigravity, WorkBuddy, WorkBuddyAi, ZCode,
     Kimi, GrokBuild, Pi, OpenClaw, Hermes, Droid, Devin, Qoder, QoderCli, CodeBuddyCode, OpenBitFun, CommandCode,
+    MiniMaxCode,
 };
 
 std::string_view sourceId(SourceKind source);
@@ -53,7 +54,7 @@ struct ParsedResponse {
     std::optional<std::int64_t> startMs;
     std::int64_t endMs = 0;
     // METRICS 3.3: when the first content was written (Claude, Codex) or the first token arrived (Devin; WorkBuddy and
-    // CodeBuddy Code when the call's attempts are measured; OpenBitFun with exact timing).
+    // CodeBuddy Code when the call's attempts are measured; OpenBitFun with exact timing; MiniMax Code from the decode time).
     std::optional<std::int64_t> firstMs;
     TokenCounts tokens;
     bool final = true;

@@ -75,11 +75,12 @@ extension SourceLocations {
     /// `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder, a Qoder IDE data folder, its
     /// `SharedClientCache` folder and its `cache/db` folder, a Qoder CLI, CodeBuddy Code or Command Code config folder
     /// and its `projects` folder, an OpenBitFun user data folder and its `data/token_usage` folder when neither is a
-    /// home.
+    /// home, a MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder.
     public static func locationKey(_ path: String, folder: TranscriptFolder) -> String {
         if folder == .devin { return DevinRoot.location(path).locationKey }
         if folder == .qoder { return QoderRoot.location(path).locationKey }
         if folder == .openbitfun { return OpenBitFunRoot.location(path).locationKey }
+        if folder == .minimaxCode { return MinimaxRoot.location(path).locationKey }
         return LocationPaths.resolved(namedRoot(path, folder: folder))
     }
 
@@ -111,6 +112,8 @@ extension SourceLocations {
             case .qoder: roots = (configuration.qoderAutomaticRoots ?? TranscriptLocations.defaultQoderRoots).map(\.locationKey)
             case .openbitfun:
                 roots = (configuration.openbitfunAutomaticRoots ?? TranscriptLocations.defaultOpenbitfunRoots).map(\.locationKey)
+            case .minimaxCode:
+                roots = (configuration.minimaxAutomaticRoots ?? TranscriptLocations.defaultMinimaxRoots).map(\.locationKey)
             default: roots = []
             }
         }

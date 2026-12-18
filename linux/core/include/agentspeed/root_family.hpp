@@ -29,6 +29,7 @@ enum class RootFamily {
     CodeBuddyCode,
     OpenBitFun,
     CommandCode,
+    MiniMaxCode,
 };
 
 RootFamily familyOf(SourceKind source);

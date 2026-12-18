@@ -39,7 +39,7 @@ protected:
 
 }  // namespace
 
-TEST_F(CommandCodeSettings, TheSourceSitsLastWithItsOwnListAndCaption) {
+TEST_F(CommandCodeSettings, TheSourceSitsAfterOpenBitFunWithItsOwnListAndCaption) {
     {
         QSettings settings;
         settings.setValue(QStringLiteral("sources/disabled"), QStringList{QStringLiteral("hermes")});
@@ -54,7 +54,9 @@ TEST_F(CommandCodeSettings, TheSourceSitsLastWithItsOwnListAndCaption) {
     EXPECT_TRUE(stored.contains(SourceKind::OpenBitFun)) << "its own switch";
 
     SourceLocationsView view(prefs);
-    const auto group = view.groups().back().toMap();
+    const auto groups = view.groups();
+    ASSERT_GE(groups.size(), 2);
+    const auto group = groups[groups.size() - 2].toMap();
     EXPECT_EQ(group.value(QStringLiteral("list")).toString(), QStringLiteral("commandCode"));
     EXPECT_EQ(group.value(QStringLiteral("sources")).toStringList(), QStringList{QStringLiteral("commandCode")});
     EXPECT_EQ(group.value(QStringLiteral("hint")).toString(), QStringLiteral("settings.sources.commandCodeHint"));
@@ -103,7 +105,7 @@ TEST_F(CommandCodeSettings, ColorCsvIdAndStrings) {
             << qml << ": the CSV id (DESIGN 4b)";
     }
     for (const auto* qml : {"/qml/HistoryWindow.qml", "/qml/Dashboard.qml", "/qml/BoardsGroup.qml"}) {
-        EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR) + QLatin1String(qml)).contains(QStringLiteral("\"openbitfun\", \"commandCode\"]")))
+        EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR) + QLatin1String(qml)).contains(QStringLiteral("\"openbitfun\", \"commandCode\", ")))
             << qml << ": the source order";
     }
 

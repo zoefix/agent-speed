@@ -127,6 +127,7 @@ public static class SettingsSerializer
             w.WriteBoolean("openbitfun", s.OpenBitFunEnabled);
             w.WriteBoolean("commandCode", s.CommandCodeEnabled);
             w.WriteBoolean("qianwenGo", s.QianwenGoEnabled);
+            w.WriteBoolean("minimaxCode", s.MinimaxCodeEnabled);
             // The single folders of an earlier version go back exactly as loaded, so a downgrade still finds them (METRICS 2.1).
             foreach (var (folder, path) in s.LegacyRoots)
             {
@@ -341,6 +342,7 @@ public static class SettingsSerializer
             OpenBitFunEnabled = ReadBool(sources, "openbitfun", d.OpenBitFunEnabled),
             CommandCodeEnabled = ReadBool(sources, "commandCode", d.CommandCodeEnabled),
             QianwenGoEnabled = ReadBool(sources, "qianwenGo", d.QianwenGoEnabled),
+            MinimaxCodeEnabled = ReadBool(sources, "minimaxCode", d.MinimaxCodeEnabled),
             LegacyRoots = ReadLegacyRoots(sources),
             StoredLocations = root.TryGetProperty("sourceLocations", out var locations) ? LocationLists.Read(locations) : null,
             HistoryWindow = ReadWindowFrame(history is { } h ? Child(h, "window") : null, WindowFrame.ValidHistory),

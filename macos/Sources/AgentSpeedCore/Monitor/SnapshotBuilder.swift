@@ -53,6 +53,9 @@ struct SnapshotContext: Sendable {
             } else if kind == .openbitfun {
                 let location = session.openbitfunLocation
                 sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)
+            } else if kind == .minimaxCode {
+                let location = session.minimaxLocation
+                sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)
             } else if kind == .hermes {
                 let location = session.hermesLocation
                 sources[kind] = SourceInfo(enabled: enabled, rootPath: location.path, available: location.available, sessionCount: counts[kind] ?? 0)

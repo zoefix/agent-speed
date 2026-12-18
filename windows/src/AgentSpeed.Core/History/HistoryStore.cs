@@ -740,6 +740,7 @@ internal static class SourceNames
         SourceKind.OpenBitFun => "openbitfun",
         SourceKind.CommandCode => "commandCode",
         SourceKind.QianwenGo => "qianwenGo",
+        SourceKind.MinimaxCode => "minimaxCode",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -769,6 +770,7 @@ internal static class SourceNames
         "openbitfun" => SourceKind.OpenBitFun,
         "commandCode" => SourceKind.CommandCode,
         "qianwenGo" => SourceKind.QianwenGo,
+        "minimaxCode" => SourceKind.MinimaxCode,
         _ => null,
     };
 }

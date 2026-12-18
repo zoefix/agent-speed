@@ -2,8 +2,9 @@ import Foundation
 
 /// Computes the daily history (METRICS 8): every transcript of the enabled sources (plus Codex `archived_sessions`,
 /// every omp and Pi root, every Antigravity conversation database, every Hermes Agent log of every profile, every
-/// Factory Droid session with its sidecar and every OpenBitFun ledger file) and every OpenCode session, parsed completely
-/// with the live rules, in startup order, incrementally against a `HistoryDatabase`.
+/// Factory Droid session with its sidecar, every OpenBitFun ledger file and every MiniMax Code session) and every
+/// OpenCode session, parsed completely with the live rules, in startup order, incrementally against a
+/// `HistoryDatabase`.
 ///
 /// Not thread-safe: one owner (a serial queue) drives it.
 final class HistoryAnalyzer {
@@ -29,6 +30,7 @@ final class HistoryAnalyzer {
     static let devinFamily = "devin"
     static let qoderFamily = "qoder"
     static let openbitfunFamily = "openbitfun"
+    static let minimaxFamily = "minimaxCode"
     static let maxWorkers = 4
 
     struct Options: Sendable {
@@ -99,6 +101,8 @@ final class HistoryAnalyzer {
     private let qoderPlanner = QoderHistoryPlanner()
     /// OpenBitFun's ledgers and sessions as last read by this analyser (METRICS 4.21 *History*).
     private let openbitfunPlanner = OpenBitFunHistoryPlanner()
+    /// MiniMax Code's databases as last read by this analyser (METRICS 4.24 *History*).
+    private let minimaxPlanner = MinimaxHistoryPlanner()
     /// Bumped whenever performance records are written.
     private(set) var perfVersion = 0
     /// Every file's share of the quota estimate's ledger (QUOTAS 10.3), by path, with the version it was made with.
@@ -224,6 +228,9 @@ final class HistoryAnalyzer {
         var devin: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var qoder: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var openbitfun: [(entry: OpenBitFunHistoryEntry, previous: HistoryDatabase.Entry?)] = []
+        var minimax: [MinimaxHistoryDatabase] = []
+
+        var minimaxSessions: Int { minimax.reduce(0) { $0 + $1.sessions.count } }
 
         var openclawWindows: Int { openclaw.reduce(0) { $0 + $1.windows.count } }
 
@@ -306,6 +313,16 @@ final class HistoryAnalyzer {
             }
             plan.discovered += openbitfunPlanner.discovered
             plan.openbitfun = planned.map { ($0, entries[$0.key]) }
+        }
+        if configuration.readsMinimax {
+            let version = options.analysisVersion
+            let reprices = repricing && entries.values.contains { $0.family == Self.minimaxFamily && $0.hasUnpriced }
+            plan.minimax = minimaxPlanner.plan(roots: configuration.resolvedMinimaxRoots) { key, size, modified in
+                guard let previous = entries[key], !zoneChanged, !reprices else { return false }
+                return previous.family == Self.minimaxFamily && previous.version == version && previous.size == size
+                    && previous.modified == modified
+            }
+            plan.discovered += minimaxPlanner.discovered
         }
         return plan
     }
@@ -542,13 +559,14 @@ final class HistoryAnalyzer {
         report.filesDiscovered = plan.discovered
         let sessions = plan.opencode.flatMap(\.sessions)
         var state = Progress(filesTotal: plan.files.count + sessions.count + plan.zcode.count + plan.openclawWindows
-                                + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count,
+                                + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count
+                                + plan.minimaxSessions,
                              bytesTotal: plan.bytes)
         progress(state)
         func elapsedMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
 
         if plan.files.isEmpty && sessions.isEmpty && plan.zcode.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
-            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty {
+            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty {
             try finish(plan: plan, zone: zone, priceVersion: priceVersion)
             report.durationMs = elapsedMs()
             return report
@@ -558,7 +576,8 @@ final class HistoryAnalyzer {
         let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
             + plan.openclaw.flatMap { $0.windows.compactMap(\.previous?.id) } + plan.hermes.compactMap(\.previous?.id)
             + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id)
-            + plan.openbitfun.compactMap(\.previous?.id))
+            + plan.openbitfun.compactMap(\.previous?.id)
+            + plan.minimax.flatMap { database in database.sessions.compactMap { entries[database.path + "#" + $0.id]?.id } })
         try database.loadKeys(excluding: replaced, into: &deduper)
         var labeler = DayLabeler(timeZone: options.timeZone)
         var pending: [(path: String, entry: HistoryDatabase.Entry, keys: [UInt64])] = []
@@ -825,6 +844,53 @@ final class HistoryAnalyzer {
                                                                                    labeler: &labeler, pricing: pricing))
                 entries[planned.key] = entry
                 pending.append((planned.key, entry, keys))
+                report.sessionsAnalyzed += 1
+                state.filesDone += 1
+                try flush(force: false)
+                progress(state)
+            }
+        }
+
+        // MiniMax Code: one entry per session of a database (METRICS 4.24 *History*), databases in list order.
+        for planned in plan.minimax where !report.cancelled {
+            if isCancelled() { report.cancelled = true; break }
+            guard let sessions = minimaxPlanner.read(planned, deduper: &deduper) else {
+                // Unreadable meanwhile: keep what was stored, including its key ownership.
+                report.filesUnreadable += 1
+                for session in planned.sessions {
+                    if let id = entries[planned.path + "#" + session.id]?.id { deduper.insertSettled(try database.keys(ofFile: id)) }
+                }
+                state.filesDone += planned.sessions.count
+                progress(state)
+                continue
+            }
+            for session in sessions {
+                if isCancelled() { report.cancelled = true; break }
+                let previous = entries[session.key]
+                var recorder = PerfRecorder(timeZone: options.timeZone)
+                var latest: [String: ResponseRecord] = [:]
+                for record in session.records where !deduper.isOwnedByOtherFile(record.key, for: planned.fileID) {
+                    latest[record.key] = record
+                }
+                for completion in session.completions {
+                    switch completion {
+                    case .response(let key):
+                        if let record = latest[key] { recorder.response(record, agentId: session.key, source: .minimaxCode) }
+                    case .call(let call, let key):
+                        if deduper.isOwnedByOtherFile(key, for: planned.fileID) { continue }
+                        recorder.call(call, agentId: session.key, source: .minimaxCode)
+                    }
+                }
+                let records = session.records.filter { deduper.claim($0.key, for: planned.fileID) != .otherFile }
+                let keys = deduper.finishFile()
+                pendingPerf[session.key] = recorder.rows
+                noteEstimate(session.key, records)
+                let entry = HistoryDatabase.Entry(id: previous?.id, family: Self.minimaxFamily, size: session.size,
+                                                  modified: session.modified, version: options.analysisVersion,
+                                                  days: DayAggregate.contributions(of: records, source: .minimaxCode,
+                                                                                   labeler: &labeler, pricing: pricing))
+                entries[session.key] = entry
+                pending.append((session.key, entry, keys))
                 report.sessionsAnalyzed += 1
                 state.filesDone += 1
                 try flush(force: false)

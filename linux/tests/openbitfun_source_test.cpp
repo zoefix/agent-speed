@@ -33,15 +33,15 @@ std::optional<openbitfun::LedgerDocument> parse(const std::string& text) { retur
 
 TEST(OpenBitFunRoots, TheSourceAndItsListComeAfterCodeBuddyCode) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 22u);
-    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::OpenBitFun);
+    EXPECT_EQ(order.size(), 23u);
+    EXPECT_EQ(*std::next(order.rbegin(), 2), RootFamily::OpenBitFun);
     EXPECT_EQ(listName(RootFamily::OpenBitFun), "openbitfun");
     EXPECT_EQ(listNamed("openbitfun"), RootFamily::OpenBitFun);
     EXPECT_EQ(familyOf(SourceKind::OpenBitFun), RootFamily::OpenBitFun);
     EXPECT_EQ(sourceId(SourceKind::OpenBitFun), "openbitfun");
     EXPECT_EQ(sourceFromId("openbitfun"), SourceKind::OpenBitFun);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::OpenBitFun) << "before Command Code in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 23u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 2), SourceKind::OpenBitFun) << "before Command Code in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
     EXPECT_TRUE(perf::recordsLatency(SourceKind::OpenBitFun)) << "exact timing gives firstMs (METRICS 6.9)";
     EXPECT_FALSE(automaticIsWiderThanDefault(RootFamily::OpenBitFun));
     EXPECT_FALSE(acceptsDatabaseFile(RootFamily::OpenBitFun));

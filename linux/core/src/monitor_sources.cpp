@@ -10,7 +10,7 @@
 #include "agentspeed/tz.hpp"
 #include "agentspeed/zcode_set.hpp"
 
-// The database and log sources (METRICS 4.5, 4.10, 4.14, 4.15, 4.17, 4.18, 4.21): each keeps its own state and hands the monitor
+// The database and log sources (METRICS 4.5, 4.10, 4.14, 4.15, 4.17, 4.18, 4.21, 4.24): each keeps its own state and hands the monitor
 // updates.
 namespace agentspeed {
 
@@ -47,6 +47,7 @@ void Monitor::initSources() {
     initDevin();
     initQoder();
     initOpenBitFun();
+    initMiniMax();
 }
 
 void Monitor::seedSources(std::int64_t todayStartMs) {
@@ -71,6 +72,7 @@ void Monitor::seedSources(std::int64_t todayStartMs) {
     seedDevin(todayStartMs);
     seedQoder(todayStartMs);
     seedOpenBitFun(todayStartMs);
+    seedMiniMax(todayStartMs);
 }
 
 bool Monitor::refreshSources(bool discover, std::int64_t nowMs, std::int64_t todayStartMs) {
@@ -90,6 +92,7 @@ bool Monitor::refreshSources(bool discover, std::int64_t nowMs, std::int64_t tod
     changed |= refreshDevin(discover, todayStartMs);
     changed |= refreshQoder(discover, todayStartMs);
     changed |= refreshOpenBitFun(discover, nowMs, todayStartMs);
+    changed |= refreshMiniMax(discover, todayStartMs);
     return changed;
 }
 
@@ -216,6 +219,7 @@ std::pair<std::string, bool> Monitor::sourceStatus(SourceKind kind) const {
         case SourceKind::Devin: return devinStatus();
         case SourceKind::Qoder: return qoderStatus();
         case SourceKind::OpenBitFun: return openBitFunStatus();
+        case SourceKind::MiniMaxCode: return miniMaxStatus();
         case SourceKind::Hermes: {
             std::vector<std::string> homes;
             for (const auto& root : l.hermesRoots) homes.push_back(root.path);

@@ -18,6 +18,6 @@ inline QColor sourceColor(const QString& id) {
         {QStringLiteral("droid"), 0x9E5F46},     {QStringLiteral("devin"), 0x557F14},
         {QStringLiteral("qoder"), 0xB3329D},     {QStringLiteral("qoderCli"), 0x7E61B6},
         {QStringLiteral("codebuddyCode"), 0x18AB06}, {QStringLiteral("openbitfun"), 0xF637F6},
-        {QStringLiteral("commandCode"), 0xB675C6}};
+        {QStringLiteral("commandCode"), 0xB675C6}, {QStringLiteral("minimaxCode"), 0xD10065}};
     return QColor(colors.value(id, 0x7C8798));
 }

@@ -12,6 +12,7 @@
 #include "agentspeed/devin.hpp"
 #include "agentspeed/hermes.hpp"
 #include "agentspeed/location_lists.hpp"
+#include "agentspeed/minimax.hpp"
 #include "agentspeed/model.hpp"
 #include "agentspeed/openbitfun.hpp"
 #include "agentspeed/qoder.hpp"
@@ -96,6 +97,8 @@ struct SourceLocations {
     std::vector<qoder::Root> qoderRoots;
     // OpenBitFun's roots (METRICS 4.21): the automatic entry's ledger and home, then the user locations, each once.
     std::vector<openbitfun::Root> openBitFunRoots;
+    // MiniMax Code's roots (METRICS 4.24): the automatic entry's data folder and profile folders, then the user locations.
+    std::vector<minimax::Root> miniMaxRoots;
     // Gemini CLI's `settings.json` of each root (EXECUTION-MODES, Configured values).
     std::map<std::string, std::string> geminiSettings;
     // Orca's session folder (METRICS 4.8), one of the Antigravity roots while that list holds the automatic entry, and
@@ -108,7 +111,7 @@ struct SourceLocations {
 
     static SourceLocations resolve(const LocationLists& lists, const Environment& environment, const std::string& home);
     // The default location as Settings names it (WorkBuddy: the data folder; OpenCode, ZCode, Devin, Qoder IDE: the
-    // database's folder; OpenBitFun: the ledger).
+    // database's folder; OpenBitFun: the ledger; MiniMax Code: the data folder).
     static std::string defaultRoot(SourceKind source, const Environment& environment, const std::string& home);
 
     // Transcript roots in family order and list order, each path once per family; an omp root under a Pi root is Pi's.

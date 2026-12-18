@@ -32,8 +32,8 @@ public sealed class CommandCodeSettingsTests
         Assert.False(settings.IsSourceEnabled(SourceKind.OpenBitFun));
         Assert.Equal(LocationLists.AutomaticOnly, settings.Locations[LocationFolder.CommandCode]);
         Assert.Contains(SourceKind.CommandCode, settings.ToMonitorConfiguration().EnabledSources);
-        Assert.Equal(LocationFolder.CommandCode, LocationFolders.All[^2]);
-        Assert.Equal(SourceKind.CommandCode, Enum.GetValues<SourceKind>()[^2]);
+        Assert.Equal(LocationFolder.CommandCode, LocationFolders.All[^3]);
+        Assert.Equal(SourceKind.CommandCode, Enum.GetValues<SourceKind>()[^3]);
         Assert.Equal([SourceKind.CommandCode], LocationFolder.CommandCode.Sources());
 
         var off = SettingsSerializer.Deserialize(SettingsSerializer.Serialize(settings.WithSourceEnabled(SourceKind.CommandCode, false)));
