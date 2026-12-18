@@ -7,7 +7,7 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 18,
+  "version": 19,
   "updated": "2026-12-18",
   "currency": "USD",
   "unit": "perMillionTokens",
@@ -4645,6 +4645,34 @@ enum BundledPriceAssets {
       "checked": "2026-10-22"
     },
     {
+      "id": "minimax-m4",
+      "provider": "minimax",
+      "name": "MiniMax-M4",
+      "status": "current",
+      "prices": {
+        "input": 0.8,
+        "cachedInput": 0.05,
+        "output": 3.1
+      },
+      "source": "https://platform.minimax.io/docs/pricing/overview",
+      "checked": "2026-12-18",
+      "note": "US Hosting by partners (api-us.minimax.io) costs 1.5x and is not distinguished."
+    },
+    {
+      "id": "minimax-m4-highspeed",
+      "provider": "minimax",
+      "name": "MiniMax-M4-Highspeed",
+      "status": "current",
+      "prices": {
+        "input": 1.6,
+        "cachedInput": 0.1,
+        "output": 6.2
+      },
+      "source": "https://platform.minimax.io/docs/pricing/overview",
+      "checked": "2026-12-18",
+      "note": "US Hosting by partners (api-us.minimax.io) costs 1.5x and is not distinguished."
+    },
+    {
       "id": "minimax-m3.1-flash",
       "provider": "minimax",
       "name": "MiniMax-M3.1-Flash",
@@ -4655,13 +4683,13 @@ enum BundledPriceAssets {
         "output": 0.6
       },
       "source": "https://platform.minimax.io/docs/pricing/overview",
-      "checked": "2026-10-22"
+      "checked": "2026-12-18"
     },
     {
       "id": "minimax-m3",
       "provider": "minimax",
       "name": "MiniMax-M3",
-      "status": "current",
+      "status": "legacy",
       "prices": {
         "input": 0.3,
         "cachedInput": 0.06,
@@ -4676,7 +4704,7 @@ enum BundledPriceAssets {
         }
       ],
       "source": "https://platform.minimax.io/docs/pricing/overview",
-      "checked": "2026-10-22"
+      "checked": "2026-12-18"
     },
     {
       "id": "minimax-m2.7",
@@ -5324,6 +5352,18 @@ enum BundledPriceAssets {
     {
       "model": "MiniMax-M3",
       "expect": "minimax-m3"
+    },
+    {
+      "model": "MiniMax-M4",
+      "expect": "minimax-m4"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "expect": "minimax-m4"
+    },
+    {
+      "model": "MiniMax-M4-Highspeed",
+      "expect": "minimax-m4-highspeed"
     },
     {
       "model": "big-pickle",
