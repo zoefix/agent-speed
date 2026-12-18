@@ -20,6 +20,8 @@ enum OrbMenus {
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
+        menu.addItem(MenuFactory.shareItem(model: model))
+        menu.addItem(.separator())
         menu.addItem(styleItem(model: model, orb: orb))
         if orb.style == .character { menu.addItem(characterItem(model: model, orb: orb)) }
         menu.addItem(sourcesItem(model: model, orb: orb))

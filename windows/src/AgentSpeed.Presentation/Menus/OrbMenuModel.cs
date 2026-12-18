@@ -8,8 +8,8 @@ using static AgentSpeed.Presentation.Menus.MenuParts;
 namespace AgentSpeed.Presentation.Menus;
 
 /// <summary>
-/// The context menu of one floating orb (DESIGN 2b, Context menu, items 1–9). Item 3 is followed by
-/// <c>orbs.showName</c> (the orb's name plate).
+/// The context menu of one floating orb (DESIGN 2b, Context menu, items 1–9), with <c>share.menu</c> ▸ (SHARE 7) right
+/// after the header. Item 3 is followed by <c>orbs.showName</c> (the orb's name plate).
 /// </summary>
 public static class OrbMenuModel
 {
@@ -48,6 +48,8 @@ public static class OrbMenuModel
         return new MenuLevel(
         [
             new MenuRow(name) { Icon = DotsOf(orb, sources), IsHeader = true, IsEnabled = false },
+            MenuSeparator.Instance,
+            ShareMenuModel.Entry(localizer),
             MenuSeparator.Instance,
             StyleMenu(orb, localizer),
             .. orb.Style == OrbStyle.Character ? [CharacterMenu(orb, characters ?? [], localizer)] : Array.Empty<MenuEntry>(),

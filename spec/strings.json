@@ -8285,5 +8285,299 @@
     "zh-Hans": "主机上找不到 HTTPS 证书，无法查询",
     "en": "No HTTPS certificates on the host, so it cannot ask",
     "ja": "ホストに HTTPS 証明書がないため問い合わせできません"
+  },
+  "share.menu": {
+    "zh-Hant": "分享戰績…",
+    "zh-Hans": "分享战绩…",
+    "en": "Share Your Stats…",
+    "ja": "実績をシェア…"
+  },
+  "share.window.title": {
+    "zh-Hant": "分享戰績",
+    "zh-Hans": "分享战绩",
+    "en": "Share Your Stats",
+    "ja": "実績をシェア"
+  },
+  "share.kind.day": {
+    "zh-Hant": "日報",
+    "zh-Hans": "日报",
+    "en": "Daily",
+    "ja": "日報"
+  },
+  "share.kind.week": {
+    "zh-Hant": "週報",
+    "zh-Hans": "周报",
+    "en": "Weekly",
+    "ja": "週報"
+  },
+  "share.kind.month": {
+    "zh-Hant": "月報",
+    "zh-Hans": "月报",
+    "en": "Monthly",
+    "ja": "月報"
+  },
+  "share.kind.year": {
+    "zh-Hant": "年報",
+    "zh-Hans": "年报",
+    "en": "Yearly",
+    "ja": "年報"
+  },
+  "share.kind.career": {
+    "zh-Hant": "生涯",
+    "zh-Hans": "生涯",
+    "en": "Career",
+    "ja": "通算"
+  },
+  "share.period.day.0": {
+    "zh-Hant": "今天",
+    "zh-Hans": "今天",
+    "en": "Today",
+    "ja": "今日"
+  },
+  "share.period.day.1": {
+    "zh-Hant": "昨天",
+    "zh-Hans": "昨天",
+    "en": "Yesterday",
+    "ja": "昨日"
+  },
+  "share.period.week.0": {
+    "zh-Hant": "本週",
+    "zh-Hans": "本周",
+    "en": "This Week",
+    "ja": "今週"
+  },
+  "share.period.week.1": {
+    "zh-Hant": "上週",
+    "zh-Hans": "上周",
+    "en": "Last Week",
+    "ja": "先週"
+  },
+  "share.period.month.0": {
+    "zh-Hant": "本月",
+    "zh-Hans": "本月",
+    "en": "This Month",
+    "ja": "今月"
+  },
+  "share.period.month.1": {
+    "zh-Hant": "上個月",
+    "zh-Hans": "上个月",
+    "en": "Last Month",
+    "ja": "先月"
+  },
+  "share.period.year.0": {
+    "zh-Hant": "今年",
+    "zh-Hans": "今年",
+    "en": "This Year",
+    "ja": "今年"
+  },
+  "share.period.year.1": {
+    "zh-Hant": "去年",
+    "zh-Hans": "去年",
+    "en": "Last Year",
+    "ja": "昨年"
+  },
+  "share.period.earlier": {
+    "zh-Hant": "較早",
+    "zh-Hans": "更早",
+    "en": "Earlier",
+    "ja": "前へ"
+  },
+  "share.period.later": {
+    "zh-Hant": "較近",
+    "zh-Hans": "更晚",
+    "en": "Later",
+    "ja": "次へ"
+  },
+  "share.career.overview": {
+    "zh-Hant": "總覽",
+    "zh-Hans": "总览",
+    "en": "Overview",
+    "ja": "総合"
+  },
+  "share.card.career": {
+    "zh-Hant": "生涯紀錄",
+    "zh-Hans": "生涯记录",
+    "en": "Career",
+    "ja": "通算記録"
+  },
+  "share.card.since": {
+    "zh-Hant": "%@ 起 · 第 %@ 天",
+    "zh-Hans": "%@ 起 · 第 %@ 天",
+    "en": "Since %@ · Day %@",
+    "ja": "%@から · %@日目"
+  },
+  "share.card.tokens": {
+    "zh-Hant": "TOKEN 總量",
+    "zh-Hans": "TOKEN 总量",
+    "en": "TOTAL TOKENS",
+    "ja": "総トークン数"
+  },
+  "share.card.exact": {
+    "zh-Hant": "共 %@ 個 token",
+    "zh-Hans": "共 %@ 个 token",
+    "en": "%@ tokens",
+    "ja": "%@トークン"
+  },
+  "share.card.cost": {
+    "zh-Hant": "API 等值 %@",
+    "zh-Hans": "按 API 计价 %@",
+    "en": "%@ at API rates",
+    "ja": "API換算 %@"
+  },
+  "share.card.champion.day": {
+    "zh-Hant": "當日 MVP",
+    "zh-Hans": "当日 MVP",
+    "en": "MVP OF THE DAY",
+    "ja": "日間MVP"
+  },
+  "share.card.champion.week": {
+    "zh-Hant": "當週 MVP",
+    "zh-Hans": "当周 MVP",
+    "en": "MVP OF THE WEEK",
+    "ja": "週間MVP"
+  },
+  "share.card.champion.month": {
+    "zh-Hant": "當月 MVP",
+    "zh-Hans": "当月 MVP",
+    "en": "MVP OF THE MONTH",
+    "ja": "月間MVP"
+  },
+  "share.card.champion.year": {
+    "zh-Hant": "年度 MVP",
+    "zh-Hans": "年度 MVP",
+    "en": "MVP OF THE YEAR",
+    "ja": "年間MVP"
+  },
+  "share.card.champion.career": {
+    "zh-Hant": "生涯 MVP",
+    "zh-Hans": "生涯 MVP",
+    "en": "CAREER MVP",
+    "ja": "通算MVP"
+  },
+  "share.card.champion.agent": {
+    "zh-Hant": "生涯稱號",
+    "zh-Hans": "生涯称号",
+    "en": "CAREER TITLE",
+    "ja": "通算称号"
+  },
+  "share.card.agents": {
+    "zh-Hant": "各 AGENT 用量",
+    "zh-Hans": "各 AGENT 用量",
+    "en": "BY AGENT",
+    "ja": "エージェント別"
+  },
+  "share.card.models": {
+    "zh-Hant": "各模型輸出",
+    "zh-Hans": "各模型输出",
+    "en": "OUTPUT BY MODEL",
+    "ja": "モデル別の出力"
+  },
+  "share.card.others": {
+    "zh-Hant": "其他 %d 個",
+    "zh-Hans": "其他 %d 个",
+    "en": "%d more",
+    "ja": "ほか%d件"
+  },
+  "share.card.unknownModel": {
+    "zh-Hant": "未標示模型",
+    "zh-Hans": "未标明模型",
+    "en": "Unlabeled model",
+    "ja": "モデル名なし"
+  },
+  "share.card.footer": {
+    "zh-Hant": "由 Agent Speed 量測",
+    "zh-Hans": "数据来自 Agent Speed",
+    "en": "Measured with Agent Speed",
+    "ja": "Agent Speedで計測"
+  },
+  "share.stat.requests": {
+    "zh-Hant": "請求",
+    "zh-Hans": "请求",
+    "en": "Requests",
+    "ja": "リクエスト"
+  },
+  "share.stat.output": {
+    "zh-Hant": "輸出",
+    "zh-Hans": "输出",
+    "en": "Output",
+    "ja": "出力"
+  },
+  "share.stat.activeDays": {
+    "zh-Hant": "活躍天數",
+    "zh-Hans": "活跃天数",
+    "en": "Active days",
+    "ja": "利用日数"
+  },
+  "share.stat.speed": {
+    "zh-Hant": "平均速度",
+    "zh-Hans": "平均速度",
+    "en": "Avg speed",
+    "ja": "平均速度"
+  },
+  "share.empty": {
+    "zh-Hant": "這段時間還沒有用量",
+    "zh-Hans": "这段时间还没有用量",
+    "en": "No usage in this period yet",
+    "ja": "この期間はまだ利用がありません"
+  },
+  "share.action.copy": {
+    "zh-Hant": "複製圖片",
+    "zh-Hans": "复制图片",
+    "en": "Copy Image",
+    "ja": "画像をコピー"
+  },
+  "share.action.save": {
+    "zh-Hant": "儲存…",
+    "zh-Hans": "保存…",
+    "en": "Save…",
+    "ja": "保存…"
+  },
+  "share.action.share": {
+    "zh-Hant": "分享…",
+    "zh-Hans": "分享…",
+    "en": "Share…",
+    "ja": "共有…"
+  },
+  "share.action.reroll": {
+    "zh-Hant": "換個稱號",
+    "zh-Hans": "换个称号",
+    "en": "Shuffle Title",
+    "ja": "称号を引き直す"
+  },
+  "share.copied": {
+    "zh-Hant": "已複製，直接貼到群組或社群就行",
+    "zh-Hans": "已复制，直接粘贴到群聊或社交平台即可",
+    "en": "Copied. Paste it into any chat or post.",
+    "ja": "コピーしました。そのまま貼り付けられます"
+  },
+  "share.saved": {
+    "zh-Hant": "已儲存",
+    "zh-Hans": "已保存",
+    "en": "Saved",
+    "ja": "保存しました"
+  },
+  "share.showCost": {
+    "zh-Hant": "顯示費用",
+    "zh-Hans": "显示费用",
+    "en": "Show cost",
+    "ja": "費用を表示"
+  },
+  "share.character.loading": {
+    "zh-Hant": "正在下載 %@…",
+    "zh-Hans": "正在下载 %@…",
+    "en": "Downloading %@…",
+    "ja": "%@をダウンロード中…"
+  },
+  "share.a11y.card": {
+    "zh-Hant": "%@ 分享卡片預覽",
+    "zh-Hans": "%@ 分享卡片预览",
+    "en": "%@ share card preview",
+    "ja": "%@のシェアカードプレビュー"
+  },
+  "share.file": {
+    "zh-Hant": "Agent Speed %@ %@",
+    "zh-Hans": "Agent Speed %@ %@",
+    "en": "Agent Speed %@ %@",
+    "ja": "Agent Speed %@ %@"
   }
 }

@@ -146,6 +146,8 @@ public:
     int filesDone() const { return filesDone_; }
     int filesTotal() const { return filesTotal_; }
     int detailRevision() const { return detailRevision_; }
+    // Every host's stored day rows and their aggregates (null before the first analysis).
+    HistoryDetails details() const { return details_; }
     // DESIGN 4b 3b: one row per value of `kind` (effort | speed) over [first, last] for a source or all, in display
     // order with the unknown bucket last; each row carries its top three models. `host` (empty: every host) combines
     // with the source (DESIGN 13).

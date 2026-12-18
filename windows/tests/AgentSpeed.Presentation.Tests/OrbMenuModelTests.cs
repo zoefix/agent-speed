@@ -51,6 +51,7 @@ public class OrbMenuModelTests
         Assert.Equal(
             [
                 En["orbs.sources.all"], Separator,
+                En["share.menu"], Separator,
                 En["orbs.style"], En["orbs.sources"], En["orbs.unit"], En["orbs.traffic"], En["orbs.showName"], En["menu.size"], En["menu.effects"], Separator,
                 En["menu.alwaysOnTop"], En["menu.clickThrough"], Separator,
                 En["orbs.add"], En["menu.orb.duplicate"], En["menu.orb.split"], En["menu.orb.mergeAll"], En["boards.add"], Separator,
@@ -58,6 +59,17 @@ public class OrbMenuModelTests
                 En["menu.orb.settings"], En["menu.dashboard"], En["menu.quit"],
             ],
             Outline(menu));
+    }
+
+    [Fact]
+    public void TheShareEntryComesRightAfterTheHeader()
+    {
+        var menu = OrbMenu(With(Orb("o0")));
+        Assert.True(Assert.IsType<MenuRow>(menu.Entries[0]).IsHeader);
+        Assert.IsType<MenuSeparator>(menu.Entries[1]);
+        Assert.Equal(ShareMenuModel.Entry(En), menu.Entries[2]);
+        Assert.IsType<MenuSeparator>(menu.Entries[3]);
+        Assert.DoesNotContain(menu.Rows.Skip(1), r => r.Action is MenuAction.OpenShare);
     }
 
     [Fact]
@@ -343,7 +355,7 @@ public class OrbMenuModelTests
 
         Assert.Equal(
             [
-                En["menu.dashboard"], En["history.open"], Separator,
+                En["menu.dashboard"], En["share.menu"], En["history.open"], Separator,
                 En["menu.size"], En["menu.effects"], En["menu.alwaysOnTop"], En["menu.clickThrough"], En["menu.hideOrb"],
                 En["boards.add"], En["settings.bar.show"], Separator,
                 En["menu.settings"], En["menu.about"], En["update.check"] + "…", Separator, En["menu.quit"],
@@ -351,6 +363,7 @@ public class OrbMenuModelTests
             Outline(menu));
         Assert.True(Row(menu, "menu.dashboard").IsDefault);
         Assert.Equal(new MenuAction.OpenHistory(), Row(menu, "history.open").Action);
+        Assert.Equal(ShareMenuModel.Entry(En), Row(menu, "share.menu"));
         Assert.Equal([En["menu.size.large"]], Sub(menu, "menu.size").Rows.Where(r => r.IsChecked).Select(r => r.Label));
         Assert.Equal(new MenuAction.SetOrbSize("solo", 112), Sub(menu, "menu.size").Rows.First().Action);
         Assert.Equal(new MenuAction.SetOrbAlwaysOnTop("solo", false), Row(menu, "menu.alwaysOnTop").Action);
@@ -380,7 +393,7 @@ public class OrbMenuModelTests
 
         Assert.Equal(
             [
-                En["menu.dashboard"], En["history.open"], Separator,
+                En["menu.dashboard"], En["share.menu"], En["history.open"], Separator,
                 En["settings.orb"], En["menu.effects"], En["menu.hideOrbs"], En["boards.add"], En["settings.bar.show"], Separator,
                 En["menu.settings"], En["menu.about"], En["update.check"] + "…", Separator, En["menu.quit"],
             ],

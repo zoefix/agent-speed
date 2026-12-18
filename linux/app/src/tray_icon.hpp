@@ -45,6 +45,8 @@ signals:
     void aboutRequested();
     void sourcesRequested();
     void historyRequested();
+    // SHARE 7: the share window on a card kind (`day` … `career`).
+    void shareRequested(const QString& kind);
     void orbToggled(bool visible);
     void orbEdit(const QString& id, const QString& key, const QVariant& value);
     void orbSettings(const QString& id);
@@ -63,6 +65,7 @@ private:
     QAction* settings_;
     QAction* about_ = nullptr;
     QAction* history_;
+    QMenu* shareMenu_ = nullptr;
     QAction* quit_;
     QAction* demo_;
     QAction* orb_;

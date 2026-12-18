@@ -474,6 +474,12 @@ Window {
                 width: 328
                 spacing: 0
 
+                // SHARE 7: a right-click anywhere in the content lists the card kinds to share.
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: shareKinds.popup()
+                }
+
                 ReportInviteCard {}
 
                 // Hero
@@ -1085,6 +1091,21 @@ Window {
                             root.historyRequested()
                         }
                     }
+                    // SHARE 7: the share window on the last card; a right-click lists the kinds.
+                    IconButton {
+                        glyph: "share"
+                        label: S.tr2(S.rev, "share.menu")
+                        onClicked: {
+                            root.dismissed()
+                            share.open("")
+                        }
+                        ToolTip.visible: hovered
+                        ToolTip.text: label
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: shareKinds.popup()
+                        }
+                    }
                     IconButton {
                         glyph: "gear"
                         label: S.tr2(S.rev, "menu.settings")
@@ -1159,5 +1180,11 @@ Window {
                 font.pixelSize: 11
             }
         }
+    }
+
+    ShareKindsMenu {
+        id: shareKinds
+        header: true
+        onChosen: root.dismissed()
     }
 }

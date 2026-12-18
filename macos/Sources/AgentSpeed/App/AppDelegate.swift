@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppCommands {
     private var dashboard: DashboardController?
     private var settingsWindow: SettingsWindowController?
     private var historyWindow: HistoryWindowController?
+    private var shareWindow: ShareWindowController?
     private var updateWindow: UpdateWindowController?
     private var updateScheduler: UpdateScheduler?
     private let updateNotifier = UpdateNotifier()
@@ -94,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppCommands {
         self.dashboard = dashboard
         settingsWindow = SettingsWindowController(model: model)
         historyWindow = HistoryWindowController(model: model)
+        shareWindow = ShareWindowController(model: model)
         let statusItem = StatusItemController(model: model)
         self.statusItem = statusItem
         dashboard.onVisibilityChange = { [weak statusItem, weak model] shown in
@@ -259,6 +261,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppCommands {
         dashboard?.close()
         model?.startHistory()
         historyWindow?.show(source: nil, host: host)
+    }
+
+    func showShare(kind: ShareKind?) {
+        dashboard?.close()
+        model?.startHistory()
+        shareWindow?.show(kind: kind)
     }
 
     func setOrbsVisible(_ visible: Bool) {

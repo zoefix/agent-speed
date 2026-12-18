@@ -29,6 +29,7 @@ public class BoardMenuModelTests
         Assert.Equal(
             [
                 En["boards.style.neon"] + " · " + En["orbs.sources.all"], Separator,
+                En["share.menu"], Separator,
                 En["boards.style"], En["orbs.sources"], En["boards.readouts"], En["menu.size"], En["menu.effects"], Separator,
                 En["menu.alwaysOnTop"], En["menu.clickThrough"], Separator,
                 En["boards.add"], En["boards.remove"], Separator,
@@ -36,6 +37,7 @@ public class BoardMenuModelTests
             ],
             Outline(menu));
         Assert.True(menu.Rows.First().IsHeader);
+        Assert.Equal(ShareMenuModel.Entry(En), menu.Entries[2]);
     }
 
     [Fact]

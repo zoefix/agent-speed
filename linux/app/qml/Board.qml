@@ -1607,7 +1607,7 @@ Item {
         interval: 2500
         onTriggered: {
             contextMenu.popup(board, 24, 24)
-            if (hostsShown) hostsMenu.popup(board, 24 + contextMenu.width - 4, 24 + 3 * 28)
+            if (hostsShown) hostsMenu.popup(board, 24 + contextMenu.width - 4, 24 + 4 * 28 + 12)
         }
     }
 
@@ -1615,7 +1615,7 @@ Item {
     Menu {
         id: contextMenu
         onAboutToShow: {
-            const item = contextMenu.itemAt(3)
+            const item = contextMenu.itemAt(5)
             if (!item) return
             item.visible = board.hostsShown
             item.height = board.hostsShown ? item.implicitHeight : 0
@@ -1624,6 +1624,9 @@ Item {
             enabled: false
             text: S.tr2(S.rev, "boards.style." + board.style) + " · " + (board.spec.sources === "all" || !board.spec.sources ? S.tr2(S.rev, "orbs.sources.all") : board.spec.sources.length)
         }
+        MenuSeparator {}
+        // SHARE 7: sharing leads the menu, with the five card kinds.
+        ShareKindsMenu {}
         MenuSeparator {}
         Menu {
             title: S.tr2(S.rev, "boards.style")

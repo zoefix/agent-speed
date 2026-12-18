@@ -42,6 +42,9 @@ internal static class MenuBuilder
             case MenuAction.OpenHistory:
                 commands.OpenHistory();
                 break;
+            case MenuAction.OpenShare a:
+                commands.OpenShare(a.Kind);
+                break;
             case MenuAction.OpenSettings a:
                 commands.OpenSettings(a.Page);
                 break;
@@ -301,6 +304,12 @@ internal static class MenuBuilder
                 MenuGlyph.Settings => "",
                 MenuGlyph.About => "",
                 MenuGlyph.CheckForUpdates => "",
+                MenuGlyph.Share => "\uE72D",
+                MenuGlyph.ShareDay => "\uE706",
+                MenuGlyph.ShareWeek => "\uE8C0",
+                MenuGlyph.ShareMonth => "\uE787",
+                MenuGlyph.ShareYear => "\uE734",
+                MenuGlyph.ShareCareer => "\uE7C1",
                 _ => "",
             },
             FontSize = 16,

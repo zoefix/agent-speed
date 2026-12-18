@@ -44,6 +44,7 @@ enum MenuFactory {
             menu.addItem(.separator())
         }
         menu.addItem(ActionMenuItem(l10n("menu.dashboard")) { [weak model] in model?.commands?.showDashboard() })
+        menu.addItem(shareItem(model: model))
         menu.addItem(historyItem(model: model))
         if let report = ReportMenu.item(model: model) {
             menu.addItem(.separator())
@@ -108,6 +109,22 @@ enum MenuFactory {
 
     static func historyItem(model: AppModel) -> NSMenuItem {
         ActionMenuItem(model.l10n("history.open"), key: "y") { [weak model] in model?.commands?.showHistory(source: nil) }
+    }
+
+    /// `share.menu` with the share symbol and a submenu of the card kinds (SHARE 7), so it stands out in any menu.
+    static func shareItem(model: AppModel) -> NSMenuItem {
+        let item = NSMenuItem(title: model.l10n("share.menu"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for kind in ShareKind.allCases {
+            if kind == .career { submenu.addItem(.separator()) }
+            let entry = ActionMenuItem(model.l10n(ShareMenu.titleKey(kind))) { [weak model] in model?.commands?.showShare(kind: kind) }
+            entry.image = NSImage(systemSymbolName: ShareMenu.symbol(kind), accessibilityDescription: nil)
+            submenu.addItem(entry)
+        }
+        item.submenu = submenu
+        return item
     }
 
     static func settingsItem(model: AppModel) -> NSMenuItem {

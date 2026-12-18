@@ -63,6 +63,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     private SpeedHub _hub = null!;
     private HistoryHub _historyHub = null!;
     private HistoryController? _history;
+    private Share.ShareController? _share;
     private HistoryService? _historyService;
     private PinnedSpeedDriver? _pinnedSpeeds;
     private HeroTourDriver? _heroTour;
@@ -213,6 +214,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             }
         }
         _characters = new Characters.CharacterService(_ui, _settings, AppPaths.Version);
+        _share = new Share.ShareController(_historyHub, _settings, _loc, _cost.Display, () => _characters?.Library, () => _cost.Book.Current);
         _orbs = new OrbManager(_ui, _orbClock, _settings, _theme, _speed, _loc, this)
         {
             Titles = _titles,
@@ -422,6 +424,20 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     /// <summary>Opens (or focuses) the Usage History window, filtered to <paramref name="source"/> or all sources.</summary>
     public void OpenHistory(SourceKind? source = null) => ShowHistory(source);
 
+    /// <summary>Opens (or focuses) the share window (SHARE 7) on <paramref name="kind"/>, or on the card it showed last.</summary>
+    public void OpenShare(Presentation.Share.ShareKind? kind = null)
+    {
+        if (_quitting || _share is null)
+        {
+            return;
+        }
+
+        _dashboard?.Dismiss();
+        StartHistory();
+        _share.ReduceMotion = _theme.ReduceMotion;
+        _share.Open(kind);
+    }
+
     /// <summary>Deletes the stored daily history and recomputes it from the logs that still exist.</summary>
     public void ClearHistory()
     {
@@ -545,6 +561,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         _disposed = true;
         Try(() => _historyStartFallback?.Stop());
         Try(() => _history?.Dispose());
+        Try(() => _share?.Dispose());
         Try(() => _historyService?.Dispose());
         Try(() => _settingsModel?.Report?.Dispose());
         Try(() => _report?.Dispose());
@@ -1042,6 +1059,9 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             _dashboard.TrafficHistoryRequested += (_, source) => ShowHistory(source, traffic: true);
             _dashboard.TrafficSettingsRequested += (_, _) => OpenSettings("traffic");
             _dashboard.BoardsMenuRequested += (_, _) => ShowDashboardBoardsMenu();
+            _dashboard.ShareRequested += (_, _) => OpenShare();
+            _dashboard.ShareMenuRequested += (_, fromButton) =>
+                _dashboard?.ShowShareMenu(MenuBuilder.Build(Presentation.Menus.ShareMenuModel.Section(_loc), this, _loc), fromButton);
             AttachReporting(_dashboard);
             _dashboard.IsVisibleChanged += (_, _) =>
             {

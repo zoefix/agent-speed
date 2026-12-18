@@ -97,6 +97,17 @@ qt_add_executable(agent-speed
     src/orbs/orb_views.cpp
     src/orbs/orbs_store.cpp
     src/orbs/size_slider_action.cpp
+    src/share/share_backdrop.cpp
+    src/share/share_card_item.cpp
+    src/share/share_card_painter.cpp
+    src/share/share_character.cpp
+    src/share/share_content.cpp
+    src/share/share_controller.cpp
+    src/share/share_export.cpp
+    src/share/share_harness.cpp
+    src/share/share_menu.cpp
+    src/share/share_style.cpp
+    src/share/share_type.cpp
     src/strings.cpp
     src/system/system_usage_preview.cpp
     src/system/system_usage_service.cpp
@@ -136,6 +147,7 @@ set(agent_speed_qml
     qml/SettingsPage.qml
     qml/SettingsRow.qml
     qml/SettingsWindow.qml
+    qml/ShareWindow.qml
     qml/SourcesPage.qml
     qml/SummaryCard.qml
     qml/TitleThemesGroup.qml
@@ -193,6 +205,12 @@ set(agent_speed_qml
     qml/sources/LocationRow.qml
     qml/sources/SourceGroup.qml
     qml/sources/SourceToggleRow.qml
+    qml/share/ShareButton.qml
+    qml/share/ShareCheck.qml
+    qml/share/ShareChip.qml
+    qml/share/ShareKindsMenu.qml
+    qml/share/ShareNavButton.qml
+    qml/share/ShareToast.qml
     qml/quota/QuotaBar.qml
     qml/quota/QuotaConfirmDialog.qml
     qml/quota/QuotaFadeText.qml
@@ -225,6 +243,7 @@ qt_add_resources(agent-speed "vehicles"
     PREFIX "/assets"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/../../spec/assets"
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../spec/assets/vehicles.json"
+          "${CMAKE_CURRENT_SOURCE_DIR}/../../spec/assets/share-titles.json"
 )
 
 qt_add_resources(agent-speed "strings"

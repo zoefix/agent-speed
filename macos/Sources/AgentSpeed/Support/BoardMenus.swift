@@ -20,6 +20,10 @@ enum BoardMenus {
         }
         for item in BoardMenuModel.context(board, document: boards.document, status: status, hosts: model.hostChoices) {
             menu.addItem(menuItem(item, board: board, model: model))
+            if case .header = item {
+                menu.addItem(.separator())
+                menu.addItem(MenuFactory.shareItem(model: model))
+            }
         }
         return menu
     }

@@ -203,6 +203,16 @@ Canvas {
                 ctx.beginPath(); ctx.arc(pips[q][0], pips[q][1], 1, 0, Math.PI * 2); ctx.fill()
             }
             break
+        case "share":
+            ctx.lineWidth = 1.35
+            ctx.beginPath()
+            ctx.moveTo(5.4, 6.4); ctx.lineTo(4.4, 6.4); ctx.arcTo(3, 6.4, 3, 7.8, 1.4); ctx.lineTo(3, 12.6)
+            ctx.arcTo(3, 14, 4.4, 14, 1.4); ctx.lineTo(11.6, 14); ctx.arcTo(13, 14, 13, 12.6, 1.4); ctx.lineTo(13, 7.8)
+            ctx.arcTo(13, 6.4, 11.6, 6.4, 1.4); ctx.lineTo(10.6, 6.4)
+            ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(8, 10); ctx.lineTo(8, 1.9); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(5.5, 4.3); ctx.lineTo(8, 1.8); ctx.lineTo(10.5, 4.3); ctx.stroke()
+            break
         case "eye":
             ctx.lineWidth = 1.3
             ctx.beginPath()

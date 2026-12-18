@@ -37,6 +37,7 @@ enum ScreenshotHarness {
             if groups.contains("history") { await captureHistory(model: model, into: directory) }
             if groups.contains("perfcard") { await PerfCardHarness.run(model: model, into: directory) }
             if groups.contains("update") { await captureUpdate(model: model, into: directory) }
+            if groups.contains("share") { await ShareCardHarness.run(model: model, into: directory) }
             NSApp.appearance = nil
             NSApp.terminate(nil)
         }

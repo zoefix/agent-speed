@@ -15,6 +15,8 @@ protocol AppCommands: AnyObject {
     func showHistory(source: SourceKind?, metric: HistoryChartMetric)
     /// Opens the Usage History window filtered to one host (`local` or a remote host id; DESIGN 13), all sources.
     func showHistory(host: String)
+    /// Opens the share window (SHARE 7) on `kind`, or on the card it showed last.
+    func showShare(kind: ShareKind?)
     /// The floating orbs' master switch (DESIGN 2b).
     func setOrbsVisible(_ visible: Bool)
     func resetOrbPosition(_ id: String)

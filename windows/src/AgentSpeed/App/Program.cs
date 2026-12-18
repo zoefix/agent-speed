@@ -56,6 +56,11 @@ internal static class Program
             return Boards.Harness.BoardFadeHarness.Run(boardFade);
         }
 
+        if (Environment.GetEnvironmentVariable(Share.ShareCardHarness.Variable) is { Length: > 0 } shareCards)
+        {
+            return Share.ShareCardHarness.Run(shareCards);
+        }
+
         using var instance = Acquire(launch);
         if (instance is null)
         {
