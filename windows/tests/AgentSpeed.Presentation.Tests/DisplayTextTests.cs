@@ -174,6 +174,7 @@ public class DisplayTextTests
     [InlineData(SourceKind.OpenBitFun, "source.openbitfun", "OpenBitFun")]
     [InlineData(SourceKind.CommandCode, "source.commandCode", "Command Code")]
     [InlineData(SourceKind.QianwenGo, "source.qianwenGo", "Qianwen Go")]
+    [InlineData(SourceKind.MinimaxCode, "source.minimaxCode", "MiniMax Code")]
     public void EverySourceHasItsOwnName(SourceKind source, string key, string english)
     {
         Assert.Equal(key, DisplayText.SourceKey(source));

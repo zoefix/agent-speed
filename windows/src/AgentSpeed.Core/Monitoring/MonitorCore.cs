@@ -117,6 +117,7 @@ internal sealed partial class MonitorCore : IDisposable
         InitializeDevin(locations);
         InitializeQoder(locations);
         InitializeOpenBitFun(locations);
+        InitializeMinimaxCode(locations);
         InitializeOpenClaw(locations);
         InitializeHermes(locations, zone);
         _ompAutomatic = locations.OmpAutomatic;
@@ -187,11 +188,12 @@ internal sealed partial class MonitorCore : IDisposable
         .Concat(_hermesWatchRoots)
         .Concat(_devinWatchRoots)
         .Concat(_qoderWatchRoots)
-        .Concat(_openBitFunWatchRoots);
+        .Concat(_openBitFunWatchRoots)
+        .Concat(_minimaxCodeWatchRoots);
 
     public bool AnyEnabledRootAvailable => _roots.Any(r => r.Enabled && r.Available) || _openCodeWatchRoots.Any(r => r.Available)
         || _zcode?.Available == true || _openClaw?.Available == true || _hermes?.Available == true || _devin?.Available == true
-        || _qoder?.Available == true || _openBitFun?.Available == true;
+        || _qoder?.Available == true || _openBitFun?.Available == true || _minimaxCode?.Available == true;
 
     public int TrackedFileCount => _files.Count;
 
@@ -209,6 +211,7 @@ internal sealed partial class MonitorCore : IDisposable
         RefreshDevinWatchRoots();
         RefreshQoderWatchRoots();
         RefreshOpenBitFunWatchRoots();
+        RefreshMinimaxCodeWatchRoots();
         foreach (var root in _roots)
         {
             root.Available = SafeDirectoryExists(root.DetectionPath);
@@ -391,6 +394,7 @@ internal sealed partial class MonitorCore : IDisposable
         SeedDevin(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         SeedQoder(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         SeedOpenBitFun(nowMs, todayStartMs, ref discovered, ref filesRead, ref bytesRead);
+        SeedMinimaxCode(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         RefreshAgentContext();
         return new SeedReport(stopwatch.ElapsedMilliseconds, discovered, filesRead, bytesRead, _responsesSeen);
     }
@@ -412,6 +416,7 @@ internal sealed partial class MonitorCore : IDisposable
         var hermesChanged = false;
         var devinChanged = false;
         var qoderChanged = false;
+        var minimaxCodeChanged = false;
         List<string>? openBitFunPaths = null;
         foreach (var incoming in paths)
         {
@@ -459,6 +464,12 @@ internal sealed partial class MonitorCore : IDisposable
             if (_qoder?.IsWatchedPath(path) == true)
             {
                 qoderChanged = true;
+                continue;
+            }
+
+            if (_minimaxCode?.IsWatchedPath(path) == true)
+            {
+                minimaxCodeChanged = true;
                 continue;
             }
 
@@ -527,6 +538,11 @@ internal sealed partial class MonitorCore : IDisposable
             changed |= RefreshQoder();
         }
 
+        if (minimaxCodeChanged)
+        {
+            changed |= RefreshMinimaxCode();
+        }
+
         if (openBitFunPaths is not null)
         {
             changed |= RefreshOpenBitFun(openBitFunPaths, nowMs, todayStartMs);
@@ -559,6 +575,7 @@ internal sealed partial class MonitorCore : IDisposable
         changed |= RefreshHermes(discover: false);
         changed |= RefreshDevin();
         changed |= RefreshQoder();
+        changed |= RefreshMinimaxCode();
         changed |= RefreshOpenBitFun(null, nowMs);
         _connections.CloseIdle();
         List<TrackedFile>? due = null;
@@ -647,6 +664,17 @@ internal sealed partial class MonitorCore : IDisposable
         else
         {
             changed |= RediscoverOpenBitFun(nowMs, todayStartMs);
+        }
+
+        if (_minimaxCode is not null && !_minimaxCodeSeeded)
+        {
+            var (discovered, filesRead, bytesRead) = (0, 0, 0L);
+            SeedMinimaxCode(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
+            changed = true;
+        }
+        else
+        {
+            changed |= RediscoverMinimaxCode(todayStartMs);
         }
 
         AddNewPiRoots();
@@ -764,6 +792,11 @@ internal sealed partial class MonitorCore : IDisposable
             return _openBitFun?.ActiveSessionCount(todayStartMs) ?? 0;
         }
 
+        if (kind == SourceKind.MinimaxCode)
+        {
+            return _minimaxCode?.ActiveSessionCount(todayStartMs) ?? 0;
+        }
+
         var mainOnly = WorkBuddyPaths.WritesWorkBuddyFormat(kind)
             || kind is SourceKind.Kimi or SourceKind.GrokBuild or SourceKind.Pi or SourceKind.Droid or SourceKind.QoderCli;
         var count = 0;
@@ -834,20 +867,25 @@ internal sealed partial class MonitorCore : IDisposable
             warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.Qoder));
         }
 
+        if (_minimaxCode?.Unsupported == true)
+        {
+            warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.MinimaxCode));
+        }
+
         return warnings;
     }
 
     public long MalformedLineCount =>
         _removedMalformedLines + _files.Values.Sum(f => f.Parser.MalformedLines) + (_openCode?.MalformedRows ?? 0)
         + (_openClaw?.MalformedLines ?? 0) + (_hermes?.MalformedLines ?? 0) + (_devin?.MalformedRows ?? 0) + (_qoder?.MalformedRows ?? 0)
-        + (_openBitFun?.MalformedRows ?? 0);
+        + (_openBitFun?.MalformedRows ?? 0) + (_minimaxCode?.MalformedRows ?? 0);
 
     public long OversizedLineCount => _removedOversizedLines + _files.Values.Sum(f => f.Tailer.OversizedLines) + (_hermes?.OversizedLines ?? 0);
 
     public int UnreadableFileCount =>
         _files.Values.Count(f => f.Unreadable) + (_openCode?.UnreadableCount ?? 0) + (_zcode?.UnreadableCount ?? 0)
         + (_openClaw?.UnreadableCount ?? 0) + (_hermes?.UnreadableCount ?? 0) + (_devin?.UnreadableCount ?? 0)
-        + (_qoder?.UnreadableCount ?? 0) + (_openBitFun?.UnreadableCount ?? 0);
+        + (_qoder?.UnreadableCount ?? 0) + (_openBitFun?.UnreadableCount ?? 0) + (_minimaxCode?.UnreadableCount ?? 0);
 
     public bool PartialHistory => _partialHistory;
 
@@ -1016,6 +1054,11 @@ internal sealed partial class MonitorCore : IDisposable
         {
             (path, available) = OpenBitFunLocation();
             rootEnabled = _openBitFun is not null;
+        }
+        else if (kind == SourceKind.MinimaxCode)
+        {
+            (path, available) = MinimaxCodeLocation();
+            rootEnabled = _minimaxCode is not null;
         }
         else if (kind == SourceKind.OpenCode)
         {

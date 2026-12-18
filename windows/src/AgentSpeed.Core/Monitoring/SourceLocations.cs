@@ -110,6 +110,7 @@ internal sealed partial record SourceLocations(
             CommandCodeRoots = Roots(LocationFolder.CommandCode),
             QianwenGoRoots = Roots(LocationFolder.QianwenGo),
             OpenBitFunRoots = OpenBitFunRootsOf(configuration),
+            MinimaxCodeRoots = MinimaxCodeRootsOf(configuration),
         };
     }
 

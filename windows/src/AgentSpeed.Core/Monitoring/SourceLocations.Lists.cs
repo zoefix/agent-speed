@@ -58,6 +58,12 @@ internal sealed partial record SourceLocations
     /// <summary>Qianwen Go data folders in list order (METRICS 4.23).</summary>
     public IReadOnlyList<string> QianwenGoRoots { get; init; } = [];
 
+    /// <summary>
+    /// MiniMax Code's roots in list order (METRICS 4.24): the automatic entry, whose data folders are found again whenever the
+    /// databases are resolved, and the user locations, each once.
+    /// </summary>
+    public IReadOnlyList<MinimaxCode.MinimaxCodeRoot> MinimaxCodeRoots { get; init; } = [];
+
     /// <summary>OpenBitFun's roots in list order (METRICS 4.21): the automatic ledger and home, then the user locations, each once.</summary>
     public IReadOnlyList<OpenBitFun.OpenBitFunRoot> OpenBitFunRoots { get; init; } = [];
 
@@ -102,6 +108,7 @@ internal sealed partial record SourceLocations
         Add("devin", DevinRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("qoder", QoderRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("openbitfun", OpenBitFunRoots.Select(root => (int)root.Kind + root.Path));
+        Add("minimaxCode", MinimaxCodeRoots.Select(root => (int)root.Kind + root.Path));
         text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic);
         return text.ToString();
     }
@@ -210,6 +217,28 @@ internal sealed partial record SourceLocations
                 {
                     roots.Add(root);
                 }
+            }
+        }
+
+        return roots;
+    }
+
+    /// <summary>
+    /// MiniMax Code's roots (METRICS 2, 4.24): the automatic entry and every user location (a folder looked up again at every
+    /// rediscovery), each once.
+    /// </summary>
+    private static List<MinimaxCode.MinimaxCodeRoot> MinimaxCodeRootsOf(MonitorConfiguration configuration)
+    {
+        var roots = new List<MinimaxCode.MinimaxCodeRoot>();
+        foreach (var entry in configuration.ListOf(LocationFolder.MinimaxCode))
+        {
+            var root = entry.Path is { } user
+                ? MinimaxCode.MinimaxCodeRoot.Location(LocationPaths.Normalized(user))
+                : MinimaxCode.MinimaxCodeRoot.Automatic;
+            if ((root.Kind == MinimaxCode.MinimaxCodeRootKind.Automatic || root.Path.Length > 0)
+                && !roots.Exists(known => known.Kind == root.Kind && LocationPaths.Comparer.Equals(known.Path, root.Path)))
+            {
+                roots.Add(root);
             }
         }
 

@@ -62,6 +62,9 @@ internal enum RootFamily
 
     /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
     QianwenGo,
+
+    /// <summary>The folder of a MiniMax Code runtime database read by <see cref="MinimaxCode.MinimaxCodeSource"/>; watched only (METRICS 4.24).</summary>
+    MinimaxCode,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -96,6 +99,7 @@ internal static class Families
         RootFamily.OpenBitFun => TranscriptNaming.OpenBitFunFiles,
         RootFamily.CommandCode => TranscriptNaming.CommandCodeSession,
         RootFamily.QianwenGo => TranscriptNaming.QianwenGoSession,
+        RootFamily.MinimaxCode => TranscriptNaming.MinimaxCodeDatabase,
         _ => TranscriptNaming.Jsonl,
     };
 
@@ -155,6 +159,7 @@ internal static class Families
         RootFamily.OpenBitFun => enabled.Contains(SourceKind.OpenBitFun),
         RootFamily.CommandCode => enabled.Contains(SourceKind.CommandCode),
         RootFamily.QianwenGo => enabled.Contains(SourceKind.QianwenGo),
+        RootFamily.MinimaxCode => enabled.Contains(SourceKind.MinimaxCode),
         _ => false,
     };
 
@@ -182,6 +187,7 @@ internal static class Families
         SourceKind.OpenBitFun => RootFamily.OpenBitFun,
         SourceKind.CommandCode => RootFamily.CommandCode,
         SourceKind.QianwenGo => RootFamily.QianwenGo,
+        SourceKind.MinimaxCode => RootFamily.MinimaxCode,
         _ => RootFamily.Claude,
     };
 }

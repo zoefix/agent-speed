@@ -62,6 +62,9 @@ internal enum LinkKind : byte
 
     /// <summary>Qianwen Go desktop sessions (METRICS 4.23).</summary>
     QianwenGoSession,
+
+    /// <summary>MiniMax Code: a sub-agent session names <c>&lt;database&gt;#&lt;parent_session_id&gt;</c> of its own database (METRICS 4.24).</summary>
+    MinimaxCodeSession,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>

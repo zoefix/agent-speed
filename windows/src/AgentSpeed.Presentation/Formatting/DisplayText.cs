@@ -80,6 +80,7 @@ public static class DisplayText
         SourceKind.OpenBitFun => "source.openbitfun",
         SourceKind.CommandCode => "source.commandCode",
         SourceKind.QianwenGo => "source.qianwenGo",
+        SourceKind.MinimaxCode => "source.minimaxCode",
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 

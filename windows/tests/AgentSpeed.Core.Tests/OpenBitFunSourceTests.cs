@@ -323,7 +323,7 @@ public sealed class OpenBitFunSourceTests : IDisposable
         var testCase = document["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!.AsObject();
         var classes = new TrafficCaseRunner(testCase).Run()["classes"]!.AsObject();
         var wanted = testCase["expected"]!["classes"]!.AsObject()
-            .Where(pair => name.Contains("openbitfun", StringComparison.Ordinal) ? int.Parse(pair.Key, CultureInfo.InvariantCulture) >= 101
+            .Where(pair => name.Contains("openbitfun", StringComparison.Ordinal) ? int.Parse(pair.Key, CultureInfo.InvariantCulture) is >= 101 and < 200
                 : int.Parse(pair.Key, CultureInfo.InvariantCulture) is >= 1800 and < 1900)
             .ToList();
 

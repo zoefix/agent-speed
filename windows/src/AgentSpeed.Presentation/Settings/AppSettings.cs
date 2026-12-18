@@ -228,6 +228,8 @@ public sealed record AppSettings
     public bool CommandCodeEnabled { get; init; } = true;
     public bool QianwenGoEnabled { get; init; } = true;
 
+    public bool MinimaxCodeEnabled { get; init; } = true;
+
     /// <summary>
     /// The stored <c>sourceLocations</c> value (DESIGN 5, METRICS 2.1); null while it is absent, and then the lists come from
     /// <see cref="LegacyRoots"/>.
@@ -383,6 +385,7 @@ public sealed record AppSettings
         SourceKind.OpenBitFun => OpenBitFunEnabled,
         SourceKind.CommandCode => CommandCodeEnabled,
         SourceKind.QianwenGo => QianwenGoEnabled,
+        SourceKind.MinimaxCode => MinimaxCodeEnabled,
         _ => false,
     };
 
@@ -427,6 +430,7 @@ public sealed record AppSettings
         SourceKind.OpenBitFun => this with { OpenBitFunEnabled = enabled },
         SourceKind.CommandCode => this with { CommandCodeEnabled = enabled },
         SourceKind.QianwenGo => this with { QianwenGoEnabled = enabled },
+        SourceKind.MinimaxCode => this with { MinimaxCodeEnabled = enabled },
         _ => this,
     };
 

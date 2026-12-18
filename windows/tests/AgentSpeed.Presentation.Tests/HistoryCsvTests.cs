@@ -214,6 +214,7 @@ public class HistoryCsvTests
     [InlineData(SourceKind.OpenBitFun, "openbitfun")]
     [InlineData(SourceKind.CommandCode, "command-code")]
     [InlineData(SourceKind.QianwenGo, "qianwen-go")]
+    [InlineData(SourceKind.MinimaxCode, "minimax-code")]
     [InlineData((SourceKind)99, "unknown")]
     public void SourceIdsAreStable(SourceKind? source, string id)
     {

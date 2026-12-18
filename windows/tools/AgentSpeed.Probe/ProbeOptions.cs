@@ -38,7 +38,7 @@ internal sealed record ProbeOptions(
         "[--codex PATH]... [--claude PATH]... [--dsh PATH]... [--opencode PATH]... [--gemini PATH]... [--omp PATH]... [--antigravity PATH]... " +
         "[--workbuddy PATH]... [--workbuddy-ai PATH]... [--zcode PATH]... [--kimi PATH]... [--grok-build PATH]... [--pi PATH]... " +
         "[--openclaw PATH]... [--hermes PATH]... [--droid PATH]... [--devin PATH]... [--qoder PATH]... [--qoder-cli PATH]... " +
-        "[--codebuddy-code PATH]... [--openbitfun PATH]... [--command-code PATH]... [--qianwen-go PATH]...  (each source flag is repeatable; @auto is the automatic entry, METRICS 2.1)";
+        "[--codebuddy-code PATH]... [--openbitfun PATH]... [--command-code PATH]... [--qianwen-go PATH]... [--minimax-code PATH]...  (each source flag is repeatable; @auto is the automatic entry, METRICS 2.1)";
 
     /// <summary>The source flags and the location list each one adds to.</summary>
     private static readonly Dictionary<string, LocationFolder> SourceFlags = new(StringComparer.Ordinal)
@@ -66,6 +66,7 @@ internal sealed record ProbeOptions(
         ["--openbitfun"] = LocationFolder.OpenBitFun,
         ["--command-code"] = LocationFolder.CommandCode,
         ["--qianwen-go"] = LocationFolder.QianwenGo,
+        ["--minimax-code"] = LocationFolder.MinimaxCode,
     };
 
     /// <summary>
