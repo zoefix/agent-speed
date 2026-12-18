@@ -92,12 +92,13 @@ struct SourceLocationsTests {
     }
 
     @Test func whereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder() {
-        for folder in [TranscriptFolder.omp, .antigravity, .pi, .openclaw] {
+        for folder in [TranscriptFolder.omp, .antigravity, .pi, .openclaw, .minimaxCode] {
             var locations = SourceLocations(legacy: [folder: "/w/other"])
             #expect(locations.add("/u/default", to: folder, automatic: .init(keys: ["/u/default", "/u/profile"])) == .added)
             #expect(locations[folder] == [.path("/w/other"), .path("/u/default")], "\(folder)")
         }
-        #expect(TranscriptFolder.allCases.filter(\.automaticIsWiderThanDefault) == [.omp, .antigravity, .pi, .openclaw])
+        #expect(TranscriptFolder.allCases.filter(\.automaticIsWiderThanDefault)
+            == [.omp, .antigravity, .pi, .openclaw, .minimaxCode])
     }
 
     @Test func atMostEightEntriesAndAtLeastOne() {

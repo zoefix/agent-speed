@@ -222,6 +222,18 @@ extension MonitorConfiguration {
         }.filter { seen.insert($0).inserted }
     }
 
+    /// MiniMax Code's roots (METRICS 2, 4.24): the automatic data folder and profile folders, and every user location,
+    /// each once.
+    var resolvedMinimaxRoots: [MinimaxRoot] {
+        var seen: Set<MinimaxRoot> = []
+        return locations[.minimaxCode].flatMap { location -> [MinimaxRoot] in
+            switch location {
+            case .automatic: minimaxAutomaticRoots ?? TranscriptLocations.defaultMinimaxRoots
+            case .path(let path): [.location(TranscriptDiscovery.normalizedRoot(path))]
+            }
+        }.filter { seen.insert($0).inserted }
+    }
+
     /// The zone Hermes's wall-clock times are read in: this computer's, unless a test sets one.
     var resolvedHermesTimeZone: TimeZone { hermesTimeZone ?? .autoupdatingCurrent }
 
@@ -234,6 +246,7 @@ extension MonitorConfiguration {
     var readsDevin: Bool { enabledSources.contains(.devin) }
     var readsQoder: Bool { enabledSources.contains(.qoder) }
     var readsOpenbitfun: Bool { enabledSources.contains(.openbitfun) }
+    var readsMinimax: Bool { enabledSources.contains(.minimaxCode) }
 
     func reads(_ family: TranscriptFamily) -> Bool {
         family.sources.contains { enabledSources.contains($0) }
@@ -252,6 +265,7 @@ extension MonitorConfiguration {
             || resolvedDevinRoots != other.resolvedDevinRoots
             || resolvedQoderRoots != other.resolvedQoderRoots
             || resolvedOpenbitfunRoots != other.resolvedOpenbitfunRoots
+            || resolvedMinimaxRoots != other.resolvedMinimaxRoots
     }
 }
 

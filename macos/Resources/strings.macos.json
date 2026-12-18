@@ -606,6 +606,12 @@
     "en": "Choose Qianwen Go's qwen-agent folder or one account's projects folder",
     "ja": "千問 Go! の qwen-agent フォルダ、または 1 つのアカウントの projects フォルダを選択"
   },
+  "mac.settings.sources.chooseMinimaxCode": {
+    "zh-Hant": "選擇 MiniMax Code 的資料夾（.minimax，或用 --profile 建立的 .minimax-<name> 資料夾）、其中的 v2 資料夾，或 v2/sqlite 資料夾",
+    "zh-Hans": "选择 MiniMax Code 的数据文件夹（.minimax，或通过 --profile 创建的 .minimax-<name> 文件夹）、其 v2 文件夹，或其 v2/sqlite 文件夹",
+    "en": "Choose MiniMax Code's data folder (.minimax, or a .minimax-<name> folder made with --profile), its v2 folder, or its v2/sqlite folder",
+    "ja": "MiniMax Code のデータフォルダ（.minimax、または --profile で作成された .minimax-<name> フォルダ）、その v2 フォルダ、またはその v2/sqlite フォルダを選択"
+  },
   "mac.update.relaunching": {
     "zh-Hant": "正在重新啟動…",
     "zh-Hans": "正在重新启动…",

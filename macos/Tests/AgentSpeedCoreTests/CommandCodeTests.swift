@@ -256,8 +256,8 @@ struct CommandCodeTests {
     }
 
     @Test func sourceOrderAndProcessRow() {
-        #expect(SourceKind.allCases.suffix(2) == [.commandCode, .qianwenGo]
-            && TranscriptFolder.allCases.suffix(2) == [.commandCode, .qianwenGo])
+        #expect(SourceKind.allCases.suffix(3) == [.commandCode, .qianwenGo, .minimaxCode]
+            && TranscriptFolder.allCases.suffix(3) == [.commandCode, .qianwenGo, .minimaxCode])
         #expect(SourceSet(.commandCode).rawValue == 1 << 22)
         #expect(TranscriptFamily.commandCode.sources == [.commandCode] && TranscriptFamily.commandCode.folder == .commandCode)
         #expect(PerfFormula.hasActions(.commandCode) && PerfFormula.notRecorded(.L, source: .commandCode))
