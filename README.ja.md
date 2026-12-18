@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**AI agent が全力で走る瞬間を、目で感じる。** Codex・Claude Code・Claude Desktop・DSH（DeepSeek Harness）・OpenCode・Gemini CLI・omp・Antigravity・WorkBuddy・WorkBuddy AI・ZCode・Kimi Code CLI・Grok Build のトークン速度をリアルタイムに映し出すネイティブ計器。待機中は静かに、レッドラインでは燃え上がる。
+**AI agent が全力で走る瞬間を、目で感じる。** Codex・Claude Code・Claude Desktop・DSH（DeepSeek Harness）・OpenCode・Gemini CLI・omp・Antigravity・WorkBuddy・WorkBuddy AI・ZCode・Kimi Code CLI・Grok Build・MiniMax Code のトークン速度をリアルタイムに映し出すネイティブ計器。待機中は静かに、レッドラインでは燃え上がる。
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -116,6 +116,7 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | OpenBitFun（デスクトップアプリと `openbitfun`） | アプリデータフォルダー内の台帳 `openbitfun/data/token_usage/records`（macOS `~/Library/Application Support`、Windows `%APPDATA%`、Linux `~/.config`。または `$OPENBITFUN_USER_ROOT`）と `~/.openbitfun`（または `$OPENBITFUN_HOME`） |
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
 | 千問 Go!（デスクトップ版のローカルタスク、Windows と macOS） | アプリのデータフォルダ内の `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`、macOS `~/Library/Application Support/Qianwen`）または単一アカウントの `projects` フォルダ |
+| MiniMax Code（`mcode` CLI とデスクトップ版のローカルモード） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows は `%USERPROFILE%\.minimax`。または `$MINIMAX_DATA_DIR`・`$MAVIS_DATA_DIR`）と各プロファイルフォルダー `~/.minimax-<プロファイル>` |
 
 千問 Go! はモデルの呼び出しが完了するたびに使用量を記録します。生成中は直近の速度から推定し、並列ツールの最後の結果が返ると計測を再開します。ポイント残高、5 時間枠、7 日間枠はセッションとは別のローカルキャッシュから読み取ります。千問 Go! の利用枠パネルを開くと更新されます。「設定 → データソース」で読み取りを個別に無効にできます。クラウドタスクや通常のチャットは対象外です。千問には Linux 版がないため、Linux 版に千問 Go! のソースはありません。
 
@@ -127,7 +128,7 @@ Grok Build のターン別・モデル別バッチに保存されたトークン
 
 テスト可能な完全な仕様は [`spec/METRICS.md`](spec/METRICS.md) にあります。3 つのプラットフォームのアプリはすべて同じテストデータと独立した[リファレンス実装](spec/tools/reference.py)で相互検証されています。
 
-Claude Desktop の通常のチャット会話はローカルに保存されないため、計測できません。WorkBuddy でクラウド実行された会話も集計されません。
+Claude Desktop の通常のチャット会話はローカルに保存されないため、計測できません。WorkBuddy でクラウド実行された会話や、MiniMax Code デスクトップ版のクラウドタスク・Web 版も集計されません。
 
 Qoder CLI と Qoder デスクトップアプリは、Qoder 独自のモデルではトークン使用量をローカルに保存しません（記録の数値はすべて 0）。そのためセッションと状態だけが表示されます。`QODER_EXPOSE_TOKEN_USAGE=1`（中国版は `QODERCN_EXPOSE_TOKEN_USAGE=1`）を付けて `qodercli` を起動すると、トークンと速度が表示されます。デスクトップアプリでは、この環境変数をアプリ自体に設定してから開き直してください。Mac はターミナルで `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` を実行（ログアウトや再起動のたびに再実行）、Windows は同じ名前のユーザー環境変数を追加します。
 

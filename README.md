@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**Feel your AI agents run.** A native racing instrument for the live token speed of Codex, Claude Code, Claude Desktop, DSH (DeepSeek Harness), OpenCode, Gemini CLI, omp, Antigravity, WorkBuddy, WorkBuddy AI, ZCode, Kimi Code CLI and Grok Build — calm when idle, on fire at the redline.
+**Feel your AI agents run.** A native racing instrument for the live token speed of Codex, Claude Code, Claude Desktop, DSH (DeepSeek Harness), OpenCode, Gemini CLI, omp, Antigravity, WorkBuddy, WorkBuddy AI, ZCode, Kimi Code CLI, Grok Build and MiniMax Code — calm when idle, on fire at the redline.
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -121,6 +121,7 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | OpenBitFun (desktop app and `openbitfun`) | the ledger `openbitfun/data/token_usage/records` in the app data folder (macOS `~/Library/Application Support`, Windows `%APPDATA%`, Linux `~/.config`; or `$OPENBITFUN_USER_ROOT`) and `~/.openbitfun` (or `$OPENBITFUN_HOME`) |
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
 | Qianwen Go (千问 Go!, the desktop app's local tasks; Windows and macOS) | `qwen-agent` in the app's data folder (Windows `%LOCALAPPDATA%\Qianwen\User Data`, macOS `~/Library/Application Support/Qianwen`), or one account's `projects` folder |
+| MiniMax Code (`mcode` CLI and the desktop app's local mode) | `~/.minimax/v2/sqlite/runtime-state.sqlite` (Windows `%USERPROFILE%\.minimax`; or `$MINIMAX_DATA_DIR`, `$MAVIS_DATA_DIR`) and every profile folder `~/.minimax-<profile>` |
 
 Qianwen Go records usage when each model call completes. The live estimate uses recent calls. Timing resumes after the last parallel tool result. The points balance and the 5-hour and 7-day limits come from the desktop app's latest local cache, separate from session folders. Open the quota panel in Qianwen Go to refresh the cache. Its reader has a separate switch in Settings → Data Sources. Cloud tasks and ordinary chats are excluded. Qianwen has no Linux app, so the Linux version has no Qianwen Go source.
 
@@ -132,7 +133,7 @@ Grok Build supplies native per-turn model batches: token counts, API duration an
 
 The full, testable specification lives in [`spec/METRICS.md`](spec/METRICS.md). All three apps are verified against the same fixtures and an independent [reference implementation](spec/tools/reference.py).
 
-Ordinary Claude Desktop chat conversations are not stored on your computer, so they cannot be measured; WorkBuddy conversations that run in the cloud are not counted either.
+Ordinary Claude Desktop chat conversations are not stored on your computer, so they cannot be measured; WorkBuddy conversations that run in the cloud, as well as MiniMax Code's desktop cloud tasks and web version, are not counted either.
 
 With Qoder's own models, Qoder CLI and the Qoder desktop app keep no token usage on your computer (every count in their records is 0), so only sessions and status show. Start `qodercli` with `QODER_EXPOSE_TOKEN_USAGE=1` (China edition: `QODERCN_EXPOSE_TOKEN_USAGE=1`) to get tokens and speed; for the desktop app, set the variable for the app itself and reopen it: on a Mac run `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` in Terminal (again after each logout or restart), on Windows add a user environment variable of that name.
 
