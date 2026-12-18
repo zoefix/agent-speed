@@ -19,6 +19,9 @@ public abstract record MenuAction
     /// <summary>The Usage History window for all sources.</summary>
     public sealed record OpenHistory : MenuAction;
 
+    /// <summary>The share window (SHARE 7) on <paramref name="Kind"/>; null opens it on the last kind.</summary>
+    public sealed record OpenShare(Share.ShareKind? Kind) : MenuAction;
+
     /// <summary>Settings, at <paramref name="Page"/> (null: the last page).</summary>
     public sealed record OpenSettings(string? Page) : MenuAction;
 

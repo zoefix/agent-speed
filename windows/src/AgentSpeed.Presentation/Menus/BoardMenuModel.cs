@@ -9,8 +9,8 @@ using static AgentSpeed.Presentation.Menus.MenuParts;
 namespace AgentSpeed.Presentation.Menus;
 
 /// <summary>
-/// The context menu of one board (DESIGN 2c, Interaction and window): header (style name and sources);
-/// <c>boards.style</c> ▸, <c>orbs.sources</c> ▸, <c>boards.readouts</c> ▸ (the live metrics), <c>menu.size</c> ▸ S / M / L, <c>menu.effects</c> ▸ (global);
+/// The context menu of one board (DESIGN 2c, Interaction and window): header (style name and sources); <c>share.menu</c> ▸
+/// (SHARE 7); <c>boards.style</c> ▸, <c>orbs.sources</c> ▸, <c>boards.readouts</c> ▸ (the live metrics), <c>menu.size</c> ▸ S / M / L, <c>menu.effects</c> ▸ (global);
 /// <c>menu.alwaysOnTop</c>, <c>menu.clickThrough</c>; <c>boards.add</c>, <c>boards.remove</c>; <c>menu.dashboard</c>,
 /// <c>boards.settings</c>.
 /// </summary>
@@ -45,6 +45,8 @@ public static class BoardMenuModel
             {
                 Icon = DotsOf(board.Sources, sources), IsHeader = true, IsEnabled = false,
             },
+            MenuSeparator.Instance,
+            ShareMenuModel.Entry(localizer),
             MenuSeparator.Instance,
             Submenu(localizer["boards.style"], BoardStyles.All.Select(style =>
                 (MenuEntry)Toggle(StyleName(style, localizer), board.Style == style, new MenuAction.SetBoardStyle(id, style)))),

@@ -16,6 +16,8 @@
     <EmbeddedResource Include="Localization\Strings.Windows.json" LogicalName="AgentSpeed.Strings.Windows.json" />
     <!-- DESIGN 4c: the hero vehicle art; spec/assets/vehicles.json stays the single source of truth. -->
     <EmbeddedResource Include="..\..\..\spec\assets\vehicles.json" Link="Hero\vehicles.json" LogicalName="AgentSpeed.Vehicles.json" />
+    <!-- SHARE 3: the honorary titles; spec/assets/share-titles.json stays the single source of truth. -->
+    <EmbeddedResource Include="..\..\..\spec\assets\share-titles.json" Link="Share\share-titles.json" LogicalName="AgentSpeed.ShareTitles.json" />
   </ItemGroup>
 
   <ItemGroup>

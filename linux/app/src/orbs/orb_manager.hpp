@@ -131,6 +131,8 @@ signals:
     // The orbs' sources changed: the worker needs new specs.
     void specsChanged();
     void dashboardRequested();
+    // SHARE 7: the share window on a card kind (`day` … `career`).
+    void shareRequested(const QString& kind);
     void settingsRequested();
     void quitRequested();
 

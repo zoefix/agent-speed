@@ -318,6 +318,13 @@ if(AGENTSPEED_BUILD_TESTS OR AGENTSPEED_BUILD_APP)
         src/report/body.cpp
         src/report/mode_rows.cpp
         src/report/usernames.cpp
+        # Share cards (SHARE): periods, the report, numbers, titles, the character still and sample history.
+        src/share/numbers.cpp
+        src/share/period.cpp
+        src/share/report.cpp
+        src/share/sample_history.cpp
+        src/share/still.cpp
+        src/share/titles.cpp
         # System usage (METRICS 12): the dashboard's CPU and memory.
         src/system_usage.cpp
         src/system_usage_sampler.cpp

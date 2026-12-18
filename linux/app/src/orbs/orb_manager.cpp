@@ -28,6 +28,7 @@
 #include "preferences.hpp"
 #include "quota/quota_view.hpp"
 #include "remote_hosts_view.hpp"
+#include "share/share_menu.hpp"
 #include "source_colors.hpp"
 #include "strings.hpp"
 #include "title_themes.hpp"
@@ -1056,8 +1057,8 @@ void OrbManager::layoutPlates() {
 
 // ---- context menu
 
-// DESIGN 2b Context menu: header, style, sources, unit, traffic, name plate, size, effects, window toggles, add,
-// duplicate, split, merge, hide, remove, settings, dashboard, quit.
+// DESIGN 2b Context menu: header, share (SHARE 7), style, sources, unit, traffic, name plate, size, effects, window
+// toggles, add, duplicate, split, merge, hide, remove, settings, dashboard, quit.
 void OrbManager::showMenu(const QString& id, QPoint global) {
     if (auto* menu = buildMenu(id)) menu->popup(global);
 }
@@ -1068,6 +1069,10 @@ QList<std::pair<QString, QImage>> OrbManager::menuPictures(const QString& id) {
     if (!menu) return out;
     out.push_back({QStringLiteral("menu"), menu->grab().toImage()});
     for (auto* sub : menu->findChildren<QMenu*>()) {
+        if (sub->title() == strings_.t(QStringLiteral("share.menu"))) {
+            sub->adjustSize();
+            out.push_back({QStringLiteral("share"), sub->grab().toImage()});
+        }
         if (sub->title() == strings_.t(QStringLiteral("remote.hosts"))) out.push_back({QStringLiteral("hosts"), sub->grab().toImage()});
         if (sub->title() == strings_.t(QStringLiteral("characters.title"))) {
             sub->adjustSize();
@@ -1097,6 +1102,9 @@ QMenu* OrbManager::buildMenu(const QString& id) {
     auto* menu = new QMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->addAction(nameOf(c))->setEnabled(false);
+    menu->addSeparator();
+    // SHARE 7: sharing leads the menu, with the five card kinds.
+    menu->addMenu(share::kindsMenu(strings_, [this](const QString& kind) { emit shareRequested(kind); }, menu));
     menu->addSeparator();
     const auto radio = [&](QMenu* parent, const QString& label, bool checked, auto&& slot) {
         auto* action = parent->addAction(label);

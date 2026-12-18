@@ -14,6 +14,7 @@
 #include <cmath>
 
 #include "heat.hpp"
+#include "share/share_menu.hpp"
 
 #include "strings.hpp"
 
@@ -65,6 +66,9 @@ TrayIcon::TrayIcon(const Strings& strings, bool demo, QObject* parent)
     updateSeparator_->setVisible(false);
     open_ = menu_->addAction(QString());
     connect(open_, &QAction::triggered, this, &TrayIcon::toggleDashboard);
+    // SHARE 7: right after the dashboard, with the five card kinds.
+    shareMenu_ = share::kindsMenu(strings, [this](const QString& kind) { emit shareRequested(kind); }, menu_);
+    menu_->addMenu(shareMenu_);
     orb_ = menu_->addAction(QString());
     connect(orb_, &QAction::triggered, this, [this] { emit orbToggled(orb_->data().toBool() == false); });
     clickThrough_ = menu_->addAction(QString());
@@ -129,6 +133,7 @@ void TrayIcon::retranslate() {
                    : language == QStringLiteral("ja")           ? QStringLiteral("デモモード")
                                                                 : QStringLiteral("Demo Mode"));
     history_->setText(strings_.t(QStringLiteral("history.open")));
+    share::retranslateKinds(shareMenu_, strings_);
     settings_->setText(strings_.t(QStringLiteral("menu.settings")));
     about_->setText(strings_.t(QStringLiteral("menu.about")));
     quit_->setText(strings_.t(QStringLiteral("menu.quit")));

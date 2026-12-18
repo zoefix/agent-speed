@@ -12,6 +12,12 @@ public enum MenuGlyph
     About,
     CheckForUpdates,
     Quit,
+    Share,
+    ShareDay,
+    ShareWeek,
+    ShareMonth,
+    ShareYear,
+    ShareCareer,
 }
 
 /// <summary>A source's colour dot; an unavailable source is drawn faded.</summary>

@@ -1,7 +1,7 @@
 import AgentSpeedCore
 import SwiftUI
 
-/// Floating-orb toggle, metric info, update pill, settings and quit (DESIGN section 4.6, UPDATES section 4).
+/// Floating-orb toggle, metric info, update pill, share (SHARE 7), settings and quit (DESIGN section 4.6, UPDATES section 4).
 struct DashboardFooter: View {
     let model: AppModel
 
@@ -55,6 +55,16 @@ struct DashboardFooter: View {
                 ReportIndicator(model: model)
                     .transition(.opacity)
             }
+
+            Button {
+                model.commands?.showShare(kind: nil)
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .buttonStyle(DashboardIconButtonStyle())
+            .contextMenu { ShareContextMenu(model: model) }
+            .help(l10n("share.menu"))
+            .accessibilityLabel(l10n("share.menu"))
 
             Button {
                 model.commands?.showSettings(nil)

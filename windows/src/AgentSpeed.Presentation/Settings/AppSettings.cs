@@ -9,6 +9,7 @@ using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings.Boards;
 using AgentSpeed.Presentation.Settings.Orbs;
+using AgentSpeed.Presentation.Share;
 using AgentSpeed.Presentation.Titles;
 using AgentSpeed.Presentation.Updates;
 
@@ -47,12 +48,21 @@ public readonly record struct WindowFrame(double Left, double Top, double Width,
     public const double MaxExtent = 16_384;
     public const double MaxOffset = 100_000;
 
+    /// <summary>The smallest share window frame kept; the window enforces its own minimum when it is restored.</summary>
+    public const double MinShareWidth = 400;
+    public const double MinShareHeight = 400;
+
     /// <summary>Null unless every value is finite and inside the history window's limits.</summary>
-    public static WindowFrame? ValidHistory(WindowFrame? frame) =>
+    public static WindowFrame? ValidHistory(WindowFrame? frame) => Valid(frame, MinHistoryWidth, MinHistoryHeight);
+
+    /// <summary>Null unless every value is finite and inside the share window's limits.</summary>
+    public static WindowFrame? ValidShare(WindowFrame? frame) => Valid(frame, MinShareWidth, MinShareHeight);
+
+    private static WindowFrame? Valid(WindowFrame? frame, double minWidth, double minHeight) =>
         frame is { } f
         && double.IsFinite(f.Left) && double.IsFinite(f.Top) && double.IsFinite(f.Width) && double.IsFinite(f.Height)
-        && f.Width is >= MinHistoryWidth and <= MaxExtent
-        && f.Height is >= MinHistoryHeight and <= MaxExtent
+        && f.Width >= minWidth && f.Width <= MaxExtent
+        && f.Height >= minHeight && f.Height <= MaxExtent
         && Math.Abs(f.Left) <= MaxOffset && Math.Abs(f.Top) <= MaxOffset
             ? f
             : null;
@@ -264,6 +274,21 @@ public sealed record AppSettings
     /// <summary>The sort of the history's 性能表現 table, which the window remembers (DESIGN 12).</summary>
     public History.Perf.PerfSort HistoryPerfSort { get; init; } = History.Perf.PerfSort.Default;
 
+    /// <summary>The card the share window opens on (settings value <c>shareKind</c>, SHARE 1).</summary>
+    public ShareKind ShareKind { get; init; } = ShareKind.Week;
+
+    /// <summary>Share cards show amounts (settings value <c>shareShowsCost</c>, SHARE 5).</summary>
+    public bool ShareShowsCost { get; init; } = true;
+
+    /// <summary>
+    /// The last title draws per language code, oldest first (settings value <c>shareRecentTitles</c>, SHARE 3). Compared
+    /// by value once validated.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> ShareRecentTitles { get; init; } = ShareRecentTitleMap.Empty;
+
+    /// <summary>Last frame of the share window; null opens it at its default size, centered.</summary>
+    public WindowFrame? ShareWindow { get; init; }
+
     /// <summary>Key of the monitor the orb was last placed on.</summary>
     public string? OrbMonitor { get; init; }
 
@@ -463,6 +488,9 @@ public sealed record AppSettings
         HistoryWindow = WindowFrame.ValidHistory(HistoryWindow),
         HistoryModeKind = HistoryModeKind == ExecutionModeKind.Speed ? ExecutionModeKind.Speed : ExecutionModeKind.Effort,
         HistoryPerfSort = HistoryPerfSort ?? History.Perf.PerfSort.Default,
+        ShareKind = Enum.IsDefined(ShareKind) ? ShareKind : ShareKind.Week,
+        ShareRecentTitles = ShareRecentTitleMap.Clean(ShareRecentTitles),
+        ShareWindow = WindowFrame.ValidShare(ShareWindow),
         ChartSeconds = ChartMath.NormalizeRange(ChartSeconds),
         HeroLastTitle = VehicleArt.NormalizeKey(HeroLastTitle),
         TitleThemes = (TitleThemes ?? TitleThemesDocument.Default).Validated(),
@@ -527,4 +555,70 @@ public sealed record AppSettings
     private static OrbAnchor Clamp(OrbAnchor anchor) => new(
         double.IsFinite(anchor.X) ? Math.Clamp(anchor.X, 0, 1) : 1,
         double.IsFinite(anchor.Y) ? Math.Clamp(anchor.Y, 0, 1) : 1);
+}
+
+/// <summary>
+/// The recent title draws of the share window by language code (settings value <c>shareRecentTitles</c>): only the app
+/// languages, non-negative indices, the last <see cref="MaxPerLanguage"/> of each. Equal when the lists are.
+/// </summary>
+internal sealed class ShareRecentTitleMap : IReadOnlyDictionary<string, IReadOnlyList<int>>, IEquatable<ShareRecentTitleMap>
+{
+    public const int MaxPerLanguage = 2048;
+
+    private readonly SortedDictionary<string, IReadOnlyList<int>> _lists;
+
+    private ShareRecentTitleMap(SortedDictionary<string, IReadOnlyList<int>> lists)
+    {
+        _lists = lists;
+    }
+
+    public static ShareRecentTitleMap Empty { get; } = new(new SortedDictionary<string, IReadOnlyList<int>>(StringComparer.Ordinal));
+
+    public int Count => _lists.Count;
+
+    public IEnumerable<string> Keys => _lists.Keys;
+
+    public IEnumerable<IReadOnlyList<int>> Values => _lists.Values;
+
+    public IReadOnlyList<int> this[string key] => _lists[key];
+
+    public static ShareRecentTitleMap Clean(IReadOnlyDictionary<string, IReadOnlyList<int>>? lists)
+    {
+        if (lists is null || lists.Count == 0)
+        {
+            return Empty;
+        }
+
+        var cleaned = new SortedDictionary<string, IReadOnlyList<int>>(StringComparer.Ordinal);
+        foreach (var language in LanguageCodes.All)
+        {
+            if (lists.TryGetValue(language, out var list) && list is not null)
+            {
+                var kept = list.Where(i => i >= 0).ToArray();
+                if (kept.Length > 0)
+                {
+                    cleaned[language] = kept.Length > MaxPerLanguage ? kept[^MaxPerLanguage..] : kept;
+                }
+            }
+        }
+
+        return cleaned.Count == 0 ? Empty : new ShareRecentTitleMap(cleaned);
+    }
+
+    public bool ContainsKey(string key) => _lists.ContainsKey(key);
+
+    public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out IReadOnlyList<int> value) =>
+        _lists.TryGetValue(key, out value);
+
+    public IEnumerator<KeyValuePair<string, IReadOnlyList<int>>> GetEnumerator() => _lists.GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public bool Equals(ShareRecentTitleMap? other) =>
+        other is not null && _lists.Count == other._lists.Count
+        && _lists.All(kv => other._lists.TryGetValue(kv.Key, out var list) && list.SequenceEqual(kv.Value));
+
+    public override bool Equals(object? obj) => Equals(obj as ShareRecentTitleMap);
+
+    public override int GetHashCode() => _lists.Aggregate(_lists.Count, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value.Count));
 }

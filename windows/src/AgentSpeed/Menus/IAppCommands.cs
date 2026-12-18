@@ -20,6 +20,9 @@ internal interface IAppCommands
     /// <summary>Opens the Usage History window, filtered to one source or (null) all sources.</summary>
     void OpenHistory(SourceKind? source = null);
 
+    /// <summary>Opens the share window (SHARE 7) on <paramref name="kind"/>, or on the card it showed last.</summary>
+    void OpenShare(Presentation.Share.ShareKind? kind = null);
+
     void UpdateSettings(Func<AppSettings, AppSettings> change);
 
     void OpenSettings(string? page = null);

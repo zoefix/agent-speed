@@ -36,6 +36,7 @@ public static class QuickMenuModel
         }
 
         entries.Add(Command(localizer["menu.dashboard"], new MenuAction.OpenDashboard(), MenuGlyph.Dashboard) with { IsDefault = true });
+        entries.Add(ShareMenuModel.Entry(localizer));
         entries.Add(Command(localizer["history.open"], new MenuAction.OpenHistory(), MenuGlyph.History));
         if (report is not null)
         {

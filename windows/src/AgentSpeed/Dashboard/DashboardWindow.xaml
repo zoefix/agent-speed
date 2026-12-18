@@ -1007,6 +1007,11 @@
                                          Fill="{DynamicResource SystemFillColorCautionBrush}" Visibility="Collapsed" />
                             </Grid>
                         </Button>
+                        <!-- Share your stats (SHARE 7): the last kind on a click, the five kinds on a right-click -->
+                        <Button x:Name="ShareButton" Style="{StaticResource SubtleButton}" Click="OnShare" MouseRightButtonUp="OnShareMenu"
+                                Margin="2,0,0,0" ToolTip="{loc:Loc share.menu}" AutomationProperties.Name="{loc:Loc share.menu}">
+                            <TextBlock Style="{StaticResource SymbolIcon}" Text="&#xE72D;" />
+                        </Button>
                         <Button Style="{StaticResource SubtleButton}" Click="OnSettings" Margin="2,0,0,0"
                                 ToolTip="{loc:Loc settings.title}" AutomationProperties.Name="{loc:Loc settings.title}">
                             <TextBlock Style="{StaticResource SymbolIcon}" Text="&#xE713;" />

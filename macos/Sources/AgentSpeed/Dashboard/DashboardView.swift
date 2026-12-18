@@ -29,6 +29,8 @@ struct DashboardView: View {
                     .transition(model.accessibility.reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             DashboardContent(model: model)
+                .contentShape(Rectangle())
+                .contextMenu { ShareContextMenu(model: model) }
                 .dashboardFlexible()
             Hairline()
                 .padding(.top, DashboardLayout.sectionSpacing)

@@ -55,6 +55,7 @@ internal sealed partial class DashboardWindow : Window
             () => viewModel.LanguageCode);
         viewModel.AgentsUpdated += (_, _) => ScoreCards.Refresh();
         InitializeComponent();
+        Root.MouseRightButtonUp += OnContentRightClick;
         DataContext = viewModel;
         _model = viewModel;
         Quota.QuotaLinePanel.SetColumns(SourcesList, viewModel.QuotaColumns);
@@ -185,6 +186,21 @@ internal sealed partial class DashboardWindow : Window
     /// <summary>The footer's boards button: the app answers with <see cref="ShowBoardsMenu"/>.</summary>
     public event EventHandler? BoardsMenuRequested;
 
+    /// <summary>The footer's share button (SHARE 7): the share window on the last kind.</summary>
+    public event EventHandler? ShareRequested;
+
+    /// <summary>A right-click on the content or the share button: the menu of card kinds; true from the button.</summary>
+    public event EventHandler<bool>? ShareMenuRequested;
+
+    /// <summary>Opens the card kinds' menu above the share button, or at the pointer for a right-click on the content.</summary>
+    public void ShowShareMenu(System.Windows.Controls.ContextMenu menu, bool fromButton)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        menu.PlacementTarget = fromButton ? ShareButton : Root;
+        menu.Placement = fromButton ? System.Windows.Controls.Primitives.PlacementMode.Top : System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
     /// <summary>Opens the boards' menu above the footer button, inside the flyout (so it stays open).</summary>
     public void ShowBoardsMenu(System.Windows.Controls.ContextMenu menu)
     {
@@ -213,6 +229,35 @@ internal sealed partial class DashboardWindow : Window
     private void OnReportIndicator(object sender, RoutedEventArgs e) => ReportSettingsRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnBoardsMenu(object sender, RoutedEventArgs e) => BoardsMenuRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnShare(object sender, RoutedEventArgs e) => ShareRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnShareMenu(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ShareMenuRequested?.Invoke(this, true);
+    }
+
+    /// <summary>A right-click anywhere in the content offers the card kinds (SHARE 7), unless a control there has its own menu.</summary>
+    private void OnContentRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.Handled)
+        {
+            return;
+        }
+
+        for (var element = e.OriginalSource as DependencyObject; element is not null && !ReferenceEquals(element, Root);
+             element = element is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+        {
+            if (element is System.Windows.Controls.Primitives.TextBoxBase or FrameworkElement { ContextMenu: not null })
+            {
+                return;
+            }
+        }
+
+        e.Handled = true;
+        ShareMenuRequested?.Invoke(this, false);
+    }
 
     /// <summary>The one-time <c>update.done</c> line after an update; null hides it.</summary>
     public void SetUpdateDone(string? text)

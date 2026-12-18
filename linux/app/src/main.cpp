@@ -44,6 +44,9 @@
 #include "remote_trace.hpp"
 #include "source_locations_view.hpp"
 #include "report/report_controller.hpp"
+#include "share/share_card_item.hpp"
+#include "share/share_controller.hpp"
+#include "share/share_harness.hpp"
 #include "strings.hpp"
 #include "system/system_usage_preview.hpp"
 #include "system/system_usage_service.hpp"
@@ -300,6 +303,9 @@ int main(int argc, char* argv[]) {
     // METRICS 12, DESIGN 15: this computer's CPU and memory, read only while the dashboard is open.
     SystemUsageService systemUsage(strings);
     system_usage_preview::applyFromEnvironment(systemUsage);
+    // SHARE: the share window's state and its card preview (outlives the engine).
+    ShareController share(strings, prefs, catalog, prices, historyModel, &characters);
+    qmlRegisterType<ShareCardItem>("AgentSpeed.Share", 1, 0, "ShareCard");
     QQmlApplicationEngine engine;
     const bool popup = tray.available() || !snapshotPath.isEmpty();
     engine.setInitialProperties({{QStringLiteral("flyout"), popup}});
@@ -319,6 +325,7 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("locations"), &locations);
     engine.rootContext()->setContextProperty(QStringLiteral("quotas"), &quotas);
     engine.rootContext()->setContextProperty(QStringLiteral("systemUsage"), &systemUsage);
+    engine.rootContext()->setContextProperty(QStringLiteral("share"), &share);
     orbs.setHostsView(&hostsView);
     installRemoteTrace(state, historyModel);
     // NETWORK 1–4 and UPDATES: price sync, exchange rates and the update check, under the master switch.
@@ -382,6 +389,21 @@ int main(int argc, char* argv[]) {
     QObject::connect(&tray, &TrayIcon::historyRequested, &app, [&] { openHistory(QString()); });
     QObject::connect(&state, &AppState::historyRequested, &app, [&](const QString& source) { openHistory(source); });
     QObject::connect(&state, &AppState::hostHistoryRequested, &app, [&](const QString& host) { openHistory(QStringLiteral("all"), host); });
+    // SHARE 7: one share window, opened on a card kind from every entry (empty: the card it showed last).
+    QQmlComponent shareComponent(&engine, QStringLiteral("AgentSpeed"), QStringLiteral("ShareWindow"));
+    QObject* shareWindow = nullptr;
+    const auto openShare = [&](const QString& kind) {
+        if (!shareWindow) {
+            shareWindow = shareComponent.create(engine.rootContext());
+            if (!shareWindow) {
+                qWarning() << shareComponent.errorString();
+                return;
+            }
+        }
+        QMetaObject::invokeMethod(shareWindow, "present", Q_ARG(QVariant, kind));
+    };
+    QObject::connect(&share, &ShareController::windowRequested, &app, openShare);
+    QObject::connect(&tray, &TrayIcon::shareRequested, &app, openShare);
     QObject::connect(&tray, &TrayIcon::settingsRequested, &app, [&] { openSettings(-1); });
     QObject::connect(&tray, &TrayIcon::sourcesRequested, &app, [&] { openSettings(kSourcesPage); });
     QObject::connect(&tray, &TrayIcon::aboutRequested, &app, [&] { openSettings(kAboutPage); });
@@ -480,6 +502,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&state, &AppState::snapshotChanged, &orbs, [&] { orbs.applySnapshot(state.snapshot()); });
     QObject::connect(&orbs, &OrbManager::specsChanged, &app, [=] { pushOptions(false); });
     QObject::connect(&orbs, &OrbManager::dashboardRequested, &flyout, &Flyout::toggle);
+    QObject::connect(&orbs, &OrbManager::shareRequested, &app, openShare);
     QObject::connect(&orbs, &OrbManager::quitRequested, &app, quitApp);
     QObject::connect(&orbs, &OrbManager::settingsRequested, &app, [&] { openSettings(1); });
     tray.orbExtras = [&orbs](QMenu* menu, const QString& id, const QVariantMap& orb) {
@@ -521,7 +544,8 @@ int main(int argc, char* argv[]) {
                                            [](const QString& a) {
                                                return a.startsWith(QStringLiteral("--settings-snapshot=")) ||
                                                       a.startsWith(QStringLiteral("--history-snapshot=")) ||
-                                                      a.startsWith(QStringLiteral("--card-snapshot="));
+                                                      a.startsWith(QStringLiteral("--card-snapshot=")) ||
+                                                      a.startsWith(QStringLiteral("--share-snapshots="));
                                            });
     if (!offscreenShot) orbs.start();
     // Development aid: --orb-traffic=<mode> sets the first orb's readout (sources, machine, intelligence, off);
@@ -715,6 +739,23 @@ int main(int argc, char* argv[]) {
             for (const auto& [name, picture] : orbs.menuPictures(orbs.firstId())) picture.save(prefix + QLatin1Char('-') + name + QStringLiteral(".png"));
             QApplication::quit();
         });
+    }
+    // Development aid: --share[=kind] opens the share window; --share-snapshots=<folder> saves every share card and the
+    // window from sample history, then quits (ShareHarness).
+    std::unique_ptr<ShareHarness> shareHarness;
+    for (const auto& arg : arguments) {
+        if (arg.startsWith(QStringLiteral("--share-snapshots="))) {
+            shareHarness = std::make_unique<ShareHarness>(
+                share, strings,
+                [&] {
+                    if (!shareWindow) openShare(QString());
+                    return qobject_cast<QQuickWindow*>(shareWindow);
+                },
+                arg.mid(18));
+            shareHarness->start();
+        } else if (arg == QLatin1String("--share") || arg.startsWith(QStringLiteral("--share="))) {
+            QTimer::singleShot(500, &app, [&, kind = arg.section(QLatin1Char('='), 1)] { openShare(kind); });
+        }
     }
     // Development aid: --board-add adds a board when there is none (the editor and its Hosts rows show).
     if (arguments.contains(QStringLiteral("--board-add")) && boardStore.boards().isEmpty()) boardStore.add();
