@@ -378,7 +378,7 @@ def main(argv=None):
     if character.get("motion", {}).get("seated") or hints.get("rigidLower"):
         lm.pop("foot", None)
         lm["rigidLower"] = True
-    elif hints.get("legsInSkirt") and any(p.tag == "bottomwear" for p in parts):
+    elif hints.get("legsInSkirt") and skeleton.skirt_covers_legs(parts, lm):
         lm.pop("foot", None)
         lm["legsInSkirt"] = True
     for side, joints in arm_joints.items():
