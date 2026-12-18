@@ -8,6 +8,7 @@
 #include "agentspeed/harness.hpp"
 #include "agentspeed/location_lists.hpp"
 #include "agentspeed/locations.hpp"
+#include "agentspeed/minimax.hpp"
 #include "agentspeed/openbitfun.hpp"
 #include "agentspeed/opencode.hpp"
 #include "agentspeed/qoder.hpp"
@@ -33,6 +34,8 @@ std::string namedRoot(const std::string& path, RootFamily list) {
         case RootFamily::Devin: return devin::Root::location(path).databaseNow().value_or(fsx::join(path, devin::kDatabaseName));
         // A Qoder IDE data folder, its `SharedClientCache` folder and its `cache/db` folder name one `local.db`.
         case RootFamily::Qoder: return qoder::databaseOf(path).value_or(qoder::expectedDatabaseOf(path));
+        // A MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder name one `runtime-state.sqlite`.
+        case RootFamily::MiniMaxCode: return minimax::expectedDatabaseOf(path);
         default: return userRoot(path, list);
     }
 }
@@ -51,7 +54,9 @@ std::string locationKey(const std::string& path, RootFamily list) {
 }
 
 bool automaticIsWiderThanDefault(RootFamily list) {
-    return list == RootFamily::Omp || list == RootFamily::Antigravity || list == RootFamily::Pi || list == RootFamily::OpenClaw;
+    // MiniMax Code's automatic entry also reads every profile folder.
+    return list == RootFamily::Omp || list == RootFamily::Antigravity || list == RootFamily::Pi || list == RootFamily::OpenClaw ||
+           list == RootFamily::MiniMaxCode;
 }
 
 bool acceptsDatabaseFile(RootFamily list) { return list == RootFamily::OpenClaw; }

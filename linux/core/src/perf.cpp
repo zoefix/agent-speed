@@ -101,13 +101,16 @@ std::string_view formId(Form form) {
 }
 
 bool recordsLatency(SourceKind source) {
-    // WorkBuddy and CodeBuddy Code have firstMs from measured attempts (METRICS 4.9), OpenBitFun from round timing (4.21).
+    // WorkBuddy and CodeBuddy Code have firstMs from measured attempts (METRICS 4.9), OpenBitFun from round timing (4.21),
+    // MiniMax Code from the decode time (4.24).
     return source == SourceKind::Codex || source == SourceKind::ClaudeCode || source == SourceKind::ClaudeDesktop ||
            source == SourceKind::Devin || source == SourceKind::WorkBuddy || source == SourceKind::WorkBuddyAi ||
-           source == SourceKind::CodeBuddyCode || source == SourceKind::OpenBitFun;
+           source == SourceKind::CodeBuddyCode || source == SourceKind::OpenBitFun || source == SourceKind::MiniMaxCode;
 }
-// DeepSeek Harness and Command Code count reasoning inside their output (METRICS 4.3, 4.22).
-bool recordsReasoning(SourceKind source) { return source != SourceKind::Deepseek && source != SourceKind::CommandCode; }
+// DeepSeek Harness, Command Code and MiniMax Code count reasoning inside their output (METRICS 4.3, 4.22, 4.24).
+bool recordsReasoning(SourceKind source) {
+    return source != SourceKind::Deepseek && source != SourceKind::CommandCode && source != SourceKind::MiniMaxCode;
+}
 bool recordsCache(SourceKind source) { return source != SourceKind::Hermes; }
 
 bool notRecorded(Id id, SourceKind source) {

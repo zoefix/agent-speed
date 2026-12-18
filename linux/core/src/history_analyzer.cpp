@@ -37,6 +37,7 @@ constexpr const char* kDevinFamily = "devin";
 constexpr const char* kQoderFamily = "qoder";
 constexpr const char* kOpenBitFunFamily = "openbitfun";
 constexpr const char* kOpenBitFunAgentFamily = "openbitfunAgent";
+constexpr const char* kMiniMaxFamily = "minimaxCode";
 
 const char* familyName(RootFamily family) {
     switch (family) {
@@ -62,6 +63,7 @@ const char* familyName(RootFamily family) {
         case RootFamily::CodeBuddyCode: return "CodeBuddyCode";
         case RootFamily::OpenBitFun: return "OpenBitFun";
         case RootFamily::CommandCode: return "CommandCode";
+        case RootFamily::MiniMaxCode: return "MiniMaxCode";
     }
     return "?";
 }
@@ -239,6 +241,7 @@ struct Analyzer::Work {
         std::vector<std::string> agents;
     };
     std::vector<OpenBitFunWork> openBitFun;
+    std::vector<MiniMaxSession> miniMax;
     std::set<std::int64_t> replaced;
 };
 
@@ -373,8 +376,10 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
     planDevin(locations, enabled, zoneChanged, work, report);
     planQoder(locations, enabled, zoneChanged, work, report);
     planOpenBitFun(locations, enabled, zoneChanged, work, report);
+    planMiniMax(locations, enabled, zoneChanged, work, report);
     report.filesPlanned = static_cast<int>(work.files.size() + work.openClaw.size() + work.hermes.size() + work.zcode.size() +
-                                           work.openCode.size() + work.devin.size() + work.qoder.size() + work.openBitFun.size());
+                                           work.openCode.size() + work.devin.size() + work.qoder.size() + work.openBitFun.size() +
+                                           work.miniMax.size());
     progress_ = progress;
     struct Reset {
         std::function<void(int, int)>& progress;
@@ -394,6 +399,7 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
         if (!report.cancelled) analyzeDevin(work, ledger, labeler, report);
         if (!report.cancelled) analyzeQoder(work, ledger, labeler, report);
         if (!report.cancelled) analyzeOpenBitFun(work, ledger, labeler, report);
+        if (!report.cancelled) analyzeMiniMax(work, ledger, labeler, report);
     } catch (...) {
         flush(pending_);
         throw;
@@ -804,6 +810,55 @@ void Analyzer::analyzeOpenBitFun(Work& work, KeyLedger& ledger, const DayLabeler
         }
         advance(report);
         report.bytesAnalyzed += item.date.size;
+        if (pending_.size() >= 256) flush(pending_);
+    }
+}
+
+void Analyzer::planMiniMax(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report) {
+    if (!enabled.contains(SourceKind::MiniMaxCode) || locations.miniMaxRoots.empty()) return;
+    work.miniMax = miniMaxPlanner_.plan(locations.miniMaxRoots, [&](const std::string& key, std::int64_t size, std::int64_t modified) {
+        return unchanged(previousOf(key), kMiniMaxFamily, size, modified, force, std::nullopt);
+    });
+    report.filesDiscovered += miniMaxPlanner_.discovered();
+    report.filesUnreadable += miniMaxPlanner_.unreadable();
+    for (const auto& session : work.miniMax) {
+        if (const auto* previous = previousOf(session.key)) work.replaced.insert(previous->id);
+    }
+}
+
+// METRICS 4.24 History: one entry per session; each database owns its calls' keys, and a call another database owns adds
+// neither its response nor its tool calls.
+void Analyzer::analyzeMiniMax(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report) {
+    for (auto& session : work.miniMax) {
+        std::vector<ParsedResponse> responses;
+        std::map<std::string, std::size_t> owned;
+        for (auto& response : session.responses) {
+            std::string owner;
+            if (!ledger.tryClaim(response.key, session.database, &owner) && owner != session.database) continue;
+            owned.emplace(response.key, responses.size());
+            responses.push_back(std::move(response));
+        }
+        perf::Recorder recorder([&](std::int64_t ms) { return labeler.label(ms); });
+        for (const auto& completion : session.completions) {
+            const auto found = owned.find(completion.responseKey);
+            if (found == owned.end()) continue;
+            if (completion.action) {
+                recorder.action(session.key, SourceKind::MiniMaxCode, *completion.action);
+            } else {
+                recorder.response(session.key, SourceKind::MiniMaxCode, engineOf(responses[found->second]));
+            }
+        }
+        StoredFile entry;
+        entry.path = session.key;
+        entry.family = kMiniMaxFamily;
+        entry.size = session.size;
+        entry.modified = session.modified;
+        entry.version = kVersion;
+        contribute(entry, responses, SourceKind::MiniMaxCode, labeler);
+        entry.perf = recorder.rows();
+        keep(std::move(entry), ledger.finish(session.database));
+        ++report.sessionsAnalyzed;
+        advance(report);
         if (pending_.size() >= 256) flush(pending_);
     }
 }

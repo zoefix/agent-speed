@@ -452,6 +452,11 @@ Warnings Monitor::warnings() const {
         malformed += openBitFun_->malformedLines();
         unreadable += openBitFun_->unreadableCount();
     }
+    if (miniMax_) {
+        malformed += miniMax_->malformedRows();
+        unreadable += miniMax_->unreadableCount();
+        if (miniMax_->unsupported()) w.unsupported.push_back(SourceKind::MiniMaxCode);
+    }
     w.malformedLines = malformed;
     w.unreadableFiles = unreadable;
     return w;
