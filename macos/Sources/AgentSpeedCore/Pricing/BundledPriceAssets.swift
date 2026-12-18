@@ -7,7 +7,7 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 17,
+  "version": 18,
   "updated": "2026-12-18",
   "currency": "USD",
   "unit": "perMillionTokens",
@@ -2002,9 +2002,19 @@ enum BundledPriceAssets {
       "periods": [
         {
           "from": "2026-12-01",
+          "to": "2027-01-12",
           "prices": {
             "input": 4,
             "cachedInput": 0.2,
+            "output": 20
+          }
+        },
+        {
+          "from": "2027-01-12",
+          "prices": {
+            "input": 4,
+            "cachedInput": 0.2,
+            "cacheWrite": 5,
             "output": 20
           }
         }
@@ -2016,8 +2026,8 @@ enum BundledPriceAssets {
         "gemini 4 carbon"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-11-21",
-      "note": "Announced price change on 2026-12-01. Implicit caching only."
+      "checked": "2026-12-18",
+      "note": "Price change on 2026-12-01. Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only."
     },
     {
       "id": "gemini-4-argon",
@@ -2059,6 +2069,17 @@ enum BundledPriceAssets {
         "cachedInput": 0.15,
         "output": 15
       },
+      "periods": [
+        {
+          "from": "2027-01-12",
+          "prices": {
+            "input": 3,
+            "cachedInput": 0.15,
+            "cacheWrite": 3.75,
+            "output": 15
+          }
+        }
+      ],
       "aliases": [
         "gemini 4 neon (low)",
         "gemini 4 neon (medium)",
@@ -2071,7 +2092,7 @@ enum BundledPriceAssets {
       ],
       "source": "https://aistudio.google.com/docs/pricing",
       "checked": "2026-12-18",
-      "note": "Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
+      "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
     },
     {
       "id": "gemini-helium",
@@ -2083,6 +2104,17 @@ enum BundledPriceAssets {
         "cachedInput": 0.075,
         "output": 7.5
       },
+      "periods": [
+        {
+          "from": "2027-01-12",
+          "prices": {
+            "input": 1.5,
+            "cachedInput": 0.075,
+            "cacheWrite": 1.875,
+            "output": 7.5
+          }
+        }
+      ],
       "aliases": [
         "gemini helium (low)",
         "gemini helium (medium)",
@@ -2092,7 +2124,7 @@ enum BundledPriceAssets {
       ],
       "source": "https://aistudio.google.com/docs/pricing",
       "checked": "2026-12-18",
-      "note": "Implicit caching only."
+      "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -2104,6 +2136,17 @@ enum BundledPriceAssets {
         "cachedInput": 0.075,
         "output": 7.5
       },
+      "periods": [
+        {
+          "from": "2027-01-12",
+          "prices": {
+            "input": 1.5,
+            "cachedInput": 0.075,
+            "cacheWrite": 1.875,
+            "output": 7.5
+          }
+        }
+      ],
       "aliases": [
         "gemini 4 hydrogen (low)",
         "gemini 4 hydrogen (medium)",
@@ -2116,7 +2159,7 @@ enum BundledPriceAssets {
       ],
       "source": "https://aistudio.google.com/docs/pricing",
       "checked": "2026-12-18",
-      "note": "Implicit caching only. Antigravity's Orchestrator executor records gemini-flash-worker-agy, display name Gemini 4 Hydrogen (Orchestrator); Antigravity 2.36 lists Hydrogen as the Gemini executor (issue #89)."
+      "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only. Antigravity's Orchestrator executor records gemini-flash-worker-agy, display name Gemini 4 Hydrogen (Orchestrator); Antigravity 2.36 lists Hydrogen as the Gemini executor (issue #89)."
     },
     {
       "id": "gemini-3.8-flash",
