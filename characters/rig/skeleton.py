@@ -73,6 +73,17 @@ def arm_from_joints(joints):
             "reach": reach, "field": None}
 
 
+def skirt_covers_legs(parts, lm):
+    """Whether the skirt is present as `bottomwear`, or as a one-piece dress drawn into `topwear` past `skirtMid`
+    (or down to the shoes when no torso landmarks placed the waist above the dress)."""
+    if any(p.tag == "bottomwear" for p in parts):
+        return True
+    reach = lm["skirtMid"]
+    if "foot" in lm:
+        reach = min(reach, lm["foot"]["box"][1])
+    return any(p.tag == "topwear" and (p.alpha > 0.12).any() and box(p.alpha)[3] > reach for p in parts)
+
+
 def _one_foot_raised(feet, leg, share=0.15):
     """Whether the shoes are separate feet whose soles differ by more than `share` of the leg (a foot kicked up
     behind): one foot bone for both, pivoting between them, would tear the raised leg from the skirt."""

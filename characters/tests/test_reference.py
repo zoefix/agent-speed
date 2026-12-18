@@ -966,6 +966,35 @@ class WaistTests(unittest.TestCase):
         self.assertEqual(set(skirt), {"chest", "lower"})
         self.assertGreater(skirt["lower"][2], 0.99)
 
+    def test_legs_in_skirt_applies_to_a_one_piece_dress_in_topwear(self):
+        from characters.rig.layers import Layer
+        from characters.rig.skeleton import bones, landmarks, skirt_covers_legs, weights_for
+
+        def box_layer(name, y0, y1, x0=40, x1=60):
+            rgba = np.zeros((240, 100, 4), np.float32)
+            rgba[y0:y1, x0:x1, 3] = 1.0
+            return Layer(name, name, rgba)
+
+        dress = [box_layer("face", 10, 30), box_layer("topwear", 35, 225, 25, 75),
+                 box_layer("legwear", 110, 200), box_layer("footwear", 190, 235)]
+        lm = landmarks(dress, torso={"shoulder": 35.0, "hip": 115.0})
+        self.assertIn("foot", lm)
+        self.assertTrue(skirt_covers_legs(dress, lm))
+        self.assertTrue(skirt_covers_legs(dress, landmarks(dress)))
+        lm.pop("foot", None)
+        lm["legsInSkirt"] = True
+        self.assertNotIn("foot", [b.name for b in bones(lm)])
+        pts = np.array([[50.0, 200.0], [50.0, 225.0]])
+        top_w = dict(weights_for(dress[1], pts, lm))
+        foot_w = dict(weights_for(dress[3], pts, lm))
+        self.assertEqual(set(top_w), set(foot_w))
+        for bone in top_w:
+            np.testing.assert_allclose(foot_w[bone], top_w[bone])
+
+        short_top = [box_layer("face", 10, 30), box_layer("topwear", 35, 110, 30, 70),
+                     box_layer("legwear", 110, 200), box_layer("footwear", 190, 235)]
+        self.assertFalse(skirt_covers_legs(short_top, landmarks(short_top, torso={"shoulder": 35.0, "hip": 115.0})))
+
     def test_body_drawn_into_an_arm_layer_follows_the_body(self):
         from characters.rig.layers import Layer
         from characters.rig.skeleton import weights_for
