@@ -699,6 +699,242 @@
      "actions": []
     }
    }
+  },
+  "advisor": {
+   "locations": [
+    "minimax/advisor",
+    "minimax/advisor-copy"
+   ],
+   "databases": [
+    "minimax/advisor/v2/sqlite/runtime-state.sqlite",
+    "minimax/advisor-copy/v2/sqlite/runtime-state.sqlite"
+   ],
+   "agents": {
+    "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "inFlightStartMs": 1797519605000,
+     "lastLineMs": 1797519607000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-cli",
+       "startMs": 1797519600200,
+       "endMs": 1797519600600,
+       "firstMs": 1797519600350,
+       "input": 600,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-cli#ask-cli",
+       "startMs": 1797519601000,
+       "endMs": 1797519603000,
+       "firstMs": null,
+       "input": 910,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 54,
+       "reasoning": 0,
+       "model": "Comet-L",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app",
+       "startMs": 1797519603100,
+       "endMs": 1797519603600,
+       "firstMs": 1797519603300,
+       "input": 700,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-app",
+       "startMs": 1797519603800,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 2110,
+       "cachedInput": 610,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0,
+       "model": "Comet-D",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-kept",
+       "startMs": null,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 48,
+       "cachedInput": 48,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 7,
+       "reasoning": 0,
+       "model": "Comet/Small",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-review#check",
+       "startMs": 1797519605500,
+       "endMs": 1797519607000,
+       "firstMs": null,
+       "input": 75,
+       "cachedInput": 25,
+       "cacheWriteInput": 50,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0,
+       "model": "Comet-R",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519600600,
+       "resultMs": 1797519603000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_probe": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": true,
+     "parentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_orbit",
+     "phase": "generating",
+     "inFlightStartMs": 1797519609000,
+     "lastLineMs": 1797519609000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-probe#ask-sub",
+       "startMs": 1797519608500,
+       "endMs": 1797519609000,
+       "firstMs": null,
+       "input": 0,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 9,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_probe"
+      }
+     ],
+     "actions": []
+    },
+    "minimax/advisor/v2/sqlite/runtime-state.sqlite#mvs_fork": {
+     "project": "fork",
+     "cwdPath": "/srv/fork",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797519603000,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    },
+    "minimax/advisor-copy/v2/sqlite/runtime-state.sqlite#mvs_other": {
+     "project": "other",
+     "cwdPath": "/srv/other",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797519720000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-review#extra",
+       "startMs": null,
+       "endMs": 1797519720000,
+       "firstMs": null,
+       "input": 11,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 0,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/advisor-copy/v2/sqlite/runtime-state.sqlite#mvs_other"
+      }
+     ],
+     "actions": []
+    }
+   }
   }
  },
  "live": {
@@ -706,7 +942,9 @@
   "states": [
    "state-1.sqlite",
    "state-2.sqlite",
-   "state-3.sqlite"
+   "state-3.sqlite",
+   "state-4.sqlite",
+   "state-5.sqlite"
   ],
   "steps": [
    {
@@ -850,6 +1088,536 @@
      "phase": "idle",
      "inFlightStartMs": null,
      "lastLineMs": 1797498060800,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    }
+   },
+   {
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498005000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-x",
+       "startMs": 1797498000300,
+       "endMs": 1797498001200,
+       "firstMs": 1797498000800,
+       "input": 9000,
+       "cachedInput": 1000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      },
+      {
+       "key": "minimaxCode:uuid-y",
+       "startMs": 1797498004500,
+       "endMs": 1797498005000,
+       "firstMs": 1797498004700,
+       "input": 9150,
+       "cachedInput": 1150,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "run_code",
+       "digest": "f0a623210c563340",
+       "callMs": 1797498001200,
+       "resultMs": 1797498004000,
+       "failed": false,
+       "model": "MiniMax-M4"
+      }
+     ]
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live2": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498060800,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "inFlightStartMs": 1797519605000,
+     "lastLineMs": 1797519607000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-cli",
+       "startMs": 1797519600200,
+       "endMs": 1797519600600,
+       "firstMs": 1797519600350,
+       "input": 600,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-cli#ask-cli",
+       "startMs": 1797519601000,
+       "endMs": 1797519603000,
+       "firstMs": null,
+       "input": 910,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 54,
+       "reasoning": 0,
+       "model": "Comet-L",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app",
+       "startMs": 1797519603100,
+       "endMs": 1797519603600,
+       "firstMs": 1797519603300,
+       "input": 700,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-app",
+       "startMs": 1797519603800,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 2110,
+       "cachedInput": 610,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0,
+       "model": "Comet-D",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-kept",
+       "startMs": null,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 48,
+       "cachedInput": 48,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 7,
+       "reasoning": 0,
+       "model": "Comet/Small",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-review#check",
+       "startMs": 1797519605500,
+       "endMs": 1797519607000,
+       "firstMs": null,
+       "input": 75,
+       "cachedInput": 25,
+       "cacheWriteInput": 50,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0,
+       "model": "Comet-R",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519600600,
+       "resultMs": 1797519603000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_probe": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": true,
+     "parentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit",
+     "phase": "generating",
+     "inFlightStartMs": 1797519609000,
+     "lastLineMs": 1797519609000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-probe#ask-sub",
+       "startMs": 1797519608500,
+       "endMs": 1797519609000,
+       "firstMs": null,
+       "input": 0,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 9,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_probe"
+      }
+     ],
+     "actions": []
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_fork": {
+     "project": "fork",
+     "cwdPath": "/srv/fork",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797519603000,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    }
+   },
+   {
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498005000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-x",
+       "startMs": 1797498000300,
+       "endMs": 1797498001200,
+       "firstMs": 1797498000800,
+       "input": 9000,
+       "cachedInput": 1000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      },
+      {
+       "key": "minimaxCode:uuid-y",
+       "startMs": 1797498004500,
+       "endMs": 1797498005000,
+       "firstMs": 1797498004700,
+       "input": 9150,
+       "cachedInput": 1150,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "MiniMax-M4",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live1"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "run_code",
+       "digest": "f0a623210c563340",
+       "callMs": 1797498001200,
+       "resultMs": 1797498004000,
+       "failed": false,
+       "model": "MiniMax-M4"
+      }
+     ]
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_live2": {
+     "project": "live",
+     "cwdPath": "/Users/dev/projects/live",
+     "model": "MiniMax-M4",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797498060800,
+     "malformedLines": 0,
+     "responses": [],
+     "actions": []
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "inFlightStartMs": 1797519605000,
+     "lastLineMs": 1797519608000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-cli",
+       "startMs": 1797519600200,
+       "endMs": 1797519600600,
+       "firstMs": 1797519600350,
+       "input": 600,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-cli#ask-cli",
+       "startMs": 1797519601000,
+       "endMs": 1797519603000,
+       "firstMs": null,
+       "input": 910,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 54,
+       "reasoning": 0,
+       "model": "Comet-L",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app",
+       "startMs": 1797519603100,
+       "endMs": 1797519603600,
+       "firstMs": 1797519603300,
+       "input": 700,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "MiniMax-M3",
+       "provider": "minimax",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-app",
+       "startMs": 1797519603800,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 2110,
+       "cachedInput": 610,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 120,
+       "reasoning": 0,
+       "model": "Comet-D",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-app#ask-kept",
+       "startMs": null,
+       "endMs": 1797519605000,
+       "firstMs": null,
+       "input": 48,
+       "cachedInput": 48,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 7,
+       "reasoning": 0,
+       "model": "Comet/Small",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      },
+      {
+       "key": "minimaxCode:uuid-review#check",
+       "startMs": 1797519606000,
+       "endMs": 1797519608000,
+       "firstMs": null,
+       "input": 95,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 26,
+       "reasoning": 0,
+       "model": "Comet-R",
+       "provider": "nebula",
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit"
+      }
+     ],
+     "actions": [
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519600600,
+       "resultMs": 1797519603000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": false,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      },
+      {
+       "tool": "advisor",
+       "digest": "44136fa355b3678a",
+       "callMs": 1797519603600,
+       "resultMs": 1797519605000,
+       "failed": true,
+       "model": "MiniMax-M3"
+      }
+     ]
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_probe": {
+     "project": "orbit",
+     "cwdPath": "/srv/orbit",
+     "model": "MiniMax-M3",
+     "isSubagent": true,
+     "parentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_orbit",
+     "phase": "generating",
+     "inFlightStartMs": 1797519609000,
+     "lastLineMs": 1797519609000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "minimaxCode:uuid-probe#ask-sub",
+       "startMs": 1797519608500,
+       "endMs": 1797519609000,
+       "firstMs": null,
+       "input": 0,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 9,
+       "reasoning": 0,
+       "model": null,
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "agentId": "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_probe"
+      }
+     ],
+     "actions": []
+    },
+    "minimax/live/v2/sqlite/runtime-state.sqlite#mvs_fork": {
+     "project": "fork",
+     "cwdPath": "/srv/fork",
+     "model": null,
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1797519603000,
      "malformedLines": 0,
      "responses": [],
      "actions": []
