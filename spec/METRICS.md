@@ -2968,8 +2968,9 @@ on the web, which keep nothing locally. Linux has the CLI only (no desktop app);
   has no time, is malformed (it still counts toward `lastLineMs` when it has a time). Of the object only `kind`,
   `usage` (`input_tokens`, `output_tokens`, `cache_read`, `cache_write`, `request_duration_ms`,
   `decode_duration_ms`) and `tool_calls` (of each element `tool_call_id`, `tool_name`, `tool_call_status`,
-  `tool_call_args`, `parent_tool_call_id`) are read; the rest (text, thinking, tool results) is parsed with it and
-  discarded at once. `role` is the column. A row is, with *no kind* meaning `kind` absent or not a string:
+  `tool_call_args`, `parent_tool_call_id`, and of an advisor's call only, `tool_call_result_data`: *Advisor calls*)
+  are read; the rest (text, thinking, other tool results) is parsed with it and discarded at once. `role` is the
+  column. A row is, with *no kind* meaning `kind` absent or not a string:
   - a **user row**: `role == "user"` and no kind (a queued message not yet delivered has kind `undelivered_user`);
   - a **step row**: `role == "assistant"`, no kind and `usage` an object — a finished model step. MiniMax Code writes
     `usage` on every finished assistant message (zero counts when the provider reported nothing), a step without tool
@@ -2978,8 +2979,11 @@ on the web, which keep nothing locally. Linux has the CLI only (no desktop app);
   - a **pending row**: `role == "assistant"`, no kind, no `usage` object — the snapshot of a step whose `run_code`
     tool is running (programmatic tool calling, on by default). The finished step later replaces the row in place:
     same `id`, new time, `usage` added;
-  - anything else (event rows with `role` null, compaction frames and advisor reviews, which have a kind, queued
-    messages, other roles): only `lastLineMs`.
+  - a **review row**: `role == "assistant"` and `kind == "advisor_review"` — a proactive advisor review the runtime
+    ran between two steps, written once settled (its running state is never stored). It adds only its advisor call
+    (*Advisor calls*) and `lastLineMs`;
+  - anything else (event rows with `role` null, compaction frames, which have a kind, queued messages, other roles):
+    only `lastLineMs`.
 
   A row whose `msg_id` is also held by a row of another session with a lower `id` is a fork's copy: a fork copies the
   rows it keeps, with their `msg_id`, times and usage, into a new session after the original. It changes only
@@ -3030,6 +3034,40 @@ phase change, only `lastLineMs`.
   null. `fast` false, `final` true, one request. MiniMax's own model ids (`MiniMax-M3`, `MiniMax-M3.1-Flash`,
   `MiniMax-M4`, …) resolve by 9.2's exact step to the price table's `minimax` entries (an id the table does not list
   yet is unknown); a user's own provider's ids resolve like any other source's.
+
+#### Advisor calls
+
+The advisor (`advisor` in MiniMax Code's settings, issue #119) is a second model that the runtime asks for advice on
+the conversation so far: when the main model calls the `advisor` tool, and in the proactive reviews the runtime runs
+between two steps. Its request writes no token row and no step row of its own; the settled consultation's model,
+tokens and time are kept in the result of the call that shows it. Each such result is one model call of the session.
+
+- **Where**: an element of a step row's `tool_calls` whose `tool_name` is `advisor`, and an element of a review row's
+  `tool_calls` whose `tool_name` is `advisor_review`; each with a string `tool_call_id` and a string
+  `tool_call_result_data` of at most 1 MiB that is a JSON object (3.6) whose `details` is an object. Any
+  `tool_call_status`: a failed consultation that still has a final answer kept its usage. Other elements, and these
+  elements without such a result, add no advisor call. From `details` only `providerId`, `modelId`, `durationMs`,
+  `inputTokens`, `cacheReadTokens`, `cacheWriteTokens` and `outputTokens` are read; the advice and its outcome are not.
+- **Tokens** (each a token value of 3.2; absent → 0): `input = inputTokens` (MiniMax Code counts the prompt with its
+  cached and cache-written tokens here: at commit `83d6ef82` `inputTokens = input + cacheRead + cacheWrite`),
+  `cachedInput = min(cacheReadTokens, input)`, `cacheWriteInput = min(cacheWriteTokens, input − cachedInput)` (the
+  desktop app of December 2026 adds `cacheReadTokens`; the open-source code writes neither cache field),
+  `cacheWrite1hInput = 0`, `output = outputTokens`, `reasoning = 0`. An element whose `input` and `output` are both 0
+  is no call (a consultation that timed out or was cancelled before its answer).
+- **Key**: `"minimaxCode:" + msg_id + "#" + tool_call_id`. The rest is as for a step row's call (*Calls*): the same key
+  again updates the response and counts no request; a key another database owns adds nothing; a row that is a fork's
+  copy adds no advisor call.
+- **Model**: `providerId` and `modelId` when both are non-blank strings (trimmed): `provider` = `providerId`, `model` =
+  `modelId`; else `model` = `modelId` when it is a non-blank string, `provider` null; else none. They resolve like a
+  step's model (*Calls*, *Model*); the advisor's model is often not the session's.
+- **Timing**, with `T` = the row's time and `A` = `durationMs` when it is a finite number whose truncated value (3.6) is
+  above 0, truncated, else none (the whole consultation, its time to first token included): `endMs = T`; `startMs =
+  T − A` with `A`, else null (usage without a speed); `firstMs` null (no first-token time is kept). A review row is
+  written when the review settles, so its interval is the review's. A step row is written when the step's last tool
+  ended, so an `advisor` call that ended before another tool of the same step is placed late by that difference; its
+  duration is exact.
+- `fast` false, `final` true, one request. An advisor call adds no actions (the main model's `advisor` call is already
+  an action of its step) and changes no phase. The `advisor_review` element is not an action.
 
 #### Agents and phase
 
@@ -3101,7 +3139,12 @@ an unchanged one is not read. Adding the source needs no analysis version.
   with tool calls is up to about 20 ms late; `firstMs` is up to about 20 ms late too (the decode time starts at the
   first token the runtime processed).
 - Not counted: interrupted, failed and cut requests (no row; their partial output is dropped by the runtime too),
-  context compaction, advisor reviews, session titles and the runtime's other calls outside a session's steps.
+  context compaction, session titles and the runtime's other calls outside a session's steps and advisor calls.
+- An advisor call has no first-token time: its speed is its output over its whole duration, first token included,
+  and it adds nothing to first-token latency (6.9 L). An `advisor` call can sit late by the time the step's other tools
+  ran after it (*Advisor calls*, *Timing*).
+- Whether the desktop app's `inputTokens` still includes `cacheReadTokens` is read from the open-source code, where the
+  sum is written and the cache fields are not; a reporter's desktop sample (issue #119) has both, consistent with it.
 - Reasoning is not stored apart from output (6.9 R is not recorded).
 - A single-step turn read before its token row takes the session's model (`effectiveModel`); the history, which reads
   the token row, takes the turn's.
@@ -3109,7 +3152,9 @@ an unchanged one is not read. Adding the source needs no analysis version.
   `mcode acp`, programmatic tool calling, MiniMax's managed models and the desktop app were not run, and their model
   keys (`minimax/MiniMax-M4`, …) are read from the code. Verification target (by hand): for one session, the sums of
   its responses against the TUI's `/usage`; on macOS and Windows, that the desktop app's local sessions land in
-  `~/.minimax/v2/sqlite/runtime-state.sqlite`.
+  `~/.minimax/v2/sqlite/runtime-state.sqlite` (confirmed on Windows 11 by the reporter of issue #119, 2026-12-19,
+  whose measured speed and first-token latency matched the app's own within 3 %). The advisor's `details` were read
+  from the code (`advisor-tool.ts`, `advisor-review-display.ts`) and from that reporter's desktop sample.
 
 ## 5. Reading files
 
