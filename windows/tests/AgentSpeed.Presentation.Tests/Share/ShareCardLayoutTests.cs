@@ -39,7 +39,7 @@ public sealed class ShareCardLayoutTests
         };
     }
 
-    private static ShareCardGeometry Layout(ShareCardContent content) => ShareCardLayout.Compute(content, "Claude 娘", new FakeMeasure());
+    private static ShareCardGeometry Layout(ShareCardContent content) => ShareCardLayout.Compute(content, new FakeMeasure());
 
     // Header 23, hero after 22 (eyebrow 13, figure 2 + 91, exact 14, cost 10 + 18), stats 35 ending 76 above the bottom.
     [Theory]
@@ -115,8 +115,6 @@ public sealed class ShareCardLayoutTests
         Assert.Equal(69, g.Footer.X);
         Assert.Equal(496, g.Address.Right, 6);
         Assert.Equal(610, g.Hairline.Y);
-        Assert.Equal(599, g.Caption!.Value.Baseline);
-        Assert.Equal(496, g.Caption!.Value.Right, 6);
         Assert.Equal(new(44, 624, 17, 17), g.Icon);
     }
 

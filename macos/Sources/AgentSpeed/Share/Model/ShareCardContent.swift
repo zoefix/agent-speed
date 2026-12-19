@@ -7,11 +7,9 @@ struct ShareCharacterArt: Equatable {
     let id: String
     let image: CGImage
     let accent: RGBColor
-    /// The caption under her; artist credits stay in Settings and the README, never on the card.
-    let name: String
 
     static func == (lhs: ShareCharacterArt, rhs: ShareCharacterArt) -> Bool {
-        lhs.id == rhs.id && lhs.image === rhs.image && lhs.name == rhs.name
+        lhs.id == rhs.id && lhs.image === rhs.image
     }
 }
 

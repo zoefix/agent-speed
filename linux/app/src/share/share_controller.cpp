@@ -230,7 +230,7 @@ void ShareController::resolveCharacter() {
         const auto& installed = characters_->installed();
         const auto pack = std::find_if(installed.begin(), installed.end(), [&](const auto& p) { return standsFor(p.manifest.vendors, vendor); });
         if (pack != installed.end()) {
-            if ((art_ = share::artFor(*pack, strings_))) return;
+            if ((art_ = share::artFor(*pack))) return;
             continue;
         }
         const auto& catalog = characters_->catalog();

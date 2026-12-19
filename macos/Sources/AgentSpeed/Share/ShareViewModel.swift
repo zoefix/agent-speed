@@ -211,7 +211,7 @@ final class ShareViewModel {
         guard let image = ShareCharacterStill.image(for: pack) else { return nil }
         let manifest = pack.manifest
         let accent = manifest.accentRGB.map { RGBColor(red: $0.r, green: $0.g, blue: $0.b) } ?? RGBColor(hex: 0x8B93FF)
-        return ShareCharacterArt(id: pack.id, image: image, accent: accent, name: Self.name(manifest.name, language: l10n.language))
+        return ShareCharacterArt(id: pack.id, image: image, accent: accent)
     }
 
     static func name(_ names: CharacterNames, language: AppLanguage) -> String {

@@ -46,7 +46,7 @@ struct ShareStudioView: View {
             careerChips
         } else {
             HStack(spacing: 14) {
-                Button { model.step(-1) } label: { Image(systemName: "chevron.left").frame(width: 22, height: 22) }
+                Button { model.step(-1) } label: { arrow("chevron.left") }
                     .disabled(!model.canGoEarlier)
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .accessibilityLabel(l10n("share.period.earlier"))
@@ -55,13 +55,20 @@ struct ShareStudioView: View {
                     .monospacedDigit()
                     .frame(minWidth: 210)
                     .contentTransition(.numericText())
-                Button { model.step(1) } label: { Image(systemName: "chevron.right").frame(width: 22, height: 22) }
+                Button { model.step(1) } label: { arrow("chevron.right") }
                     .disabled(!model.canGoLater)
                     .keyboardShortcut(.rightArrow, modifiers: [])
                     .accessibilityLabel(l10n("share.period.later"))
             }
             .buttonStyle(.borderless)
         }
+    }
+
+    /// The whole square takes the click, not only the chevron's strokes.
+    private func arrow(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .frame(width: 28, height: 28)
+            .contentShape(Rectangle())
     }
 
     private var careerChips: some View {
@@ -102,6 +109,9 @@ struct ShareStudioView: View {
                 ShareCardView(content: model.content, character: model.art, icon: ShareExport.appIcon)
                     .frame(width: size.width, height: size.height)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    // A picture, not a control: clipping hides its glows but leaves them hit-testable, and scaled up
+                    // they reached over the kind picker and the arrows and swallowed their clicks.
+                    .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .frame(width: size.width * scale, height: size.height * scale)
                     .shadow(color: .black.opacity(0.35), radius: 24, y: 12)

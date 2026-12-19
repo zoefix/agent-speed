@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The `share` screenshot group (`AGENT_SPEED_SCREENS=share`): every kind of share card exported exactly as the window
 /// exports it, in each language (`AGENT_SPEED_SHARE_LANGUAGES`, default all four), from sample history of 500 days,
-/// with the characters installed on this Mac; then the share window itself, light and dark.
+/// with the characters installed on this Mac; then the share window itself, light and dark
+/// (`AGENT_SPEED_SHARE_HOLD` keeps it open to try by hand).
 @MainActor
 enum ShareCardHarness {
     static func run(model: AppModel, into directory: URL) async {
@@ -67,6 +68,13 @@ enum ShareCardHarness {
             await ScreenshotHarness.bringForward(window)
             try? await Task.sleep(for: .seconds(1.2))
             ScreenshotHarness.capture(window, "share-window", dark: dark, into: directory)
+        }
+        // `AGENT_SPEED_SHARE_HOLD=<seconds>`: then leaves the window open and clickable, to try its controls.
+        if let hold = ProcessInfo.processInfo.environment["AGENT_SPEED_SHARE_HOLD"].flatMap(Double.init) {
+            window.ignoresMouseEvents = false
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .seconds(hold))
         }
         window.orderOut(nil)
     }
