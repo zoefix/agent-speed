@@ -206,7 +206,7 @@ TEST_F(MiniMaxFixture, TheAutomaticEntryFollowsTheEnvironment) {
 }
 
 TEST_F(MiniMaxFixture, TheLiveSourceReadsEveryScenario) {
-    for (const auto* name : {"history", "startup", "unsupported"}) {
+    for (const auto* name : {"history", "startup", "unsupported", "advisor"}) {
         SCOPED_TRACE(name);
         const auto s = scenario(name);
         const auto locations = sourceLocations(s);

@@ -10,7 +10,7 @@ enum ResponseTiming {
         guard let startMs, endMs >= startMs else { return nil }
         // A saturated start (METRICS 3.6) can be farther than Int64 spans from the end.
         let (span, overflow) = endMs.subtractingReportingOverflow(startMs)
-        guard !overflow, span <= maxIntervalMs else { return nil }
+        guard !overflow, span <= maxIntervalMs, endMs >= Int64.min + minDurationMs else { return nil }
         return min(startMs, endMs - minDurationMs)
     }
 

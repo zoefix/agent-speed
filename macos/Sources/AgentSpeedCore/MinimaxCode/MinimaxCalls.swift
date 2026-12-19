@@ -51,6 +51,12 @@ enum MinimaxCalls {
                    cacheWriteInput: counts.cacheWrite, output: counts.output)
     }
 
+    static func advisor(_ advisor: MinimaxAdvisor, key: String, agentId: String, rowMs: Int64) -> ResponseRecord {
+        ResponseRecord(key: key, source: .minimaxCode, agentId: agentId, model: advisor.model,
+                       startMs: advisor.durationMs.map { subtracting(rowMs, $0) }, endMs: rowMs,
+                       usage: advisor.usage, provider: advisor.provider)
+    }
+
     /// The project of a session: the last component of its working folder (split on `/` and `\`), else its id.
     static func project(workspace: String?, session: String) -> String {
         workspace.flatMap(DevinPaths.project(ofWorkingDirectory:)) ?? session

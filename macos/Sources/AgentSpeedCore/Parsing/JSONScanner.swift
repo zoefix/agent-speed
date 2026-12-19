@@ -389,6 +389,18 @@ struct JSONScanner {
         return (decodeString(start: start + 1, count: count) ?? []).withUnsafeBytes(body)
     }
 
+    /// Only for strings within the decoded UTF-8 byte limit. Stop unescaping as soon as the limit is exceeded.
+    mutating func withStringBytes<Result>(maxBytes: Int, _ body: (UnsafeRawBufferPointer) -> Result?)
+        throws(JSONScanError) -> Result? {
+        guard let (start, count, escaped) = try readStringSpan() else { return nil }
+        if !escaped {
+            guard count <= maxBytes else { return nil }
+            return body(UnsafeRawBufferPointer(start: base + start, count: count))
+        }
+        guard let bytes = decodePrefix(start: start, count: count, limit: count, maxBytes: maxBytes) else { return nil }
+        return bytes.withUnsafeBytes(body)
+    }
+
     /// Passes the current value's raw JSON text, exactly as the line stores it (a string with its quotes and escapes),
     /// to `body` and consumes it.
     mutating func withRawText<Result>(_ body: (UnsafeRawBufferPointer) -> Result) throws(JSONScanError) -> Result {
@@ -672,12 +684,13 @@ struct JSONScanner {
     }
 
     /// Decodes escapes in the first `limit` raw bytes of a validated string body.
-    private func decodePrefix(start: Int, count: Int, limit: Int) -> [UInt8]? {
+    private func decodePrefix(start: Int, count: Int, limit: Int, maxBytes: Int = .max) -> [UInt8]? {
         var output: [UInt8] = []
         output.reserveCapacity(min(limit, 256))
         var index = start
         let stop = start + min(count, limit)
         while index < stop {
+            guard output.count < maxBytes else { return nil }
             let byte = base[index]
             guard byte == UInt8(ascii: "\\") else {
                 output.append(byte)
@@ -705,7 +718,9 @@ struct JSONScanner {
                     index += 6
                 }
                 let scalar = Unicode.Scalar(scalarValue) ?? "\u{FFFD}"
-                output.append(contentsOf: UTF8.encode(scalar)!)
+                let encoded = UTF8.encode(scalar)!
+                guard encoded.count <= maxBytes - output.count else { return nil }
+                output.append(contentsOf: encoded)
             default:
                 output.append(escape)
             }

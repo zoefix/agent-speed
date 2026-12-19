@@ -11,7 +11,6 @@ final class MinimaxSessions {
         var info: MinimaxDatabase.Session
         /// The time of the change that last set the phase.
         var phaseMs: Int64?
-        var callModel: String?
         var keys: Set<String> = []
         var callIds: Set<String> = []
         /// Turn and counts of the step rows applied (a token row of one of them is no running step).
@@ -206,43 +205,57 @@ final class MinimaxSessions {
             return
         }
         let key = MinimaxCalls.keyPrefix + row.msgId
-        if deduper.isOwnedByOtherFile(key, for: keys.fileID) { return }
-        if let turn = row.turn { state.applied.insert(Applied(turn: turn, counts: message.counts)) }
-        let match = self.match(session: session, turn: row.turn, counts: message.counts)
-        let usage = MinimaxCalls.usage(message.counts)
-        if usage.input > 0 || usage.output > 0 {
-            if keys.claims { _ = deduper.claim(key, for: keys.fileID) }
-            call(key: key, row: row, message: message, usage: usage, match: match, time: time, seeding: seeding,
-                 state: &state, emit: emit)
+        if kind == .step {
+            if deduper.isOwnedByOtherFile(key, for: keys.fileID) { return }
+            if let turn = row.turn { state.applied.insert(Applied(turn: turn, counts: message.counts)) }
+            let match = self.match(session: session, turn: row.turn, counts: message.counts)
+            let usage = MinimaxCalls.usage(message.counts)
+            if usage.total > 0 {
+                let step = stepRecord(key: key, turn: row.turn, message: message, usage: usage, match: match,
+                                      time: time, session: state.info)
+                upsert(step, keys: keys, deduper: &deduper, state: &state, emit: emit)
+                actions(of: message, step: step, time: time, seeding: seeding, state: &state, emit: emit)
+            }
+            setPhase(message.hasToolCalls ? .generating : .idle, at: time, &state)
         }
-        setPhase(message.hasToolCalls ? .generating : .idle, at: time, &state)
+        for advisor in message.advisors {
+            let advisorKey = key + "#" + advisor.id
+            if deduper.isOwnedByOtherFile(advisorKey, for: keys.fileID) { continue }
+            let record = MinimaxCalls.advisor(advisor, key: advisorKey, agentId: agentId(session), rowMs: time)
+            upsert(record, keys: keys, deduper: &deduper, state: &state, setsModel: false, emit: emit)
+        }
     }
 
-    private func call(key: String, row: MinimaxDatabase.MessageRow, message: MinimaxMessage, usage: TokenUsage,
-                      match: Token?, time: Int64, seeding: Bool, state: inout State, emit: (Emission) -> Void) {
-        let session = state.info.id
+    private func stepRecord(key: String, turn: String?, message: MinimaxMessage, usage: TokenUsage, match: Token?,
+                            time: Int64, session: MinimaxDatabase.Session) -> ResponseRecord {
         let timing = MinimaxCalls.timing(rowMs: time, ts: match?.ts, message: message)
         var raw = match?.model
-        if MinimaxPaths.trimmed(raw) == nil { raw = row.turn.flatMap { turnModels[TurnKey(session: session, turn: $0)] } ?? nil }
-        if MinimaxPaths.trimmed(raw) == nil { raw = state.info.model }
+        if MinimaxPaths.trimmed(raw) == nil { raw = turn.flatMap { turnModels[TurnKey(session: session.id, turn: $0)] } ?? nil }
+        if MinimaxPaths.trimmed(raw) == nil { raw = session.model }
         let (model, provider) = MinimaxCalls.split(raw)
-        let id = agentId(session)
-        let record = ResponseRecord(key: key, source: .minimaxCode, agentId: id, model: model, startMs: timing.start,
-                                    endMs: timing.end, usage: usage, provider: provider, firstMs: timing.first)
-        let isCompletion = state.keys.insert(key).inserted
-        if let model {
-            state.callModel = model
-            state.agent.model = model
-        }
-        emit(.response(ResponseUpsert(record: record, isCompletion: isCompletion), project: state.agent.project ?? session))
+        return ResponseRecord(key: key, source: .minimaxCode, agentId: agentId(session.id), model: model,
+                              startMs: timing.start, endMs: timing.end, usage: usage, provider: provider, firstMs: timing.first)
+    }
+
+    /// An advisor call keeps its own model for its cost; the agent shows the main model's (METRICS 4.24).
+    private func upsert(_ record: ResponseRecord, keys: Keys, deduper: inout Deduper, state: inout State,
+                        setsModel: Bool = true, emit: (Emission) -> Void) {
+        let first = !keys.claims || deduper.claim(record.key, for: keys.fileID) == .new
+        let isCompletion = state.keys.insert(record.key).inserted && first
+        if setsModel { state.agent.model = record.model ?? MinimaxCalls.split(state.info.model).model }
+        emit(.response(ResponseUpsert(record: record, isCompletion: isCompletion), project: state.agent.project ?? state.info.id))
+    }
+
+    private func actions(of message: MinimaxMessage, step: ResponseRecord, time: Int64, seeding: Bool,
+                         state: inout State, emit: (Emission) -> Void) {
         state.agent.actions.marksSeeded = seeding
         for entry in message.toolCalls where state.callIds.insert(entry.id).inserted {
-            state.agent.actions.recordCalls([.call(id: entry.id, entry.call)], at: timing.end, model: model)
+            state.agent.actions.recordCalls([.call(id: entry.id, entry.call)], at: step.endMs, model: step.model)
             if let status = entry.status {
                 state.agent.actions.recordResults([.result(id: entry.id, failed: status == 3)], at: time)
             }
         }
-        for completion in state.agent.actions.takeCompletions() { emit(.completion(agentId: id, completion)) }
+        for completion in state.agent.actions.takeCompletions() { emit(.completion(agentId: step.agentId, completion)) }
         state.agent.actions.marksSeeded = false
     }
 
