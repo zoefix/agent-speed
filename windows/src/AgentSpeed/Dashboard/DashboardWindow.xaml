@@ -532,6 +532,28 @@
                                         <Button Style="{StaticResource LinkButton}" Margin="0,0,-4,0" VerticalAlignment="Center"
                                                 Content="{Binding Status}" FontSize="12" Click="OnOpenSources" />
                                     </Grid>
+                                    <dash:SourceRowButton Grid.Row="1" Margin="18,-2,0,2" Style="{StaticResource SourceRowButton}" Click="OnSkydiveRow"
+                                                          ShowChevron="True" ReduceMotion="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          Visibility="{Binding Skydive.Rate, Converter={StaticResource HasText}, FallbackValue=Collapsed}"
+                                                          AutomationProperties.Name="{Binding Skydive.Spoken}" AutomationProperties.HelpText="{loc:Loc win.dashboard.sourceHint}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource SymbolIcon}" FontSize="10" Text="&#xE8A7;" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="Skydive" FontSize="12" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <dash:SourceRowButton.Trailing>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="86" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Skydive.Today}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Skydive.Rate}" FontSize="12"
+                                                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                           ToolTip="{loc:Loc win.skydive.method}" />
+                                            </Grid>
+                                        </dash:SourceRowButton.Trailing>
+                                    </dash:SourceRowButton>
                                     <!-- The Claude Code invitation (DESIGN 4): one line in place of quota lines while the bridge is off. -->
                                     <Grid Grid.Row="1" Margin="18,-3,0,7" Visibility="{Binding ShowsCliInvitation, Converter={StaticResource Visible}}">
                                         <Button Style="{StaticResource QuotaInviteLink}" HorizontalAlignment="Left" Content="{loc:Loc dashboard.quota.enableCli}"
@@ -795,6 +817,7 @@
                     <!-- Today's cost (DESIGN 9): styled like the peak row, the amount trailing, ⓘ for the breakdown. -->
                     <Border Margin="0,8,0,0" Padding="12,8" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                             AutomationProperties.Name="{Binding TodayCostAccessibleName}">
+                        <StackPanel>
                         <Grid>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="{loc:Loc today.cost}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
@@ -811,6 +834,13 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
+                        <DockPanel Margin="0,6,0,0" Visibility="{Binding SkydiveEstimate, Converter={StaticResource HasText}}"
+                                   ToolTip="{loc:Loc win.skydive.hint}">
+                            <TextBlock Text="{Binding SkydiveEstimate}" DockPanel.Dock="Right" Style="{StaticResource CaptionText}"
+                                       Typography.NumeralAlignment="Tabular" />
+                            <TextBlock Text="{Binding SkydiveCostLabel}" Style="{StaticResource CaptionText}" />
+                        </DockPanel>
+                        </StackPanel>
                     </Border>
                     <Popup x:Name="CostPopup" PlacementTarget="{Binding ElementName=CostInfoButton}" Placement="Top" StaysOpen="False"
                            AllowsTransparency="True" PopupAnimation="Fade" HorizontalOffset="-252" VerticalOffset="-6">

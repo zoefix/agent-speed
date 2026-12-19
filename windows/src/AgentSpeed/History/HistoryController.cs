@@ -44,6 +44,18 @@ internal sealed class HistoryController : IDisposable
 
     public bool IsOpen => _window is not null;
 
+    private SkydiveDay? _liveSkydive;
+    public void UpdateSkydive(SkydiveDay? day)
+    {
+        if (_liveSkydive != day)
+        {
+            _liveSkydive = day;
+            _model?.SetSkydive(_settings.Current, day);
+        }
+    }
+
+    public void OnSkydiveSettingsChanged() => _model?.SetSkydive(_settings.Current, _liveSkydive);
+
     /// <summary>Observed network traffic by day (METRICS 10.9), shown with the traffic metric; set by the app.</summary>
     public Core.Traffic.TrafficHub? Traffic { get; set; }
 
@@ -59,7 +71,7 @@ internal sealed class HistoryController : IDisposable
     /// <summary>Opens the window (or brings it forward) showing <paramref name="source"/>, or every source when null.</summary>
     /// <param name="traffic">Select the traffic metric (DESIGN 10).</param>
     /// <param name="host">A dashboard host row opens the window on that host (DESIGN 13); every other way opens it on every host.</param>
-    public void Open(SourceKind? source, bool traffic = false, string? host = null)
+    public void Open(SourceKind? source, bool traffic = false, string? host = null, bool skydive = false)
     {
         if (_disposed)
         {
@@ -72,8 +84,14 @@ internal sealed class HistoryController : IDisposable
                 () => _settings.Current.Traffic.IncludeTools, () => _settings.Current.EnabledSourceSet(),
                 () => Prices?.Current ?? Core.Pricing.PriceBook.Bundled, AppPaths.Version);
             model.SetConfiguredHostNames(() => _settings.Current.RemoteHosts.DisplayNames());
+            model.SetSkydive(_settings.Current, _liveSkydive);
             model.SetHost(host);
-            model.SetSource(source);
+            model.SetSource(source, skydive);
+            // A first session would otherwise occupy a single bar at the end of an empty month.
+            if (skydive && model.DataBounds is { IsSingleDay: true } bounds && bounds.Start == model.Today)
+            {
+                model.SetRange(Presentation.History.HistoryRangeKind.Today);
+            }
             model.RememberModeKind(_settings.Current.HistoryModeKind, kind => _settings.Update(s => s with { HistoryModeKind = kind }));
             model.RememberPerfSort(_settings.Current.HistoryPerfSort, sort => _settings.Update(s => s with { HistoryPerfSort = sort }));
             var window = new HistoryWindow(model, Appearance)
@@ -98,7 +116,7 @@ internal sealed class HistoryController : IDisposable
         else
         {
             _model.SetHost(host);
-            _model.SetSource(source);
+            _model.SetSource(source, skydive);
             if (!_window.IsVisible)
             {
                 _window.Show();

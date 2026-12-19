@@ -157,6 +157,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         };
         CreateReporting();
         _speed = new SpeedModel(_hub, _ui);
+        _speed.ConfigureSkydive(Settings.SkydiveEnabled, Settings.SkydivePricing);
         _speed.Configure(Settings.Metric, Settings.Redline);
         _preview = new PreviewService(_hub, _ui);
         CreateRemoteHosts();
@@ -665,6 +666,12 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         var generating = snapshot.Agents.Where(a => a.Phase == AgentPhase.Generating).Select(a => a.Source).ToArray();
         var accessible = DisplayText.Accessibility(value, _titles.Text(title, _titles.General), _loc);
 
+        _history?.UpdateSkydive(snapshot.Skydive?.Today);
+        _share?.UpdateSkydive(snapshot.Skydive?.Today);
+        if (!_speed.IsPreviewing)
+        {
+            _estimator?.SetSkydive(Settings.SkydiveEnabled ? snapshot.Skydive : null, Settings.SkydivePricing);
+        }
         _orbs?.Update(snapshot);
         _boards?.Update(snapshot);
         if (!_speed.IsPreviewing)
@@ -758,6 +765,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         var snapshot = _speed.Snapshot;
         _dashboardModel.ReduceMotion = _theme.ReduceMotion;
         _dashboardModel.HighContrast = _theme.HighContrast;
+        _dashboardModel.SkydiveSettings = Settings;
         _dashboardModel.Quota = Quota;
         _dashboardModel.QuotaSettings = Settings.Quota;
         _dashboardModel.AgentsExpanded = Settings.AgentsExpanded;
@@ -854,6 +862,11 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         var intelligence = BarIntelligence();
         var quota = BarQuota();
         accessible = BarReadouts.Append(accessible, SpokenSeparator, traffic, intelligence, quota, systemUsage);
+        var skydive = BarSkydive();
+        if (skydive is not null)
+        {
+            accessible += SpokenSeparator + SkydiveText.From(skydive, _loc).Spoken;
+        }
 
         _lastTaskbarState = new TaskbarState(
             s.ShowOnTaskbar,
@@ -875,7 +888,8 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             intelligence,
             quota,
             s.TaskbarOffset,
-            systemUsage);
+            systemUsage,
+            skydive is null ? null : SkydiveText.CompactRate(skydive));
         _taskbar.Update(_lastTaskbarState);
     }
 
@@ -899,6 +913,10 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
 
     /// <summary>The taskbar intelligence block, its thinking line hidden after 3 s at 0 (DESIGN 10).</summary>
     private BarIntelligenceBlock? BarIntelligence() => BarIntelligenceBlock.From(Settings, _speed.Snapshot, _loc, _barThinking, _speed.Now);
+
+    private SkydiveActivity? BarSkydive() =>
+        Settings.BarSkydive && Settings.BarMode != BarDisplayMode.GlyphOnly && _speed.Snapshot.Skydive is { Active: true } activity
+            ? activity : null;
 
     /// <summary>The tooltip's second line while the intelligence block shows a score: <c>task.tooltip.top</c> (DESIGN 10).</summary>
     private string? TooltipTop() => BarIntelligence()?.Top;
@@ -933,6 +951,10 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             ? $"{money.NumberText} {money.Unit}"
             : $"{SpeedFormat.Speed(_speed.Value)} {_loc["unit.tokS"]}";
         var line = BarSecondaryValue() is { } secondary ? $"{main} · {secondary.Spoken} · {title}" : $"{main} · {title}";
+        if (BarSkydive() is { } skydive)
+        {
+            line += " · " + SkydiveText.From(skydive, _loc).Spoken;
+        }
         return BarReadouts.Append(line, " · ", BarTrafficBlock.From(Settings, _traffic.Snapshot, _loc), BarIntelligence(), system: BarSystem());
     }
 
@@ -1049,6 +1071,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             _dashboard.CliQuotaRequested += (_, _) => _ui.BeginInvoke(() => EnableClaudeCliQuota());
             _dashboard.CliInvitationDismissed += (_, _) => DismissCliInvitation();
             _dashboard.HistoryRequested += (_, source) => OpenHistory(source);
+            _dashboard.SkydiveHistoryRequested += (_, _) => ShowHistory(null, skydive: true);
             _dashboard.HostHistoryRequested += (_, host) => ShowHostHistory(host);
             _dashboard.QuitRequested += (_, _) => Quit();
             _dashboard.OrbToggled += (_, visible) => _settings.Update(s => s.WithShowOrbs(visible));
@@ -1134,7 +1157,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     // ---- Usage history ----
 
     /// <param name="traffic">Open on the traffic metric (a row of the dashboard's Network section, DESIGN 10).</param>
-    private void ShowHistory(SourceKind? source, bool traffic = false)
+    private void ShowHistory(SourceKind? source, bool traffic = false, bool skydive = false)
     {
         if (_quitting)
         {
@@ -1143,7 +1166,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
 
         _dashboard?.Dismiss();
         StartHistory();
-        _history?.Open(source, traffic);
+        _history?.Open(source, traffic, skydive: skydive);
     }
 
     /// <summary>
@@ -1262,6 +1285,14 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             {
                 AppLog.Error("Updating the remote hosts failed.", ex);
             }
+        }
+
+        if (previous.SkydiveFastest != current.SkydiveFastest || previous.SkydiveUsdPerThousand != current.SkydiveUsdPerThousand
+            || previous.SkydiveEnabled != current.SkydiveEnabled)
+        {
+            _speed.ConfigureSkydive(current.SkydiveEnabled, current.SkydivePricing);
+            _history?.OnSkydiveSettingsChanged();
+            _share?.UpdateSkydive(_speed.Snapshot.Skydive?.Today, pricingChanged: true);
         }
 
         if (!previous.ToMonitorConfiguration().Equals(current.ToMonitorConfiguration()))

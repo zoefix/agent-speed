@@ -326,7 +326,7 @@ internal sealed partial class OrbManager : IDisposable
             feed.Character = entry.Definition.Style == OrbStyle.Character;
             feed.CharacterLive.CelebratesPeaks = Settings.CelebratePeaks;
             var fired = feed.Update(snapshot, now);
-            if (entry.Definition.Traffic == OrbTraffic.Intelligence && !feed.Character)
+            if (!feed.Character && entry.Definition.Traffic is OrbTraffic.Intelligence or OrbTraffic.Skydive)
             {
                 FeedLines(entry);
             }
@@ -359,7 +359,7 @@ internal sealed partial class OrbManager : IDisposable
             {
                 FeedCharacterNetwork(entry);
             }
-            else if (entry.Definition.Traffic != OrbTraffic.Intelligence)
+            else if (entry.Definition.Traffic is not (OrbTraffic.Intelligence or OrbTraffic.Skydive))
             {
                 FeedLines(entry);
             }
@@ -368,9 +368,8 @@ internal sealed partial class OrbManager : IDisposable
 
     /// <summary>
     /// The orb's two-line readout (DESIGN 10): its sources' traffic with tools per the setting (<c>sources</c>), this
-    /// computer (<c>machine</c>), the live intelligence of its sources (<c>intelligence</c>, METRICS 6.9) or nothing. Network
-    /// speed is not drawn while measuring is off or, for sources, while per-process traffic is unavailable; intelligence
-    /// needs neither. The quiet rule keeps a quiet orb free of frames.
+    /// computer (<c>machine</c>), the live intelligence of its sources (<c>intelligence</c>, METRICS 6.9), local Skydive
+    /// commands, or nothing. Only network speed depends on traffic measurement.
     /// </summary>
     private void FeedLines(Entry entry)
     {
@@ -381,6 +380,8 @@ internal sealed partial class OrbManager : IDisposable
         OrbLinesSample? sample = mode switch
         {
             OrbTraffic.Intelligence => IntelligenceSample(entry.Feed.Reading),
+            OrbTraffic.Skydive when _speed.Snapshot.Skydive is { } activity
+                && OrbTraffics.CanShowSkydive(entry.Definition, Settings) => OrbLinesText.Skydive(activity, _loc),
             OrbTraffic.Machine when network => OrbLinesText.Traffic(_traffic.MachineLive ?? TrafficRate.Zero, settings.Bits, _loc),
             OrbTraffic.Sources when network => OrbLinesText.Traffic(
                 _traffic.Live(entry.Definition.TrackedSources, settings.IncludeTools) ?? TrafficRate.Zero, settings.Bits, _loc),

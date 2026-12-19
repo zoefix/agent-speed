@@ -110,6 +110,8 @@ internal sealed partial class DashboardWindow : Window
     /// <summary>A source row (that source) or the Today header's history button (null, all sources) was clicked.</summary>
     public event EventHandler<SourceKind?>? HistoryRequested;
 
+    public event EventHandler? SkydiveHistoryRequested;
+
     /// <summary>A Hosts row: the Usage History window on that host, every source (DESIGN 13).</summary>
     public event EventHandler<string>? HostHistoryRequested;
 
@@ -744,6 +746,12 @@ internal sealed partial class DashboardWindow : Window
 
     /// <summary>The invitation's ×: it never shows again.</summary>
     private void OnDismissCliInvitation(object sender, RoutedEventArgs e) => CliInvitationDismissed?.Invoke(this, EventArgs.Empty);
+
+    private void OnSkydiveRow(object sender, RoutedEventArgs e)
+    {
+        Dismiss();
+        SkydiveHistoryRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnSourceRow(object sender, RoutedEventArgs e)
     {

@@ -41,6 +41,17 @@ internal sealed class ShareController : IDisposable
         _dispatcher = Dispatcher.CurrentDispatcher;
     }
 
+    private SkydiveDay? _liveSkydive;
+
+    public void UpdateSkydive(SkydiveDay? day, bool pricingChanged = false)
+    {
+        if (_liveSkydive != day || pricingChanged)
+        {
+            _liveSkydive = day;
+            _model?.UpdateSkydive(day);
+        }
+    }
+
     public bool IsOpen => _window is not null;
 
     /// <summary>Motion follows the system setting (DESIGN 14).</summary>
@@ -59,7 +70,7 @@ internal sealed class ShareController : IDisposable
 
         if (_window is null || _model is null)
         {
-            var model = new ShareViewModel(_hub, _loc, _cost, _characters(), _settings, _prices, _dispatcher);
+            var model = new ShareViewModel(_hub, _loc, _cost, _characters(), _settings, _prices, _dispatcher, _liveSkydive);
             if (kind is { } first)
             {
                 model.SelectKind(first);

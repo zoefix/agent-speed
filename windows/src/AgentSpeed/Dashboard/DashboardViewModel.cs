@@ -12,6 +12,7 @@ using AgentSpeed.Presentation.Colors;
 using AgentSpeed.Presentation.Cost;
 using AgentSpeed.Presentation.Formatting;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.History;
 using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Modes;
@@ -38,6 +39,9 @@ internal sealed class SourceRow : ObservableObject
     private string _liveAccessibleName = string.Empty;
     private bool _hasQuota;
     private bool _showsCliInvitation;
+
+    private SkydiveText? _skydive;
+    public SkydiveText? Skydive { get => _skydive; set => Set(ref _skydive, value); }
 
     public SourceRow(SourceKind kind)
     {
@@ -282,6 +286,14 @@ internal sealed partial class DashboardViewModel : ObservableObject
 
     public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
 
+    public AppSettings SkydiveSettings { get; set; } = AppSettings.Default;
+    private string? _skydiveEstimate;
+    private string _skydiveCostLabel = string.Empty;
+    public string SkydiveCostLabel { get => _skydiveCostLabel; private set => Set(ref _skydiveCostLabel, value); }
+    public string? SkydiveEstimate { get => _skydiveEstimate; private set => Set(ref _skydiveEstimate, value); }
+    private SkydiveText? _skydive;
+    public SkydiveText? Skydive { get => _skydive; private set => Set(ref _skydive, value); }
+
     public double LoadingProgress { get => _loadingProgress; private set => Set(ref _loadingProgress, value); }
 
     public bool HasAgents { get => _hasAgents; private set => Set(ref _hasAgents, value); }
@@ -478,8 +490,13 @@ internal sealed partial class DashboardViewModel : ObservableObject
 
         IsLoading = snapshot.State.Kind == MonitorStateKind.Starting;
         LoadingProgress = Math.Clamp(snapshot.State.Progress, 0, 1);
-        IsNoSources = snapshot.State.Kind == MonitorStateKind.NoSources;
-        IsRunning = snapshot.State.Kind == MonitorStateKind.Running;
+        Skydive = snapshot.Skydive is { } activity ? SkydiveText.From(activity, loc) : null;
+        SkydiveCostLabel = loc[Cost?.Billable.Contains(SourceKind.Codex) == true && SkydiveSettings.SkydiveUsdPerThousand > 0
+            ? "win.skydive.included" : "win.skydive.cost"];
+        SkydiveEstimate = snapshot.Skydive?.Today is { ActiveSeconds: > 0 } day
+            ? SkydiveText.Estimate(day, SkydiveSettings, loc, Cost) : null;
+        IsNoSources = snapshot.State.Kind == MonitorStateKind.NoSources && Skydive is null;
+        IsRunning = snapshot.State.Kind == MonitorStateKind.Running || Skydive is not null;
         HasEstimate = snapshot.LiveEstimatedShare > 0.001 || snapshot.History.Count > 0 && snapshot.History[^1].Estimated.ValueFor(metric) > 0.05;
 
         UpdateSources(snapshot, metric, loc, unit, darkTheme);
@@ -515,6 +532,7 @@ internal sealed partial class DashboardViewModel : ObservableObject
         foreach (var row in Sources)
         {
             row.Name = loc[DisplayText.SourceKey(row.Kind)];
+            row.Skydive = row.Kind == SourceKind.Codex ? Skydive : null;
             var status = snapshot.Sources.FirstOrDefault(s => s.Kind == row.Kind);
             var quotaOn = QuotaSettings.IsOn(row.Kind);
             var quotaListed = quotaOn && Quota.ListsSource(row.Kind, now);
@@ -535,7 +553,7 @@ internal sealed partial class DashboardViewModel : ObservableObject
                 continue;
             }
 
-            row.IsListed = SourceDetection.ProducedToday(status) || quotaListed;
+            row.IsListed = SourceDetection.ProducedToday(status) || quotaListed || row.Skydive is not null;
 
             var live = status.Live.ValueFor(metric);
             if (DisplayText.IsNegligibleSpeed(live))
@@ -574,13 +592,13 @@ internal sealed partial class DashboardViewModel : ObservableObject
             row.TodayText = costText.Length > 0
                 ? $"{SpeedFormat.Tokens(status.Today.Output)} · {costText}"
                 : SpeedFormat.Tokens(status.Today.Output);
-            if (!status.Enabled)
+            if (!status.Enabled && row.Skydive is null)
             {
                 row.Status = loc["source.disabled"];
                 row.IsDimmed = true;
                 row.ShowSettingsLink = true;
             }
-            else if (!status.Available)
+            else if (!status.Available && row.Skydive is null)
             {
                 row.Status = loc["source.notFound"];
                 row.IsDimmed = true;
@@ -602,7 +620,7 @@ internal sealed partial class DashboardViewModel : ObservableObject
                     : $"{row.Name}, {loc["today.output"]} {row.TodayText}{quotaPart}, {row.LiveAccessibleName}";
         }
 
-        HasListedSources = Sources.Any(r => r.IsListed);
+        HasListedSources = Skydive is not null || Sources.Any(r => r.IsListed);
     }
 
     /// <summary>

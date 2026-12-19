@@ -447,6 +447,48 @@ internal sealed class SettingsViewModel : ObservableObject
     /// <summary>The switch's caption while it is on: <c>settings.bar.system.hint</c>; none while off.</summary>
     public string BarSystemHint => S.BarSystemUsage ? _loc["settings.bar.system.hint"] : string.Empty;
 
+    public bool SkydiveEnabled
+    {
+        get => S.SkydiveEnabled;
+        set => Apply(s => s with { SkydiveEnabled = value });
+    }
+
+    public int SkydiveSpeed
+    {
+        get => S.SkydiveFastest ? 1 : 0;
+        set
+        {
+            if (value is 0 or 1)
+            {
+                Apply(s => s with { SkydiveFastest = value == 1 });
+            }
+        }
+    }
+
+    public string SkydivePrice
+    {
+        get => S.SkydiveUsdPerThousand.ToString("0.####", _loc.Culture);
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                Apply(s => s with { SkydiveUsdPerThousand = AppSettings.Default.SkydiveUsdPerThousand });
+            }
+            else if (double.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint, _loc.Culture, out var price)
+                && price is >= 0 and <= 100000)
+            {
+                Apply(s => s with { SkydiveUsdPerThousand = Math.Round(price, 4) });
+            }
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BarSkydive
+    {
+        get => S.BarSkydive;
+        set => Apply(s => s with { BarSkydive = value });
+    }
+
     /// <summary><c>settings.bar.intelligence</c>: the 性能 block after the network block (DESIGN 10).</summary>
     public bool BarIntelligence
     {

@@ -53,7 +53,11 @@
                       AutomationProperties.Name="{loc:Loc settings.bar.system}"
                       AutomationProperties.HelpText="{loc:Loc settings.bar.system.hint}" />
         </controls:SettingsCard>
-        <!-- DESIGN 10: 性能 has a switch of its own, right after the system usage switch, always enabled; it shows beside the
+        <controls:SettingsCard Header="{loc:Loc win.skydive.title}" Icon="&#xE9D9;" Description="{loc:Loc win.skydive.bar}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarSkydive, Mode=TwoWay}" IsEnabled="{Binding SkydiveEnabled}"
+                      AutomationProperties.Name="{loc:Loc win.skydive.title}" />
+        </controls:SettingsCard>
+        <!-- DESIGN 10: 性能 has a switch of its own, always enabled; it shows beside the
              network block. Its caption says what the score is while it is on. -->
         <controls:SettingsCard Header="{loc:Loc settings.bar.intelligence}" Icon="&#xE82F;" Description="{Binding BarIntelligenceHint}">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarIntelligence, Mode=TwoWay}"
