@@ -120,7 +120,18 @@ public sealed class SpendLedger
         }
     }
 
-    /// <summary>Whether a price-table model id has each word of a window's name as a <c>-</c>-separated token.</summary>
+    /// <summary>QUOTAS 10.3: keep modelWeek's case-insensitive words distinct from the exact group names.</summary>
+    internal static string? ModelFilter(QuotaWindowKind kind, string? name)
+    {
+        if (kind == QuotaWindowKind.ModelWeek)
+        {
+            return name?.ToLowerInvariant();
+        }
+
+        return name is "Gemini" or "Gemini Argon" or "Claude/GPT" ? name : null;
+    }
+
+    /// <summary>Gemini Argon and modelWeek both require every word as a separate token.</summary>
     public static bool ModelMatches(string model, string? name)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -130,6 +141,16 @@ public sealed class SpendLedger
         }
 
         var tokens = model.ToLowerInvariant().Split('-');
+        if (name == "Gemini")
+        {
+            return Array.IndexOf(tokens, "gemini") >= 0 && Array.IndexOf(tokens, "argon") < 0;
+        }
+
+        if (name == "Claude/GPT")
+        {
+            return Array.IndexOf(tokens, "gemini") < 0;
+        }
+
         foreach (var part in name.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
             if (Array.IndexOf(tokens, part) < 0)

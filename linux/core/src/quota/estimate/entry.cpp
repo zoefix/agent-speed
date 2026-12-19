@@ -59,7 +59,7 @@ Json Entry::json(bool withTokenUsage) const {
 Entry reportEntry(const EntryInput& in, std::int64_t nowMs, const Ledger& ledger, int priceVersion, std::string_view origin) {
     const auto& est = in.estimate;
     const auto cap = est.cap;
-    const auto name = in.kind == "modelWeek" ? in.name : std::nullopt;
+    const auto name = modelFilter(in.kind, in.name);
     const auto live = livePercent(in.p, in.t, in.R, in.S, in.minutes, in.kind, cap, ledger, in.account, name, nowMs, in.firstAfterReset);
     const bool passed = nowMs >= in.R;
     const auto start = !passed ? in.S : (live.resetsMs && *live.resetsMs ? *live.resetsMs - in.minutes * kMinute : nowMs);

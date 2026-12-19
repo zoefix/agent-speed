@@ -82,10 +82,12 @@ public final class QuotaEstimateLedger: @unchecked Sendable {
         return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q
     }
 
-    /// A `modelWeek` window counts only the models whose id holds each word of its name as a `-`-separated token.
+    /// Gemini Argon and modelWeek both require every word as a separate token.
     static func modelMatches(_ model: String, name: String?) -> Bool {
         guard let name, !name.isEmpty else { return true }
         let tokens = Set(model.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init))
+        if name == "Gemini" { return tokens.contains("gemini") && !tokens.contains("argon") }
+        if name == "Claude/GPT" { return !tokens.contains("gemini") }
         return name.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { tokens.contains(String($0)) }
     }
 

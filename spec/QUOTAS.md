@@ -1020,8 +1020,16 @@ the last 8 days.
   - `C⁺(a, b)`: the minutes touching it (an upper bound), with each unpriced token at the highest cost per token of
     the account's priced models in the ledger (none priced: `∞`). Seen 2026-11-11: Codex's automatic-approval
     reviewer has no price and would otherwise leave no upper bound at all.
-- A `modelWeek` window counts only the models whose price-table id contains each word of the window's name as a
-  `-`-separated token, case-insensitive (`Fable` ↔ `claude-fable-5-2`).
+- **Model filters.** A window with a `name` counts only some models of its account, in every sum this section and
+  10.4–10.7 take for it (its used amount, `C⁻`, `C⁺`, `T`, its observations, cap and live percent):
+  - a `modelWeek` window: the models whose price-table id contains each word of the window's name as a `-`-separated
+    token, case-insensitive (`Fable` ↔ `claude-fable-5-2`);
+  - a model-group window of Antigravity (9.4, any kind; issue #125, 2026-12-19): `Gemini Argon` counts the ids with the
+    tokens `gemini` and `argon`; `Gemini` the ids with the token `gemini` and without `argon`; `Claude/GPT` the ids
+    without the token `gemini` (Claude, GPT and the other third-party models Antigravity offers). Tokens as above;
+  - any other window, named or not: every model of the account.
+  Before issue #125 only `modelWeek` was filtered, so each Antigravity group's 5-hour and 7-day windows counted the
+  other group's spend too: a `Claude/GPT 5h` that started after `Gemini 5h` showed all of Gemini's spend since then.
 - **Token counts** (issue #68; the owner's choice 2026-11-16 to build it on every platform). Each row also sums its
   responses' `input` and `output` (METRICS 3.2: `input` holds cache reads and writes once, `output` reasoning once) and
   three details, clamped per response: `cachedInput` (at most `input`), `cacheWriteInput` (at most `input −
@@ -1203,6 +1211,8 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
   told apart (unverified). Without an anchor on the computer, an account with a 5-hour window gets no plan: there are
   no published caps to compare with.
 - `λ` covers lags up to 2 minutes; Claude Desktop's cached value may be older than its `Date` (unverified).
+- Antigravity's group of a model is read from its id (10.3 *Model filters*). Whether `Gemini` also counts Argon models
+  when an account has no `Gemini Argon` group is unverified; they are left out of `Gemini` whatever the account has.
 - Claude's 5-hour and weekly windows are assumed to count from `R − minutes` (unverified); the whole-hour slack of
   10.4 covers a rounded 5-hour reset.
 

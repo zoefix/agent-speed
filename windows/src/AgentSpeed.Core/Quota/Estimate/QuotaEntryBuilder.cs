@@ -18,7 +18,7 @@ public static class QuotaEntryBuilder
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(ledger);
         var estimate = b.Estimate;
-        var name = b.Kind == QuotaWindowKind.ModelWeek ? b.Name : null;
+        var name = SpendLedger.ModelFilter(b.Kind, b.Name);
         var cap = estimate.Cap;
         var live = LivePercent.Of(b.P, b.T, b.R, b.S, b.Minutes, b.Kind, cap, ledger, b.Account, name, nowMs, b.FirstAfterReset);
         var passed = nowMs >= b.R;

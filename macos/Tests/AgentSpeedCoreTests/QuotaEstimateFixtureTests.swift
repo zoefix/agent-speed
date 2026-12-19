@@ -150,6 +150,21 @@ struct QuotaEstimateFixtureTests {
         }
     }
 
+    @Test func modelFiltersMatchWholeTokens() {
+        let models = ["x-GeMiNi-flash", "ARGON-4-gemini", "gemini-argonish", "notgemini-argon", "claude-fable-5-2"]
+        func matches(_ kind: QuotaWindowKind, _ name: String?) -> [String] {
+            let filter = QuotaEstimateWindow.modelName(kind: kind, name: name)
+            return models.filter { QuotaEstimateLedger.modelMatches($0, name: filter) }
+        }
+        #expect(matches(.fiveHour, "Gemini") == [models[0], models[2]])
+        #expect(matches(.sevenDay, "Gemini Argon") == [models[1]])
+        #expect(matches(.other, "Claude/GPT") == [models[3], models[4]])
+        #expect(matches(.modelWeek, "Gemini") == [models[0], models[1], models[2]])
+        #expect(matches(.modelWeek, "FABLE 5") == [models[4]])
+        #expect(matches(.sevenDay, "Fable") == models)
+        #expect(matches(.modelWeek, nil) == models)
+    }
+
     @Test func segments() {
         let cases = F.list(F.cases["segments"])
         #expect(cases.count == 7)
@@ -158,7 +173,8 @@ struct QuotaEstimateFixtureTests {
             let ledger = F.ledger(F.list(c["rows"]))
             let observations = F.list(c["observations"]).map(F.observation)
             let instance = QuotaInstance.group(observations)[0]
-            let segments = QuotaSegments.segments(instance, ledger: ledger, accounts: ["a"], name: observations[0].name)
+            let filter = QuotaEstimateWindow.modelName(kind: observations[0].kind, name: observations[0].name)
+            let segments = QuotaSegments.segments(instance, ledger: ledger, accounts: ["a"], name: filter)
             let bounds = QuotaSegments.bounds(segments, resetsMs: instance.resetsMs)
             let got: [String: Any] = [
                 "S": instance.start, "Shi": instance.startHigh,
