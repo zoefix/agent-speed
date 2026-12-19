@@ -65,7 +65,7 @@ public sealed partial class EstimateEvaluation
             var (account, window, plan, tier) = key;
             var observations = groups[key];
             var first = observations[0];
-            var name = first.Kind == QuotaWindowKind.ModelWeek ? first.Name : null;
+            var name = SpendLedger.ModelFilter(first.Kind, first.Name);
             var vendorPlan = plan is null ? null : EstimateNames.Vendor(first.Source) + "/" + plan;
             var cls = CapClass.Of(account, vendorPlan, tier, window);
             foreach (var instance in WindowInstance.Group(observations))

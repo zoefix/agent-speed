@@ -335,7 +335,7 @@ void Engine::instancesAt() {
     }
     for (auto& [key, os] : groups) {
         const auto& [account, window, plan, tier] = key;
-        const auto name = os.front().kind == "modelWeek" ? os.front().name : std::nullopt;
+        const auto name = modelFilter(os.front().kind, os.front().name);
         const auto vendorPlan = plan ? std::optional<std::string>(vendorOf(os.front().source) + "/" + *plan) : std::nullopt;
         const auto cls = CapClass::of(account, vendorPlan, tier, window);
         for (auto& inst : estimate::instances(std::move(os))) {

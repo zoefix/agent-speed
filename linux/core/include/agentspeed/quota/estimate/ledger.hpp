@@ -15,7 +15,10 @@
 // and token counts.
 namespace agentspeed::quota::estimate {
 
-// A `modelWeek` window counts only the models whose id holds every word of its name as a `-`-separated token.
+// Keep modelWeek's case-insensitive words distinct from the exact group names.
+std::optional<std::string> modelFilter(std::string_view kind, const std::optional<std::string>& name);
+
+// Gemini Argon and modelWeek both require every word as a separate token.
 bool modelMatches(std::string_view model, std::string_view name);
 
 struct Spend {

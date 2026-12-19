@@ -176,6 +176,25 @@ public sealed class QuotaEstimateFixtureTests
         }
     }
 
+    [Fact]
+    public void ModelFiltersMatchWholeTokens()
+    {
+        string[] models = ["x-GeMiNi-flash", "ARGON-4-gemini", "gemini-argonish", "notgemini-argon", "claude-fable-5-2"];
+        string[] Matches(QuotaWindowKind kind, string? name)
+        {
+            var filter = SpendLedger.ModelFilter(kind, name);
+            return [.. models.Where(model => SpendLedger.ModelMatches(model, filter))];
+        }
+
+        Assert.Equal([models[0], models[2]], Matches(QuotaWindowKind.FiveHour, "Gemini"));
+        Assert.Equal([models[1]], Matches(QuotaWindowKind.SevenDay, "Gemini Argon"));
+        Assert.Equal([models[3], models[4]], Matches(QuotaWindowKind.Other, "Claude/GPT"));
+        Assert.Equal([models[0], models[1], models[2]], Matches(QuotaWindowKind.ModelWeek, "Gemini"));
+        Assert.Equal([models[4]], Matches(QuotaWindowKind.ModelWeek, "FABLE 5"));
+        Assert.Equal(models, Matches(QuotaWindowKind.SevenDay, "Fable"));
+        Assert.Equal(models, Matches(QuotaWindowKind.ModelWeek, null));
+    }
+
     public static TheoryData<int> SegmentCases() => new(Enumerable.Range(0, Root.GetProperty("segments").GetArrayLength()));
 
     [Theory]
@@ -186,7 +205,8 @@ public sealed class QuotaEstimateFixtureTests
         var ledger = LedgerFrom(c.GetProperty("rows"));
         var observations = c.GetProperty("observations").EnumerateArray().Select(o => Observation(o)).ToList();
         var instance = WindowInstance.Group(observations)[0];
-        var segments = InstanceSegments.Of(instance, ledger, "a", observations[0].Name);
+        var filter = SpendLedger.ModelFilter(observations[0].Kind, observations[0].Name);
+        var segments = InstanceSegments.Of(instance, ledger, "a", filter);
         var bounds = InstanceSegments.Bounds(segments, instance.R);
         var actual = new JsonObject
         {

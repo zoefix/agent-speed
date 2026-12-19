@@ -181,6 +181,25 @@ Json segmentJson(const char* type, double lo, double hi, double dp) {
     return Json::object({{"type", Json::of(type)}, {"lo", fnum(lo)}, {"hi", fnum(hi)}, {"dp", Json::decimal(dp, 6)}});
 }
 
+TEST(QuotaEstimateFixture, ModelFiltersMatchWholeTokens) {
+    const std::vector<std::string> models{"x-GeMiNi-flash", "ARGON-4-gemini", "gemini-argonish", "notgemini-argon", "claude-fable-5-2"};
+    const auto matches = [&](std::string_view kind, const std::optional<std::string>& name) {
+        const auto filter = est::modelFilter(kind, name).value_or("");
+        std::vector<std::string> out;
+        for (const auto& model : models) {
+            if (est::modelMatches(model, filter)) out.push_back(model);
+        }
+        return out;
+    };
+    EXPECT_EQ(matches("fiveHour", "Gemini"), (std::vector{models[0], models[2]}));
+    EXPECT_EQ(matches("sevenDay", "Gemini Argon"), (std::vector{models[1]}));
+    EXPECT_EQ(matches("other", "Claude/GPT"), (std::vector{models[3], models[4]}));
+    EXPECT_EQ(matches("modelWeek", "Gemini"), (std::vector{models[0], models[1], models[2]}));
+    EXPECT_EQ(matches("modelWeek", "FABLE 5"), (std::vector{models[4]}));
+    EXPECT_EQ(matches("sevenDay", "Fable"), models);
+    EXPECT_EQ(matches("modelWeek", std::nullopt), models);
+}
+
 TEST(QuotaEstimateFixture, Segments) {
     for (const auto& c : root()["segments"].elements()) {
         SCOPED_TRACE(*c["name"].string());
@@ -190,7 +209,8 @@ TEST(QuotaEstimateFixture, Segments) {
         const auto insts = est::instances(obs);
         ASSERT_FALSE(insts.empty());
         const auto& inst = insts.front();
-        const auto segs = est::segments(inst, led, "a", obs.front().name);
+        const auto filter = est::modelFilter(obs.front().kind, obs.front().name);
+        const auto segs = est::segments(inst, led, "a", filter);
         const auto b = est::instanceBounds(segs, inst.R);
         std::vector<Json> list;
         for (const auto& s : segs) list.push_back(segmentJson(s.increment ? "increment" : "cumulative", s.lo, s.hi, s.dp));

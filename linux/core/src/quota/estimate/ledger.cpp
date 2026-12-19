@@ -22,6 +22,12 @@ std::int64_t ceilMinute(std::int64_t ms) { return -floorDiv(-ms, kMinute) * kMin
 
 }  // namespace
 
+std::optional<std::string> modelFilter(std::string_view kind, const std::optional<std::string>& name) {
+    if (kind == "modelWeek" && name) return lowered(*name);
+    if (name == "Gemini" || name == "Gemini Argon" || name == "Claude/GPT") return name;
+    return std::nullopt;
+}
+
 bool modelMatches(std::string_view model, std::string_view name) {
     if (name.empty()) return true;
     std::set<std::string> tokens;
@@ -33,6 +39,8 @@ bool modelMatches(std::string_view model, std::string_view name) {
         if (dash == std::string::npos) break;
         start = dash + 1;
     }
+    if (name == "Gemini") return tokens.contains("gemini") && !tokens.contains("argon");
+    if (name == "Claude/GPT") return !tokens.contains("gemini");
     const auto words = lowered(name);
     std::size_t i = 0;
     while (i < words.size()) {

@@ -210,7 +210,7 @@ def report(label, obs, ledger):
             per_account.setdefault(o["account"], []).append(o)
         bounds, current = [], None
         for account, os_ in per_account.items():
-            name = os_[0]["name"] if os_[0]["kind"] == "modelWeek" else None
+            name = qe.model_filter(os_[0]["kind"], os_[0]["name"])
             for inst in qe.instances(os_):
                 segs = qe.segments(inst, ledger, {account}, name, now_ms=NOW)
                 b = qe.instance_bounds(segs, inst["R"])

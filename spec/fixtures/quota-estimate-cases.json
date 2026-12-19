@@ -5901,6 +5901,838 @@
       null
      ]
     }
+   },
+   {
+    "name": "Antigravity 5h",
+    "why": "Claude/GPT starts an hour later: only the later Opus and GPT count. Gemini excludes Argon even without an Argon window.",
+    "input": {
+     "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+     "install": "00112233445566778899aabbccddeeff",
+     "origin": "https://radar.example",
+     "events": [
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793924813000,
+       "endMs": 1793924833000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 2000000,
+       "tokens": 110,
+       "counts": {
+        "input": 100,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793925413000,
+       "endMs": 1793925433000,
+       "model": "claude-opus-5-5",
+       "costMicroUsd": 9000000,
+       "tokens": 210,
+       "counts": {
+        "input": 200,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793928413000,
+       "endMs": 1793928433000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 4000000,
+       "tokens": 310,
+       "counts": {
+        "input": 300,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793928713000,
+       "endMs": 1793928733000,
+       "model": "claude-opus-5-5",
+       "costMicroUsd": 5000000,
+       "tokens": 410,
+       "counts": {
+        "input": 400,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793929013000,
+       "endMs": 1793929033000,
+       "model": "gemini-4-argon",
+       "costMicroUsd": 8000000,
+       "tokens": 510,
+       "counts": {
+        "input": 500,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793930213000,
+       "endMs": 1793930233000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 1000000,
+       "tokens": 610,
+       "counts": {
+        "input": 600,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793930513000,
+       "endMs": 1793930533000,
+       "model": "gpt-5.5",
+       "costMicroUsd": 3000000,
+       "tokens": 710,
+       "counts": {
+        "input": 700,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "snapshot",
+       "source": "antigravity",
+       "observedMs": 1793929633000,
+       "windows": [
+        {
+         "kind": "fiveHour",
+         "name": "Gemini",
+         "minutes": 300,
+         "usedPercent": 30,
+         "resetsAtMs": 1793942233000
+        },
+        {
+         "kind": "fiveHour",
+         "name": "Claude/GPT",
+         "minutes": 300,
+         "usedPercent": 25,
+         "resetsAtMs": 1793945833000
+        }
+       ]
+      }
+     ],
+     "now": 1793931433000,
+     "outputs": [
+      "instances",
+      "entries"
+     ],
+     "tokenUsage": true
+    },
+    "expected": {
+     "instances": [
+      {
+       "account": "ac93d0f0b4d6c396",
+       "window": "fiveHour:Claude/GPT:300",
+       "plan": null,
+       "tier": null,
+       "class": [
+        "account",
+        "ac93d0f0b4d6c396",
+        "fiveHour:Claude/GPT:300"
+       ],
+       "R": 1793945833000,
+       "S": 1793927833000,
+       "Shi": 1793927833000,
+       "observations": 1,
+       "bounds": {
+        "lo": 19230769.231,
+        "hi": 20833333.333,
+        "offset": false
+       }
+      },
+      {
+       "account": "ac93d0f0b4d6c396",
+       "window": "fiveHour:Gemini:300",
+       "plan": null,
+       "tier": null,
+       "class": [
+        "account",
+        "ac93d0f0b4d6c396",
+        "fiveHour:Gemini:300"
+       ],
+       "R": 1793942233000,
+       "S": 1793924233000,
+       "Shi": 1793924233000,
+       "observations": 1,
+       "bounds": {
+        "lo": 19354838.71,
+        "hi": 20689655.172,
+        "offset": false
+       }
+      }
+     ],
+     "entries": [
+      {
+       "account": "b4c7cdc3623c574d",
+       "source": "antigravity",
+       "sources": [
+        "antigravity"
+       ],
+       "plan": null,
+       "tier": null,
+       "window": {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300
+       },
+       "usedPercent": 30.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 10800000,
+       "livePercent": 35.0,
+       "liveEstimated": true,
+       "usedMicroUsd": 7000000,
+       "observedUsedMicroUsd": 6000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 20011120,
+        "lowMicroUsd": 19354839,
+        "highMicroUsd": 20689655,
+        "confidence": "medium",
+        "coverage": 0.999,
+        "accountUsedMicroUsd": 7003336,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "gemini-3.8-flash",
+         "share": 1.0
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 1000,
+        "outputTokens": 30,
+        "cachedInputTokens": 150,
+        "cacheWriteInputTokens": null,
+        "reasoningTokens": 15,
+        "models": [
+         {
+          "model": "gemini-3.8-flash",
+          "inputTokens": 1000,
+          "outputTokens": 30
+         }
+        ]
+       }
+      },
+      {
+       "account": "b4c7cdc3623c574d",
+       "source": "antigravity",
+       "sources": [
+        "antigravity"
+       ],
+       "plan": null,
+       "tier": null,
+       "window": {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300
+       },
+       "usedPercent": 25.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 14400000,
+       "livePercent": 40.0,
+       "liveEstimated": true,
+       "usedMicroUsd": 8000000,
+       "observedUsedMicroUsd": 5000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 20016019,
+        "lowMicroUsd": 19230769,
+        "highMicroUsd": 20833333,
+        "confidence": "medium",
+        "coverage": 0.999,
+        "accountUsedMicroUsd": 8004005,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "claude-opus-5-5",
+         "share": 0.625
+        },
+        {
+         "model": "gpt-5.5",
+         "share": 0.375
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 1100,
+        "outputTokens": 20,
+        "cachedInputTokens": 100,
+        "cacheWriteInputTokens": null,
+        "reasoningTokens": 10,
+        "models": [
+         {
+          "model": "claude-opus-5-5",
+          "inputTokens": 400,
+          "outputTokens": 10
+         },
+         {
+          "model": "gpt-5.5",
+          "inputTokens": 700,
+          "outputTokens": 10
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "name": "Antigravity 7d",
+    "why": "The same spend in three weekly groups: Argon is separate and both Opus rows count toward Claude/GPT.",
+    "input": {
+     "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+     "install": "00112233445566778899aabbccddeeff",
+     "origin": "https://radar.example",
+     "events": [
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793924813000,
+       "endMs": 1793924833000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 2000000,
+       "tokens": 110,
+       "counts": {
+        "input": 100,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793925413000,
+       "endMs": 1793925433000,
+       "model": "claude-opus-5-5",
+       "costMicroUsd": 9000000,
+       "tokens": 210,
+       "counts": {
+        "input": 200,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793928413000,
+       "endMs": 1793928433000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 4000000,
+       "tokens": 310,
+       "counts": {
+        "input": 300,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793928713000,
+       "endMs": 1793928733000,
+       "model": "claude-opus-5-5",
+       "costMicroUsd": 5000000,
+       "tokens": 410,
+       "counts": {
+        "input": 400,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793929013000,
+       "endMs": 1793929033000,
+       "model": "gemini-4-argon",
+       "costMicroUsd": 8000000,
+       "tokens": 510,
+       "counts": {
+        "input": 500,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793930213000,
+       "endMs": 1793930233000,
+       "model": "gemini-3.8-flash",
+       "costMicroUsd": 1000000,
+       "tokens": 610,
+       "counts": {
+        "input": 600,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "response",
+       "source": "antigravity",
+       "file": null,
+       "startMs": 1793930513000,
+       "endMs": 1793930533000,
+       "model": "gpt-5.5",
+       "costMicroUsd": 3000000,
+       "tokens": 710,
+       "counts": {
+        "input": 700,
+        "output": 10,
+        "cachedInput": 50,
+        "cacheWriteInput": null,
+        "reasoning": 5
+       }
+      },
+      {
+       "type": "snapshot",
+       "source": "antigravity",
+       "observedMs": 1793929633000,
+       "windows": [
+        {
+         "kind": "sevenDay",
+         "name": "Gemini",
+         "minutes": 10080,
+         "usedPercent": 15,
+         "resetsAtMs": 1794529033000
+        },
+        {
+         "kind": "sevenDay",
+         "name": "Gemini Argon",
+         "minutes": 10080,
+         "usedPercent": 20,
+         "resetsAtMs": 1794529033000
+        },
+        {
+         "kind": "sevenDay",
+         "name": "Claude/GPT",
+         "minutes": 10080,
+         "usedPercent": 35,
+         "resetsAtMs": 1794529033000
+        }
+       ]
+      }
+     ],
+     "now": 1793931433000,
+     "outputs": [
+      "instances",
+      "entries"
+     ],
+     "tokenUsage": true
+    },
+    "expected": {
+     "instances": [
+      {
+       "account": "ac93d0f0b4d6c396",
+       "window": "sevenDay:Claude/GPT:10080",
+       "plan": null,
+       "tier": null,
+       "class": [
+        "account",
+        "ac93d0f0b4d6c396",
+        "sevenDay:Claude/GPT:10080"
+       ],
+       "R": 1794529033000,
+       "S": 1793924233000,
+       "Shi": 1793924233000,
+       "observations": 1,
+       "bounds": {
+        "lo": 38888888.889,
+        "hi": 41176470.588,
+        "offset": false
+       }
+      },
+      {
+       "account": "ac93d0f0b4d6c396",
+       "window": "sevenDay:Gemini Argon:10080",
+       "plan": null,
+       "tier": null,
+       "class": [
+        "account",
+        "ac93d0f0b4d6c396",
+        "sevenDay:Gemini Argon:10080"
+       ],
+       "R": 1794529033000,
+       "S": 1793924233000,
+       "Shi": 1793924233000,
+       "observations": 1,
+       "bounds": {
+        "lo": 38095238.095,
+        "hi": 42105263.158,
+        "offset": false
+       }
+      },
+      {
+       "account": "ac93d0f0b4d6c396",
+       "window": "sevenDay:Gemini:10080",
+       "plan": null,
+       "tier": null,
+       "class": [
+        "account",
+        "ac93d0f0b4d6c396",
+        "sevenDay:Gemini:10080"
+       ],
+       "R": 1794529033000,
+       "S": 1793924233000,
+       "Shi": 1793924233000,
+       "observations": 1,
+       "bounds": {
+        "lo": 37500000.0,
+        "hi": 42857142.857,
+        "offset": false
+       }
+      }
+     ],
+     "entries": [
+      {
+       "account": "b4c7cdc3623c574d",
+       "source": "antigravity",
+       "sources": [
+        "antigravity"
+       ],
+       "plan": null,
+       "tier": null,
+       "window": {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080
+       },
+       "usedPercent": 15.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 597600000,
+       "livePercent": 17.5,
+       "liveEstimated": true,
+       "usedMicroUsd": 7000000,
+       "observedUsedMicroUsd": 6000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 40089186,
+        "lowMicroUsd": 37500000,
+        "highMicroUsd": 42857143,
+        "confidence": "medium",
+        "coverage": 0.998,
+        "accountUsedMicroUsd": 7013378,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "gemini-3.8-flash",
+         "share": 1.0
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 1000,
+        "outputTokens": 30,
+        "cachedInputTokens": 150,
+        "cacheWriteInputTokens": null,
+        "reasoningTokens": 15,
+        "models": [
+         {
+          "model": "gemini-3.8-flash",
+          "inputTokens": 1000,
+          "outputTokens": 30
+         }
+        ]
+       }
+      },
+      {
+       "account": "b4c7cdc3623c574d",
+       "source": "antigravity",
+       "sources": [
+        "antigravity"
+       ],
+       "plan": null,
+       "tier": null,
+       "window": {
+        "kind": "sevenDay",
+        "name": "Gemini Argon",
+        "minutes": 10080
+       },
+       "usedPercent": 20.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 597600000,
+       "livePercent": 20.0,
+       "liveEstimated": false,
+       "usedMicroUsd": 8000000,
+       "observedUsedMicroUsd": 8000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 40050094,
+        "lowMicroUsd": 38095238,
+        "highMicroUsd": 42105263,
+        "confidence": "medium",
+        "coverage": 0.999,
+        "accountUsedMicroUsd": 8010019,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "gemini-4-argon",
+         "share": 1.0
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 500,
+        "outputTokens": 10,
+        "cachedInputTokens": 50,
+        "cacheWriteInputTokens": null,
+        "reasoningTokens": 5,
+        "models": [
+         {
+          "model": "gemini-4-argon",
+          "inputTokens": 500,
+          "outputTokens": 10
+         }
+        ]
+       }
+      },
+      {
+       "account": "b4c7cdc3623c574d",
+       "source": "antigravity",
+       "sources": [
+        "antigravity"
+       ],
+       "plan": null,
+       "tier": null,
+       "window": {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080
+       },
+       "usedPercent": 35.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 597600000,
+       "livePercent": 42.5,
+       "liveEstimated": true,
+       "usedMicroUsd": 17000000,
+       "observedUsedMicroUsd": 14000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 40016337,
+        "lowMicroUsd": 38888889,
+        "highMicroUsd": 41176471,
+        "confidence": "medium",
+        "coverage": 1.0,
+        "accountUsedMicroUsd": 17005718,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "claude-opus-5-5",
+         "share": 0.824
+        },
+        {
+         "model": "gpt-5.5",
+         "share": 0.176
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 1300,
+        "outputTokens": 30,
+        "cachedInputTokens": 150,
+        "cacheWriteInputTokens": null,
+        "reasoningTokens": 15,
+        "models": [
+         {
+          "model": "claude-opus-5-5",
+          "inputTokens": 600,
+          "outputTokens": 20
+         },
+         {
+          "model": "gpt-5.5",
+          "inputTokens": 700,
+          "outputTokens": 10
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "name": "modelWeek",
+    "why": "Fable still counts only its model family, even with unmeasured Opus spend.",
+    "input": {
+     "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+     "install": "00112233445566778899aabbccddeeff",
+     "origin": "https://radar.example",
+     "events": [
+      {
+       "type": "claudeProfile",
+       "at": 1793924233000,
+       "org": "org-1",
+       "account": "user-1",
+       "orgType": "claude_max",
+       "tier": "default_claude_max_20x"
+      },
+      {
+       "type": "response",
+       "source": "claudeCode",
+       "file": null,
+       "startMs": 1793927813000,
+       "endMs": 1793927833000,
+       "model": "claude-fable-5-2",
+       "costMicroUsd": 2000000,
+       "tokens": 330,
+       "counts": {
+        "input": 300,
+        "output": 30,
+        "cachedInput": 200,
+        "cacheWriteInput": 50,
+        "reasoning": null
+       }
+      },
+      {
+       "type": "response",
+       "source": "claudeCode",
+       "file": null,
+       "startMs": 1793927813000,
+       "endMs": 1793927833000,
+       "model": "claude-opus-5-5",
+       "costMicroUsd": 4000000,
+       "tokens": 1000
+      },
+      {
+       "type": "snapshot",
+       "source": "claudeCode",
+       "observedMs": 1793929633000,
+       "windows": [
+        {
+         "kind": "modelWeek",
+         "name": "Fable",
+         "minutes": 10080,
+         "usedPercent": 10,
+         "resetsAtMs": 1794529033000
+        }
+       ]
+      }
+     ],
+     "now": 1793931433000,
+     "outputs": [
+      "entries"
+     ],
+     "tokenUsage": true
+    },
+    "expected": {
+     "entries": [
+      {
+       "account": "bad4311b75a5c6e6",
+       "source": "claudeCode",
+       "sources": [
+        "claudeCode"
+       ],
+       "plan": "claude_max",
+       "tier": "default_claude_max_20x",
+       "window": {
+        "kind": "modelWeek",
+        "name": "Fable",
+        "minutes": 10080
+       },
+       "usedPercent": 10.0,
+       "percentAgeMs": 1800000,
+       "resetsInMs": 597600000,
+       "livePercent": 10.0,
+       "liveEstimated": false,
+       "usedMicroUsd": 2000000,
+       "observedUsedMicroUsd": 2000000,
+       "unpricedRequests": 0,
+       "estimate": {
+        "capMicroUsd": 20100756,
+        "lowMicroUsd": 18181818,
+        "highMicroUsd": 22222222,
+        "confidence": "low",
+        "coverage": 0.995,
+        "accountUsedMicroUsd": 2010076,
+        "windows": 1
+       },
+       "mix": [
+        {
+         "model": "claude-fable-5-2",
+         "share": 1.0
+        }
+       ],
+       "priceVersion": 8,
+       "tokenUsage": {
+        "inputTokens": 300,
+        "outputTokens": 30,
+        "cachedInputTokens": 200,
+        "cacheWriteInputTokens": 50,
+        "reasoningTokens": null,
+        "models": [
+         {
+          "model": "claude-fable-5-2",
+          "inputTokens": 300,
+          "outputTokens": 30
+         }
+        ]
+       }
+      }
+     ]
+    }
    }
   ],
   "chains": [
