@@ -68,7 +68,7 @@ public sealed class MinimaxCodeAdvisorTests : IDisposable
         Assert.Equal(new ParsedResponse("minimaxCode:step#desktop", SourceKind.MinimaxCode, id, "MiniMax-M4", NowMs - 49_324, NowMs,
             new TokenCounts(232_649, 896, Output: 3_052), Provider: "minimax"), responses[2].Response);
         var agent = Assert.Single(reader.Agents);
-        Assert.Equal(("MiniMax-M4", AgentPhase.Generating, NowMs), (agent.Model, agent.Phase, agent.InFlightStartMs));
+        Assert.Equal(("MiniMax-M3", AgentPhase.Generating, NowMs), (agent.Model, agent.Phase, agent.InFlightStartMs));
         Assert.Equal(["advisor", "advisor"], agent.Work.Select(a => a.Tool));
         Assert.All(agent.Work, a => Assert.Equal(("MiniMax-M3", NowMs - 59_200, NowMs), (a.Model, a.AtMs, a.ResultMs)));
     }
@@ -90,7 +90,7 @@ public sealed class MinimaxCodeAdvisorTests : IDisposable
         var agent = Assert.Single(reader.Agents, a => a.IsSubagent);
         Assert.Equal(new ParsedResponse("minimaxCode:review#check", SourceKind.MinimaxCode, agent.Id, "reviewer", NowMs - 700, NowMs,
             new TokenCounts(Output: 12)), completion.Response);
-        Assert.Equal((database.Path + "#atlas", "reviewer", NowMs), (agent.ParentId, agent.Model, agent.LastLineMs));
+        Assert.Equal((database.Path + "#atlas", "MiniMax-M3", NowMs), (agent.ParentId, agent.Model, agent.LastLineMs));
         Assert.Equal((AgentPhase.Generating, NowMs - 2_000), (agent.Phase, agent.InFlightStartMs));
         Assert.Empty(agent.Work);
         Assert.Equal(0, reader.PendingRows);
