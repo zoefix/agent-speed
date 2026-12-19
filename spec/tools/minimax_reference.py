@@ -21,9 +21,11 @@ from pathlib import Path
 SOURCE = "minimaxCode"
 CAP = 10 ** 12
 MAX_ROW = 32 * 1024 * 1024
+MAX_ADVISOR_RESULT = 1024 * 1024
 INT64 = (-(2 ** 63), 2 ** 63 - 1)
 DB_NAME = "runtime-state.sqlite"
 PROFILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+SURROGATE = re.compile(r"[\ud800-\udfff]")
 ENDED = ("completed", "failed", "aborted")
 SESSION_COLUMNS = {"session_id", "parent_session_id", "workspace_dir", "extra_data_json", "updated_at_ms"}
 MESSAGE_COLUMNS = {"id", "session_id", "msg_id", "role", "turn_id", "created_at_ms", "data_json"}
@@ -56,18 +58,32 @@ def sat(value):
     return max(INT64[0], min(INT64[1], value))
 
 
-def loads(text):
+def loads(text, max_bytes=None):
     def refuse(name):
         raise ValueError(name)
+
+    def integer(literal):
+        # Beyond Int64 only the sign and finiteness matter. Avoid converting unbounded literals to big integers.
+        return int(literal) if len(literal) <= 20 else float(literal)
+
+    if not isinstance(text, str):
+        return None
     try:
-        value = json.loads(text, parse_constant=refuse)
+        if max_bytes is not None and (len(text) > max_bytes or len(text.encode("utf-8")) > max_bytes):
+            return None
+        value = json.loads(text, parse_constant=refuse, parse_int=integer)
     except (ValueError, RecursionError, UnicodeError):
         return None
     return value if isinstance(value, dict) else None
 
 
+def valid_string(raw):
+    """A JSON string that can be emitted as UTF-8, without lone surrogate escapes."""
+    return isinstance(raw, str) and not SURROGATE.search(raw)
+
+
 def text_value(raw):
-    return raw.strip() if isinstance(raw, str) and raw.strip() else None
+    return (raw.strip() or None) if valid_string(raw) else None
 
 
 def is_regular(path):
@@ -179,12 +195,14 @@ class Step:
 
 
 def classify(role, obj):
-    """'user', 'step', 'pending' or None (other rows) for a message row whose `data_json` parsed."""
+    """'user', 'step', 'pending', 'review' or None (other rows) for a message row whose `data_json` parsed."""
     no_kind = not isinstance(obj.get("kind"), str)
     if role == "user" and no_kind:
         return "user"
     if role == "assistant" and no_kind:
         return "step" if isinstance(obj.get("usage"), dict) else "pending"
+    if role == "assistant" and obj.get("kind") == "advisor_review":
+        return "review"
     return None
 
 
@@ -226,6 +244,15 @@ class Agent:
         self.phase, self.phase_since = phase, ms
         self.in_flight = ms if phase == "generating" else None
         return True
+
+    def respond(self, key, start, end, first, inp, read, write, out, model, provider, sets_model=True):
+        if key not in self.responses:
+            self.completions.append(("response", key))
+        self.responses[key] = dict(key=key, startMs=start, endMs=end, firstMs=first, input=inp, cachedInput=read,
+                                   cacheWriteInput=write, cacheWrite1hInput=0, output=out, reasoning=0, model=model,
+                                   provider=provider, final=True, fast=False, agentId=self.id)
+        if sets_model and model is not None:
+            self.model = model
 
     def view(self):
         model = self.model if self.model is not None else split_model(self.session_model)[0]
@@ -281,7 +308,7 @@ class Database:
                 "SELECT session_id, parent_session_id, workspace_dir, extra_data_json, updated_at_ms "
                 "FROM local_runtime_sessions"):
             if isinstance(sid, str) and sid not in self.claimed and sid not in self.sessions:
-                extra_obj = loads(extra) if isinstance(extra, str) else None
+                extra_obj = loads(extra)
                 model = extra_obj.get("effectiveModel") if extra_obj else None
                 self.sessions[sid] = dict(parent=text_value(parent),
                                           cwd=cwd if isinstance(cwd, str) and cwd else None,
@@ -341,12 +368,17 @@ class Database:
         for row_id in list(self.pending):
             if row_id not in present:
                 del self.pending[row_id]
-        for row in messages:
-            if row[1] in self.sessions:
-                events += self._message_event(row, first=True)
-        for row in again:
-            if row[1] in self.sessions:
-                events += self._message_event(row, first=False, status=status)
+        # Decode one message at a time after sorting, so the queue never retains parsed content or tool results.
+        for batch, first in ((messages, True), (again, False)):
+            for row in batch:
+                if row[1] not in self.sessions:
+                    continue
+                agent = self.agent(row[1])
+                ms = finite_ms(row[5])
+                if ms is not None:
+                    events.append(((ms, 0, row[0]), "row", (agent, row, ms, first)))
+                elif first:
+                    agent.malformed += 1
         for row in tokens:
             if row[1] not in self.sessions:
                 continue
@@ -371,34 +403,30 @@ class Database:
                 if agent.set_phase("idle", item[1]):
                     agent.note(item[1])
             else:
-                self._row(*item)
+                self._message(*item, status)
 
-    def _message_event(self, row, first, status=None):
-        row_id, sid, msg_id, role, turn, created, text, kind = row
-        agent = self.agent(sid)
-        ms = finite_ms(created)
-        obj = loads(text) if isinstance(text, str) and kind == "text" else None
-        if ms is None or obj is None:
+    def _message(self, agent, row, ms, first, status):
+        row_id, sid, msg_id, role, turn, _, text, kind = row
+        obj = loads(text) if kind == "text" else None
+        if obj is None:
             if first:
                 agent.malformed += 1
                 agent.note(ms)
-            return []
+            return
         agent.note(ms)
-        if self.msg_owner.get(msg_id, sid) != sid:
+        if not isinstance(msg_id, str) or self.msg_owner.get(msg_id, sid) != sid:
             self.pending.pop(row_id, None)
-            return []
+            return
         what = classify(role, obj)
         if what == "pending":
-            turn_state = (status or {}).get(turn)
-            if first or turn_state in (None, "accepted"):
+            if first or status.get(turn) in (None, "accepted"):
                 self.pending[row_id] = (sid, turn)
             else:
                 self.pending.pop(row_id, None)
-            return []
+            return
         self.pending.pop(row_id, None)
-        if what is None:
-            return []
-        return [((ms, 0, row_id), "row", (agent, what, msg_id, turn, ms, obj))]
+        if what is not None:
+            self._row(agent, what, msg_id, turn, ms, obj)
 
     def _token(self, record):
         agent = self.agents[record["session"]]
@@ -427,16 +455,48 @@ class Database:
         if what == "user":
             agent.set_phase("generating", ms)
             return
-        step = Step(obj)
         key = "minimaxCode:%s" % msg_id
+        if what == "review":
+            self._advisors(agent, key, ms, obj.get("tool_calls"), "advisor_review")
+            return
         if self.owners.get(key, self.label) != self.label:
             return
+        step = Step(obj)
         self.applied.add((sid, turn, step.counts))
         match = self._match(sid, turn, step.counts)
         if step.input or step.output:
             self.owners.setdefault(key, self.label)
             self._call(agent, key, step, match, turn, ms)
+        self._advisors(agent, key, ms, step.tool_calls, "advisor")
         agent.set_phase("generating" if step.has_tools else "idle", ms)
+
+    def _advisors(self, agent, prefix, ms, tools, name):
+        """Settled consultations have their own usage and interval, independent of the step and its actions."""
+        if not isinstance(tools, list):
+            return
+        for element in tools:
+            if not isinstance(element, dict) or element.get("tool_name") != name:
+                continue
+            call_id = element.get("tool_call_id")
+            if not valid_string(call_id):
+                continue
+            result = loads(element.get("tool_call_result_data"), MAX_ADVISOR_RESULT)
+            details = result.get("details") if result else None
+            if not isinstance(details, dict):
+                continue
+            inp, out = token(details.get("inputTokens")), token(details.get("outputTokens"))
+            if not (inp or out):
+                continue
+            key = prefix + "#" + call_id
+            if self.owners.setdefault(key, self.label) != self.label:
+                continue
+            read = min(token(details.get("cacheReadTokens")), inp)
+            write = min(token(details.get("cacheWriteTokens")), inp - read)
+            model = text_value(details.get("modelId"))
+            provider = text_value(details.get("providerId")) if model is not None else None
+            duration = finite_ms(details.get("durationMs"))
+            start = sat(ms - duration) if duration is not None and duration > 0 else None
+            agent.respond(key, start, ms, None, inp, read, write, out, model, provider, sets_model=False)
 
     def _call(self, agent, key, step, match, turn, ms):
         ts = match["ts"] if match else None
@@ -456,20 +516,12 @@ class Database:
         if text_value(raw) is None:
             raw = agent.session_model
         model, provider = split_model(raw)
-        record = dict(key=key, startMs=start, endMs=end, firstMs=first, input=step.input, cachedInput=step.read,
-                      cacheWriteInput=step.write, cacheWrite1hInput=0, output=step.output, reasoning=0, model=model,
-                      provider=provider, final=True, fast=False, agentId=agent.id)
-        update = key in agent.responses
-        agent.responses[key] = record
-        if model is not None:
-            agent.model = model
-        if not update:
-            agent.completions.append(("response", key))
+        agent.respond(key, start, end, first, step.input, step.read, step.write, step.output, model, provider)
         for element in step.tool_calls:
             if not isinstance(element, dict):
                 continue
             call_id, tool = element.get("tool_call_id"), element.get("tool_name")
-            if not isinstance(call_id, str) or not isinstance(tool, str) or call_id in agent.tools.ids \
+            if not valid_string(call_id) or not valid_string(tool) or call_id in agent.tools.ids \
                     or "parent_tool_call_id" in element and element["parent_tool_call_id"] is not None:
                 continue
             args = element.get("tool_call_args")
@@ -567,6 +619,11 @@ def check_fixtures(root):
             database.link_parents()
             compare(failures, "live step %d" % index, views(OrderedDict((a.id, a) for a in database.agents.values())),
                     live["steps"][index])
+            for agent in database.agents.values():
+                completed = [key for kind, key in agent.completions if kind == "response"]
+                if completed != list(agent.responses):
+                    failures.append("minimax live step %d: expected one completion per response for %s" %
+                                    (index, agent.id))
         created = sorted(str(p.relative_to(copy)) for p in copy.rglob("*")
                          if p.name.endswith(("-wal", "-shm", "-journal")))
         if created:

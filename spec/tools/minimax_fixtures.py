@@ -12,8 +12,9 @@ FIXTURES_DIR/minimax holds:
                           folders whose databases the automatic entry never reads
   custom                  a data folder for $MINIMAX_DATA_DIR / $MAVIS_DATA_DIR
   old                     a data folder whose database lacks required columns (unsupported)
+  advisor, advisor-copy   advisor consultations and reviews, including a review key shared by both databases
   live-states/state-N.sqlite, live/v2/sqlite/runtime-state.sqlite
-                          three states of one database, copied in turn to `live` and read incrementally
+                          five states of one database, copied in turn to `live` and read incrementally
 The tables are the four the reader needs, with the exact DDL of a database `mcode exec` created (commit 83d6ef82).
 Every value is synthetic. Expectations are written here from what this file writes, never by a reader.
 """
@@ -190,6 +191,17 @@ def tool(name, call_id, args, status=2, parent=None):
     if parent is not None:
         t["parent_tool_call_id"] = parent
     return t
+
+
+def advisor(call_id, details, status=2, name="advisor"):
+    result = dict(tool_name=name, details=details)
+    if status == 3:
+        result["isError"] = True
+    return dict(tool(name, call_id, "{}", status), tool_call_result_data=compact(result))
+
+
+def review(*tools):
+    return dict(role="assistant", msg_type=2, kind="advisor_review", tool_calls=list(tools))
 
 
 def step(u, tools=None, finish=None, thinking=None):
@@ -391,8 +403,102 @@ def write_small(path, sid, msg):
     db.close()
 
 
+def advisor_sessions(db, label):
+    """Advisor requests have no token rows. Only their enclosing steps can add actions or change phase."""
+    main, sub, fork = "mvs_orbit", "mvs_probe", "mvs_fork"
+    a1, a2, a3 = (label + "#" + sid for sid in (main, sub, fork))
+    db.session(main, at(15, 1), "/srv/orbit", extra={"effectiveModel": M3})
+    db.session(sub, at(15, 1), "/srv/orbit", parent=main, kind="task", agent="probe", extra={"effectiveModel": M3})
+    db.session(fork, at(15, 1), "/srv/fork")
+
+    # CLI shape, then desktop shape and two failures, only one with usage.
+    cli = advisor("ask-cli", dict(providerId=" nebula ", modelId=" Comet-L ", durationMs=2000.9, inputTokens=910,
+                                  outputTokens=54, outcome="advice"))
+    first = step(usage(600, 40, r=400, d=250), [cli])
+    db.token(main, "turn_orbit", M3, at(15, 0, 0, 200), (600, 40, 0, 0))
+    db.row(main, "uuid-cli", "assistant", "turn_orbit", at(15, 0, 3), first)
+    desktop = advisor("ask-app", dict(providerId="nebula", modelId="Comet-D", durationMs=1200, inputTokens=2110,
+                                      cacheReadTokens=610, outputTokens=120, outcome="advice"))
+    timeout = advisor("ask-empty", dict(durationMs=300, inputTokens=0, outputTokens=0, outcome="timeout"), status=3)
+    kept = advisor("ask-kept", dict(providerId="  ", modelId=" Comet/Small ", inputTokens=48, cacheReadTokens=80,
+                                    outputTokens=7, outcome="error"), status=3)
+    db.token(main, "turn_orbit", M3, at(15, 0, 3, 100), (700, 50, 0, 0))
+    db.row(main, "uuid-app", "assistant", "turn_orbit", at(15, 0, 5),
+           step(usage(700, 50, r=500, d=300), [desktop, timeout, kept]))
+    check = advisor("check", dict(providerId="nebula", modelId="Comet-R", durationMs=1500, inputTokens=75,
+                                  cacheReadTokens=25, cacheWriteTokens=70, outputTokens=15, outcome="no_concerns",
+                                  steps=2), name="advisor_review")
+    db.row(main, "uuid-review", "assistant", "turn_orbit", at(15, 0, 7), review(check, cli))
+    db.row(fork, "uuid-cli", "assistant", "turn_orbit", at(15, 0, 3), first)
+
+    bad = ["not json", "[]", "{}", '{"details":[]}', {"details": {"outputTokens": 1}}]
+    invalid = [dict(tool("advisor", "bad-%d" % i, "{}"), tool_call_result_data=value) for i, value in enumerate(bad)]
+    invalid += [advisor(7, dict(outputTokens=1)), advisor("other", dict(outputTokens=1), name="read"), check]
+    # A zero-usage step has no actions, but its own advisor still counts, with no session model fallback.
+    probe = advisor("ask-sub", dict(durationMs=500, inputTokens=0, outputTokens=9))
+    db.row(sub, "uuid-wrong-role", "user", "turn_probe", at(15, 0, 8), review(check), source="task")
+    db.row(sub, "uuid-probe", "assistant", "turn_probe", at(15, 0, 9),
+           step(usage(0, 0), invalid + [probe]), source="task")
+
+    # response() takes uncached input. The advisor's inputTokens already includes both caches.
+    calls = [
+        response("uuid-cli", at(15, 0, 0, 200), at(15, 0, 0, 600), at(15, 0, 0, 350), 600, 0, 0, 40,
+                 "MiniMax-M3", "minimax", a1),
+        response("uuid-cli#ask-cli", at(15, 0, 1), at(15, 0, 3), None, 910, 0, 0, 54, "Comet-L", "nebula", a1),
+        response("uuid-app", at(15, 0, 3, 100), at(15, 0, 3, 600), at(15, 0, 3, 300), 700, 0, 0, 50,
+                 "MiniMax-M3", "minimax", a1),
+        response("uuid-app#ask-app", at(15, 0, 3, 800), at(15, 0, 5), None, 1500, 610, 0, 120, "Comet-D", "nebula", a1),
+        response("uuid-app#ask-kept", None, at(15, 0, 5), None, 0, 48, 0, 7, "Comet/Small", None, a1),
+        response("uuid-review#check", at(15, 0, 5, 500), at(15, 0, 7), None, 0, 25, 50, 15, "Comet-R", "nebula", a1),
+    ]
+    actions = [action("advisor", "{}", at(15, 0, 0, 600), at(15, 0, 3), False, "MiniMax-M3")]
+    actions += [action("advisor", "{}", at(15, 0, 3, 600), at(15, 0, 5), failed, "MiniMax-M3")
+                for failed in (False, True, True)]
+    sub_call = response("uuid-probe#ask-sub", at(15, 0, 8, 500), at(15, 0, 9), None, 0, 0, 0, 9, None, None, a2)
+    return {
+        # An advisor call never sets the agent's model: the main model's latest step does.
+        a1: agent_view("orbit", "/srv/orbit", "MiniMax-M3", None, "generating", at(15, 0, 5), at(15, 0, 7), 0,
+                       calls, actions),
+        a2: agent_view("orbit", "/srv/orbit", "MiniMax-M3", a1, "generating", at(15, 0, 9), at(15, 0, 9), 0,
+                       [sub_call], [], subagent=True),
+        a3: agent_view("fork", "/srv/fork", None, None, "idle", None, at(15, 0, 3), 0, [], []),
+    }
+
+
+def write_advisor(base):
+    db = Db(base / "advisor" / "v2" / "sqlite" / "runtime-state.sqlite")
+    label = "minimax/advisor/v2/sqlite/runtime-state.sqlite"
+    agents = advisor_sessions(db, label)
+    db.close()
+
+    # A later database shares one review key. A different tool id on the same row is still its own call.
+    db = Db(base / "advisor-copy" / "v2" / "sqlite" / "runtime-state.sqlite")
+    copy_label = "minimax/advisor-copy/v2/sqlite/runtime-state.sqlite"
+    other = "mvs_other"
+    aid = copy_label + "#" + other
+    db.session(other, at(15, 2), "/srv/other")
+    duplicate = advisor("check", dict(outputTokens=99), name="advisor_review")
+    extra = advisor("extra", dict(providerId="nebula", durationMs=0, inputTokens=11), name="advisor_review")
+    # Valid JSON, fewer than 2**20 characters but over 1 MiB in UTF-8.
+    large = compact({"details": {"outputTokens": 1}, "pad": "é" * (512 * 1024)})
+    oversized = dict(tool("advisor_review", "large", "{}"), tool_call_result_data=large)
+    db.row(other, "uuid-review", "assistant", "turn_other", at(15, 2), review(duplicate, extra, oversized))
+    db.close()
+    other_call = response("uuid-review#extra", None, at(15, 2), None, 11, 0, 0, 0, None, None, aid)
+    agents[aid] = agent_view("other", "/srv/other", None, None, "idle", None, at(15, 2), 0, [other_call], [])
+    return dict(locations=["minimax/advisor", "minimax/advisor-copy"], databases=[label, copy_label], agents=agents)
+
+
+def next_state(states, number):
+    path = states / ("state-%d.sqlite" % number)
+    shutil.copyfile(states / ("state-%d.sqlite" % (number - 1)), path)
+    db = Db.__new__(Db)
+    db.path, db.db = path, sqlite3.connect(str(path))
+    return db
+
+
 def write_live(base):
-    """Three states of one database, read in turn (METRICS 4.24 *Reading*)."""
+    """Successive states of one database, read in turn (METRICS 4.24 *Reading*)."""
     states = base / "live-states"
     states.mkdir(parents=True, exist_ok=True)
     live = base / "live" / "v2" / "sqlite" / "runtime-state.sqlite"
@@ -413,17 +519,13 @@ def write_live(base):
     db.token(l1, "turn_l", m4, at(9, 0, 0, 300), (8000, 150, 1000, 0))
     snapshot = db.row(l1, "uuid-x", "assistant", "turn_l", at(9, 0, 1), dict(role="assistant", tool_calls=run))
     db.close()
-    shutil.copyfile(path, states / "state-2.sqlite")
 
-    db = Db.__new__(Db)
-    db.path, db.db = states / "state-2.sqlite", sqlite3.connect(str(states / "state-2.sqlite"))
+    db = next_state(states, 2)
     db.replace(snapshot, at(9, 0, 4), step(usage(8000, 150, 1000, r=900, d=400), done), "uuid-x", "turn_l")
     db.row(l1, "uuid-y", "assistant", "turn_l", at(9, 0, 5), step(usage(8000, 60, 1150, r=500, d=300)))
     db.close()
-    shutil.copyfile(states / "state-2.sqlite", states / "state-3.sqlite")
 
-    db = Db.__new__(Db)
-    db.path, db.db = states / "state-3.sqlite", sqlite3.connect(str(states / "state-3.sqlite"))
+    db = next_state(states, 3)
     db.token(l1, "turn_l", m4, at(9, 0, 4, 20), (8000, 60, 1150, 0))
     db.set_status("turn_l", "completed", at(9, 0, 5, 10))
     db.session(l2, at(9, 1), "/Users/dev/projects/live", extra={"effectiveModel": m4})
@@ -443,8 +545,27 @@ def write_live(base):
                        [run_action])
     view3 = agent_view("live", "/Users/dev/projects/live", "MiniMax-M4", None, "idle", None, at(9, 1, 0, 800), 0, [],
                        [])
-    return dict(sinceMs=at(0) - 15 * 60_000, states=["state-1.sqlite", "state-2.sqlite", "state-3.sqlite"],
-                steps=[{a1: view1}, {a1: view2}, {a1: view2, a2: view3}])
+    steps = [{a1: view1}, {a1: view2}, {a1: view2, a2: view3}]
+
+    db = next_state(states, 4)
+    steps.append(dict(steps[-1], **advisor_sessions(db, label)))
+    db.close()
+
+    # Reinsert the review with a higher row id so the next read sees the same key with corrected usage.
+    db = next_state(states, 5)
+    main = "mvs_orbit"
+    db.db.execute("DELETE FROM local_runtime_message_rows WHERE session_id = ? AND msg_id = ?", (main, "uuid-review"))
+    changed = advisor("check", dict(providerId="nebula", modelId="Comet-R", durationMs=2000, inputTokens=95,
+                                    outputTokens=26), name="advisor_review")
+    db.row(main, "uuid-review", "assistant", "turn_orbit", at(15, 0, 8), review(changed))
+    db.close()
+    aid = label + "#" + main
+    updated = response("uuid-review#check", at(15, 0, 6), at(15, 0, 8), None, 95, 0, 0, 26, "Comet-R", "nebula", aid)
+    previous = steps[-1][aid]
+    steps.append(steps[-1].copy())
+    steps[-1][aid] = dict(previous, lastLineMs=at(15, 0, 8), responses=previous["responses"][:-1] + [updated])
+    return dict(sinceMs=at(0) - 15 * 60_000, states=["state-%d.sqlite" % n for n in range(1, len(steps) + 1)],
+                steps=steps)
 
 
 def main(root):
@@ -505,6 +626,7 @@ def main(root):
             "unsupported": {"locations": ["minimax/old", "minimax/home/.minimax-work"],
                             "databases": ["minimax/old/v2/sqlite/runtime-state.sqlite", work_label],
                             "agents": work_alone},
+            "advisor": write_advisor(base),
         },
         "live": live,
     }

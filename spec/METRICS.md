@@ -3067,16 +3067,17 @@ tokens and time are kept in the result of the call that shows it. Each such resu
   ended, so an `advisor` call that ended before another tool of the same step is placed late by that difference; its
   duration is exact.
 - `fast` false, `final` true, one request. An advisor call adds no actions (the main model's `advisor` call is already
-  an action of its step) and changes no phase. The `advisor_review` element is not an action.
+  an action of its step), changes no phase and does not set the agent's `model` (*Agents and phase*: the latest call of
+  the main model; the advisor's model is that call's own, for its cost). The `advisor_review` element is not an action.
 
 #### Agents and phase
 
 - One agent per session with a row read; agent id `<database path>#<session id>`. `project` = the last path component
   of `workspace_dir` (split on `/` and `\`), else the session id; `cwdPath` = `workspace_dir`; `model` = the model of
-  the latest call, else the session's model (above); `lastLineMs` = the latest of its row times and of the `ts` and
-  `completed_at_ms` that changed its phase. A session whose `parent_session_id` is not blank is a sub-agent (a `task`
-  sub-agent, a side chat); its parent is `<database path>#<parent_session_id>` when that session is tracked. Hidden
-  sessions are read like the others: their calls happened.
+  the latest step call (not an advisor call), else the session's model (above); `lastLineMs` = the latest of its row
+  times and of the `ts` and `completed_at_ms` that changed its phase. A session whose `parent_session_id` is not blank
+  is a sub-agent (a `task` sub-agent, a side chat); its parent is `<database path>#<parent_session_id>` when that
+  session is tracked. Hidden sessions are read like the others: their calls happened.
 - **Phase**. Within a read, rows are applied in time order — message rows by their time, token rows by `ts`, ingress
   rows by `completed_at_ms` — ties: message rows, then token rows, then ingress rows, each by `id` (ingress rows by
   `turn_id`, ordinal); a row without a time changes no phase. A change whose time is earlier than the time of the
