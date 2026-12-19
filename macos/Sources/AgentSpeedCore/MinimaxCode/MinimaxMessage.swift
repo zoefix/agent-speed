@@ -1,7 +1,6 @@
 import Foundation
 
-/// The parts of one `local_runtime_message_rows.data_json` that METRICS 4.24 reads: `kind`, `usage` and `tool_calls`,
-/// never content, thinking or tool results.
+/// The usage, actions and advisor calls of one MiniMax Code message row (METRICS 4.24).
 struct MinimaxMessage: Equatable, Sendable {
     /// What a row is, with its `role` column (METRICS 4.24 *Message rows*).
     enum Kind: Equatable, Sendable {
@@ -10,6 +9,8 @@ struct MinimaxMessage: Equatable, Sendable {
         case step
         /// The snapshot of a step whose `run_code` tool is running: replaced in place later.
         case pending
+        /// A settled proactive advisor review between steps.
+        case review
         case other
     }
 
@@ -29,7 +30,14 @@ struct MinimaxMessage: Equatable, Sendable {
         var status: Int?
     }
 
-    var hasKind = false
+    /// Borrowed only while parsing the row: kind, usage and tool name can all follow the result.
+    private struct AdvisorResult {
+        var kind: Kind
+        var id: String
+        var scanner: JSONScanner
+    }
+
+    private var explicitKind: Kind?
     var hasUsage = false
     var counts = Counts()
     /// `usage.request_duration_ms` when its truncated value is above 0.
@@ -39,32 +47,43 @@ struct MinimaxMessage: Equatable, Sendable {
     /// `tool_calls` is a non-empty array.
     var hasToolCalls = false
     var toolCalls: [ToolCallEntry] = []
+    var advisors: [MinimaxAdvisor] = []
 
     func kind(role: String?) -> Kind {
-        guard !hasKind else { return .other }
+        if let explicitKind { return role == "assistant" ? explicitKind : .other }
         if role == "user" { return .user }
         if role == "assistant" { return hasUsage ? .step : .pending }
         return .other
     }
 
     /// Nil when the text is not a JSON object (a malformed row).
-    static func parse(_ bytes: UnsafeRawBufferPointer) -> MinimaxMessage? {
+    static func parse(_ bytes: UnsafeRawBufferPointer, role: String? = "assistant",
+                      parseAdvisor: (UnsafeRawBufferPointer, String) -> MinimaxAdvisor? = MinimaxAdvisor.parse) -> MinimaxMessage? {
         var scanner = JSONScanner(bytes)
         var message = MinimaxMessage()
+        var results: [AdvisorResult] = []
         do {
             try scanner.beginObject()
             while let key = try scanner.nextMember() {
                 if scanner.key(key, is: "kind") {
-                    message.hasKind = try scanner.readStringIsNonEmpty() != nil
+                    message.explicitKind = try scanner.readStringMatch(["advisor_review"]).map { $0 == 0 ? .review : .other }
                 } else if scanner.key(key, is: "usage") {
                     try readUsage(&scanner, into: &message)
                 } else if scanner.key(key, is: "tool_calls") {
-                    try readToolCalls(&scanner, into: &message)
+                    try readToolCalls(&scanner, into: &message, results: &results)
                 } else {
                     try scanner.skipValue()
                 }
             }
             try scanner.finish()
+            let kind = message.kind(role: role)
+            for var result in results where result.kind == kind {
+                if let advisor = try result.scanner.withStringBytes(maxBytes: MinimaxAdvisor.maxResultBytes, {
+                    parseAdvisor($0, result.id)
+                }) {
+                    message.advisors.append(advisor)
+                }
+            }
         } catch {
             return nil
         }
@@ -100,9 +119,11 @@ struct MinimaxMessage: Equatable, Sendable {
         }
     }
 
-    private static func readToolCalls(_ scanner: inout JSONScanner, into message: inout MinimaxMessage) throws(JSONScanError) {
+    private static func readToolCalls(_ scanner: inout JSONScanner, into message: inout MinimaxMessage,
+                                      results: inout [AdvisorResult]) throws(JSONScanError) {
         message.hasToolCalls = false
         message.toolCalls = []
+        results = []
         guard try scanner.beginArrayIfPresent() else {
             try scanner.skipValue()
             return
@@ -113,16 +134,18 @@ struct MinimaxMessage: Equatable, Sendable {
                 try scanner.skipValue()
                 continue
             }
-            if let entry = try readToolCall(&scanner) { message.toolCalls.append(entry) }
+            if let entry = try readToolCall(&scanner, results: &results) { message.toolCalls.append(entry) }
         }
     }
 
-    private static func readToolCall(_ scanner: inout JSONScanner) throws(JSONScanError) -> ToolCallEntry? {
+    private static func readToolCall(_ scanner: inout JSONScanner,
+                                     results: inout [AdvisorResult]) throws(JSONScanError) -> ToolCallEntry? {
         var id: String?
         var name: String?
         var digest = ToolDigest.empty
         var status: Int?
         var hasParent = false
+        var result: JSONScanner?
         try scanner.beginObject()
         while let key = try scanner.nextMember() {
             if scanner.key(key, is: "tool_call_id") {
@@ -138,6 +161,9 @@ struct MinimaxMessage: Equatable, Sendable {
                 }
             } else if scanner.key(key, is: "tool_call_status") {
                 status = try finishedStatus(&scanner)
+            } else if scanner.key(key, is: "tool_call_result_data") {
+                result = scanner.nextIsString ? scanner : nil
+                try scanner.skipValue()
             } else if scanner.key(key, is: "parent_tool_call_id") {
                 hasParent = !(try scanner.readNull())
                 if hasParent { try scanner.skipValue() }
@@ -145,12 +171,16 @@ struct MinimaxMessage: Equatable, Sendable {
                 try scanner.skipValue()
             }
         }
-        guard let id, let name, !hasParent else { return nil }
+        guard let id, let name else { return nil }
+        if let result, name == "advisor" || name == "advisor_review" {
+            results.append(AdvisorResult(kind: name == "advisor" ? .step : .review, id: id, scanner: result))
+        }
+        guard !hasParent, name != "advisor_review" else { return nil }
         return ToolCallEntry(id: id, call: ToolCall(tool: name, digest: digest), status: status)
     }
 
     /// A string value of any length, decoded; nil (consumed) for any other value.
-    private static func fullString(_ scanner: inout JSONScanner) throws(JSONScanError) -> String? {
+    static func fullString(_ scanner: inout JSONScanner) throws(JSONScanError) -> String? {
         guard scanner.nextIsString else {
             try scanner.skipValue()
             return nil
@@ -168,7 +198,7 @@ struct MinimaxMessage: Equatable, Sendable {
         return value == 2 ? 2 : value == 3 ? 3 : nil
     }
 
-    private static func finite(_ number: JSONNumber?) -> Int64? {
+    static func finite(_ number: JSONNumber?) -> Int64? {
         guard let number, number.isFinite else { return nil }
         return number.truncated
     }
