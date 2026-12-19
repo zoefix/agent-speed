@@ -51,6 +51,28 @@ public sealed class SpendLedger
 
     public int Count => _rows.Count;
 
+    // A local-only view of the completed ledger. Keep token rows, reports and the persisted
+    // estimator untouched. The new rows carry no token or request observations.
+    internal SpendLedger WithSkydive(string account, IReadOnlyList<SkydiveMinute> minutes, SkydivePricing pricing)
+    {
+        var local = new SpendLedger();
+        foreach (var (key, value) in _rows)
+        {
+            local._rows.Add(key, value);
+        }
+
+        long seconds = 0, charged = 0;
+        foreach (var minute in minutes)
+        {
+            seconds += minute.Seconds;
+            var cumulative = pricing.MicroUsd(seconds);
+            local._rows[new RowKey(account, SourceKind.Codex, "\0skydive", minute.StartMs)] =
+                new Row { Cost = cumulative - charged, PublicModel = false };
+            charged = cumulative;
+        }
+        return local;
+    }
+
     public static long MinuteOf(long ms) => FloorDiv(ms, EstimateLimits.Minute) * EstimateLimits.Minute;
 
     /// <summary>Adds one response, or a minute's worth of them; a null cost is unpriced, null <paramref name="counts"/> unmeasured.</summary>

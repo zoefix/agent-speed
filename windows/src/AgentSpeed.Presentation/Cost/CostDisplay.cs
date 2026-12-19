@@ -228,11 +228,11 @@ public sealed class CostDisplay
             atLeast ? _loc.Format("a11y.orb.costAtLeast", spoken) : spoken);
     }
 
-    /// <summary>The 今日 row of a cost reading; null while the billable sources have no request today.</summary>
+    /// <summary>The 今日 row of a cost reading; null while the billable sources have no usage today.</summary>
     public CostToday? Today(CostReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        if (reading.TodayRequests <= 0)
+        if (reading.TodayRequests <= 0 && reading.Today.CostMicroUsd <= 0)
         {
             return null;
         }

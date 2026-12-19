@@ -11,6 +11,7 @@ using AgentSpeed.Presentation.Colors;
 using AgentSpeed.Presentation.Cost;
 using AgentSpeed.Presentation.Formatting;
 using AgentSpeed.Presentation.Localization;
+using AgentSpeed.Presentation.History;
 using AgentSpeed.Presentation.Share;
 using AgentSpeed.Services;
 using AgentSpeed.Share.Card;
@@ -54,12 +55,15 @@ internal sealed class ShareViewModel : ObservableObject, IDisposable
     private bool _preparing;
     private Drawing? _card;
     private string? _notice;
+    private SkydiveDay? _liveSkydive;
+    private IReadOnlyList<DailyUsage> _usage = [];
     private bool _disposed;
 
     public ShareViewModel(HistoryHub hub, Localizer loc, CostDisplay cost, CharacterLibrary? characters, SettingsService settings,
-        Func<PriceTable?> prices, Dispatcher dispatcher)
+        Func<PriceTable?> prices, Dispatcher dispatcher, SkydiveDay? liveSkydive = null)
     {
         _hub = hub;
+        _liveSkydive = liveSkydive;
         _loc = loc;
         _cost = cost;
         _characters = characters;
@@ -280,7 +284,13 @@ internal sealed class ShareViewModel : ObservableObject, IDisposable
         }
     }
 
-    private DateOnly? FirstDay(SourceKind? source) => ShareReportBuilder.FirstDay(_hub.Days, source);
+    public void UpdateSkydive(SkydiveDay? day)
+    {
+        _liveSkydive = day;
+        Rebuild();
+    }
+
+    private DateOnly? FirstDay(SourceKind? source) => ShareReportBuilder.FirstDay(_usage, source);
 
     private void Rebuild()
     {
@@ -290,7 +300,11 @@ internal sealed class ShareViewModel : ObservableObject, IDisposable
         }
 
         var today = Today;
-        var usage = _hub.Days;
+        var settings = _settings.Current;
+        _usage = settings.SkydiveEnabled
+            ? SkydiveUsage.IncludeHistory(_hub.Days, SkydiveUsage.WithLive(_hub.SkydiveDays, _liveSkydive, today), settings.SkydivePricing)
+            : _hub.Days;
+        var usage = _usage;
         var career = _kind == ShareKind.Career;
         var period = SharePeriods.Period(_kind, _offset, today, FirstWeekday, FirstDay(career ? _careerSource : null));
         var prices = _prices();

@@ -61,7 +61,7 @@ public sealed record ShareReport
     /// <summary>Vendors by cost then output, most first.</summary>
     public IReadOnlyList<ShareVendorUsage> Vendors { get; init; } = [];
 
-    public bool IsEmpty => Tokens == 0 && Requests == 0;
+    public bool IsEmpty => Tokens == 0 && Requests == 0 && CostMicroUsd == 0;
 
     /// <summary>Σ measured output ÷ Σ measured time; null without measured time.</summary>
     public double? AverageSpeed => MeasuredMs > 0 ? MeasuredOutput / (MeasuredMs / 1000.0) : null;
@@ -157,7 +157,7 @@ public static class ShareReportBuilder
 
             foreach (var model in record.Models)
             {
-                if (model is null || (model.Output <= 0 && model.Requests <= 0))
+                if (model is null || (model.Output <= 0 && model.Requests <= 0 && !(model.Cost?.CostMicroUsd > 0)))
                 {
                     continue;
                 }

@@ -71,6 +71,8 @@ internal sealed class Sparkline : FrameworkElement
         {
             if (count == 1)
             {
+                // Isolated speed samples have no neighbours. Show the observation without bridging gaps.
+                dc.DrawEllipse(stroke, null, At(start), 1.75, 1.75);
                 continue;
             }
 

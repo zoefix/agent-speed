@@ -81,6 +81,8 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     private (string Currency, decimal Rate, long RateDate, SourceSet Marked, string Language) _costKey;
     private bool _shown;
     private bool _hasTokenUsage = true;
+    private bool _showTokenPanels = true;
+    public bool ShowTokenPanels { get => _showTokenPanels; private set => Set(ref _showTokenPanels, value); }
     private bool _hasAgentTraffic;
     private DateTimeOffset? _quietSince;
     private bool _disposed;
@@ -119,7 +121,6 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         _messageTimer.Stop();
         _liveDay = new DispatcherTimer(LiveDay.RefreshInterval, DispatcherPriority.Background, (_, _) => RefreshLiveDay(), dispatcher);
         _liveDay.Stop();
-        Cards = Enum.GetValues<SummaryMetric>().Select(m => new SummaryCardView(m)).ToArray();
         RetryCommand = new RelayCommand(() =>
         {
             _quietSince = null;
@@ -164,7 +165,8 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<SourceOption> SourceOptions { get; } = new();
 
-    public IReadOnlyList<SummaryCardView> Cards { get; }
+    private IReadOnlyList<SummaryCardView> _cards = [];
+    public IReadOnlyList<SummaryCardView> Cards { get => _cards; private set => Set(ref _cards, value); }
 
     public RelayCommand RetryCommand { get; }
 
@@ -180,11 +182,12 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
             _selectedSource = value;
             OnPropertyChanged();
-            if (value.Kind != _source)
+            if (value.Kind != _source || value.IsSkydive != IsSkydive)
             {
+                IsSkydive = value.IsSkydive;
                 _source = value.Kind;
                 Recompute(HistoryUpdate.Filter);
-                FollowTraffic();
+                FollowUsage();
             }
         }
     }
@@ -336,15 +339,16 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Also when the source is already shown: opening the window applies the traffic rule again.</summary>
-    public void SetSource(SourceKind? source)
+    public void SetSource(SourceKind? source, bool skydive = false)
     {
-        if (source != _source || _selectedSource is null)
+        if (source != _source || _selectedSource is null || skydive != IsSkydive)
         {
+            IsSkydive = skydive;
             _source = source;
             Recompute(HistoryUpdate.Filter);
         }
 
-        FollowTraffic();
+        FollowUsage();
     }
 
     public void SetRange(HistoryRangeKind kind)
@@ -361,7 +365,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
         _rangeKind = kind;
         Recompute(HistoryUpdate.Filter);
-        FollowTraffic();
+        FollowUsage();
         RefreshLiveDay();
     }
 
@@ -371,7 +375,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         _custom = HistoryRanges.Clamp(from, to, bounds.Start < Today ? bounds.Start : Today, Today);
         _rangeKind = HistoryRangeKind.Custom;
         Recompute(HistoryUpdate.Filter);
-        FollowTraffic();
+        FollowUsage();
         RefreshLiveDay();
     }
 
@@ -411,6 +415,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     /// <summary>The rows as they are shown, as CSV bytes for Excel, with a suggested file name.</summary>
     public (string FileName, byte[] Bytes) ExportCsv() =>
+        IsSkydive && Skydive is not null ? Skydive.Export() :
         (HistoryCsv.FileName(Range, _source), HistoryCsv.Encode(HistoryCsv.Build(Rows, _source, Money, ShowsTraffic, _hosts.CsvHost)));
 
     public (string FileName, byte[] Bytes) ExportModesCsv() =>
@@ -527,8 +532,46 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     {
         _lastRecompute = Environment.TickCount64;
         Today = DateOnly.FromDateTime(DateTime.Now);
-        var all = _hub.Days;
+        // Host reflects the previous selection until SelectHost resolves the new picker choice.
+        var skydiveDays = SkydiveDays();
+        var all = SkydiveUsage.IncludeHistory(_hub.Days, skydiveDays, _skydiveSettings.SkydivePricing);
         var usage = SelectHost(all);
+        var localSkydive = Host is null or Core.Remote.RemoteHost.LocalId ? skydiveDays : [];
+        if (IsSkydive && (!_skydiveSettings.SkydiveEnabled || Host is not (null or Core.Remote.RemoteHost.LocalId)))
+        {
+            IsSkydive = false;
+        }
+        if (IsSkydive)
+        {
+            DataBounds = localSkydive.Count == 0 ? null : new DayRange(localSkydive[0].Day, localSkydive[^1].Day);
+            Range = HistoryRanges.Resolve(_rangeKind, Today, DataBounds?.Start, _custom);
+            Skydive = new SkydiveHistory(localSkydive, Range, _skydiveSettings, _loc, _cost,
+                ActivityMetric, ActivitySort, ActivityDescending, Today, _showMinutes);
+            SkydiveSummary = null;
+            ShowSkydiveSummary = false;
+            Subtitle = WithHost(HistoryText.RangeSubtitle(Range, Today, _loc));
+            IsSingleDay = Range.IsSingleDay;
+            IsEmpty = Skydive.Rows.Count == 0;
+            OffersSubscriptions = false;
+            HasUnpriced = false;
+            TrafficSinceText = string.Empty;
+            RateNote = string.Empty;
+            Days = [];
+            Rows = [];
+            Bars = Skydive.Bars;
+            TrafficTotal = string.Empty;
+            // The chart hatches the current clock slot. A day-level progress badge would
+            // imply the recorder is still running after the last active minute.
+            IsInProgress = false;
+            ShowBreakdown = false;
+            ShowsSpeedKey = Bars.HasSpeed;
+            ChartSpeedUnit = "cmd/s";
+            ChartName = Skydive.ChartName;
+            Legend = [new LegendItem("Skydive", SkydiveBrush)];
+            ApplyCards(Skydive.Cards, SkydiveBrush);
+            FinishRecompute(kind, all);
+            return;
+        }
         var options = new HistoryCostOptions(_cost.Settings.Subscriptions, _includeSubscriptions, _metric);
         var excluded = options.Excluded(_source);
         // Recorded agent traffic is history too (DESIGN 10): its days count for the bounds, the rows and the picker.
@@ -536,8 +579,13 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         DataBounds = Union(HistoryAggregator.Bounds(usage, _source), agentDays.Count > 0 ? new DayRange(agentDays[0], agentDays[^1]) : null)
             ?? HistoryAggregator.Bounds(usage);
         Range = HistoryRanges.Resolve(_rangeKind, Today, DataBounds?.Start, _custom);
+        Skydive = null;
+        SkydiveSummary = _source is (null or SourceKind.Codex) && localSkydive.Count > 0
+            ? SkydiveHistory.SummaryFor(localSkydive, Range, _skydiveSettings, _loc, _cost) : null;
+        ShowSkydiveSummary = SkydiveSummary is not null;
         var tokenDays = WithoutSourcePeaks(HistoryAggregator.Daily(usage, _source, Range, excluded));
-        _hasTokenUsage = tokenDays.Count > 0;
+        _hasTokenUsage = tokenDays.Any(d => d.Requests > 0 || d.Input > 0 || d.Output > 0);
+        ShowTokenPanels = _hasTokenUsage || !ShowSkydiveSummary;
         _hasAgentTraffic = agentDays.Any(Range.Contains);
         Days = ApplyTraffic(WithTrafficOnlyDays(tokenDays, agentDays));
         var previous = HistoryAggregator.Daily(usage, _source, HistoryRanges.Previous(Range), excluded);
@@ -549,6 +597,8 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         Subtitle = WithHost(HistoryText.RangeSubtitle(Range, Today, _loc));
         IsSingleDay = Range.IsSingleDay;
         IsInProgress = Range.IsSingleDay && Range.Start == Today;
+        ShowBreakdown = IsSingleDay;
+        ChartSpeedUnit = _loc["unit.tokS"];
         OffersSubscriptions = options.OffersSubscriptionToggle;
         ShowsSpeedKey = !Range.IsSingleDay && _metric == HistoryChartMetric.Output;
         ChartName = _loc[HistoryChartMetrics.TitleKey(_metric)];
@@ -558,6 +608,23 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         var sparkBrush = _source is { } one ? HeatPalette.SourceColor(one).ToBrush() : null;
         var sparkDays = Range.IsSingleDay ? HistoryAggregator.Daily(usage, _source, HistoryRanges.SparkRange(Range), excluded) : null;
         var cards = HistorySummary.Build(Days, previous, Range, Today, _loc, Money, options.CostLabelKey(_source), sparkDays);
+        ApplyCards(cards, sparkBrush);
+
+        UpdateUnpriced(usage, excluded);
+        RateNote = _cost.HistoryNote ?? string.Empty;
+
+        Legend = Bars.Order.Count == 0 && _source is { } empty
+            ? [new LegendItem(_loc[DisplayText.SourceKey(empty)], HeatPalette.SourceColor(empty).ToBrush())]
+            : Bars.Order.Select(s => new LegendItem(_loc[DisplayText.SourceKey(s)], HeatPalette.SourceColor(s).ToBrush())).ToArray();
+        FinishRecompute(kind, all);
+    }
+
+    private void ApplyCards(IReadOnlyList<SummaryCard> cards, Brush? sparkBrush)
+    {
+        if (Cards.Count != cards.Count)
+        {
+            Cards = cards.Select(c => new SummaryCardView(c.Metric)).ToArray();
+        }
         for (var i = 0; i < Cards.Count && i < cards.Count; i++)
         {
             var card = cards[i];
@@ -567,17 +634,17 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
             Cards[i].Apply(card, sparkBrush, card.Note is { } note ? tooltip + Environment.NewLine + Environment.NewLine + note : tooltip,
                 accessible);
         }
+    }
 
-        UpdateUnpriced(usage, excluded);
-        RateNote = _cost.HistoryNote ?? string.Empty;
-
-        Legend = Bars.Order.Count == 0 && _source is { } empty
-            ? [new LegendItem(_loc[DisplayText.SourceKey(empty)], HeatPalette.SourceColor(empty).ToBrush())]
-            : Bars.Order.Select(s => new LegendItem(_loc[DisplayText.SourceKey(s)], HeatPalette.SourceColor(s).ToBrush())).ToArray();
+    private void FinishRecompute(HistoryUpdate kind, IReadOnlyList<DailyUsage> all)
+    {
         UpdateSources(all);
         UpdateHostOptions();
         UpdateState();
-        UpdatePerformance();
+        if (!IsSkydive)
+        {
+            UpdatePerformance();
+        }
         UpdateLiveDayTimer();
         if (!_clock.IsEnabled)
         {
@@ -660,12 +727,20 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// DESIGN 10, Opening on traffic: a range with agent traffic but no token usage would chart nothing as output or cost,
-    /// so the chart switches to traffic; it never switches back by itself.
+    /// Open a range with no token usage on its recorded charge or agent traffic. An explicit metric
+    /// selection remains available, including output, even if its chart is empty.
     /// </summary>
-    private void FollowTraffic()
+    private void FollowUsage()
     {
-        if (_metric != HistoryChartMetric.Traffic && _trafficHub is not null && !_hasTokenUsage && _hasAgentTraffic)
+        if (IsSkydive || _hasTokenUsage)
+        {
+            return;
+        }
+        if (_metric == HistoryChartMetric.Output && ShowSkydiveSummary && Days.Any(d => d.Cost.MicroUsd > 0))
+        {
+            SetMetric(HistoryChartMetric.Cost);
+        }
+        else if (_metric != HistoryChartMetric.Traffic && _trafficHub is not null && _hasAgentTraffic && !Days.Any(d => d.Cost.MicroUsd > 0))
         {
             SetMetric(HistoryChartMetric.Traffic);
         }
@@ -701,12 +776,20 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         _syncingSources = true;
         try
         {
-            if (!SourceOptions.Select(o => o.Kind).SequenceEqual(kinds))
+            var showSkydive = IsSkydive || (_skydiveSettings.SkydiveEnabled && Host is null or Core.Remote.RemoteHost.LocalId
+                && (_liveSkydive is not null || _hub.SkydiveDays.Count > 0));
+            if (!SourceOptions.Where(o => !o.IsSkydive).Select(o => o.Kind).SequenceEqual(kinds)
+                || showSkydive != SourceOptions.Any(o => o.IsSkydive))
             {
                 SourceOptions.Clear();
                 foreach (var kind in kinds)
                 {
                     SourceOptions.Add(new SourceOption(kind));
+                }
+                if (showSkydive)
+                {
+                    var afterCodex = kinds.IndexOf(SourceKind.Codex) + 1;
+                    SourceOptions.Insert(afterCodex > 0 ? afterCodex : SourceOptions.Count, new SourceOption(null) { IsSkydive = true });
                 }
             }
 
@@ -717,6 +800,12 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
             var tag = _loc["cost.subscription.tag"];
             foreach (var option in SourceOptions)
             {
+                if (option.IsSkydive)
+                {
+                    option.Name = option.AccessibleName = "Skydive";
+                    option.Colors = [SkydiveColor];
+                    continue;
+                }
                 option.Name = option.Kind is { } k ? _loc[DisplayText.SourceKey(k)] : _loc["history.allSources"];
                 option.Colors = option.Kind is { } c ? [HeatPalette.SourceColor(c).ToColor()] : allColors;
                 option.Tag = option.Kind is { } s && marked.Contains(s) ? tag : string.Empty;
@@ -728,7 +817,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
             _syncingSources = false;
         }
 
-        var selected = SourceOptions.FirstOrDefault(o => o.Kind == _source) ?? SourceOptions[0];
+        var selected = SourceOptions.FirstOrDefault(o => o.Kind == _source && o.IsSkydive == IsSkydive) ?? SourceOptions[0];
         if (!ReferenceEquals(selected, _selectedSource))
         {
             _selectedSource = selected;

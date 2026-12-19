@@ -16,6 +16,15 @@ public static class OrbLinesText
     public const string Down = "↓";
     public const string Up = "↑";
 
+    public static OrbLinesSample Skydive(SkydiveActivity activity, Localizer localizer)
+    {
+        var content = new OrbLinesContent(OrbLinesKind.Skydive,
+            new OrbLine("Skydive", string.Empty, string.Empty),
+            new OrbLine(string.Empty, FormattableString.Invariant($"{activity.CommandsPerSecond:0.0}"), "cmd/s"),
+            false, SkydiveText.From(activity, localizer).Spoken, localizer["win.skydive.hint"]);
+        return new OrbLinesSample(OrbLinesKind.Skydive, content, activity.Active);
+    }
+
     public static OrbLinesSample Traffic(TrafficRate rate, bool bits, Localizer localizer)
     {
         var text = new TrafficText(localizer, bits);

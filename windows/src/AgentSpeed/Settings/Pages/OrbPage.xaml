@@ -434,17 +434,18 @@
                 </DockPanel>
             </Border>
 
-            <!-- Two-line readout (DESIGN 10): network speed, live intelligence or nothing, under the unit control -->
+            <!-- Two-line readout (DESIGN 10): network speed, live intelligence, Skydive or nothing, under the unit control -->
             <Border Style="{StaticResource GroupBorder}" Margin="0,8,0,0" Padding="16,4,16,12">
                 <StackPanel>
                     <DockPanel MinHeight="48">
-                        <TextBlock Text="{loc:Loc orbs.traffic}" VerticalAlignment="Center" FontSize="13" />
+                        <TextBlock Text="{loc:Loc win.orb.readout}" VerticalAlignment="Center" FontSize="13" />
                         <ComboBox MinWidth="200" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  SelectedIndex="{Binding TrafficIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc orbs.traffic}"
+                                  SelectedIndex="{Binding TrafficIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc win.orb.readout}"
                                   AutomationProperties.HelpText="{Binding TrafficHint}">
                             <ComboBoxItem Content="{loc:Loc orbs.traffic.sources}" />
                             <ComboBoxItem Content="{loc:Loc orbs.traffic.machine}" />
                             <ComboBoxItem Content="{loc:Loc orbs.traffic.intelligence}" />
+                            <ComboBoxItem Content="{loc:Loc win.skydive.title}" IsEnabled="{Binding CanShowSkydive}" />
                             <ComboBoxItem Content="{loc:Loc orbs.traffic.off}" />
                         </ComboBox>
                     </DockPanel>

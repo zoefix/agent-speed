@@ -14,7 +14,7 @@ public readonly record struct CostTally(long CostMicroUsd = 0, long UnpricedRequ
         new(a.CostMicroUsd + b.CostMicroUsd, a.UnpricedRequests + b.UnpricedRequests);
 
     /// <summary>Nothing is priced although there were requests.</summary>
-    public bool IsUnknown(long requests) => requests > 0 && UnpricedRequests >= requests;
+    public bool IsUnknown(long requests) => CostMicroUsd <= 0 && requests > 0 && UnpricedRequests >= requests;
 }
 
 /// <summary>

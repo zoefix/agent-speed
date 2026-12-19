@@ -25,6 +25,24 @@ public sealed partial class QuotaEstimator
     private readonly PriceBook? _pricing;
     private readonly Func<long> _clock;
     private EstimateEvaluation? _latest;
+    private EstimateEvaluation? _localCodex;
+    private IReadOnlyList<SkydiveMinute> _skydive = [];
+    private SkydivePricing _skydivePricing;
+
+    /// <summary>Replace the local minute snapshot. Never append overlapping live readings.</summary>
+    public void SetSkydive(SkydiveActivity? activity, SkydivePricing pricing)
+    {
+        IReadOnlyList<SkydiveMinute> minutes = pricing.UsdPerThousand > 0 && activity is not null ? activity.Minutes : [];
+        lock (_gate)
+        {
+            if (pricing != _skydivePricing || !ReferenceEquals(minutes, _skydive) && !minutes.SequenceEqual(_skydive))
+            {
+                _dirty = true;
+            }
+            _skydive = minutes;
+            _skydivePricing = pricing;
+        }
+    }
     private long _lastBuildMs = long.MinValue;
     private long _lastWriteMs = long.MinValue;
     private byte[]? _written;
@@ -91,6 +109,8 @@ public sealed partial class QuotaEstimator
         {
             var now = _clock();
             EstimateInput input;
+            IReadOnlyList<SkydiveMinute> skydive;
+            SkydivePricing pricing;
             lock (_gate)
             {
                 EnsureLoaded();
@@ -102,14 +122,28 @@ public sealed partial class QuotaEstimator
 
                 Prune(now);
                 input = Inputs(now);
+                skydive = _skydive;
+                pricing = _skydivePricing;
                 _dirty = false;
             }
 
             var model = EstimateModel.Build(input, AccountKeys.Salt, _install, _pricing?.CurrentVersion ?? PriceBook.Bundled.Version);
             var evaluation = EstimateEvaluation.Of(model, now);
+            EstimateEvaluation? local = null;
+            if (skydive.Count > 0 && model.CodexAccount is { } account)
+            {
+                // Avoid attributing usage across an observed account switch.
+                var keys = model.Timeline(SourceKind.Codex);
+                var matched = skydive.Where(m => KeyTimeline.InForce(keys, m.StartMs) is not { } key || key.Key == account).ToArray();
+                if (matched.Length > 0)
+                {
+                    local = EstimateEvaluation.EvaluateWith(model, now, model.Ledger.WithSkydive(account, matched, pricing));
+                }
+            }
             lock (_latestGate)
             {
                 _latest = evaluation;
+                _localCodex = local;
             }
 
             _lastBuildMs = now;
@@ -155,13 +189,25 @@ public sealed partial class QuotaEstimator
         ArgumentNullException.ThrowIfNull(windowId);
         lock (_latestGate)
         {
-            if (_latest is not { } latest)
+            var local = host is null && source == SourceKind.Codex && EstimateNames.MinutesOf(windowId) == QuotaWindow.WeekMinutes
+                ? _localCodex : null;
+            if ((local ?? _latest) is not { } latest)
             {
                 return null;
             }
 
             var account = host is null ? latest.Model.AccountOf(source, nowMs) : latest.Model.HostAccountOf(host, source, nowMs);
-            return account is not null && latest.EntryFor(account, windowId, nowMs) is { } entry ? QuotaWindowEstimate.From(entry) : null;
+            if (account is null || latest.EntryFor(account, windowId, nowMs) is not { } entry)
+            {
+                return null;
+            }
+
+            var result = QuotaWindowEstimate.From(entry);
+            if (local is not null && _latest?.EntryFor(account, windowId, nowMs) is { } baseline)
+            {
+                result = result with { SkydiveMicroUsd = Math.Max(0, entry.UsedMicroUsd - baseline.UsedMicroUsd) };
+            }
+            return result;
         }
     }
 

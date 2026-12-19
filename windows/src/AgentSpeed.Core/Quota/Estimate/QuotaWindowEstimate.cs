@@ -12,6 +12,9 @@ public sealed record QuotaWindowEstimate(
     long? CapMicroUsd, long? LowMicroUsd, long? HighMicroUsd, EstimateConfidence Confidence, double? Coverage, long? AccountUsedMicroUsd,
     int Windows, string? Plan, string? Tier, bool PlanInferred = false)
 {
+    /// <summary>Part of UsedMicroUsd attributed to Skydive on this computer, for the local tooltip only.</summary>
+    public long SkydiveMicroUsd { get; init; }
+
     public bool HasCap => CapMicroUsd is not null;
 
     /// <summary>Only a lower bound: shown as <c>≥</c>.</summary>

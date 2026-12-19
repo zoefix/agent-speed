@@ -398,6 +398,33 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <Border Style="{StaticResource GroupBorder}" Margin="0,0,0,20" Padding="16,12">
+            <StackPanel>
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SkydiveEnabled, Mode=TwoWay}"
+                              AutomationProperties.Name="Skydive" />
+                    <TextBlock VerticalAlignment="Center" Text="Codex · Skydive" Style="{StaticResource BodyStrongText}" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap" Text="{loc:Loc win.skydive.source}" Margin="0,4,0,8" />
+                <StackPanel IsEnabled="{Binding SkydiveEnabled}">
+                    <DockPanel Margin="0,4">
+                        <ComboBox DockPanel.Dock="Right" MinWidth="188" SelectedIndex="{Binding SkydiveSpeed, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Loc win.skydive.pricing}">
+                            <ComboBoxItem Content="Default · 50 credits/min" />
+                            <ComboBoxItem Content="Fastest · 500 credits/min" />
+                        </ComboBox>
+                        <TextBlock Text="{loc:Loc win.skydive.pricing}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,4">
+                        <TextBox DockPanel.Dock="Right" Width="115" MaxLength="11" Text="{Binding SkydivePrice, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                 AutomationProperties.Name="{loc:Loc win.skydive.price}" />
+                        <TextBlock Text="{loc:Loc win.skydive.price}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Text="{loc:Loc win.skydive.hint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
         <controls:SettingsCard Header="{loc:Loc history.title}" Description="{loc:Loc history.privacy}" Icon="&#xE81C;" ContentBelow="True"
                                Margin="0,4,0,4">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">

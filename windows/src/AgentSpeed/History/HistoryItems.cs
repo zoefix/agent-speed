@@ -19,6 +19,7 @@ internal sealed class SourceOption(SourceKind? kind) : ObservableObject
     private string _accessibleName = string.Empty;
 
     public SourceKind? Kind { get; } = kind;
+    public bool IsSkydive { get; init; }
 
     public string Name { get => _name; set => Set(ref _name, value); }
 
@@ -165,7 +166,7 @@ internal sealed class SummaryCardView(SummaryMetric metric) : ObservableObject
 internal sealed class BreakdownRowView(string key) : ObservableObject
 {
     private SourceKind _source;
-    private bool _isSource;
+    private bool _canOpen;
     private string _name = string.Empty;
     private Brush _dotBrush = Brushes.Gray;
     private Color _barColor = Colors.Gray;
@@ -186,8 +187,10 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
 
     public SourceKind Source { get => _source; private set => Set(ref _source, value); }
 
-    /// <summary>A source bar: activating it shows that source's models.</summary>
-    public bool IsSource { get => _isSource; private set => Set(ref _isSource, value); }
+    /// <summary>A source opens its models. The Skydive cost component opens the command history.</summary>
+    public bool CanOpen { get => _canOpen; private set => Set(ref _canOpen, value); }
+
+    public bool OpensSkydive { get; private set; }
 
     public string Name { get => _name; private set => Set(ref _name, value); }
 
@@ -229,9 +232,12 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
     /// <param name="traffic">The traffic metric: the bar's tooltip leads with its traffic (DESIGN 10).</param>
     public void Apply(BreakdownRow row, BreakdownKind kind, bool inProgress, Localizer loc, HistoryMoney money, bool traffic = false)
     {
-        var color = (row.OtherModels ? HeatPalette.Neutral : HeatPalette.SourceColor(row.Source)).ToColor();
+        OpensSkydive = kind == BreakdownKind.Models && row is
+            { Source: SourceKind.Codex, Model: SkydiveUsage.ModelName, Requests: 0, Output: 0 };
+        var color = OpensSkydive ? HistoryViewModel.SkydiveColor
+            : (row.OtherModels ? HeatPalette.Neutral : HeatPalette.SourceColor(row.Source)).ToColor();
         Source = row.Source;
-        IsSource = kind == BreakdownKind.Sources;
+        CanOpen = kind == BreakdownKind.Sources || OpensSkydive;
         Name = HistoryText.BreakdownName(row, loc);
         if (BarColor != color)
         {
@@ -256,9 +262,10 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
             value = $"{HistoryTrafficText.Pair(bytes, loc)}{Environment.NewLine}{value}";
         }
 
-        var hint = IsSource ? loc["win.history.breakdown.sourceHint"] : string.Empty;
+        var hint = OpensSkydive ? loc["win.skydive.open"] :
+            CanOpen ? loc["win.history.breakdown.sourceHint"] : string.Empty;
         HelpText = HistoryText.JoinParts([HistoryText.CostNote(row.Cost, loc) ?? string.Empty, hint], loc);
-        ToolTip = IsSource ? $"{value}{Environment.NewLine}{hint}" : value;
+        ToolTip = CanOpen ? $"{value}{Environment.NewLine}{hint}" : value;
         AccessibleName = HistoryText.Accessible(row, loc, money);
     }
 }

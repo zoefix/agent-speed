@@ -5190,3 +5190,45 @@ unknown.
   one-decimal value reaches 100 (`118 / 128 GB`, `99.9 / 128 GB`); always GB, so a small computer reads
   `0.8 / 3.8 GB`. Rounding is half-up; the decimal point is `.` in every language and the unit is not translated.
 - Cases: `system-usage-cases.json` `cpu`, `memory` and `format`.
+
+## 13. Skydive commands (Windows)
+
+With Skydive enabled in Data Sources, each configured Codex `sessions` folder has a possible sibling
+`skydive/tasks/com.openai.skydive.*/*/primary.sqlite3`. Discover these local stores every 10 seconds,
+count each resolved file once and read only `history_items.kind` and `history_items.created` (Unix seconds).
+Poll the live tail read-only at most once a second and periodically refresh the retained history.
+Hide the readout when no account is readable. The Skydive switch initially follows the existing Codex setting.
+
+The rate in `cmd/s` is the number of `command` rows in `(now − 5 s, now]` divided by 5. The dashboard's daily
+count covers the retained commands from local midnight through now. A `command`, `command_result` or `reasoning`
+row in the last 10 seconds keeps the taskbar block active. The optional orb readout follows the orb's quiet fade.
+These are issued commands. One command may have several result rows. The metadata provides no token counts.
+The dashboard nests Skydive under Codex. Its history detail and CSV show commands, result and reasoning
+events, estimated active time, mean rate during activity, peak five-second rate, credits and cost. Each occupied
+Unix second counts once across local stores. Consecutive event seconds separated by at most five seconds
+include the intervening seconds within that calendar day. Peak uses five consecutive whole seconds.
+Local history keeps per-day maxima across overlapping scans so source expiry preserves earlier totals.
+
+Usage History uses the native summary cards, chart, keyboard navigation and hover details. The daily
+chart switches between commands (with the average command rate), active time and estimated cost.
+Select a day for the local hourly or minute chart. A short session spanning at most two hours initially
+uses minutes. Empty time slots have no rate. A rolling peak is assigned to the slot where it occurs,
+and elapsed seconds are split at clock boundaries. A repeated local clock minute during a daylight
+saving transition combines both occurrences. The detailed CSV follows the visible scale and sort order.
+Only day totals persist. Hide the intraday controls if the available events no longer match the saved
+day. The daily summary and export remain available.
+
+The [Skydive rate card](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
+gives 50 credits/min at Default or 500 at Fastest, billed per second. The default USD 40 per 1,000 credits
+uses the [US store](https://apps.apple.com/us/app/chatgpt/id6448311069) price of USD 20 per 500 credits.
+The selected speed and price apply to the entire displayed range. This is a credit equivalent. Events miss
+silent listening and give no indication of the included allowance or actual credit purchases.
+
+Include this cost once in the local Codex source, today's amount, taskbar money block, orb and board
+costs, history charts, breakdown, CSV and share card costs. Apply the same host, source and subscription
+rules as for other Codex usage on each surface. A zero credit price keeps the credit count available.
+Use cumulative rounding for intraday amounts so the CSV adds up to the day at micro-USD precision.
+For a single Skydive store, the local Codex weekly estimate uses the same time split
+into UTC minutes alongside the usual spend ledger (QUOTAS 10). Skip minutes attributed to another known
+account. Recompute the cap and live estimate from that combined spend. The vendor reading stays unchanged.
+No command becomes a token, request, model performance sample or data in outgoing reports.
