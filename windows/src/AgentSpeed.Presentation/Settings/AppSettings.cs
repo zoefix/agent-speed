@@ -120,6 +120,8 @@ public sealed record AppSettings
     /// </summary>
     public bool BarSystemUsage { get; init; }
 
+    public bool BarSkydive { get; init; } = true;
+
     /// <summary>
     /// Where the Windows taskbar widget sits (DESIGN 3, Position on the taskbar): DIPs from its default spot next to the
     /// notification area toward the taskbar's start; 0 is the default spot. Set by dragging the widget.
@@ -182,6 +184,11 @@ public sealed record AppSettings
     public bool ResponsePulses { get; init; } = true;
 
     public bool CodexEnabled { get; init; } = true;
+
+    public bool SkydiveEnabled { get; init; } = true;
+    public bool SkydiveFastest { get; init; }
+    public double SkydiveUsdPerThousand { get; init; } = 40;
+    public SkydivePricing SkydivePricing => new(SkydiveFastest, (decimal)SkydiveUsdPerThousand);
 
     public bool ClaudeCodeEnabled { get; init; } = true;
 
@@ -437,7 +444,7 @@ public sealed record AppSettings
     public MonitorConfiguration ToMonitorConfiguration()
     {
         var enabled = Enum.GetValues<SourceKind>().Where(IsSourceEnabled).ToHashSet();
-        return new MonitorConfiguration(enabled) { Locations = Locations };
+        return new MonitorConfiguration(enabled) { Locations = Locations, SkydiveEnabled = SkydiveEnabled };
     }
 
     /// <summary>The master switch; turning it on while every orb is individually hidden makes them all visible.</summary>

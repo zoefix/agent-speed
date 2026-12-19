@@ -80,7 +80,7 @@ public readonly record struct HistoryCost(CostTally? Tally, long Requests, Sourc
     {
         get
         {
-            if (Requests == 0 && !Excluded.IsEmpty)
+            if (Requests == 0 && MicroUsd == 0 && !Excluded.IsEmpty)
             {
                 return HistoryCostKind.Subscription;
             }

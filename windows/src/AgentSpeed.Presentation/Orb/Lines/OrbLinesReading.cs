@@ -1,6 +1,6 @@
 namespace AgentSpeed.Presentation.Orb.Lines;
 
-/// <summary>What the two-line readout shows (DESIGN 10): network speed, or the live intelligence of the orb's sources.</summary>
+/// <summary>What the two-line readout shows (DESIGN 10): network speed, live intelligence or local Skydive commands.</summary>
 public enum OrbLinesKind : byte
 {
     /// <summary>Arrows: ↓ over ↑ in every style.</summary>
@@ -8,6 +8,8 @@ public enum OrbLinesKind : byte
 
     /// <summary>Text glyphs: a larger intelligence line over a smaller thinking line, each centered on its own.</summary>
     Intelligence,
+
+    Skydive,
 }
 
 /// <summary>One line: a glyph (an arrow's character, or text), a number and a unit (empty: none).</summary>

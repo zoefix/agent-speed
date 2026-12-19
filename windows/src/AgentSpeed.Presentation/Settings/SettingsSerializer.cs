@@ -47,6 +47,7 @@ public static class SettingsSerializer
             w.WriteBoolean("coloredGlyph", s.BarColoredGlyph);
             w.WriteBoolean("showUnit", s.BarShowUnit);
             w.WriteBoolean("systemUsage", s.BarSystemUsage);
+            w.WriteBoolean("skydive", s.BarSkydive);
             w.WriteBoolean("secondary", s.BarSecondary);
             w.WriteBoolean("intelligence", s.BarIntelligence);
             w.WriteString("quota", BarQuotaSettings.Key(s.BarQuota));
@@ -104,6 +105,9 @@ public static class SettingsSerializer
 
             w.WriteStartObject("sources");
             w.WriteBoolean("codex", s.CodexEnabled);
+            w.WriteBoolean("skydive", s.SkydiveEnabled);
+            w.WriteBoolean("skydiveFastest", s.SkydiveFastest);
+            w.WriteNumber("skydiveUsdPerThousand", s.SkydiveUsdPerThousand);
             w.WriteBoolean("claudeCode", s.ClaudeCodeEnabled);
             w.WriteBoolean("claudeDesktop", s.ClaudeDesktopEnabled);
             w.WriteBoolean("deepseek", s.DeepSeekEnabled);
@@ -300,6 +304,7 @@ public static class SettingsSerializer
             BarColoredGlyph = ReadBool(taskbar, "coloredGlyph", d.BarColoredGlyph),
             BarShowUnit = ReadBool(taskbar, "showUnit", d.BarShowUnit),
             BarSystemUsage = ReadBool(taskbar, "systemUsage", d.BarSystemUsage),
+            BarSkydive = ReadBool(taskbar, "skydive", d.BarSkydive),
             BarSecondary = ReadBool(taskbar, "secondary", d.BarSecondary),
             BarIntelligence = legacyIntelligence || ReadBool(taskbar, "intelligence", d.BarIntelligence),
             BarQuota = BarQuotaSettings.Parse(ReadString(taskbar, "quota")),
@@ -319,6 +324,9 @@ public static class SettingsSerializer
             CelebratePeaks = ReadBool(effects, "celebratePeaks", d.CelebratePeaks),
             ResponsePulses = ReadBool(effects, "responsePulses", d.ResponsePulses),
             CodexEnabled = ReadBool(sources, "codex", d.CodexEnabled),
+            SkydiveEnabled = ReadBool(sources, "skydive", ReadBool(sources, "codex", d.SkydiveEnabled)),
+            SkydiveFastest = ReadBool(sources, "skydiveFastest", false),
+            SkydiveUsdPerThousand = Math.Clamp(ReadDouble(sources, "skydiveUsdPerThousand", d.SkydiveUsdPerThousand), 0, 100000),
             ClaudeCodeEnabled = ReadBool(sources, "claudeCode", d.ClaudeCodeEnabled),
             ClaudeDesktopEnabled = ReadBool(sources, "claudeDesktop", d.ClaudeDesktopEnabled),
             DeepSeekEnabled = ReadBool(sources, "deepseek", d.DeepSeekEnabled),

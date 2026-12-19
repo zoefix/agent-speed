@@ -111,6 +111,13 @@ public sealed class OrbLinesDraw
         }
 
         var t = placement.TextSize(s);
+        if (content is { Kind: OrbLinesKind.Skydive })
+        {
+            var label = Advance(content.First.Glyph, OrbFont.Title, t);
+            var rate = Width(content.Second, t, OrbLinesPlacement.Gap * t, NumberWidth(content.Second.Number, t, 0), unit: true);
+            return Math.Max(label, rate) <= placement.Fit * s;
+        }
+
         if (content is not { Kind: OrbLinesKind.Intelligence })
         {
             return LineWidth(t, content?.Bits ?? false) <= placement.Fit * s;
@@ -168,6 +175,14 @@ public sealed class OrbLinesDraw
         var (top, bottom) = placement.Baselines(ctx.CenterY + shift, ctx.Size, content.Kind);
         var paint = new LinePaint(colors.Number.MultiplyAlpha(alpha), colors.Secondary.MultiplyAlpha(alpha), colors.Shadow?.MultiplyAlpha(alpha),
             colors.Shadow is null ? 0 : colors.ShadowSigma, clip);
+        if (content.Kind == OrbLinesKind.Skydive)
+        {
+            var label = content.First.Glyph;
+            Text(list, label, OrbFont.Title, t, ctx.CenterX - Advance(label, OrbFont.Title, t) / 2, top, paint, ctx.Scale);
+            TextLine(list, ctx, content.Second, t, OrbLinesPlacement.Gap * t, true, bottom, paint);
+            return;
+        }
+
         if (content.Kind == OrbLinesKind.Traffic)
         {
             var gap = OrbLinesPlacement.Gap * t;
@@ -219,7 +234,10 @@ public sealed class OrbLinesDraw
         var small = OrbLinesPlacement.UnitScale * size;
         var pixels = ctx.Scale;
         var x = ctx.CenterX - Width(line, size, gap, NumberWidth(line.Number, size, paint.Sigma), unit) / 2;
-        x = Text(list, line.Glyph, OrbFont.Title, small, x, baseline, paint, pixels) + gap;
+        if (line.Glyph.Length > 0)
+        {
+            x = Text(list, line.Glyph, OrbFont.Title, small, x, baseline, paint, pixels) + gap;
+        }
         x = Number(list, line.Number, size, x, baseline, paint, pixels);
         if (unit && line.Unit.Length > 0)
         {
@@ -356,7 +374,8 @@ public sealed class OrbLinesDraw
     {
         var small = OrbLinesPlacement.UnitScale * size;
         var tail = unit && line.Unit.Length > 0 ? gap + Advance(line.Unit, OrbFont.Unit, small) : 0;
-        return Advance(line.Glyph, OrbFont.Title, small) + gap + number + tail;
+        var prefix = line.Glyph.Length > 0 ? Advance(line.Glyph, OrbFont.Title, small) + gap : 0;
+        return prefix + number + tail;
     }
 
     private double NumberWidth(ReadOnlySpan<char> number, double size, double sigma)

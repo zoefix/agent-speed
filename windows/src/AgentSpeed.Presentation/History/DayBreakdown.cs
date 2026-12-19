@@ -110,7 +110,8 @@ public sealed record DayBreakdown(BreakdownKind Kind, DateOnly Day, long Output,
             foreach (var model in record.Models ?? [])
             {
                 var name = model.Model?.Trim();
-                if (string.IsNullOrEmpty(name) || (model.Output <= 0 && model.Requests <= 0))
+                if (string.IsNullOrEmpty(name) || (model.Output <= 0 && model.Requests <= 0
+                    && !(metric == HistoryChartMetric.Cost && model.Cost?.CostMicroUsd > 0)))
                 {
                     continue;
                 }

@@ -3,6 +3,23 @@ using AgentSpeed.Core.Traffic;
 
 namespace AgentSpeed.Presentation.History;
 
+/// <summary>Intraday coordinates are local minutes, independent of the day-based history range.</summary>
+public readonly record struct HistoryTimeAxis(int FirstMinute, int StepMinutes, int Count)
+{
+    public static HistoryTimeAxis Hours => new(0, 60, 24);
+
+    public int MinuteAt(int slot) => FirstMinute + slot * StepMinutes;
+
+    public int IndexAt(int minute)
+        => minute < FirstMinute || minute >= MinuteAt(Count) ? -1 : (minute - FirstMinute) / StepMinutes;
+
+    public string Label(int slot)
+    {
+        var minute = MinuteAt(slot);
+        return FormattableString.Invariant($"{minute / 60:00}:{minute % 60:00}");
+    }
+}
+
 /// <summary>
 /// What the daily chart draws: one stack of per-source output (or cost in display units) per day of a range (bottom
 /// first) and the day's average speed (none for cost). Traffic is mirrored: download stacks above the axis, upload
@@ -21,18 +38,24 @@ public sealed class HistoryBars
     /// <param name="below">Per day and source (in <paramref name="order"/>), the part drawn below the axis (upload).</param>
     /// <param name="outline">Per day, the outline drawn behind the bars (this computer's traffic).</param>
     /// <param name="notRecordedDays">How many days at the start of the range were not recorded (traffic before measuring began).</param>
+    /// <param name="timeAxis">Optional local clock slots for a single day.</param>
     public HistoryBars(DayRange range, IReadOnlyList<SourceKind> order, double[][] values, double?[] speeds,
         HistoryChartMetric metric = HistoryChartMetric.Output, bool[]? present = null, double[][]? below = null,
-        TrafficPair[]? outline = null, int notRecordedDays = 0)
+        TrafficPair[]? outline = null, int notRecordedDays = 0, HistoryTimeAxis? timeAxis = null)
     {
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(speeds);
-        if (values.Length != range.DayCount || speeds.Length != range.DayCount || (present is not null && present.Length != range.DayCount)
-            || (below is not null && below.Length != range.DayCount) || (outline is not null && outline.Length != range.DayCount))
+        var count = timeAxis?.Count ?? range.DayCount;
+        if ((timeAxis is { } axis && (!range.IsSingleDay || axis.FirstMinute < 0 || axis.StepMinutes < 1 ||
+            axis.Count < 1 || axis.FirstMinute + (long)axis.StepMinutes * count > 1440))
+            || values.Length != count || speeds.Length != count
+            || (present is not null && present.Length != count) || (below is not null && below.Length != count)
+            || (outline is not null && outline.Length != count))
         {
-            throw new ArgumentException("One value set and one speed per day of the range are required.", nameof(values));
+            throw new ArgumentException("One value set and one speed per chart interval are required.", nameof(values));
         }
+        TimeAxis = timeAxis;
 
         Range = range;
         Order = order;
@@ -97,6 +120,13 @@ public sealed class HistoryBars
 
     public DayRange Range { get; }
 
+    public HistoryTimeAxis? TimeAxis { get; }
+
+    public DateOnly DateAt(int index) => TimeAxis.HasValue ? Range.Start : Range.DayAt(index);
+
+    public int CurrentIndex(DateOnly today, TimeOnly now) => !Range.Contains(today) ? -1
+        : TimeAxis is { } time ? time.IndexAt(now.Hour * 60 + now.Minute) : Range.IndexOf(today);
+
     /// <summary>Output tokens with the speed line, or cost in the display currency without it.</summary>
     public HistoryChartMetric Metric { get; }
 
@@ -140,7 +170,7 @@ public sealed class HistoryBars
 
     public TrafficPair OutlineOf(DateOnly day) => Range.Contains(day) ? Outline(Range.IndexOf(day)) : default;
 
-    private double Find(double[][] rows, DateOnly day, SourceKind source)
+    private double Find(double[][] rows, DateOnly day, SourceKind source, int? slot = null)
     {
         if (!Range.Contains(day))
         {
@@ -151,7 +181,11 @@ public sealed class HistoryBars
         {
             if (Order[k] == source)
             {
-                var row = rows[Range.IndexOf(day)];
+                if (TimeAxis.HasValue && slot is null)
+                {
+                    return rows.Sum(r => k < r.Length ? r[k] : 0);
+                }
+                var row = rows[TimeAxis.HasValue ? slot!.Value : Range.IndexOf(day)];
                 return k < row.Length ? row[k] : 0;
             }
         }
@@ -287,7 +321,7 @@ public sealed class HistoryBars
         var below = _below?.Select(row => row.Select(v => v * f).ToArray()).ToArray();
         var outline = _outline?.Select(o => new TrafficPair(o.Above * f, o.Below * f)).ToArray();
         return new HistoryBars(Range, Order, values, (double?[])_speeds.Clone(), Metric, (bool[]?)_present?.Clone(), below, outline,
-            NotRecordedDays);
+            NotRecordedDays, TimeAxis);
     }
 
     /// <summary>
@@ -300,6 +334,12 @@ public sealed class HistoryBars
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
+        // Different time intervals don't have matching slots. Grow the new series from zero.
+        if (from.TimeAxis != to.TimeAxis || (to.TimeAxis.HasValue && from.Range != to.Range))
+        {
+            return to.Scaled(t);
+        }
+
         var order = to.Order.Concat(from.Order.Where(s => !to.Order.Contains(s))).ToArray();
         var mirrored = from.IsMirrored || to.IsMirrored;
         var outlined = from.HasOutline || to.HasOutline;
@@ -308,15 +348,15 @@ public sealed class HistoryBars
         var outline = outlined ? new TrafficPair[to.Count] : null;
         for (var i = 0; i < values.Length; i++)
         {
-            var day = to.Range.DayAt(i);
+            var day = to.DateAt(i);
             var row = new double[order.Length];
             var under = mirrored ? new double[order.Length] : null;
             for (var k = 0; k < order.Length; k++)
             {
-                row[k] = Lerp(from.ValueOf(day, order[k]), k < to.Order.Count ? to._values[i][k] : 0, t);
+                row[k] = Lerp(from.Find(from._values, day, order[k], i), k < to.Order.Count ? to._values[i][k] : 0, t);
                 if (under is not null)
                 {
-                    under[k] = Lerp(from.BelowOf(day, order[k]), k < to.Order.Count && to._below is { } b ? b[i][k] : 0, t);
+                    under[k] = Lerp(from._below is null ? 0 : from.Find(from._below, day, order[k], i), k < to.Order.Count && to._below is { } b ? b[i][k] : 0, t);
                 }
             }
 
@@ -335,7 +375,7 @@ public sealed class HistoryBars
         }
 
         return new HistoryBars(to.Range, order, values, (double?[])to._speeds.Clone(), to.Metric, (bool[]?)to._present?.Clone(), below,
-            outline, to.NotRecordedDays);
+            outline, to.NotRecordedDays, to.TimeAxis);
 
         static double Lerp(double a, double b, double t) => Math.Max(0, a + (b - a) * t);
     }

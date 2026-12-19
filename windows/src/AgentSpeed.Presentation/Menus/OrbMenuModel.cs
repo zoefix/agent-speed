@@ -111,9 +111,8 @@ public static class OrbMenuModel
     }
 
     /// <summary>
-    /// <c>orbs.traffic</c> ▸ <c>orbs.traffic.sources</c> / <c>orbs.traffic.machine</c> / <c>orbs.traffic.intelligence</c> /
-    /// <c>orbs.traffic.off</c>, a check on the current one (DESIGN 10). The network choices are disabled while measuring is
-    /// off (intelligence needs no measuring); without per-process data the sources choice adds <c>traffic.unavailable.short</c>.
+    /// The two-line readout menu, with the current choice checked (DESIGN 10). Only the network choices need traffic
+    /// measurement. Without per-process data the sources choice adds <c>traffic.unavailable.short</c>.
     /// The quick menu's per-orb submenu has the same item.
     /// </summary>
     internal static MenuRow TrafficMenu(OrbDefinition orb, AppSettings settings, Localizer localizer, bool sourceTraffic)
@@ -121,7 +120,7 @@ public static class OrbMenuModel
         var measuring = settings.Traffic.Enabled;
         MenuRow Choice(string key, OrbTraffic traffic) =>
             Toggle(localizer[key], orb.Traffic == traffic, new MenuAction.SetOrbTraffic(orb.Id, traffic), measuring || !OrbTraffics.IsNetwork(traffic));
-        return Submenu(localizer["orbs.traffic"],
+        return Submenu(localizer["win.orb.readout"],
         [
             Choice("orbs.traffic.sources", OrbTraffic.Sources) with
             {
@@ -129,6 +128,11 @@ public static class OrbMenuModel
             },
             Choice("orbs.traffic.machine", OrbTraffic.Machine),
             Choice("orbs.traffic.intelligence", OrbTraffic.Intelligence),
+            Toggle(localizer["win.skydive.title"], orb.Traffic == OrbTraffic.Skydive, new MenuAction.SetOrbTraffic(orb.Id, OrbTraffic.Skydive),
+                OrbTraffics.CanShowSkydive(orb, settings)) with
+            {
+                Detail = OrbTraffics.CanShowSkydive(orb, settings) ? null : localizer["win.skydive.orbUnavailable"],
+            },
             Choice("orbs.traffic.off", OrbTraffic.Off),
         ]);
     }

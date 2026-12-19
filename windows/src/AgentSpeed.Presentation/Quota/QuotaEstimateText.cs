@@ -136,6 +136,10 @@ public static class QuotaEstimateText
         if (cost is not null)
         {
             lines.Add(loc.Format("quota.estimate.used", cost.AmountWithUsd(estimate.UsedMicroUsd)));
+            if (estimate.SkydiveMicroUsd > 0)
+            {
+                lines.Add(loc["win.skydive.included"] + " · " + cost.AmountWithUsd(estimate.SkydiveMicroUsd));
+            }
             if (kind == CapKind.About)
             {
                 var low = Math.Min(estimate.LowMicroUsd ?? bound, bound);
