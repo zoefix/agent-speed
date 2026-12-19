@@ -44,7 +44,7 @@ struct MinimaxAdvisorTests {
             startMs: end - 49_324, endMs: end, usage: TokenUsage(input: 232_649, cachedInput: 896, output: 3052),
             provider: "minimax"))
         let state = try #require(source.agentStates[id])
-        #expect(state.model == "MiniMax-M4" && state.phase == .generating && state.inFlightStartMs == end)
+        #expect(state.model == "MiniMax-M3.1-Flash" && state.phase == .generating && state.inFlightStartMs == end)
         #expect(state.actions.actions.map(\.tool) == ["advisor", "advisor"])
         #expect(update.toolResults.map(\.afterUpserts) == [1, 1])
         #expect(state.actions.actions.allSatisfy {
@@ -72,7 +72,7 @@ struct MinimaxAdvisorTests {
         #expect(update.upserts.first?.upsert.isCompletion == true && update.upserts.first?.seeded == false)
         let state = try #require(source.agentStates[id])
         #expect(state.phase == .generating && state.inFlightStartMs == t0 && state.lastLineMs == t0 + 3000)
-        #expect(state.model == "group/reviewer" && state.actions.actions.isEmpty && update.toolResults.isEmpty)
+        #expect(state.model == "MiniMax-M4" && state.actions.actions.isEmpty && update.toolResults.isEmpty)
     }
 
     @Test func failedConsultationsCountOnlyWithUsageEvenWithoutDuration() throws {
