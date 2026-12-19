@@ -75,7 +75,7 @@ internal sealed partial class HistoryWindow : Window
 
         model.Updated += OnModelUpdated;
         Chart.HoverChanged += OnChartHover;
-        Chart.DayActivated += (_, day) => Table.Reveal(day, _scroller);
+        Chart.DayActivated += (_, day) => ActivateChartDay(day);
         Table.HoverDayChanged += (_, day) => Chart.LinkedDay = day;
         Table.SpansChanged += (_, _) =>
         {
@@ -100,7 +100,14 @@ internal sealed partial class HistoryWindow : Window
         SubscriptionsGroup.IsVisibleChanged += (_, _) => UpdateToolbar();
         SubscriptionsCheck.SizeChanged += (_, _) => UpdateToolbar();
         ContentRendered += OnContentRendered;
-        PageScroller.ScrollChanged += (_, _) => UpdateScrollDivider();
+        PageScroller.ScrollChanged += (_, e) =>
+        {
+            UpdateScrollDivider();
+            if (_hoverIndex.HasValue && (e.VerticalChange != 0 || e.ViewportHeightChange != 0))
+            {
+                ShowHoverCard(scrolling: true);
+            }
+        };
         Chart.IsVisibleChanged += (_, _) =>
         {
             if (Chart.IsVisible && _entered)
@@ -230,7 +237,18 @@ internal sealed partial class HistoryWindow : Window
                 NotRecorded = loc["history.traffic.notRecorded"],
                 TrafficAccessible = index => HistoryTooltipText.AccessibleTraffic(range.DayAt(index), _model.TrafficAt(range.DayAt(index)), today, loc),
             };
-            Chart.SetData(_model.Bars, _model.DayAt, _model.Source, today, texts, transition);
+            if (_model.IsSkydive && _model.Skydive is { } page)
+            {
+                texts = texts with
+                {
+                    Unit = "cmd/s", Axis = page.Axis, SlotAccessible = page.Accessible,
+                    SpeedLabel = value => value.ToString("0.####", loc.Culture),
+                    SeriesColor = HistoryViewModel.SkydiveColor, SeriesKey = page.Metric.ToString(),
+                    Discrete = page.Metric != SkydiveMetric.Cost,
+                };
+            }
+            Chart.SetData(_model.Bars, _model.DayAt, _model.IsSkydive ? SourceKind.Codex : _model.Source, today, texts, transition);
+            UpdateCardRows();
             SyncRange();
             SyncMetric();
             SyncModeKind();
@@ -248,6 +266,10 @@ internal sealed partial class HistoryWindow : Window
             UnpricedFlyout.IsOpen = false;
         }
         UpdateHeader();
+        if (_model.IsSkydive)
+        {
+            UpdateActivitySort();
+        }
         if (update == HistoryUpdate.Filter)
         {
             _hoverIndex = null;
@@ -279,6 +301,11 @@ internal sealed partial class HistoryWindow : Window
         _syncingMetric = true;
         try
         {
+            ActivityCommands.IsChecked = _model.ActivityMetric == SkydiveMetric.Commands;
+            ActivityTime.IsChecked = _model.ActivityMetric == SkydiveMetric.Activity;
+            ActivityCost.IsChecked = _model.ActivityMetric == SkydiveMetric.Cost;
+            ActivityMinutes.IsChecked = _model.Skydive?.IsMinutes == true;
+            ActivityHours.IsChecked = !ActivityMinutes.IsChecked;
             MetricOutput.IsChecked = _model.Metric == HistoryChartMetric.Output;
             MetricCost.IsChecked = _model.Metric == HistoryChartMetric.Cost;
             MetricTraffic.IsChecked = _model.Metric == HistoryChartMetric.Traffic;
@@ -518,31 +545,42 @@ internal sealed partial class HistoryWindow : Window
         if (e.OriginalSource is DependencyObject source
             && ItemsControl.ContainerFromElement(BreakdownList, source) is ListBoxItem { DataContext: BreakdownRowView row })
         {
-            ShowModelsOf(row, keyboard: false);
+            OpenBreakdown(row, keyboard: false);
         }
     }
 
     private void OnBreakdownKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is ListBoxItem { DataContext: BreakdownRowView row } && row.IsSource)
+        if (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is ListBoxItem { DataContext: BreakdownRowView row } && row.CanOpen)
         {
-            ShowModelsOf(row, keyboard: true);
+            OpenBreakdown(row, keyboard: true);
             e.Handled = true;
         }
     }
 
     /// <summary>A source bar opens that source's models for the same day; keyboard focus moves to the first model bar.</summary>
-    private void ShowModelsOf(BreakdownRowView row, bool keyboard)
+    private void OpenBreakdown(BreakdownRowView row, bool keyboard)
     {
-        if (!row.IsSource)
+        if (!row.CanOpen)
         {
             return;
         }
 
         // Rebuilding the list inside its own input event would pull the item out from under the event route.
         var source = row.Source;
+        var skydive = row.OpensSkydive;
         Dispatcher.BeginInvoke(() =>
         {
+            if (skydive)
+            {
+                _model.SetSource(null, skydive: true);
+                _scroller.ScrollTo(0, ReduceMotion);
+                if (keyboard)
+                {
+                    Chart.Focus();
+                }
+                return;
+            }
             _model.SetSource(source);
             if (keyboard)
             {
@@ -564,6 +602,8 @@ internal sealed partial class HistoryWindow : Window
     }
 
     // ---- Export ----
+
+    private void OnSkydiveHistory(object sender, RoutedEventArgs e) => _model.SetSource(null, skydive: true);
 
     private void OnExport(object sender, RoutedEventArgs e) => SaveExport(_model.ExportCsv());
 
@@ -665,11 +705,11 @@ internal sealed partial class HistoryWindow : Window
         ShowHoverCard();
     }
 
-    private void ShowHoverCard()
+    private void ShowHoverCard(bool scrolling = false)
     {
         var traffic = _model.Bars.Metric == HistoryChartMetric.Traffic;
-        if (_hoverIndex is not { } index || _model.IsEmpty || !Chart.IsVisible || index >= _model.Range.DayCount
-            || (traffic ? !_model.Bars.HasData(index) : _model.DayAt(index) is null))
+        if (_hoverIndex is not { } index || _model.IsEmpty || !Chart.IsVisible || index >= _model.Bars.Count
+            || (traffic || _model.IsSkydive ? !_model.Bars.HasData(index) : _model.DayAt(index) is null))
         {
             HoverCard.Hide();
             return;
@@ -682,16 +722,29 @@ internal sealed partial class HistoryWindow : Window
             return;
         }
 
-        var model = traffic ? TrafficTooltipFor(_model.Range.DayAt(index)) : TooltipFor(_model.DayAt(index)!);
+        var model = _model.IsSkydive ? ActivityTooltip(index)
+            : traffic ? TrafficTooltipFor(_model.Range.DayAt(index)) : TooltipFor(_model.DayAt(index)!);
         var size = HoverCard.MeasureCard(model);
         var chart = Chart.TranslatePoint(new Point(0, 0), Overlay);
         var card = ChartCard.TranslatePoint(new Point(0, 0), Overlay);
         var boundsLeft = card.X - 10;
         var boundsWidth = ChartCard.ActualWidth + 20;
         var plot = Chart.Plot;
+        // Overlay covers the entire scrollable page. Fit the card between the fixed toolbar and
+        // footer even when only the edge of the chart is visible, or hide it when the plot scrolls away.
+        var top = PageScroller.TranslatePoint(new Point(0, 0), Overlay).Y;
+        var bottom = top + PageScroller.ViewportHeight;
+        if (chart.Y + plot.Bottom < top || chart.Y + plot.Top > bottom)
+        {
+            HoverCard.Hide();
+            return;
+        }
+        var boundsTop = Math.Max(0, top + 6);
+        var boundsBottom = Math.Min(Overlay.ActualHeight, bottom - 6);
         var (x, y) = HistoryLayout.TooltipPosition(chart.X + slot.Left - boundsLeft, chart.X + slot.Right - boundsLeft,
-            chart.Y + plot.Top + plot.Height / 2, size.Width, size.Height, boundsWidth, Math.Max(Overlay.ActualHeight, size.Height), gap: 2);
-        HoverCard.Show(model, x + boundsLeft, y, ReduceMotion);
+            chart.Y + plot.Top + plot.Height / 2 - boundsTop, size.Width, size.Height,
+            boundsWidth, Math.Max(boundsBottom - boundsTop, size.Height), gap: 2);
+        HoverCard.Show(model, x + boundsLeft, y + boundsTop, ReduceMotion || scrolling);
     }
 
     private TooltipModel TooltipFor(DaySummary day) => ToTooltip(
@@ -735,7 +788,8 @@ internal sealed partial class HistoryWindow : Window
 
     private void UpdateCardRows()
     {
-        var rows = HistoryLayout.CardRows(_model.Cards.Count, PageContent.ActualWidth);
+        var width = PageContent.ActualWidth;
+        var rows = _model.IsSkydive && width < 1030 ? [3, 3] : HistoryLayout.CardRows(_model.Cards.Count, width);
         if (CardRows is { } shown && shown.SequenceEqual(rows))
         {
             return;

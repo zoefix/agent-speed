@@ -145,6 +145,7 @@ public static partial class OrbSubset
 
         return snapshot with
         {
+            Skydive = hosts.Contains(RemoteHost.LocalId) ? snapshot.Skydive : null,
             Agents = agents,
             RestingAgents = snapshot.RestingAgents.Count == 0 ? snapshot.RestingAgents : Filter(snapshot.RestingAgents, SourceSet.Everything, hosts),
             Live = live,

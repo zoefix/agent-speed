@@ -40,6 +40,8 @@ internal sealed class TaskbarRenderer
     private Color _cacheSecondary;
     private double _digitWidth;
     private FormattedText? _unit;
+    private FormattedText? _skydiveLabel;
+    private FormattedText? _skydiveRate;
     private string _unitText = string.Empty;
 
     public TaskbarRenderer()
@@ -98,14 +100,15 @@ internal sealed class TaskbarRenderer
     public int MeasureLength(TaskbarState state, double scale, bool vertical)
     {
         var colors = Palette(state);
-        EnsureCache(scale, colors.Primary, colors.Secondary, state.UnitText);
+        EnsureCache(scale, colors.Primary, colors.Secondary, state);
         if (vertical)
         {
             var lines = state.Mode == BarDisplayMode.GlyphAndValue ? 2 : 1;
             var height = Padding + lines * 20 + (state.ShowUnit && state.Mode != BarDisplayMode.GlyphOnly ? 14 : 0)
                 + (ShowsSecondary(state) ? TaskbarSecondaryText.Height : 0) + (ShowsTraffic(state) ? TaskbarTrafficText.Height : 0)
                 + (ShowsSystemUsage(state) ? TaskbarSystemUsageText.Height : 0) + (ShowsIntelligence(state) ? TaskbarIntelligenceText.Height : 0)
-                + (ShowsQuota(state) ? TaskbarQuotaText.Height : 0) + Padding;
+                + (ShowsQuota(state) ? TaskbarQuotaText.Height : 0)
+                + (_skydiveRate is null ? 0 : TaskbarTrafficText.Height) + Padding;
             return (int)Math.Ceiling(height * scale);
         }
 
@@ -143,6 +146,11 @@ internal sealed class TaskbarRenderer
                 width += _secondary.Width(state.Secondary!, SecondaryCell, _cacheScale, colors.Primary, colors.Secondary);
             }
 
+            if (_skydiveRate is not null)
+            {
+                width += TaskbarTrafficText.Gap + SkydiveWidth;
+            }
+
             if (ShowsTraffic(state))
             {
                 var colors = Palette(state);
@@ -177,7 +185,7 @@ internal sealed class TaskbarRenderer
         bool hovered, bool pressed, nint destination, int destinationBytes)
     {
         var colors = Palette(state);
-        EnsureCache(scale, colors.Primary, colors.Secondary, state.UnitText);
+        EnsureCache(scale, colors.Primary, colors.Secondary, state);
 
         var width = widthPx / scale;
         var height = heightPx / scale;
@@ -260,6 +268,13 @@ internal sealed class TaskbarRenderer
             x += _secondary.Width(state.Secondary!, SecondaryCell, scale, colors.Primary, colors.Secondary);
         }
 
+        if (_skydiveRate is not null)
+        {
+            x += TaskbarTrafficText.Gap;
+            DrawSkydive(dc, x + SkydiveWidth / 2, centerY);
+            x += SkydiveWidth;
+        }
+
         // DESIGN 10, 15: the network block, the system usage block, the intelligence block, then the quota block, each with its
         // own 8 px gap and width.
         if (ShowsTraffic(state))
@@ -321,6 +336,12 @@ internal sealed class TaskbarRenderer
             _secondary.Draw(dc, state.Secondary!, (width - blockWidth) / 2 - TaskbarSecondaryText.Gap, y + TaskbarSecondaryText.Height / 2,
                 SecondaryCell, 1, colors.Primary, colors.Secondary);
             y += TaskbarSecondaryText.Height;
+        }
+
+        if (_skydiveRate is not null)
+        {
+            DrawSkydive(dc, width / 2, y + TaskbarTrafficText.Height / 2);
+            y += TaskbarTrafficText.Height;
         }
 
         if (ShowsTraffic(state))
@@ -405,8 +426,29 @@ internal sealed class TaskbarRenderer
         return text;
     }
 
-    private void EnsureCache(double scale, Color primary, Color secondary, string unitText)
+    private double SkydiveWidth => Math.Max(_skydiveLabel!.Width, _skydiveRate!.Width);
+
+    private void DrawSkydive(DrawingContext dc, double centerX, double centerY)
     {
+        void Line(FormattedText text, double y) =>
+            dc.DrawText(text, new Point(Snap(centerX - text.Width / 2, _cacheScale), Snap(y - text.Height / 2, _cacheScale)));
+
+        Line(_skydiveLabel!, centerY - TaskbarTrafficText.Pitch / 2);
+        Line(_skydiveRate!, centerY + TaskbarTrafficText.Pitch / 2);
+    }
+
+    private void EnsureCache(double scale, Color primary, Color secondary, TaskbarState state)
+    {
+        var unitText = state.UnitText;
+        var rate = state.Mode == BarDisplayMode.GlyphOnly ? null : state.SkydiveRate;
+        if (_skydiveRate?.Text != rate || Math.Abs(scale - _cacheScale) >= 0.001 || primary != _cachePrimary || secondary != _cacheSecondary)
+        {
+            FormattedText Line(string value, Color color) => new(value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                _unitFace, TaskbarTrafficText.TextSize, new SolidColorBrush(color), null, TextFormattingMode.Ideal, scale);
+            _skydiveLabel = rate is null ? null : Line("Skydive", secondary);
+            _skydiveRate = rate is null ? null : Line(rate, primary);
+        }
+
         if (Math.Abs(scale - _cacheScale) < 0.001 && primary == _cachePrimary && secondary == _cacheSecondary && unitText == _unitText)
         {
             return;

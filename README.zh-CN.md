@@ -118,6 +118,8 @@ Agent Speed 只读取 agent 本来就写在你电脑上的记录：
 | 千问 Go!（桌面版的本地任务，Windows 与 macOS） | 应用数据目录中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可选择单个账号的 `projects` 目录 |
 | MiniMax Code（`mcode` 命令行与桌面版的本地模式） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows 为 `%USERPROFILE%\.minimax`；或 `$MINIMAX_DATA_DIR`、`$MAVIS_DATA_DIR`），以及每个配置文件夹 `~/.minimax-<配置>` |
 
+**OpenAI Skydive（Windows）** 在「来源 → Codex」下显示今日指令数和最近 5 秒的平均速度。点击 Skydive 可切换指令、活跃时长和费用图表。点一天的柱子可按小时或分钟查看、排序和导出 CSV。本机明细到期后保留每日汇总。按[本地记录](spec/METRICS.md#13-skydive-commands-windows)估算的费用计入 Codex 的今日费用、用量历史和本机周额度估算。任务栏、悬浮球、看板和分享卡的费用也包括这部分用量。可在「设置 → 数据来源 → Codex · Skydive」调整速度档位和积分单价。静默监听可能没有记录，实际扣费以账单为准。
+
 千问 Go! 每次模型调用结束时写入用量。生成时沿用近期速度估算，工具并行执行时等最后一个结果返回再计时。积分、5 小时和 7 天额度取自千问桌面版最近一次缓存，和会话目录分开。打开千问 Go! 的额度面板可刷新缓存，在 Agent Speed 的「设置 → 数据来源」中可以单独关闭读取。云端任务和普通聊天不计入。千问没有 Linux 版，因此 Linux 版没有千问 Go! 来源。
 
 「思考速度」优先使用单独记录的推理 token 数。缺少计数时，按同一次调用中推理、回复和工具调用的加权长度占比估算，显示 `≈`。推理 token 已包含在总输出中。性能卡取近 30 分钟内最新的 20 次有效响应，至少 3 次有推理记录才显示数值。

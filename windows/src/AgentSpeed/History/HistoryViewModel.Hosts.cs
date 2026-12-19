@@ -73,7 +73,7 @@ internal sealed partial class HistoryViewModel
 
         _host = host;
         Recompute(HistoryUpdate.Filter);
-        FollowTraffic();
+        FollowUsage();
     }
 
     /// <summary>The picker and the records of the host filter, for one recomputation.</summary>

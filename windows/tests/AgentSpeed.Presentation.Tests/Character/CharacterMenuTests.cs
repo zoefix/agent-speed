@@ -32,7 +32,7 @@ public class CharacterMenuTests
         Assert.Equal(En["characters.title"], outline[Array.IndexOf(outline, En["orbs.style"]) + 1]);
         Assert.Contains(En["character.readouts"], outline);
         Assert.DoesNotContain(En["orbs.unit"], outline);
-        Assert.DoesNotContain(En["orbs.traffic"], outline);
+        Assert.DoesNotContain(En["win.orb.readout"], outline);
 
         var characters = Row(menu, "characters.title").Submenu!;
         Assert.Equal([En["characters.auto"], Separator, "Claude-chan", "Kimi-chan", Separator, En["characters.more"]], Outline(characters));

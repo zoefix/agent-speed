@@ -37,6 +37,11 @@ internal sealed record ChartTexts(
 
     /// <summary>A traffic day (by index) for screen readers; the traffic chart's days need no usage.</summary>
     public Func<int, string>? TrafficAccessible { get; init; }
+    public Func<int, string>? SlotAccessible { get; init; }
+    public Func<double, string> SpeedLabel { get; init; } = value => SpeedFormat.Speed(value);
+    public Color? SeriesColor { get; init; }
+    public string? SeriesKey { get; init; }
+    public bool Discrete { get; init; }
 }
 
 internal enum ChartTransition
@@ -208,12 +213,16 @@ internal sealed class HistoryChart : FrameworkElement
     /// <summary>The day highlighted from outside (the table row under the pointer).</summary>
     public DateOnly? LinkedDay
     {
+        set => LinkedIndex = value is { } day && _target.Range.Contains(day) ? _target.Range.IndexOf(day) : null;
+    }
+
+    public int? LinkedIndex
+    {
         set
         {
-            int? index = value is { } day && _target.Range.Contains(day) ? _target.Range.IndexOf(day) : null;
-            if (index != _linkedIndex)
+            if (value != _linkedIndex)
             {
-                _linkedIndex = index;
+                _linkedIndex = value;
                 RenderOverlay();
             }
         }
@@ -224,8 +233,9 @@ internal sealed class HistoryChart : FrameworkElement
     {
         ArgumentNullException.ThrowIfNull(bars);
         var previousRange = _target.Range;
-        var rangeChanged = bars.Range != previousRange;
-        var metricChanged = bars.Metric != _target.Metric;
+        var switchGranularity = _target.TimeAxis != bars.TimeAxis;
+        var rangeChanged = bars.Range != previousRange || switchGranularity;
+        var metricChanged = bars.Metric != _target.Metric || texts.SeriesKey != _texts.SeriesKey;
         _dayAt = dayAt;
         _source = source;
         _today = today;
@@ -240,7 +250,8 @@ internal sealed class HistoryChart : FrameworkElement
         if (rangeChanged)
         {
             _pointerIndex = null;
-            _keyIndex = _keyIndex is { } k && bars.Range.Contains(previousRange.DayAt(k)) ? bars.Range.IndexOf(previousRange.DayAt(k)) : null;
+            _keyIndex = !switchGranularity && !bars.TimeAxis.HasValue && _keyIndex is { } k && bars.Range.Contains(previousRange.DayAt(k))
+                ? bars.Range.IndexOf(previousRange.DayAt(k)) : null;
             _linkedIndex = null;
         }
 
@@ -373,7 +384,8 @@ internal sealed class HistoryChart : FrameworkElement
     public DaySummary? DayAt(int index) => _dayAt(index);
 
     public string AccessibleName(int index) =>
-        _target.IsMirrored && _texts.TrafficAccessible is { } traffic ? traffic(index)
+        _texts.SlotAccessible is { } describe ? describe(index)
+        : _target.IsMirrored && _texts.TrafficAccessible is { } traffic ? traffic(index)
         : _dayAt(index) is { } day ? _texts.Accessible(day) : string.Empty;
 
     /// <summary>Indices of days with data, oldest first (what the automation tree lists).</summary>
@@ -463,7 +475,7 @@ internal sealed class HistoryChart : FrameworkElement
         base.OnMouseLeftButtonUp(e);
         if (_pointerIndex is { } index && _target.HasData(index))
         {
-            DayActivated?.Invoke(this, _target.Range.DayAt(index));
+            DayActivated?.Invoke(this, _target.DateAt(index));
             e.Handled = true;
         }
     }
@@ -493,7 +505,7 @@ internal sealed class HistoryChart : FrameworkElement
         switch (e.Key)
         {
             case Key.Enter or Key.Space when _keyIndex is { } current && _target.HasData(current):
-                DayActivated?.Invoke(this, _target.Range.DayAt(current));
+                DayActivated?.Invoke(this, _target.DateAt(current));
                 e.Handled = true;
                 break;
             case Key.Escape when _keyIndex is not null:
@@ -673,8 +685,20 @@ internal sealed class HistoryChart : FrameworkElement
             new Typeface(FontFamily, FontStyles.Normal, weight ?? FontWeights.Normal, FontStretches.Normal), size, brush, PixelsPerDip);
 
     /// <summary>The value axis above zero, and below it for traffic (null without upload).</summary>
-    private static (AxisTicks Above, AxisTicks? Below) AxesOf(HistoryBars bars) =>
-        bars.IsMirrored ? HistoryChartMath.MirroredTicks(bars.Max, bars.MaxBelow) : (HistoryChartMath.Ticks(bars.Max), null);
+    private (AxisTicks Above, AxisTicks? Below) AxesOf(HistoryBars bars)
+    {
+        if (bars.IsMirrored)
+        {
+            return HistoryChartMath.MirroredTicks(bars.Max, bars.MaxBelow);
+        }
+        var ticks = HistoryChartMath.Ticks(bars.Max);
+        if (_texts.Discrete && ticks.Step != Math.Ceiling(ticks.Step))
+        {
+            var step = Math.Ceiling(ticks.Step);
+            ticks = new AxisTicks(step, Math.Max(1, (int)Math.Ceiling(bars.Max / step)));
+        }
+        return (ticks, null);
+    }
 
     /// <summary>
     /// The value labels of the left axis, at their signed values. On the traffic chart the outermost labels name their
@@ -719,7 +743,7 @@ internal sealed class HistoryChart : FrameworkElement
         {
             for (var i = 0; i <= speedTicks.Intervals; i++)
             {
-                right = Math.Max(right, Text(SpeedFormat.Speed(speedTicks.Value(i)), LabelBrush).WidthIncludingTrailingWhitespace + 10);
+                right = Math.Max(right, Text(_texts.SpeedLabel(speedTicks.Value(i)), LabelBrush).WidthIncludingTrailingWhitespace + 10);
             }
 
             right = Math.Max(right, Text(_texts.Unit, MutedBrush, 10).WidthIncludingTrailingWhitespace + 4);
@@ -795,7 +819,7 @@ internal sealed class HistoryChart : FrameworkElement
             dc.DrawText(label, new Point(f.Plot.Left - 8 - label.WidthIncludingTrailingWhitespace, labelY));
             if (_target.HasSpeed && i <= f.SpeedTicks.Intervals)
             {
-                var speed = Text(SpeedFormat.Speed(f.SpeedTicks.Value(i)), LabelBrush);
+                var speed = Text(_texts.SpeedLabel(f.SpeedTicks.Value(i)), LabelBrush);
                 dc.DrawText(speed, new Point(f.Plot.Right + 8, labelY));
             }
         }
@@ -811,6 +835,28 @@ internal sealed class HistoryChart : FrameworkElement
     {
         if (f.Slots.Slot <= 0)
         {
+            return;
+        }
+
+        if (_target.TimeAxis is { } axis)
+        {
+            ReadOnlySpan<int> steps = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720];
+            var step = 1;
+            foreach (var minutes in steps)
+            {
+                if (minutes >= axis.StepMinutes && f.Slots.Slot * minutes / axis.StepMinutes >= 43)
+                {
+                    step = minutes / axis.StepMinutes;
+                    break;
+                }
+            }
+            dc.DrawText(Text(_texts.MonthDay(_target.Range.Start), LabelBrush, LabelSize, FontWeights.SemiBold), new Point(f.Plot.Left, 2));
+            for (var i = 0; i < _target.Count; i += step)
+            {
+                var label = Text(axis.Label(i), MutedBrush, 10.5);
+                var left = f.Plot.Left + f.Slots.Center(i) - label.WidthIncludingTrailingWhitespace / 2;
+                dc.DrawText(label, new Point(Math.Max(0, left), f.Plot.Bottom + 5));
+            }
             return;
         }
 
@@ -863,7 +909,7 @@ internal sealed class HistoryChart : FrameworkElement
         }
 
         var single = _source is not null;
-        var todayIndex = bars.Range.Contains(_today) ? bars.Range.IndexOf(_today) : -1;
+        var todayIndex = bars.CurrentIndex(_today, TimeOnly.FromDateTime(DateTime.Now));
         var zero = f.ZeroY;
         var aboveHeight = zero - f.Plot.Top;
         var belowHeight = f.Plot.Bottom - zero;
@@ -1157,7 +1203,7 @@ internal sealed class HistoryChart : FrameworkElement
     }
 
     private Brush BarBrush(SourceKind source, bool gradient, bool hatched) =>
-        BarBrushes.For(HighContrast ? SystemColors.HighlightColor : HeatPalette.SourceColor(source).ToColor(), gradient, hatched);
+        BarBrushes.For(HighContrast ? SystemColors.HighlightColor : _texts.SeriesColor ?? HeatPalette.SourceColor(source).ToColor(), gradient, hatched);
 
     private static StreamGeometry RoundedTop(Rect rect, double radius)
     {

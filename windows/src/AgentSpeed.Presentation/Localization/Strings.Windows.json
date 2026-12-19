@@ -1,5 +1,233 @@
 {
   "_comment": "Windows-only UI strings. Same format as spec/strings.json; every key needs zh-Hant, zh-Hans, en and ja.",
+  "win.orb.readout": {
+    "zh-Hant": "附加讀數",
+    "zh-Hans": "附加读数",
+    "en": "Extra readout",
+    "ja": "追加表示"
+  },
+  "win.skydive.title": {
+    "zh-Hant": "Skydive 指令速度",
+    "zh-Hans": "Skydive 指令速度",
+    "en": "Skydive command rate",
+    "ja": "Skydive のコマンド速度"
+  },
+  "win.skydive.rate": {
+    "zh-Hant": "%@ 指令/秒",
+    "zh-Hans": "%@ 指令/秒",
+    "en": "%@ cmd/s",
+    "ja": "%@ コマンド/秒"
+  },
+  "win.skydive.today": {
+    "zh-Hant": "今日 %d 條指令",
+    "zh-Hans": "今日 %d 条指令",
+    "en": "Today · %d commands",
+    "ja": "今日 %d 件"
+  },
+  "win.skydive.hint": {
+    "zh-Hant": "依本機事件估算活動時間，不含無事件的背景聆聽。積分依所選速度換算，實際扣款請以帳單為準。",
+    "zh-Hans": "按本机事件估算活跃时间，无法覆盖无事件的后台监听。积分按所选速度折算，实际扣费以账单为准。",
+    "en": "Time is estimated from local events and misses silent listening. Credits reflect the selected speed. Actual charges may differ.",
+    "ja": "ローカルのイベントから推定するため、無操作での聴取時間は含まれません。選択した速度で換算したクレジットは実際の請求と異なる場合があります。"
+  },
+  "win.skydive.source": {
+    "zh-Hant": "依活動時間換算費用，計入 Codex 的今日費用、用量歷史與本機每週額度估算。指令單獨統計。",
+    "zh-Hans": "按活动时长折算费用，计入 Codex 的今日费用、用量历史和本机周额度估算。指令单独统计。",
+    "en": "Include estimated Skydive costs in Codex totals, history and local weekly quota estimates. Commands are counted separately.",
+    "ja": "Skydive の推定費用を Codex の今日の費用、履歴、ローカルの週間利用枠の推定に含めます。コマンドは個別に集計します。"
+  },
+  "win.skydive.pricing": {
+    "zh-Hant": "換算速度",
+    "zh-Hans": "折算速度",
+    "en": "Estimate at",
+    "ja": "換算速度"
+  },
+  "win.skydive.price": {
+    "zh-Hant": "每千積分價格（美元，預設 40）",
+    "zh-Hans": "每千积分价格（美元，默认 40）",
+    "en": "USD per 1,000 credits (default 40)",
+    "ja": "1,000 クレジットの米ドル価格（初期値 40）"
+  },
+  "win.skydive.credits": {
+    "zh-Hant": "約 %@ 積分",
+    "zh-Hans": "约 %@ 积分",
+    "en": "≈ %@ credits",
+    "ja": "約 %@ クレジット"
+  },
+  "win.skydive.activity": {
+    "zh-Hant": "估計活動時間",
+    "zh-Hans": "估计活跃时长",
+    "en": "Est. active time",
+    "ja": "推定稼働時間"
+  },
+  "win.skydive.estimated": {
+    "zh-Hant": "估計費用",
+    "zh-Hans": "估算费用",
+    "en": "Est. cost",
+    "ja": "推定費用"
+  },
+  "win.skydive.included": {
+    "zh-Hant": "其中 Skydive（估算）",
+    "zh-Hans": "其中 Skydive（估算）",
+    "en": "Includes Skydive (est.)",
+    "ja": "うち Skydive（推定）"
+  },
+  "win.skydive.cost": {
+    "zh-Hant": "Skydive 估算",
+    "zh-Hans": "Skydive 估算",
+    "en": "Skydive estimate",
+    "ja": "Skydive 推定"
+  },
+  "win.skydive.commands": {
+    "zh-Hant": "指令",
+    "zh-Hans": "指令",
+    "en": "Commands",
+    "ja": "コマンド"
+  },
+  "win.skydive.results": {
+    "zh-Hant": "執行結果",
+    "zh-Hans": "执行结果",
+    "en": "Results",
+    "ja": "実行結果"
+  },
+  "win.skydive.reasoning": {
+    "zh-Hant": "推理事件",
+    "zh-Hans": "推理事件",
+    "en": "Reasoning events",
+    "ja": "推論イベント"
+  },
+  "win.skydive.average": {
+    "zh-Hant": "平均速度",
+    "zh-Hans": "平均速度",
+    "en": "Average rate",
+    "ja": "平均速度"
+  },
+  "win.skydive.peak": {
+    "zh-Hant": "峰值速度",
+    "zh-Hans": "峰值速度",
+    "en": "Peak rate",
+    "ja": "最高速度"
+  },
+  "win.skydive.hourly": {
+    "zh-Hant": "每小時活動",
+    "zh-Hans": "每小时活动",
+    "en": "Hourly activity",
+    "ja": "時間別の活動"
+  },
+  "win.skydive.hour": {
+    "zh-Hant": "時段",
+    "zh-Hans": "时段",
+    "en": "Time",
+    "ja": "時刻"
+  },
+  "win.skydive.creditUnit": {
+    "zh-Hant": "積分",
+    "zh-Hans": "积分",
+    "en": "Credits",
+    "ja": "クレジット"
+  },
+  "win.skydive.bestHour": {
+    "zh-Hant": "最高時段 %@",
+    "zh-Hans": "最高时段 %@",
+    "en": "Peak at %@",
+    "ja": "最高 %@"
+  },
+  "win.skydive.activeHours": {
+    "zh-Hant": "有活動的時段 %d 個",
+    "zh-Hans": "活跃时段 %d 个",
+    "en": "Active in %d hours",
+    "ja": "活動した時間帯 %d 件"
+  },
+  "win.skydive.duration": {
+    "zh-Hant": "活躍時間",
+    "zh-Hans": "活跃时长",
+    "en": "Active time",
+    "ja": "稼働時間"
+  },
+  "win.skydive.hourlyHint": {
+    "zh-Hant": "點選日期查看每小時或每分鐘的活動。詳細記錄到期後只顯示每日彙總。",
+    "zh-Hans": "点击日期可按小时或分钟查看活动。明细到期后仅显示每日汇总。",
+    "en": "Select a date for hourly or minute details. Only daily totals remain after local records expire.",
+    "ja": "日付を選んで時間別または分別の活動を表示します。ローカルの記録が期限切れになると日別の合計のみ表示されます。"
+  },
+  "win.skydive.noHours": {
+    "zh-Hant": "本機已無完整的每小時紀錄。顯示當日彙總。",
+    "zh-Hans": "本机已没有完整的小时记录，当前显示当天汇总。",
+    "en": "Hourly records have expired. Showing the daily total.",
+    "ja": "時間別の記録が残っていないため、日別の合計を表示しています。"
+  },
+  "win.skydive.byHour": {
+    "zh-Hant": "按小時",
+    "zh-Hans": "按小时",
+    "en": "Hourly",
+    "ja": "時間別"
+  },
+  "win.skydive.byMinute": {
+    "zh-Hant": "按分鐘",
+    "zh-Hans": "按分钟",
+    "en": "Minutes",
+    "ja": "分ごと"
+  },
+  "win.skydive.minutely": {
+    "zh-Hant": "每分鐘活動",
+    "zh-Hans": "每分钟活动",
+    "en": "Activity by minute",
+    "ja": "1分ごとの活動"
+  },
+  "win.skydive.activeMinutes": {
+    "zh-Hant": "有活動的分鐘數 %d",
+    "zh-Hans": "有活动的分钟数 %d",
+    "en": "Active in %d minutes",
+    "ja": "活動があった分数 %d"
+  },
+  "win.skydive.orbUnavailable": {
+    "zh-Hant": "請啟用 Skydive，並將這台電腦與 Codex 納入懸浮球的範圍。",
+    "zh-Hans": "请启用 Skydive，并在悬浮球的范围中包含本机和 Codex。",
+    "en": "Enable Skydive and include this computer and Codex in the orb’s selection.",
+    "ja": "Skydive を有効にして、このコンピューターと Codex を選択範囲に含めてください。"
+  },
+  "win.skydive.open": {
+    "zh-Hant": "檢視 Skydive 指令、活動時間和估算費用",
+    "zh-Hans": "查看 Skydive 指令、活跃时长和估算费用",
+    "en": "View Skydive commands, active time and estimated cost",
+    "ja": "Skydive のコマンド、稼働時間と推定費用を表示"
+  },
+  "win.skydive.daily": {
+    "zh-Hant": "每日活動",
+    "zh-Hans": "每日活动",
+    "en": "Daily activity",
+    "ja": "日別の活動"
+  },
+  "win.skydive.date": {
+    "zh-Hant": "日期",
+    "zh-Hans": "日期",
+    "en": "Date",
+    "ja": "日付"
+  },
+  "win.skydive.rateNote": {
+    "zh-Hant": "每分鐘 %@ 積分 · 依目前設定重算整個日期範圍",
+    "zh-Hans": "每分钟 %@ 积分 · 按当前设置重新计算所选日期范围",
+    "en": "%@ credits/min · Current settings apply to the entire range",
+    "ja": "毎分 %@ クレジット · 選択期間全体に現在の設定を適用"
+  },
+  "win.skydive.method": {
+    "zh-Hant": "同一秒只算一次，相隔 5 秒以內的活動連續計時。平均速度為指令數除以活動秒數，峰值取連續 5 秒的最高平均。",
+    "zh-Hans": "同一秒只算一次，相隔 5 秒以内的活动连续计时。平均速度为指令数除以活跃秒数，峰值取连续 5 秒的最高平均。",
+    "en": "Each occupied second counts once. Gaps up to 5 seconds are included. Average uses active seconds. Peak is the best 5-second average.",
+    "ja": "同じ秒は一度だけ数え、5 秒以内の間隔は連続して計測します。平均は稼働秒数で算出し、ピークは 5 秒間の最高平均です。"
+  },
+  "win.skydive.bar": {
+    "zh-Hant": "有活動時在工作列顯示最近 5 秒的平均指令速度。",
+    "zh-Hans": "有活动时在任务栏显示最近 5 秒的平均指令速度。",
+    "en": "Show the 5-second command rate on the taskbar during activity.",
+    "ja": "動作中に直近 5 秒の平均コマンド速度をタスクバーに表示します。"
+  },
+  "win.skydive.orb": {
+    "zh-Hant": "有活動時在懸浮窗顯示最近 5 秒的平均指令速度。",
+    "zh-Hans": "有活动时在悬浮窗显示最近 5 秒的平均指令速度。",
+    "en": "Show the 5-second command rate on the orb during activity.",
+    "ja": "動作中に直近 5 秒の平均コマンド速度をオーブに表示します。"
+  },
   "win.chart.peak": {
     "zh-Hant": "峰值 %@",
     "zh-Hans": "峰值 %@",

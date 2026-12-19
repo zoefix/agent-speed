@@ -120,7 +120,9 @@ public static partial class OrbSubset
         var order = new List<string>();
         foreach (var status in snapshot.Sources)
         {
-            if (!members.Contains(status.Kind) || IsUnavailable(status))
+            // The local Skydive recorder can run independently of the Codex token monitor.
+            var hasActivityCost = status.Kind == SourceKind.Codex && snapshot.Skydive is not null && status.TodayCost.CostMicroUsd > 0;
+            if (!members.Contains(status.Kind) || (IsUnavailable(status) && !hasActivityCost))
             {
                 continue;
             }

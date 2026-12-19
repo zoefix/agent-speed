@@ -529,8 +529,14 @@ internal sealed partial class OrbsPaneViewModel : ObservableObject
         }
     }
 
-    /// <summary><c>orbs.traffic.hint</c>, or <c>orbs.traffic.hint.intel</c> while the intelligence readout is chosen.</summary>
-    public string TrafficHint => _loc[Orb?.Traffic == OrbTraffic.Intelligence ? "orbs.traffic.hint.intel" : "orbs.traffic.hint"];
+    public bool CanShowSkydive => Orb is { } orb && OrbTraffics.CanShowSkydive(orb, S);
+
+    public string TrafficHint => _loc[Orb?.Traffic switch
+    {
+        OrbTraffic.Intelligence => "orbs.traffic.hint.intel",
+        OrbTraffic.Skydive => CanShowSkydive ? "win.skydive.orb" : "win.skydive.orbUnavailable",
+        _ => "orbs.traffic.hint",
+    }];
 
     public bool SizeSmall { get => SizePresetIndex == 0; set => SetPreset(value, 0); }
 
@@ -931,6 +937,7 @@ internal sealed partial class OrbsPaneViewModel : ObservableObject
         OnPropertyChanged(nameof(UnitCost));
         OnPropertyChanged(nameof(UnitCostLabel));
         OnPropertyChanged(nameof(TrafficIndex));
+        OnPropertyChanged(nameof(CanShowSkydive));
         OnPropertyChanged(nameof(TrafficHint));
         OnPropertyChanged(nameof(AlwaysOnTop));
         OnPropertyChanged(nameof(ClickThrough));

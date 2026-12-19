@@ -101,6 +101,40 @@ public readonly record struct Rate(double Output = 0, double Total = 0)
     public static Rate Zero => default;
 }
 
+/// <summary>Local Skydive history. Commands are neither tokens nor API requests.</summary>
+public sealed record SkydiveActivity(long CommandsToday, long RecentCommands, bool Active)
+{
+    public const int WindowSeconds = 5;
+    public double CommandsPerSecond => (double)RecentCommands / WindowSeconds;
+    public SkydiveDay? Today { get; init; }
+
+    // Local quota estimation only. Never serialized as token usage or sent to a reporting service.
+    internal IReadOnlyList<SkydiveMinute> Minutes { get; init; } = [];
+}
+
+/// <summary>Credit equivalent, independent of the API token price table.</summary>
+public readonly record struct SkydivePricing(bool Fastest, decimal UsdPerThousand)
+{
+    public int CreditsPerMinute => Fastest ? 500 : 50;
+    public decimal Credits(long seconds) => (decimal)seconds * CreditsPerMinute / 60m;
+    public long MicroUsd(long seconds) => (long)Math.Round(Credits(seconds) * UsdPerThousand * 1000m);
+}
+
+internal readonly record struct SkydiveMinute(long StartMs, int Seconds);
+
+/// <summary>Skydive event metadata only. Active seconds are an estimate, never a billing receipt.</summary>
+public sealed record SkydiveDay(DateOnly Day, long Commands, long Results, long Reasoning, long ActiveSeconds, long PeakCommands)
+{
+    /// <summary>Local clock hours while the source still retains all events. Only day totals persist.</summary>
+    public IReadOnlyDictionary<int, SkydiveDay>? Hours { get; init; }
+
+    /// <summary>Local minute of day, 0 through 1439. Like Hours, derived in memory only.</summary>
+    public IReadOnlyDictionary<int, SkydiveDay>? MinuteActivity { get; init; }
+
+    public double Average => ActiveSeconds > 0 ? (double)Commands / ActiveSeconds : 0;
+    public double Peak => (double)PeakCommands / SkydiveActivity.WindowSeconds;
+}
+
 /// <param name="Time">Start of the one-second bucket.</param>
 public sealed record HistoryPoint(DateTimeOffset Time, Rate Measured, Rate Estimated);
 
@@ -266,6 +300,9 @@ public sealed record SpeedSnapshot(
     ResponseSummary? LastResponse,
     IReadOnlyList<MonitorWarning> Warnings)
 {
+    /// <summary>Local display only. Null when no Skydive history is readable.</summary>
+    public SkydiveActivity? Skydive { get; init; }
+
     /// <summary>
     /// Today's measured output peak of every source set requested with <see cref="LiveMonitor.SetSubsets"/>
     /// (METRICS 6.8), keyed by the requested set: the maximum 3-bucket trailing average of the enabled members' summed
@@ -406,6 +443,9 @@ public sealed record MonitorConfiguration(
     /// <summary>Every source's location list (METRICS 2.1); remote hosts never use them (REMOTE 3.3).</summary>
     public LocationLists Locations { get; init; } = LocationLists.Automatic;
 
+    // Non-token source. Older callers supplying only an enabled set inherit Codex's switch.
+    public bool SkydiveEnabled { get; init; } = EnabledSources.Contains(SourceKind.Codex);
+
     /// <summary>The list a folder is read from: its single-folder parameter as <c>[path]</c> when set, else its list.</summary>
     public IReadOnlyList<DataLocation> ListOf(LocationFolder folder) =>
         SingleRoot(folder) is { Length: > 0 } path ? [DataLocation.At(path)] : Locations[folder];
@@ -442,12 +482,14 @@ public sealed record MonitorConfiguration(
     public bool Equals(MonitorConfiguration? other) =>
         other is not null
         && EnabledSources.SetEquals(other.EnabledSources)
+        && SkydiveEnabled == other.SkydiveEnabled
         && LocationFolders.All.All(folder => ListOf(folder).SequenceEqual(other.ListOf(folder)));
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(EnabledSources.Count);
+        hash.Add(SkydiveEnabled);
         foreach (var folder in LocationFolders.All)
         {
             foreach (var entry in ListOf(folder))

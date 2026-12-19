@@ -175,7 +175,7 @@ public static class HistoryAggregator
     }
 
     internal static bool HasUsage(DailyUsage record) =>
-        record.Totals.Requests > 0 || record.Totals.Output > 0 || record.Totals.Input > 0;
+        record.Totals.Requests > 0 || record.Totals.Output > 0 || record.Totals.Input > 0 || record.Cost?.CostMicroUsd > 0;
 
     private static DaySummary Summarize(DateOnly day, List<DailyUsage> records, SourceSet excluded)
     {
@@ -257,7 +257,7 @@ public static class HistoryAggregator
             .ThenBy(m => m.Model, StringComparer.Ordinal)
             .ToArray();
         var sourceList = sources.Values
-            .Where(s => s.Output > 0 || s.Requests > 0)
+            .Where(s => s.Output > 0 || s.Requests > 0 || s.Cost.MicroUsd > 0)
             .OrderBy(s => s.Source)
             .ToArray();
         // A model only subscription sources used has no counted requests (its cost reads cost.subscription.tag).

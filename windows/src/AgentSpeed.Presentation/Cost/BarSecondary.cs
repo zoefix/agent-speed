@@ -40,7 +40,7 @@ public sealed record BarSecondary(BarMoneyLine Live, BarMoneyLine Today, string 
         var summary = TodayCostSummary.From(snapshot, cost);
         var unknown = summary.Total.IsUnknown(summary.Requests);
         var atLeast = summary.Requests > 0 && summary.Total.UnpricedRequests > 0;
-        var amount = cost.Amount(summary.Requests == 0 ? 0 : summary.Total.CostMicroUsd).Number;
+        var amount = cost.Amount(summary.Total.CostMicroUsd).Number;
         var today = new BarMoneyLine(
             loc["bar.money.today"],
             unknown ? CostDisplay.Dash : (atLeast ? CostDisplay.AtLeastSign : string.Empty) + amount,

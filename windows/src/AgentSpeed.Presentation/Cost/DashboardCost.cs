@@ -34,7 +34,7 @@ public sealed record TodayCostSummary(
         var excluded = new List<SourceKind>();
         foreach (var status in snapshot.Sources)
         {
-            if (status.Today.Requests <= 0)
+            if (status.Today.Requests <= 0 && status.TodayCost.CostMicroUsd <= 0)
             {
                 continue;
             }
@@ -58,8 +58,8 @@ public sealed record TodayCostSummary(
             .Select(p => new TodayCostPart(p.Source, p.Cost, p.Requests, cost.TallyText(p.Cost, p.Requests),
                 largest > 0 ? (double)p.Cost.CostMicroUsd / largest : 0))
             .ToList();
-        var amount = requests == 0 ? cost.AmountText(0) : cost.TallyText(total, requests);
-        var spoken = requests == 0 ? cost.Spoken(cost.Amount(0).Number) : cost.SpokenTally(total, requests);
+        var amount = parts.Count == 0 ? cost.AmountText(0) : cost.TallyText(total, requests);
+        var spoken = parts.Count == 0 ? cost.Spoken(cost.Amount(0).Number) : cost.SpokenTally(total, requests);
         return new TodayCostSummary(
             total,
             requests,

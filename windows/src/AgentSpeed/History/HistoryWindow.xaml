@@ -293,6 +293,65 @@
                 </Grid>
             </Border>
         </DataTemplate>
+        <Style x:Key="ActivityHeader" TargetType="Button">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Setter Property="Padding" Value="2,3" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Header" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Header" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Header" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ActivityValue" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="2,0" />
+        </Style>
+        <Style x:Key="ActivityItem" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding DataContext.IsSingleDay, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                    <Setter Property="Cursor" Value="Hand" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <!-- Single-day breakdown: a plain keyboard list (no scroller of its own, so the page scrolls over it) -->
         <Style x:Key="BreakdownListStyle" TargetType="ListBox">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -389,7 +448,7 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                             </Trigger>
-                            <DataTrigger Binding="{Binding IsSource}" Value="True">
+                            <DataTrigger Binding="{Binding CanOpen}" Value="True">
                                 <Setter Property="Cursor" Value="Hand" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
@@ -641,6 +700,16 @@
                       PanningMode="VerticalOnly" Focusable="False">
             <Grid x:Name="PageContent" Margin="24,6,24,24">
                 <StackPanel x:Name="Body" Visibility="{Binding IsEmpty, Converter={StaticResource Hidden}}">
+                    <Button ToolTip="{loc:Loc win.skydive.open}" Click="OnSkydiveHistory" Margin="0,0,0,14" Padding="12,8" Cursor="Hand"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding SkydiveSummary}"
+                            Visibility="{Binding ShowSkydiveSummary, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource SymbolIcon}"
+                                       FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Fill="{Binding ActivityBrush}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding SkydiveSummary}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Button>
                     <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource SummaryCardTemplate}" Margin="-6"
                                   Focusable="False">
                         <ItemsControl.ItemsPanel>
@@ -665,7 +734,29 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <!-- 每日輸出 | 費用 | 網路流量 (DESIGN 9, 10): what the bars, or one day's breakdown, measure. -->
-                                    <Border x:Name="MetricGroup" Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center"
+                                    <Border Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center"
+                                            KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                            Visibility="{Binding IsSkydive, Converter={StaticResource Visible}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="ActivityCommands" Style="{StaticResource SegmentedItem}" GroupName="ActivityMetric"
+                                                         Tag="Commands" Content="{loc:Loc win.skydive.commands}" Checked="OnActivityMetric" />
+                                            <RadioButton x:Name="ActivityTime" Style="{StaticResource SegmentedItem}" GroupName="ActivityMetric"
+                                                         Tag="Activity" Content="{loc:Loc win.skydive.duration}" Checked="OnActivityMetric" />
+                                            <RadioButton x:Name="ActivityCost" Style="{StaticResource SegmentedItem}" GroupName="ActivityMetric"
+                                                         Tag="Cost" Content="{Binding Skydive.CostLabel}" Checked="OnActivityMetric" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                            KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                            Visibility="{Binding Skydive.CanChangeScale, TargetNullValue=Collapsed, FallbackValue=Collapsed, Converter={StaticResource Visible}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="ActivityHours" Style="{StaticResource SegmentedItem}" GroupName="ActivityScale"
+                                                         Content="{loc:Loc win.skydive.byHour}" Checked="OnActivityScale" />
+                                            <RadioButton x:Name="ActivityMinutes" Style="{StaticResource SegmentedItem}" GroupName="ActivityScale"
+                                                         Content="{loc:Loc win.skydive.byMinute}" Checked="OnActivityScale" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Visibility="{Binding IsSkydive, Converter={StaticResource Hidden}}" x:Name="MetricGroup" Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center"
                                             KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                                         <StackPanel Orientation="Horizontal">
                                             <RadioButton x:Name="MetricOutput" Style="{StaticResource SegmentedItem}" GroupName="HistoryMetric"
@@ -688,7 +779,7 @@
                                     </Border>
                                     <TextBlock Text="{Binding BreakdownTitle}" Style="{StaticResource BodyStrongText}" FontSize="13" Margin="12,0,0,0"
                                                VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"
-                                               Visibility="{Binding IsSingleDay, Converter={StaticResource Visible}}" />
+                                               Visibility="{Binding ShowBreakdown, Converter={StaticResource Visible}}" />
                                     <Border Margin="10,0,0,0" Padding="7,1,7,2" CornerRadius="9" VerticalAlignment="Center"
                                             Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                             Visibility="{Binding IsInProgress, Converter={StaticResource Visible}}">
@@ -697,7 +788,7 @@
                                     </Border>
                                 </StackPanel>
                                 <ItemsControl Grid.Column="1" ItemsSource="{Binding Legend}" Margin="14,0,8,0" Focusable="False" VerticalAlignment="Center"
-                                              Visibility="{Binding IsSingleDay, Converter={StaticResource Hidden}}">
+                                              Visibility="{Binding ShowBreakdown, Converter={StaticResource Hidden}}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <WrapPanel Orientation="Horizontal" />
@@ -721,7 +812,7 @@
                                     </Grid>
                                     <TextBlock FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                        <Run Text="{loc:Loc history.chart.speed}" /><Run Text=" · " /><Run Text="{loc:Loc unit.tokS}" />
+                                        <Run Text="{loc:Loc history.chart.speed}" /><Run Text=" · " /><Run Text="{Binding ChartSpeedUnit, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                                 <!-- The traffic metric's range total (DESIGN 10): ↓ 4.20 GB · ↑ 312 MB -->
@@ -731,7 +822,7 @@
                                            Visibility="{Binding HasTrafficTotal, Converter={StaticResource Visible}}" />
                             </Grid>
                             <history:HistoryChart x:Name="Chart" Grid.Row="1" Height="260" Margin="0,10,0,0"
-                                                  Visibility="{Binding IsSingleDay, Converter={StaticResource Hidden}}"
+                                                  Visibility="{Binding ShowBreakdown, Converter={StaticResource Hidden}}"
                                                   LabelBrush="{DynamicResource TextFillColorSecondaryBrush}"
                                                   MutedBrush="{DynamicResource TextFillColorTertiaryBrush}"
                                                   GridBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
@@ -742,7 +833,7 @@
 
                             <!-- One day: a bar per source (all sources) or per model (one source), largest first -->
                             <Grid x:Name="BreakdownPanel" Grid.Row="1" Margin="0,12,0,6"
-                                  Visibility="{Binding IsSingleDay, Converter={StaticResource Visible}}">
+                                  Visibility="{Binding ShowBreakdown, Converter={StaticResource Visible}}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -773,8 +864,99 @@
                         </Grid>
                     </Border>
 
+                    <!-- Hourly or daily Skydive readings use their own units and the page's native scrolling. -->
+                    <StackPanel Visibility="{Binding IsSkydive, Converter={StaticResource Visible}}">
+                        <Border Style="{StaticResource Card}" Padding="12,12,12,8" Margin="0,20,0,0">
+                            <StackPanel>
+                                <DockPanel Margin="4,0,4,8">
+                                    <TextBlock DockPanel.Dock="Right" Text="cmd/s" Style="{StaticResource CaptionText}" />
+                                    <TextBlock Text="{Binding Skydive.Title}" Style="{StaticResource BodyStrongText}"
+                                               AutomationProperties.HeadingLevel="Level2" />
+                                </DockPanel>
+                                <history:SkydiveColumns x:Name="ActivityHeaders" Margin="4,0">
+                                    <Button Grid.Column="0" Style="{StaticResource ActivityHeader}" Tag="Date" Click="OnActivitySort" HorizontalContentAlignment="Left">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Skydive.DateLabel}" TextWrapping="Wrap" TextAlignment="Left" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource ActivityHeader}" Tag="Commands" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.commands}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="2" Style="{StaticResource ActivityHeader}" Tag="Results" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.results}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="3" Style="{StaticResource ActivityHeader}" Tag="Reasoning" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.reasoning}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="4" Style="{StaticResource ActivityHeader}" Tag="Duration" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.duration}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="5" Style="{StaticResource ActivityHeader}" Tag="Average" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.average}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="6" Style="{StaticResource ActivityHeader}" Tag="Peak" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc win.skydive.peak}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Grid.Column="7" Style="{StaticResource ActivityHeader}" Tag="Estimate" Click="OnActivitySort">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Skydive.CostLabel}" TextWrapping="Wrap" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Button>
+                                </history:SkydiveColumns>
+                                <Rectangle Style="{StaticResource Hairline}" Margin="0,3,0,4" />
+                                <ListBox x:Name="ActivityRows" ItemsSource="{Binding Skydive.Rows}" Style="{StaticResource BreakdownListStyle}"
+                                         ItemContainerStyle="{StaticResource ActivityItem}" AlternationCount="2"
+                                         AutomationProperties.Name="{Binding Skydive.Title}" PreviewKeyDown="OnActivityKey"
+                                         PreviewMouseLeftButtonUp="OnActivityClick" MouseLeave="OnActivityLeave">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <history:SkydiveColumns Margin="4,7" Background="Transparent" MouseEnter="OnActivityEnter"
+                                                                    TextElement.FontSize="12" Typography.NumeralAlignment="Tabular">
+                                                <TextBlock Grid.Column="0" Text="{Binding Date}" Style="{StaticResource ActivityValue}" TextAlignment="Left" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Commands}" Style="{StaticResource ActivityValue}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Results}" Style="{StaticResource ActivityValue}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Reasoning}" Style="{StaticResource ActivityValue}" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Duration}" Style="{StaticResource ActivityValue}" />
+                                                <TextBlock Grid.Column="5" Text="{Binding Average}" Style="{StaticResource ActivityValue}" />
+                                                <TextBlock Grid.Column="6" Text="{Binding Peak}" Style="{StaticResource ActivityValue}" />
+                                                <Viewbox Grid.Column="7" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{Binding Estimate}" Style="{StaticResource ActivityValue}" TextWrapping="NoWrap" />
+                                                </Viewbox>
+                                            </history:SkydiveColumns>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding Skydive.HourNote}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="2,12,2,0" />
+                        <TextBlock Text="{Binding Skydive.RateNote}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="2,4" />
+                        <TextBlock Text="{loc:Loc win.skydive.hint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="2,0,2,4" />
+                        <TextBlock Text="{loc:Loc win.skydive.method}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="2,0" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsSkydive, Converter={StaticResource Hidden}}">
                     <!-- Effort and speed (DESIGN 4b, 3b): one row per value over the range and source, unknown last -->
-                    <Border x:Name="ModesCard" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="16,12,16,10">
+                    <Border x:Name="ModesCard" Visibility="{Binding ShowTokenPanels, Converter={StaticResource Visible}}" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="16,12,16,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -825,7 +1007,7 @@
                     </Border>
 
                     <!-- 性能表現 (DESIGN 4b, 3c; DESIGN 12): the range's performance per source and model, with the selected row's trend -->
-                    <Border x:Name="PerformanceCard" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="16,14,16,12">
+                    <Border x:Name="PerformanceCard" Visibility="{Binding ShowTokenPanels, Converter={StaticResource Visible}}" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="16,14,16,12">
                         <perf:PerfPerformanceSection DataContext="{Binding Performance}" />
                     </Border>
 
@@ -846,6 +1028,7 @@
                                                 AutomationProperties.Name="{loc:Loc win.history.table}" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Empty state -->
@@ -853,9 +1036,11 @@
                             Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
                     <controls:GaugeGlyph Width="44" Height="44" HorizontalAlignment="Center" Opacity="0.8"
                                          TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="{loc:Loc history.empty}" Style="{StaticResource BodyStrongText}" HorizontalAlignment="Center"
+                    <Button Content="{Binding SkydiveSummary}" Click="OnSkydiveHistory" Margin="0,14,0,0" Padding="12,8"
+                            Visibility="{Binding ShowSkydiveSummary, Converter={StaticResource Visible}}" />
+                    <TextBlock Visibility="{Binding ShowSkydiveSummary, Converter={StaticResource Hidden}}" Text="{loc:Loc history.empty}" Style="{StaticResource BodyStrongText}" HorizontalAlignment="Center"
                                TextAlignment="Center" Margin="0,16,0,0" />
-                    <TextBlock Text="{loc:Loc history.empty.hint}" Style="{StaticResource CaptionText}" HorizontalAlignment="Center"
+                    <TextBlock Visibility="{Binding IsSkydive, Converter={StaticResource Hidden}}" Text="{loc:Loc history.empty.hint}" Style="{StaticResource CaptionText}" HorizontalAlignment="Center"
                                TextAlignment="Center" Margin="0,6,0,0" MaxWidth="360" />
                 </StackPanel>
 

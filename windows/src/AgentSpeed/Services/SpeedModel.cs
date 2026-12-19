@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows.Threading;
 using AgentSpeed.Core;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.History;
 
 namespace AgentSpeed.Services;
 
@@ -42,7 +43,28 @@ internal sealed class SpeedModel : IDisposable
     /// <summary>Monotonic seconds shared by every animation.</summary>
     public double Now => _clock.Elapsed.TotalSeconds;
 
-    public SpeedSnapshot Snapshot => _presenter.Snapshot;
+    private bool _skydiveEnabled;
+    private SkydivePricing _skydivePricing;
+
+    // Project once for the taskbar, dashboard, boards and orbs. Reporting and history ingestion
+    // still subscribe to the unmodified hub and never receive a synthetic token/request charge.
+    public SpeedSnapshot Snapshot { get; private set; } = SpeedSnapshot.Empty;
+
+    public void ConfigureSkydive(bool enabled, SkydivePricing pricing)
+    {
+        _skydiveEnabled = enabled;
+        _skydivePricing = pricing;
+        ProjectSnapshot();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ProjectSnapshot()
+    {
+        var raw = _presenter.Snapshot;
+        Snapshot = raw.Skydive is null ? raw : _skydiveEnabled
+            ? SkydiveUsage.IncludeToday(raw, _skydivePricing)
+            : raw with { Skydive = null };
+    }
 
     public double Value => _presenter.Value;
 
@@ -75,6 +97,7 @@ internal sealed class SpeedModel : IDisposable
     private void OnSnapshot(object? sender, SpeedSnapshot snapshot)
     {
         _presenter.Update(snapshot, Now);
+        ProjectSnapshot();
         Changed?.Invoke(this, EventArgs.Empty);
         ScheduleDeadline();
     }

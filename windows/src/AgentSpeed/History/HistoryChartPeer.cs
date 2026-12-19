@@ -6,7 +6,7 @@ namespace AgentSpeed.History;
 /// <summary>Exposes the chart as a list of days with data, each named with every value of that day.</summary>
 internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAutomationPeer(owner)
 {
-    private readonly Dictionary<DateOnly, DayPeer> _days = new();
+    private readonly Dictionary<(DateOnly Day, int Minute, int Step), DayPeer> _days = new();
 
     private HistoryChart Chart => (HistoryChart)Owner;
 
@@ -17,7 +17,7 @@ internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAut
             return;
         }
 
-        if (Chart.Range.DayCount > index && index >= 0 && Chart.Bars.HasData(index))
+        if (Chart.Bars.Count > index && index >= 0 && Chart.Bars.HasData(index))
         {
             Day(index).RaiseAutomationEvent(AutomationEvents.AutomationFocusChanged);
         }
@@ -30,11 +30,11 @@ internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAut
     protected override List<AutomationPeer> GetChildrenCore()
     {
         var children = new List<AutomationPeer>();
-        var live = new HashSet<DateOnly>();
+        var live = new HashSet<(DateOnly Day, int Minute, int Step)>();
         foreach (var index in Chart.IndicesWithData())
         {
             var peer = Day(index);
-            live.Add(peer.Date);
+            live.Add(peer.Key);
             children.Add(peer);
         }
 
@@ -48,7 +48,8 @@ internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAut
 
     private DayPeer Day(int index)
     {
-        var date = Chart.Range.DayAt(index);
+        var axis = Chart.Bars.TimeAxis;
+        var date = (Chart.Bars.DateAt(index), axis?.MinuteAt(index) ?? -1, axis?.StepMinutes ?? 0);
         if (!_days.TryGetValue(date, out var peer))
         {
             peer = new DayPeer(Chart, date);
@@ -58,11 +59,12 @@ internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAut
         return peer;
     }
 
-    private sealed class DayPeer(HistoryChart chart, DateOnly date) : AutomationPeer
+    private sealed class DayPeer(HistoryChart chart, (DateOnly Day, int Minute, int Step) date) : AutomationPeer
     {
-        public DateOnly Date { get; } = date;
+        public (DateOnly Day, int Minute, int Step) Key { get; } = date;
 
-        private int Index => chart.Range.Contains(Date) ? chart.Range.IndexOf(Date) : -1;
+        private int Index => !chart.Range.Contains(Key.Day) || (chart.Bars.TimeAxis?.StepMinutes ?? 0) != Key.Step
+            ? -1 : chart.Bars.TimeAxis?.IndexAt(Key.Minute) ?? chart.Range.IndexOf(Key.Day);
 
         public override object GetPattern(PatternInterface patternInterface) => null!;
 
@@ -72,7 +74,8 @@ internal sealed class HistoryChartPeer(HistoryChart owner) : FrameworkElementAut
 
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ListItem;
 
-        protected override string GetAutomationIdCore() => Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        protected override string GetAutomationIdCore() => Key.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            + (Key.Minute < 0 ? "" : $"T{Key.Minute / 60:00}:{Key.Minute % 60:00}-{Key.Step}");
 
         protected override Rect GetBoundingRectangleCore()
         {

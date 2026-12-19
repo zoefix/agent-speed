@@ -199,26 +199,47 @@ public class TrafficSurfaceTests
     }
 
     [Fact]
+    public void SkydiveReadoutsKeepTheirUnitsAndIndependentControls()
+    {
+        var settings = AppSettings.Default with
+        {
+            BarSkydive = false,
+            Orbs = new OrbsDocument([new OrbDefinition("A") { Traffic = OrbTraffic.Skydive }]),
+        };
+        var restored = SettingsSerializer.Deserialize(SettingsSerializer.Serialize(settings));
+        Assert.False(restored.BarSkydive);
+        Assert.Equal(OrbTraffic.Skydive, restored.Orbs.Orbs.Single().Traffic);
+        var activity = new SkydiveActivity(12, 4, true);
+        var sample = Orb.Lines.OrbLinesText.Skydive(activity, En);
+        Assert.True(sample.Loud);
+        Assert.Equal("0.8 cmd/s", SkydiveText.CompactRate(activity));
+        Assert.Equal("cmd/s", sample.Content!.Second.Unit);
+        Assert.DoesNotContain("tok/s", sample.Content.Spoken);
+        Assert.False(Orb.Lines.OrbLinesText.Skydive(new SkydiveActivity(12, 0, false), En).Loud);
+    }
+
+    [Fact]
     public void TheOrbMenuOffersTheTrafficReadout()
     {
         var settings = AppSettings.Default with { Orbs = new OrbsDocument([new OrbDefinition("A")]) };
         var menu = OrbMenuModel.Build("A", settings, SourceAvailability.All, En)!;
-        var traffic = menu.Rows.Single(r => r.Label == En["orbs.traffic"]);
+        var traffic = menu.Rows.Single(r => r.Label == En["win.orb.readout"]);
         Assert.True(traffic.IsEnabled);
         var choices = traffic.Submenu!.Rows.ToArray();
-        Assert.Equal([En["orbs.traffic.sources"], En["orbs.traffic.machine"], En["orbs.traffic.intelligence"], En["orbs.traffic.off"]],
+        Assert.Equal([En["orbs.traffic.sources"], En["orbs.traffic.machine"], En["orbs.traffic.intelligence"], En["win.skydive.title"], En["orbs.traffic.off"]],
             choices.Select(r => r.Label));
         Assert.True(choices[0].IsChecked);
         Assert.Null(choices[0].Detail);
         Assert.Equal(new MenuAction.SetOrbTraffic("A", OrbTraffic.Machine), choices[1].Action);
 
         var unavailable = OrbMenuModel.Build("A", settings, SourceAvailability.All, En, sourceTraffic: false)!;
-        Assert.Equal(En["traffic.unavailable.short"], unavailable.Rows.Single(r => r.Label == En["orbs.traffic"]).Submenu!.Rows.First().Detail);
+        Assert.Equal(En["traffic.unavailable.short"], unavailable.Rows.Single(r => r.Label == En["win.orb.readout"]).Submenu!.Rows.First().Detail);
 
         // Without measuring only the network choices are disabled: intelligence needs no traffic data.
         var off = OrbMenuModel.Build("A", settings with { Traffic = TrafficSettings.Default with { Enabled = false } }, SourceAvailability.All, En)!;
-        var offChoices = off.Rows.Single(r => r.Label == En["orbs.traffic"]).Submenu!.Rows.Cast<MenuRow>().ToArray();
-        Assert.Equal([false, false, true, true], offChoices.Select(r => r.IsEnabled));
+        var offChoices = off.Rows.Single(r => r.Label == En["win.orb.readout"]).Submenu!.Rows.Cast<MenuRow>().ToArray();
+        Assert.Equal([false, false, true, true, true], offChoices.Select(r => r.IsEnabled));
+        Assert.Equal(new MenuAction.SetOrbTraffic("A", OrbTraffic.Skydive), offChoices[3].Action);
         Assert.Equal(new MenuAction.SetOrbTraffic("A", OrbTraffic.Intelligence), offChoices[2].Action);
     }
 }
