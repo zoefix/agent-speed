@@ -259,6 +259,35 @@ public sealed class QuotaEstimateFeedTests : IDisposable
     }
 
     [Fact]
+    public void SkydiveContributesToTheLocalWeeklyCapWithoutAddingPercentTwice()
+    {
+        var estimator = new QuotaEstimator(null, null, clock: () => Now);
+        estimator.SetEnabled([SourceKind.Codex]);
+        var start = Now - 3 * Hour;
+        var minutes = new List<SkydiveMinute>();
+        for (var i = 1; i <= 4; i++)
+        {
+            var end = start + i * 20 * Minute;
+            estimator.Spent(new ParsedResponse("k" + i, SourceKind.Codex, "file", "gpt-5.5", end - 20000, end,
+                new TokenCounts(Input: 100, Output: 10), CostMicroUsd: Dollar));
+            minutes.Add(new SkydiveMinute(SpendLedger.MinuteOf(end), 30));
+            estimator.CodexLine(new CodexTokenLine("file", end + 1500,
+                [QuotaWindow.Of(QuotaWindowKind.SevenDay, i * 10, Now + Hour)], "prolite"));
+        }
+
+        estimator.SetSkydive(new SkydiveActivity(1, 0, false) { Minutes = minutes }, new SkydivePricing(false, 40));
+        Assert.True(estimator.BuildIfDue());
+        var id = EstimateNames.WindowId(QuotaWindowKind.SevenDay, null, QuotaWindow.WeekMinutes);
+        var shown = estimator.Display(SourceKind.Codex, null, id, Now)!;
+        Assert.Equal(40, shown.LivePercent);
+        Assert.Equal(8 * Dollar, shown.UsedMicroUsd);
+        Assert.Equal(4 * Dollar, shown.SkydiveMicroUsd);
+        var normal = Assert.Single(estimator.Entries(Now, Origin, _ => true));
+        Assert.Equal(4 * Dollar, normal.UsedMicroUsd);
+        Assert.True(shown.CapMicroUsd > normal.Estimate.CapMicroUsd);
+    }
+
+    [Fact]
     public void TheHistorysSpendStopsAtItsCutWhereTheLiveEngineTakesOver()
     {
         var estimator = new QuotaEstimator(null, null, clock: () => Now);

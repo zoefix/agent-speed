@@ -100,6 +100,8 @@ public sealed class HistoryHub
     /// <summary>Every stored day of every source and host, sorted by day, source, then host (this computer first).</summary>
     public IReadOnlyList<DailyUsage> Days { get; private set; } = [];
 
+    public IReadOnlyList<SkydiveDay> SkydiveDays { get; private set; } = [];
+
     /// <summary>
     /// The stored performance records of the enabled sources (METRICS 6.11), by day, source and model; with remote rows,
     /// every host's records pooled per day, source and model (REMOTE 8.3).
@@ -137,7 +139,7 @@ public sealed class HistoryHub
 
     /// <summary>The days together with the performance records (METRICS 6.11).</summary>
     public void Publish(HistoryState state, IReadOnlyList<DailyUsage> days, IReadOnlyList<PerfRecord> perfRecords,
-        IReadOnlyDictionary<string, string>? hostNames = null)
+        IReadOnlyDictionary<string, string>? hostNames = null, IReadOnlyList<SkydiveDay>? skydiveDays = null)
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(perfRecords);
@@ -146,6 +148,7 @@ public sealed class HistoryHub
             State = state;
             Days = days;
             PerfRecords = perfRecords;
+            SkydiveDays = skydiveDays ?? [];
             SetHostNames(hostNames);
             Changed?.Invoke(this, EventArgs.Empty);
         });

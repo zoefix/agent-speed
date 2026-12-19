@@ -58,6 +58,6 @@ public sealed partial class EstimateEvaluation
         var basis = new EntryBasis(last.Source, current.Sources, inferred?.Plan ?? x.Plan, inferred is null ? x.Tier : inferred.Tier, last.Kind,
             last.Name, last.Minutes, last.P, last.T, instance.R, instance.S, x.Account, Estimates.GetValueOrDefault(x.Class) ?? CapEstimate.None,
             firstAfter, inferred is not null);
-        return QuotaEntryBuilder.Build(basis, tag, nowMs, Model.Ledger, Model.PriceVersion);
+        return QuotaEntryBuilder.Build(basis, tag, nowMs, LedgerFor(last.Kind), Model.PriceVersion);
     }
 }

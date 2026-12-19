@@ -37,6 +37,7 @@ public sealed class HistoryService : IDisposable
     private readonly AutoResetEvent _wake = new(false);
     private readonly Dictionary<string, double> _livePeaks = new(StringComparer.Ordinal);
     private MonitorConfiguration _configuration;
+    private IReadOnlyList<SkydiveDay> _skydiveDays = [];
     private Thread? _thread;
     private CancellationTokenSource? _stop;
     private CancellationTokenSource? _run;
@@ -364,7 +365,7 @@ public sealed class HistoryService : IDisposable
                         }
                     }
 
-                    var completed = Analyze(analyzer, configuration, first, remote, stopToken);
+                    var completed = Analyze(store!, analyzer, configuration, first, remote, stopToken);
                     first &= !completed;
                 }
                 catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
@@ -412,7 +413,7 @@ public sealed class HistoryService : IDisposable
     }
 
     /// <summary>One analysis run; false when it was cancelled before finishing.</summary>
-    private bool Analyze(HistoryAnalyzer analyzer, MonitorConfiguration configuration, bool first, RemoteHistoryWorker remote,
+    private bool Analyze(HistoryStore store, HistoryAnalyzer analyzer, MonitorConfiguration configuration, bool first, RemoteHistoryWorker remote,
         CancellationToken stopToken)
     {
         using var run = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
@@ -430,6 +431,21 @@ public sealed class HistoryService : IDisposable
         {
             var enabled = configuration.EnabledSources;
             var zone = _zone ?? TimeZoneInfo.Local;
+            var locations = SourceLocations.Resolve(configuration);
+            _skydiveDays = [];
+            if (configuration.SkydiveEnabled)
+            {
+                var retained = SkydiveMonitor.History(locations, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), zone, run.Token);
+                try
+                {
+                    _skydiveDays = store.MergeSkydive(retained);
+                }
+                catch (SqliteException)
+                {
+                    // A failed write of the extra daily totals must not prevent normal history analysis.
+                    _skydiveDays = retained;
+                }
+            }
             if (first)
             {
                 PublishAll(HistoryState.Analyzing(0, 0, 0), analyzer, enabled, remote);
@@ -439,7 +455,7 @@ public sealed class HistoryService : IDisposable
             var lastState = TimeSpan.Zero;
             var lastDays = TimeSpan.Zero;
             HistoryReport report;
-            report = analyzer.Run(SourceLocations.Resolve(configuration), enabled, zone, run.Token, progress =>
+            report = analyzer.Run(locations, enabled, zone, run.Token, progress =>
             {
                 var elapsed = Stopwatch.GetElapsedTime(started);
                 var visible = first || progress.BytesTotal >= BigRunBytes || elapsed >= QuietRunLimit;
@@ -499,7 +515,7 @@ public sealed class HistoryService : IDisposable
         IReadOnlyList<PerfRecord> local = [.. analyzer.PerfRecords().Where(r => enabled.Contains(r.Source))];
         var records = RemoteHistoryMerge.Perf(local, remote.Ledger.Rows.PerfRecords(enabled));
         _lastState = state;
-        _hub.Publish(state, Days(analyzer, enabled, remote), records, HostNames(remote));
+        _hub.Publish(state, Days(analyzer, enabled, remote), records, HostNames(remote), _skydiveDays);
         PerfRecordsUpdated?.Invoke(records);
     }
 

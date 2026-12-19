@@ -60,6 +60,7 @@ internal sealed partial class MonitorCore : IDisposable
     private readonly List<SourceRoot> _openCodeWatchRoots = [];
     private readonly IReadOnlyList<string> _openCodeRootPaths;
     private readonly SourceLocations _locations;
+    private readonly SkydiveMonitor? _skydive;
     private readonly AntigravityConnections _connections = new();
     private readonly bool _ompAutomatic;
     private readonly bool _piAutomatic;
@@ -98,6 +99,10 @@ internal sealed partial class MonitorCore : IDisposable
         _observer = observer;
         _engine = new SpeedEngine(todayStartMs, pricing, zone);
         _locations = locations;
+        if (configuration.SkydiveEnabled)
+        {
+            _skydive = new SkydiveMonitor(locations.MoreCodexRoots.Prepend(locations.CodexRoot));
+        }
         foreach (var (family, path, naming) in locations.FileRoots())
         {
             _roots.Add(new SourceRoot(family, path, Families.IsEnabled(family, _enabled), naming));
@@ -941,6 +946,7 @@ internal sealed partial class MonitorCore : IDisposable
             warnings)
         {
             SubsetPeaks = peaks.Item1,
+            Skydive = _skydive?.Read(nowMs, todayStartMs),
             HostSubsetPeaks = peaks.Item2,
             DayStart = DateTimeOffset.FromUnixTimeMilliseconds(todayStartMs),
             LiveCost = frame.LiveCost,
