@@ -26,7 +26,7 @@ struct ShareCardView: View {
                 .padding(.leading, Self.margin)
                 .padding(.top, 40)
                 .frame(width: Self.margin + Self.columnWidth, alignment: .leading)
-            ShareCardFooter(content: content, icon: icon, caption: character?.name)
+            ShareCardFooter(content: content, icon: icon)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.colorScheme, .dark)

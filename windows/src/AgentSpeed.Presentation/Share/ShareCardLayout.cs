@@ -61,8 +61,6 @@ public sealed record ShareCardGeometry
 
     public IReadOnlyList<RectD> Dividers { get; init; } = [];
 
-    public ShareTextLine? Caption { get; init; }
-
     public required RectD Hairline { get; init; }
 
     public required RectD Icon { get; init; }
@@ -119,8 +117,7 @@ public static class ShareCardLayout
         67, 68, 69, 70, 71, 71, 72, 73, 74, 75,
     ];
 
-    /// <param name="caption">The character's name under the figure, when one is shown.</param>
-    public static ShareCardGeometry Compute(ShareCardContent content, string? caption, IShareTextMeasure measure)
+    public static ShareCardGeometry Compute(ShareCardContent content, IShareTextMeasure measure)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(measure);
@@ -129,7 +126,7 @@ public static class ShareCardLayout
         var kind = new ShareTextLine(ShareTextStyle.Pill, content.Kind, Margin + 10, ColumnTop + 4 + 12, kindWidth);
         var range = Line(ShareTextStyle.Range, content.Range, pill.Right + 10, ColumnTop + 4 + 12, measure);
         var headerBottom = pill.Y + pill.Height;
-        var footer = Footer(content, caption, measure);
+        var footer = Footer(content, measure);
         if (content.IsEmpty)
         {
             return footer with
@@ -310,27 +307,15 @@ public static class ShareCardLayout
         return new RectD(centerX - width / 2, FigureFloor - height, width, height);
     }
 
-    private static ShareCardGeometry Footer(ShareCardContent content, string? caption, IShareTextMeasure measure)
+    private static ShareCardGeometry Footer(ShareCardContent content, IShareTextMeasure measure)
     {
         var rowTop = FooterBottom - IconSize;
         var textBaseline = rowTop + (IconSize - 13) / 2 + 10;
         var hairlineY = rowTop - 13 - 1;
-        ShareTextLine? captionLine = null;
-        if (!string.IsNullOrEmpty(caption))
-        {
-            var room = Width - 2 * Margin;
-            var natural = measure.Width(ShareTextStyle.Caption, caption);
-            var scale = natural > room ? Math.Max(0.7, room / natural) : 1;
-            var text = scale * natural > room ? ShareTextFit.Tail(caption, room / scale, s => measure.Width(ShareTextStyle.Caption, s)) : caption;
-            var width = measure.Width(ShareTextStyle.Caption, text, scale);
-            captionLine = new ShareTextLine(ShareTextStyle.Caption, text, Width - Margin - width, hairlineY - 9 - 10 + 8, width, scale);
-        }
-
         var addressWidth = measure.Width(ShareTextStyle.Address, content.Address);
         return new ShareCardGeometry
         {
             Pill = default, Kind = default, Range = default,
-            Caption = captionLine,
             Hairline = new RectD(Margin, hairlineY, Width - 2 * Margin, 1),
             Icon = new RectD(Margin, rowTop, IconSize, IconSize),
             Footer = Line(ShareTextStyle.Footer, content.Footer, Margin + IconSize + 8, textBaseline, measure),

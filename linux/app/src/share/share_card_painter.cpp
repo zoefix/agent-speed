@@ -39,7 +39,6 @@ const TextStyle kRowDetail{10, QFont::Medium, 0, true};
 const TextStyle kStatValue{15.5, QFont::DemiBold, 0, true};
 const TextStyle kStatLabel{10, QFont::Medium};
 const TextStyle kEmpty{26, QFont::DemiBold};
-const TextStyle kCaption{8.5, QFont::Medium};
 const TextStyle kFooter{10.5, QFont::Medium};
 const TextStyle kAddress{10.5, QFont::Medium, 0, false, true};
 
@@ -344,17 +343,11 @@ std::array<double, 3> spacers(double slack, const std::array<double, 3>& minimum
     return {std::max(minimums[0], level), std::max(minimums[1], level), std::max(minimums[2], level)};
 }
 
-// The provenance line, in the quiet voice of a photo credit; the character's name above it.
-void paintFooter(QPainter& p, const Type& type, const CardContent& c, const QString& caption) {
+// The provenance line, in the quiet voice of a photo credit.
+void paintFooter(QPainter& p, const Type& type, const CardContent& c) {
     const double right = kCardWidth - kMargin, width = kCardWidth - 2 * kMargin;
     const double rowTop = kCardHeight - 34 - 17;
     const double rule = rowTop - 13 - 1;
-    if (!caption.isEmpty()) {
-        const auto fitted = fit(type, caption, kCaption, width, 0.7);
-        const double top = rule - 9 - line(fitted.style, fitted.text);
-        type.draw(p, fitted.style, fitted.text, QPointF(right - fitted.width, baseline(top, fitted.style, fitted.text)),
-                 withAlpha(inkTertiary(), 0.5 * 0.85));
-    }
     p.fillRect(QRectF(kMargin, rule, width, 1), hairline());
     paintAppIcon(p, QRectF(kMargin, rowTop, 17, 17));
     const double addressWidth = type.width(c.address, kAddress);
@@ -418,8 +411,8 @@ void paintCard(QPainter& p, const CardContent& content, const CharacterArt* art,
         column.paintStats(p, top);
     }
 
-    // SHARE 4: the caption names the character alone, no artist, author or license.
-    paintFooter(p, type, content, art ? art->name : QString());
+    // SHARE 4: the card never names the character, its artist, author or license.
+    paintFooter(p, type, content);
     p.restore();
 }
 

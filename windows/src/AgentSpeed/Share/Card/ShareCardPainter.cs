@@ -19,7 +19,7 @@ internal static class ShareCardPainter
     {
         ArgumentNullException.ThrowIfNull(content);
         var type = new ShareCardType(languageCode);
-        var geometry = ShareCardLayout.Compute(content, character?.Name, type);
+        var geometry = ShareCardLayout.Compute(content, type);
         var accent = character?.Accent ?? content.Tint;
         var group = new DrawingGroup();
         RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.HighQuality);
@@ -184,7 +184,6 @@ internal static class ShareCardPainter
 
     private static void Footer(DrawingContext context, ShareCardGeometry g, ShareCardType type, ImageSource? icon)
     {
-        Text(context, type, g.Caption, Ink, 0.5 * 0.85);
         context.DrawRectangle(Solid(Rgba.White, 0.09), null, Rect(g.Hairline));
         if (icon is not null)
         {
