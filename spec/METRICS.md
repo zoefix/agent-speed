@@ -3115,7 +3115,9 @@ tokens and time are kept in the result of the call that shows it. Each such resu
 The analysis (8) reads every row of every database with the same rules, databases in list order, key owners as at
 startup. Contributions are kept per session (key `<database path>#<session id>`; identity: the count and highest `id`
 of its message rows and of its token rows, and its `updated_at_ms`); a session whose identity changed is read again,
-an unchanged one is not read. Adding the source needs no analysis version.
+an unchanged one is not read. Adding the source needs no analysis version. Counting advisor calls (issue #119)
+changes what a session contributes, so the identity's hash takes a salt (`advisor|`): every MiniMax Code session an
+earlier version analyzed is read once more, and no other source is.
 
 #### Effort, actions, traffic
 
