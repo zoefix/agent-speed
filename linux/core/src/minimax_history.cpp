@@ -9,7 +9,8 @@
 namespace agentspeed::history {
 
 std::pair<std::int64_t, std::int64_t> MiniMaxPlanner::identity(const minimax::SessionStats& stats, std::optional<std::int64_t> updatedMs) {
-    const auto text = std::to_string(stats.maxMessageId) + "|" + std::to_string(stats.tokens) + "|" + std::to_string(stats.maxTokenId) + "|" +
+    // The "advisor" salt rereads sessions analyzed before advisor calls counted (METRICS 4.24), no other source.
+    const auto text = "advisor|" + std::to_string(stats.maxMessageId) + "|" + std::to_string(stats.tokens) + "|" + std::to_string(stats.maxTokenId) + "|" +
                       (updatedMs ? std::to_string(*updatedMs) : std::string("-"));
     return {stats.messages, static_cast<std::int64_t>(fnv1a(text))};
 }

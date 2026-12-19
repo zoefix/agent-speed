@@ -118,8 +118,10 @@ private:
     const TokenRecord* match(const std::string& session, const std::optional<std::string>& turn, const Counts& counts);
     std::optional<std::string> turnModel(const std::string& session, const std::optional<std::string>& turn) const;
     void prune();
-    void call(const std::string& session, AgentState& agent, const std::string& key, const MessageRow& row, const TokenRecord* matched,
-              std::vector<Emitted>& out);
+    void stepCall(const std::string& session, AgentState& agent, const std::string& key, const MessageRow& row, const TokenRecord* matched,
+                  std::vector<Emitted>& out);
+    void emitResponse(const std::string& session, AgentState& agent, ParsedResponse response, std::vector<Emitted>& out,
+                      bool setsModel = true);
 
     std::string path_;
     Deduper& keys_;

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "agentspeed/model.hpp"
 #include "agentspeed/sqlite.hpp"
 
 // METRICS 4.24: MiniMax Code's runtime database `<data>/v2/sqlite/runtime-state.sqlite`, read-only. Only usage numbers,
@@ -79,15 +80,24 @@ struct ToolCall {
     bool done = false, failed = false;
 };
 
+// A consultation's usage from the result of an advisor tool or a proactive review.
+struct AdvisorCall {
+    std::string callId;
+    std::optional<std::string> model, provider;
+    std::optional<std::int64_t> durationMs;
+    TokenCounts tokens;
+};
+
 // What METRICS 4.24 reads of one message row's `data_json`; the rest is discarded at once.
 struct Message {
-    enum class Kind : std::uint8_t { User, Step, Pending, Other };
+    enum class Kind : std::uint8_t { User, Step, Pending, Review, Other };
     Kind kind = Kind::Other;
     // A step row's usage and tools.
     Counts counts;
     std::optional<std::int64_t> requestMs, decodeMs;
     bool hasTools = false;
     std::vector<ToolCall> tools;
+    std::vector<AdvisorCall> advisors;
 
     // nullopt when the text is not one JSON object (a malformed row).
     static std::optional<Message> parse(const std::optional<std::string>& role, std::string_view json);
