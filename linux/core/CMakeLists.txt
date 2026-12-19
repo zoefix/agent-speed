@@ -77,6 +77,7 @@ add_library(agentspeed_base STATIC
     src/locations.cpp
     src/minimax_database.cpp
     src/minimax_history.cpp
+    src/minimax_message.cpp
     src/minimax_paths.cpp
     src/minimax_source.cpp
     src/minimax_state.cpp

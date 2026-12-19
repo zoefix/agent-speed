@@ -4,7 +4,6 @@
 #include <cmath>
 #include <limits>
 
-#include "agentspeed/actions.hpp"
 #include "agentspeed/json.hpp"
 #include "agentspeed/minimax.hpp"
 #include "agentspeed/text.hpp"
@@ -123,47 +122,6 @@ std::vector<MessageRow> messagesWhere(const sqlite::Connection& connection, cons
 }
 
 }  // namespace
-
-std::optional<Message> Message::parse(const std::optional<std::string>& role, std::string_view text) {
-    json::Document doc;
-    if (!doc.parse(text) || !doc.root().isObject()) return std::nullopt;
-    const auto obj = doc.root();
-    Message message;
-    const bool noKind = !obj["kind"].isString();
-    if (role == "user" && noKind) {
-        message.kind = Kind::User;
-        return message;
-    }
-    if (role != "assistant" || !noKind) return message;
-    const auto usage = obj["usage"];
-    if (!usage.isObject()) {
-        message.kind = Kind::Pending;
-        return message;
-    }
-    message.kind = Kind::Step;
-    message.counts = {usage["input_tokens"].count(), usage["output_tokens"].count(), usage["cache_read"].count(), usage["cache_write"].count()};
-    if (const auto r = usage["request_duration_ms"].truncated(); r && *r > 0) message.requestMs = r;
-    if (const auto d = usage["decode_duration_ms"].truncated(); d && *d >= 0) message.decodeMs = d;
-    const auto tools = obj["tool_calls"];
-    if (!tools.isArray()) return message;
-    message.hasTools = tools.size() > 0;
-    for (const auto& element : tools.elements()) {
-        if (!element.isObject()) continue;
-        ToolCall call;
-        if (const auto id = element["tool_call_id"]; id.isString()) call.id = id.string();
-        if (const auto name = element["tool_name"]; name.isString()) call.name = name.string();
-        const auto parent = element["parent_tool_call_id"];
-        call.hasParent = parent.valid() && !parent.isNull();
-        const auto args = element["tool_call_args"];
-        call.digest = work::inputDigest(args.isString() ? args : json::Value());
-        if (const auto status = element["tool_call_status"].number(); status && (*status == 2 || *status == 3)) {
-            call.done = true;
-            call.failed = *status == 3;
-        }
-        message.tools.push_back(std::move(call));
-    }
-    return message;
-}
 
 Database Database::open(const std::string& path) {
     if (!isDatabaseFile(path)) throw sqlite::Error(SQLITE_CANTOPEN, "no MiniMax Code database");

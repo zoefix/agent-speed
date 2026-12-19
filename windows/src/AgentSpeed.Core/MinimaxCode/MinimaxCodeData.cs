@@ -27,33 +27,27 @@ internal enum MinimaxCodeRowKind : byte
     User,
     Step,
     Pending,
+    Review,
 }
 
-/// <summary>
-/// The parts of one <c>local_runtime_message_rows.data_json</c> object that METRICS 4.24 reads: <c>kind</c>, <c>usage</c> and
-/// <c>tool_calls</c>; text, thinking and tool results are skipped.
-/// </summary>
-/// <param name="HasKind"><c>kind</c> is a string.</param>
+/// <summary>A message row's facts (METRICS 4.24), without text, thinking, tool inputs or result content.</summary>
 /// <param name="HasToolCalls"><c>tool_calls</c> is a non-empty array.</param>
-internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bool HasToolCalls, IReadOnlyList<MinimaxCodeToolCall> Actions)
+internal sealed record MinimaxCodeData(MinimaxCodeRowKind Kind, MinimaxCodeUsage? Usage, bool HasToolCalls,
+    IReadOnlyList<MinimaxCodeToolCall> Actions, IReadOnlyList<MinimaxCodeAdvisor> Advisors)
 {
     private const double TwoTo63 = 9_223_372_036_854_775_808d;
 
-    /// <summary>What the row is, with <paramref name="role"/> the column.</summary>
-    public MinimaxCodeRowKind Kind(string? role) =>
-        HasKind ? MinimaxCodeRowKind.Other
-        : role == "user" ? MinimaxCodeRowKind.User
-        : role == "assistant" ? (Usage is not null ? MinimaxCodeRowKind.Step : MinimaxCodeRowKind.Pending)
-        : MinimaxCodeRowKind.Other;
+    private readonly record struct AdvisorResult(string Id, string Tool, Range Token);
 
     /// <summary>Null when the text is not exactly one JSON object (a malformed row; <c>NaN</c> included, METRICS 3.6).</summary>
-    public static MinimaxCodeData? Parse(ReadOnlySpan<byte> json)
+    public static MinimaxCodeData? Parse(ReadOnlySpan<byte> json, string? role)
     {
         var reader = new Utf8JsonReader(json, JsonScan.Options);
-        var kind = false;
+        MinimaxCodeRowKind? kind = null;
         MinimaxCodeUsage? usage = null;
         var tools = false;
-        List<MinimaxCodeToolCall> actions = [];
+        List<MinimaxCodeToolCall>? actions = null;
+        List<AdvisorResult>? results = null;
         try
         {
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
@@ -67,18 +61,20 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
                 if (reader.ValueTextEquals("kind"u8))
                 {
                     reader.Read();
-                    kind = reader.TokenType == JsonTokenType.String;
+                    kind = reader.TokenType != JsonTokenType.String ? null
+                        : role == "assistant" && reader.ValueTextEquals("advisor_review"u8) ? MinimaxCodeRowKind.Review
+                        : MinimaxCodeRowKind.Other;
                     JsonScan.SkipValue(ref reader);
                 }
-                else if (reader.ValueTextEquals("usage"u8))
+                else if (role == "assistant" && reader.ValueTextEquals("usage"u8))
                 {
                     reader.Read();
                     usage = ReadUsage(ref reader);
                 }
-                else if (reader.ValueTextEquals("tool_calls"u8))
+                else if (role == "assistant" && reader.ValueTextEquals("tool_calls"u8))
                 {
                     reader.Read();
-                    (tools, actions) = ReadToolCalls(ref reader, json);
+                    (tools, actions, results) = ReadToolCalls(ref reader, json);
                 }
                 else
                 {
@@ -97,7 +93,29 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
             return null;
         }
 
-        return new MinimaxCodeData(kind, usage, tools, actions);
+        kind ??= role switch
+        {
+            "user" => MinimaxCodeRowKind.User,
+            "assistant" => usage is null ? MinimaxCodeRowKind.Pending : MinimaxCodeRowKind.Step,
+            _ => MinimaxCodeRowKind.Other,
+        };
+
+        // Both tool_name and the row's kind or usage may come after the result. Decode only the matching strings.
+        List<MinimaxCodeAdvisor>? advisors = null;
+        if (results is not null && kind is MinimaxCodeRowKind.Step or MinimaxCodeRowKind.Review)
+        {
+            var expected = kind == MinimaxCodeRowKind.Step ? "advisor" : "advisor_review";
+            foreach (var result in results)
+            {
+                if (result.Tool == expected && MinimaxCodeAdvisor.Parse(result.Id, json[result.Token]) is { } advisor)
+                {
+                    (advisors ??= []).Add(advisor);
+                }
+            }
+        }
+
+        return new MinimaxCodeData(kind.Value, usage, tools, kind == MinimaxCodeRowKind.Step && actions is not null ? actions : [],
+            advisors is not null ? advisors : []);
     }
 
     private static MinimaxCodeUsage? ReadUsage(ref Utf8JsonReader reader)
@@ -135,7 +153,7 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
             else if (reader.ValueTextEquals("request_duration_ms"u8))
             {
                 reader.Read();
-                request = FiniteMs(ref reader) is { } r && r > 0 ? r : null;
+                request = ReadDuration(ref reader);
             }
             else if (reader.ValueTextEquals("decode_duration_ms"u8))
             {
@@ -152,20 +170,19 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
         return new MinimaxCodeUsage(new MinimaxCodeCounts(input, output, read, write), request, decode);
     }
 
-    /// <summary>
-    /// Whether the array has an element, and its elements with a string <c>tool_call_id</c> and <c>tool_name</c> and no
-    /// <c>parent_tool_call_id</c> (a tool <c>run_code</c> called is not the model's).
-    /// </summary>
-    private static (bool Any, List<MinimaxCodeToolCall> Actions) ReadToolCalls(ref Utf8JsonReader reader, ReadOnlySpan<byte> json)
+    /// <summary>Only top-level tools are actions. An advisor result can also belong to a nested tool.</summary>
+    private static (bool Any, List<MinimaxCodeToolCall>? Actions, List<AdvisorResult>? Results) ReadToolCalls(
+        ref Utf8JsonReader reader, ReadOnlySpan<byte> json)
     {
-        var actions = new List<MinimaxCodeToolCall>();
         if (reader.TokenType != JsonTokenType.StartArray)
         {
             JsonScan.SkipValue(ref reader);
-            return (false, actions);
+            return (false, null, null);
         }
 
         var any = false;
+        List<MinimaxCodeToolCall>? actions = null;
+        List<AdvisorResult>? results = null;
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
             any = true;
@@ -176,6 +193,7 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
             }
 
             string? id = null, tool = null;
+            Range? result = null;
             var digest = ActionDigest.Empty;
             double? status = null;
             var child = false;
@@ -184,14 +202,12 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
                 if (reader.ValueTextEquals("tool_call_id"u8))
                 {
                     reader.Read();
-                    id = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
-                    JsonScan.SkipValue(ref reader);
+                    id = JsonScan.ReadToken(ref reader);
                 }
                 else if (reader.ValueTextEquals("tool_name"u8))
                 {
                     reader.Read();
-                    tool = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
-                    JsonScan.SkipValue(ref reader);
+                    tool = JsonScan.ReadToken(ref reader);
                 }
                 else if (reader.ValueTextEquals("tool_call_status"u8))
                 {
@@ -218,6 +234,12 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
                     child = reader.TokenType != JsonTokenType.Null;
                     JsonScan.SkipValue(ref reader);
                 }
+                else if (reader.ValueTextEquals("tool_call_result_data"u8))
+                {
+                    reader.Read();
+                    result = reader.TokenType == JsonTokenType.String ? (int)reader.TokenStartIndex..(int)reader.BytesConsumed : null;
+                    JsonScan.SkipValue(ref reader);
+                }
                 else
                 {
                     reader.Read();
@@ -225,14 +247,26 @@ internal sealed record MinimaxCodeData(bool HasKind, MinimaxCodeUsage? Usage, bo
                 }
             }
 
-            if (id is not null && tool is not null && !child)
+            if (id is null || tool is null)
             {
-                actions.Add(new MinimaxCodeToolCall(id, tool, digest, status));
+                continue;
+            }
+
+            if (!child && tool != "advisor_review")
+            {
+                (actions ??= []).Add(new MinimaxCodeToolCall(id, tool, digest, status));
+            }
+
+            if (tool is "advisor" or "advisor_review" && result is { } range)
+            {
+                (results ??= []).Add(new AdvisorResult(id, tool, range));
             }
         }
 
-        return (any, actions);
+        return (any, actions, results);
     }
+
+    internal static long? ReadDuration(ref Utf8JsonReader reader) => FiniteMs(ref reader) is { } ms && ms > 0 ? ms : null;
 
     /// <summary>A finite number truncated toward zero and saturated to 64 bits (METRICS 3.6); null for anything else.</summary>
     private static long? FiniteMs(ref Utf8JsonReader reader)

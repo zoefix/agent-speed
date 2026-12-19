@@ -15,9 +15,11 @@ internal sealed partial class HistoryAnalyzer
     /// <summary>Each MiniMax Code database's session identities and fork owners by its file stamp, kept for this analyzer's lifetime.</summary>
     private readonly Dictionary<string, (AntigravityStamp Stamp, MinimaxCodeStats Stats)> _minimaxCodeStats = new(StringComparer.Ordinal);
 
+    private readonly record struct MinimaxCodeCompletion(ParsedResponse? Response, WorkAction Action, string? StepKey = null);
+
     /// <param name="Completions">The session's responses and its calls' first results, in the order they completed.</param>
     private sealed record PlannedMinimaxCodeSession(
-        string Id, List<(ParsedResponse? Response, WorkAction Action)> Completions, long Size, long Modified, StoredFile? Previous);
+        string Id, List<MinimaxCodeCompletion> Completions, long Size, long Modified, StoredFile? Previous);
 
     private sealed record MinimaxCodeStats(
         Dictionary<string, (long Messages, long MaxMessage, long Tokens, long MaxToken)> Rows, Dictionary<string, string> Owners);
@@ -121,8 +123,9 @@ internal sealed partial class HistoryAnalyzer
     }
 
     /// <summary>The rest of a session's identity in one number: the highest message <c>id</c>, the token rows and <c>updated_at_ms</c>.</summary>
+    // The "advisor" salt rereads sessions analyzed before advisor calls counted (METRICS 4.24), no other source.
     internal static long MinimaxCodeModified(long maxMessage, long tokens, long maxToken, long? updatedMs) =>
-        unchecked((long)KeyHash.Fnv1a(string.Create(CultureInfo.InvariantCulture, $"{maxMessage}|{tokens}|{maxToken}|{updatedMs}")));
+        unchecked((long)KeyHash.Fnv1a(string.Create(CultureInfo.InvariantCulture, $"advisor|{maxMessage}|{tokens}|{maxToken}|{updatedMs}")));
 
     private bool AnalyzeMinimaxCodeSessions(List<PlannedMinimaxCodeSession> sessions, KeyLedger ledger, DayLabeler labeler,
         List<(StoredFile, ulong[])> pending, Action<bool> flush, ref HistoryProgress state, ref int analyzed,
@@ -138,7 +141,7 @@ internal sealed partial class HistoryAnalyzer
             var responses = new Dictionary<string, ParsedResponse>(StringComparer.Ordinal);
             var completions = new Perf.PerfCompletionLog();
             var owned = false;
-            foreach (var (response, action) in session.Completions)
+            foreach (var (response, action, stepKey) in session.Completions)
             {
                 if (response is null)
                 {
@@ -148,6 +151,12 @@ internal sealed partial class HistoryAnalyzer
                         completions.Add(action);
                     }
 
+                    continue;
+                }
+
+                // A step owned by another database contributes nothing, including consultations with new tool ids.
+                if (stepKey is not null && ledger.TryGetOwner(stepKey, out var stepOwner) && stepOwner != session.Id)
+                {
                     continue;
                 }
 
@@ -180,13 +189,14 @@ internal sealed partial class HistoryAnalyzer
     /// <summary>The responses and call results of a history read, by agent, in the order they were produced.</summary>
     private sealed class MinimaxCodeHistorySink : IMinimaxCodeSink
     {
-        private readonly Dictionary<string, List<(ParsedResponse?, WorkAction)>> _byAgent = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<MinimaxCodeCompletion>> _byAgent = new(StringComparer.Ordinal);
 
-        public void OnResponse(ParsedResponse response, bool isCompletion) => Of(response.AgentId).Add((response, default));
+        public void OnResponse(ParsedResponse response, bool isCompletion, string? stepKey) =>
+            Of(response.AgentId).Add(new MinimaxCodeCompletion(response, default, stepKey));
 
-        public void OnCallResult(string agentId, WorkAction action) => Of(agentId).Add((null, action));
+        public void OnCallResult(string agentId, WorkAction action) => Of(agentId).Add(new MinimaxCodeCompletion(null, action));
 
-        public List<(ParsedResponse? Response, WorkAction Action)> Of(string agentId)
+        public List<MinimaxCodeCompletion> Of(string agentId)
         {
             if (!_byAgent.TryGetValue(agentId, out var list))
             {

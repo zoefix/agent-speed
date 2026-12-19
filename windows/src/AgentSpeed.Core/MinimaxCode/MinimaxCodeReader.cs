@@ -25,7 +25,7 @@ internal sealed class MinimaxCodeUpdate : IMinimaxCodeSink
 
     public bool Changed => Completions.Count > 0 || Agents.Count > 0 || Removed.Count > 0;
 
-    public void OnResponse(ParsedResponse response, bool isCompletion) => Completions.Add((response, isCompletion, null, default));
+    public void OnResponse(ParsedResponse response, bool isCompletion, string? stepKey) => Completions.Add((response, isCompletion, null, default));
 
     public void OnCallResult(string agentId, WorkAction action) => Completions.Add((null, false, agentId, action));
 }
@@ -191,13 +191,20 @@ internal sealed class MinimaxCodeReader(string path, SessionClaims claims, int p
             ReadSessions(database);
         }
 
-        // A fork copies rows into a new session: the rows of a session first read here may hold another session's msg_id.
-        var fresh = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Check new sessions and consultations, including a fork whose session was already seen.
+        var fresh = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var row in messages)
         {
-            if (row.SessionId is { } id && !_sessions.HasAgent(id) && !_sessions.KnowsOwner(row.MsgId))
+            if (row.SessionId is not { } id || _sessions.KnowsOwner(row.MsgId)
+                || (_sessions.HasAgent(id) && row.Data is not { Advisors.Count: > 0 }))
             {
-                fresh.TryAdd(row.MsgId, id);
+                continue;
+            }
+
+            if (!fresh.TryAdd(row.MsgId, id))
+            {
+                // Both sessions arrived in this batch. Keep the database owner even if it was the first one seen.
+                fresh[row.MsgId] = null;
             }
         }
 

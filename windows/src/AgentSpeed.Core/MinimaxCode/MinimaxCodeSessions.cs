@@ -17,7 +17,8 @@ internal sealed record MinimaxCodeAgent(
 /// <summary>Receives what applying rows produced, in the order it happened (METRICS 11.10 counts calls in this order).</summary>
 internal interface IMinimaxCodeSink
 {
-    void OnResponse(ParsedResponse response, bool isCompletion);
+    /// <param name="stepKey">For an advisor in a step, the step whose ownership the history checks across databases.</param>
+    void OnResponse(ParsedResponse response, bool isCompletion, string? stepKey = null);
 
     void OnCallResult(string agentId, WorkAction action);
 }
@@ -220,8 +221,7 @@ internal sealed class MinimaxCodeSessions(string database, IDeduper deduper, boo
             return;
         }
 
-        var kind = data.Kind(row.Role);
-        if (kind == MinimaxCodeRowKind.Pending)
+        if (data.Kind == MinimaxCodeRowKind.Pending)
         {
             var turnStatus = row.TurnId is { } turn && status is not null ? status.GetValueOrDefault(turn) : null;
             if (first || turnStatus is null or "accepted")
@@ -237,9 +237,9 @@ internal sealed class MinimaxCodeSessions(string database, IDeduper deduper, boo
         }
 
         _pending.Remove(row.Id);
-        if (kind is MinimaxCodeRowKind.User or MinimaxCodeRowKind.Step)
+        if (data.Kind is MinimaxCodeRowKind.User or MinimaxCodeRowKind.Step or MinimaxCodeRowKind.Review)
         {
-            events.Add(new Event(time, 0, row.Id, null, kind == MinimaxCodeRowKind.User ? EventKind.User : EventKind.Step, session, Row: row));
+            events.Add(new Event(time, 0, row.Id, null, EventKind.Message, session, Row: row));
         }
     }
 
@@ -261,32 +261,55 @@ internal sealed class MinimaxCodeSessions(string database, IDeduper deduper, boo
     private void ApplyRow(in Event item, bool seeded)
     {
         var state = _agents[item.Session!];
-        var row = item.Row;
-        if (item.Kind == EventKind.User)
+        var data = item.Row.Data!;
+        if (data.Kind == MinimaxCodeRowKind.User)
         {
             state.SetPhase(AgentPhase.Generating, item.Time);
             return;
         }
 
-        var data = row.Data!;
-        var usage = data.Usage!;
-        var key = KeyPrefix + row.MsgId;
-        if (deduper.TryGetOwner(key, out var owner) && !string.Equals(owner, Database, StringComparison.Ordinal))
+        var key = KeyPrefix + item.Row.MsgId;
+        if (data.Kind == MinimaxCodeRowKind.Step)
         {
-            return;
+            if (deduper.TryGetOwner(key, out var owner) && !string.Equals(owner, Database, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            ApplyStep(state, key, data, item.Row.TurnId, item.Time, seeded);
         }
 
-        _applied.Add((state.SessionId, row.TurnId, usage.Counts));
-        var match = Match(state.SessionId, row.TurnId, usage.Counts);
+        // Consultations have their own usage even on a zero-token step. Only the step emits actions and sets the phase.
+        foreach (var advisor in data.Advisors)
+        {
+            var advisorKey = key + "#" + advisor.Id;
+            var first = deduper.TryClaim(advisorKey, Database, out var owner);
+            if (!first && !string.Equals(owner, Database, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // An advisor call keeps its own model for its cost; the agent shows the main model's (METRICS 4.24).
+            long? start = advisor.DurationMs is { } duration ? Saturate((Int128)item.Time - duration) : null;
+            _sink?.OnResponse(new ParsedResponse(advisorKey, SourceKind.MinimaxCode, state.Id, advisor.Model, start,
+                item.Time, advisor.Tokens, Final: true, Provider: advisor.Provider), first, data.Kind == MinimaxCodeRowKind.Step ? key : null);
+        }
+    }
+
+    private void ApplyStep(State state, string key, MinimaxCodeData data, string? turn, long time, bool seeded)
+    {
+        var usage = data.Usage!;
         var counts = usage.Counts;
+        _applied.Add((state.SessionId, turn, counts));
+        var match = Match(state.SessionId, turn, counts);
         var input = JsonScan.SaturatingAdd(JsonScan.SaturatingAdd(counts.Input, counts.CacheRead), counts.CacheWrite);
         if (input > 0 || counts.Output > 0)
         {
             var first = deduper.TryClaim(key, Database, out _);
-            Call(state, key, data, usage, input, match, row.TurnId, item.Time, first, seeded);
+            Call(state, key, data, usage, input, match, turn, time, first, seeded);
         }
 
-        state.SetPhase(data.HasToolCalls ? AgentPhase.Generating : AgentPhase.Idle, item.Time);
+        state.SetPhase(data.HasToolCalls ? AgentPhase.Generating : AgentPhase.Idle, time);
     }
 
     /// <summary>The first token row by <c>id</c> of the session and turn with the same four counts that no earlier step matched.</summary>
@@ -385,8 +408,7 @@ internal sealed class MinimaxCodeSessions(string database, IDeduper deduper, boo
 
     private enum EventKind : byte
     {
-        User,
-        Step,
+        Message,
         Token,
         Ingress,
     }
