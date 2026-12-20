@@ -100,7 +100,7 @@ struct RemoteHostSheet: View {
                     field(l10n("remote.relayFolder"), text: $draft.relayFolder,
                           prompt: RemoteHost.defaultRelayFolder, monospaced: true,
                           error: draft.folderIssue.map { RemoteStatusText.fieldError($0, folder: true, l10n: l10n) })
-                    Footnote(l10n("remote.relayFolder.hint"))
+                    Footnote(l10n("mac.remote.relayFolder.hint"))
                 }
             }
             Section {

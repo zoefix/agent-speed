@@ -22,7 +22,7 @@ final class RemoteConnectionHarness: @unchecked Sendable {
 
     init(destination: String = "devbox", installed: Bool = true, answersPings: Bool = false,
          start: Date = Date(timeIntervalSince1970: 1_780_000_000), sources: Set<SourceKind> = [.codex, .claudeCode],
-         quota: RemoteQuotaConfig? = nil,
+         quota: RemoteQuotaConfig? = nil, peer: Bool = false,
          probe: (@Sendable (FakeProcess, FakeRelayBundle) -> Void)? = nil,
          upload: (@Sendable (FakeProcess, FakeRelayBundle) -> Void)? = nil) throws {
         scheduling = ManualScheduling(start: start)
@@ -38,7 +38,10 @@ final class RemoteConnectionHarness: @unchecked Sendable {
         let offset = offset
         transport.script = { process in
             if process.isProbe {
-                if let probe { probe(process, relays) } else {
+                if peer {
+                    process.sendStdout("system Darwin arm64\ntool shasum -a 256\nend\n")
+                    process.finish(0)
+                } else if let probe { probe(process, relays) } else {
                     process.sendStdout(relays.probeOutput(installed: installed))
                     process.finish(0)
                 }
@@ -49,7 +52,7 @@ final class RemoteConnectionHarness: @unchecked Sendable {
                         process.finish(0)
                     }
                 }
-            } else if process.isRun, answersPings {
+            } else if (process.isRun || process.isPeer), answersPings {
                 process.onWrite = { process, data in
                     guard let line = try? JSONParser.parse(data.dropLast()), line["t"]?.string == "ping",
                           let id = line["id"]?.int64 else { return }
@@ -215,6 +218,47 @@ struct RemoteConnectionTests {
         hostKey.start()
         #expect(hostKey.events.statuses().last == .hostKeyUnknown)
         #expect(hostKey.retryDelays == [300])
+    }
+
+    @Test func aDarwinHostUsesThePeerSocketAndSkipsUpload() throws {
+        let harness = try RemoteConnectionHarness(peer: true)
+        let run = try harness.connect()
+        #expect(run.isPeer && !run.isRun)
+        #expect(run.remoteCommand.contains("/usr/bin/nc -U \"$HOME/.cache/agent-speed/peer.sock\""))
+        #expect(run.writtenTypes.first == "start")
+        #expect(!run.isInputClosed)
+        #expect(!harness.transport.launched.contains { $0.isUpload })
+        #expect(harness.events.statuses().last == .connected)
+    }
+
+    @Test func aMissingDarwinSocketIsSharingOff() throws {
+        let harness = try RemoteConnectionHarness(peer: true)
+        harness.transport.script = { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin x86_64\ntool none\nend\n")
+                process.finish(0)
+            } else {
+                process.finish(1)
+            }
+        }
+        harness.start()
+        #expect(harness.events.statuses().last == .sharingOff)
+        #expect(harness.retryDelays == [300])
+        #expect(!harness.transport.launched.contains { $0.isUpload })
+    }
+
+    @Test func sharingOffAndAWrongHelloEndTheDarwinSession() throws {
+        let off = try RemoteConnectionHarness(peer: true)
+        off.start()
+        off.run?.send(#"{"t":"error","code":"sharingOff","detail":"off"}"#)
+        off.settle()
+        #expect(off.events.statuses().last == .sharingOff)
+
+        let mismatch = try RemoteConnectionHarness(peer: true)
+        mismatch.start()
+        mismatch.run?.send(RelayLines.hello(protocolVersion: 4))
+        mismatch.settle()
+        #expect(mismatch.events.statuses().last == .versionMismatch(relayProtocol: 4))
     }
 
     @Test func invalidDestinationAndMissingSSHLaunchNothing() throws {

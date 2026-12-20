@@ -49,6 +49,11 @@ enum RemoteScripts {
     /// and the file must be the user's own (`chmod` fails otherwise), so nobody else can swap the verified file.
     static let run = "chmod 700 \"$1\" 2>/dev/null && [ -O \"$1/$2\" ] || exit 126; exec \"$1/$2\" serve --folder \"$1\""
 
+    /// Darwin only: bridge SSH stdin/stdout to the remote app's socket. `$HOME` expands in this inner `sh`, not in
+    /// the login shell. No flags beyond `-U`: macOS `nc` uses `-N` for something else, and this `nc` already
+    /// half-closes (the peer sees EOF when stdin closes, and `nc` keeps reading until the peer closes).
+    static let peer = PeerSocketPath.remoteCommand
+
     /// Safe inside one pair of single quotes in every supported login shell.
     static func isQuotable(_ script: String) -> Bool {
         !script.contains { "'\\!\n\r".contains($0) }

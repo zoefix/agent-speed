@@ -14,7 +14,10 @@ public struct RemoteProbeResult: Equatable, Sendable {
     public var isComplete: Bool
 
     public enum Verdict: Equatable, Sendable {
+        /// Linux: install or run the bundled relay.
         case supported(RemoteArch)
+        /// Darwin: the remote app's socket, no relay package.
+        case peer(RemoteArch)
         case unsupportedSystem(String)
         case cannotVerify
         /// The output is not the probe's (a login banner on stdout, a cut-off stream): treated as an exit.
@@ -65,7 +68,10 @@ public struct RemoteProbeResult: Equatable, Sendable {
 
     public var verdict: Verdict {
         guard isComplete, !kernel.isEmpty else { return .malformed }
-        guard kernel == "Linux", let arch = RemoteArch(machine: machine) else { return .unsupportedSystem(system) }
+        guard let arch = RemoteArch(machine: machine) else { return .unsupportedSystem(system) }
+        // A Mac already runs Agent Speed; a missing hash tool must not block the socket path.
+        if kernel == "Darwin" { return .peer(arch) }
+        guard kernel == "Linux" else { return .unsupportedSystem(system) }
         guard hashTool != nil else { return .cannotVerify }
         return .supported(arch)
     }

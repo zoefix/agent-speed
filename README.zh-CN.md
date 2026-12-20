@@ -142,6 +142,8 @@ Qoder CLI 与 Qoder 桌面 App 使用 Qoder 自家的模型时，Qoder 不会把
 
 远程主机（可选）：对你在设置中添加的每台 Linux 主机，Agent Speed 会用系统自带的 `ssh` 和你自己的 SSH 配置连接（从不保存或询问密码），首次连接时把与本版本一致的只读小程序放到远程的 `~/.cache/agent-speed`，以 SHA-256 核对后运行。它用与本机相同的规则读取那台主机上的记录，只传回 token 数、时间、模型、项目文件夹名称与每日汇总，从不传送对话内容；它不建立任何网络连接，只写入自己的文件夹（用量历史缓存与时区文件）。网络总开关关闭时不会连接。在 Windows 上也能把 WSL 发行版添加为主机：Agent Speed 改用 `wsl.exe` 在发行版里启动同一个小程序，WSL 中的 agent 就能显示实时速度。它从不启动已停止的发行版；因为不经过网络，网络总开关关闭时仍会继续（小程序的额度查询仍遵守总开关）。
 
+在 Mac 上，「设置 → 远程主机 → 共享这台 Mac」默认开启。另一台正在运行 Agent Speed 的 Mac 可以用你已有的 SSH 读取这台 Mac 的实时速度、用量历史和额度。这台 Mac 不会连出去，也不会把程序拷到这台 Mac 上。关掉共享，或关掉网络总开关，其他 Mac 就读不到了。Linux 主机保持原样。
+
 局域网（可选）：只在你于“设置 → API → 局域网”开启后运行。局域网内带上访问码的设备可以从一个端口读取实时速度（Bonjour 名称 `_agentspeed._tcp`），应用也会把速度发送到你添加的地址；仅限局域网地址，从不经过代理服务器。发送的只有输出速度、估算比例、工作中的 session 数、一分钟的速度曲线和这台电脑的名称，从不包含对话内容、模型、项目、路径或费用；数据在局域网内以明文传输。网络总开关关闭时，端口会关闭，也不会发送任何数据。
 
 推理强度与加速：大多数 agent 会把这两项写进上面的记录。其他情况下，Agent Speed 会以只读方式多读几个字段，绝不读取对话内容。三个数据库：OpenClaw 的 `trajectory_runtime_events`（只取 `trace.metadata` 行，由查询条件筛选，其中也只保留 think level 与 fast mode；压缩的行只在内存中解开，用完即丢）、WorkBuddy 的 `workbuddy.db`（只读 `sessions.id` 与 `sessions.thought_level`）、Hermes Agent 的 `state.db`（只读该会话的 `model_config.reasoning_config`）。打开这些文件时不会创建 `-wal` 或 `-shm`，Hermes 的数据库也只会短暂打开。配置文件各读一项：Codex `config.toml`（`service_tier`）、Gemini CLI `~/.gemini/settings.json`（匹配该 agent 模型的 override 中的 `thinkingLevel` 或 `thinkingBudget`）、Antigravity `~/.gemini/config/config.json`（`vertexServiceTier`）、WorkBuddy `settings.json`（`reasoningEffort`）、Hermes Agent `config.yaml`（`agent.reasoning_effort`、`agent.service_tier`）。只存在于配置文件的值会加上“配置值”标记，因为 agent 不一定实际使用它；这类值不会计入历史或统计，也不会上报。哪里都没有记录的值就保持未知，绝不猜测。

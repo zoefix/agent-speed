@@ -21,6 +21,9 @@ public final class LiveMonitor {
     weak var remote: RemoteCoordinator?
     /// The quota estimate's live feed (QUOTAS 10.3); set before `start()`.
     public var spendSink: (any QuotaSpendSink)?
+    /// Local frames for a connected Mac peer. Nil while sharing is off, so the monitor does not copy them.
+    /// The closure runs on the monitor queue and must not call back into `LiveMonitor` synchronously.
+    private var peerFeed: (@Sendable (PeerLiveFrame) -> Void)?
 
     public init(store: SpeedStore, configuration: MonitorConfiguration = MonitorConfiguration(), pricing: PriceBook? = nil) {
         self.store = store
@@ -40,6 +43,7 @@ public final class LiveMonitor {
                                spendSink: spendSink, remoteFeed: remoteFeed)
         self.mailbox = mailbox
         self.core = core
+        core.setPeerFeed(peerFeed)
         core.start()
         if !perfHistory.isEmpty { core.setPerfHistory(perfHistory) }
         if reportWatch != nil { core.setReportWatch(reportWatch) }
@@ -59,6 +63,12 @@ public final class LiveMonitor {
     public func setPerfHistory(_ records: [PerfDayRecord]) {
         perfHistory = records
         core?.setPerfHistory(records)
+    }
+
+    /// Starts or stops the local-only peer feed. Set it only while `PeerSocketServer.shouldListen` is true.
+    public func setPeerFeed(_ feed: (@Sendable (PeerLiveFrame) -> Void)?) {
+        peerFeed = feed
+        core?.setPeerFeed(feed)
     }
 
     public func stop() {

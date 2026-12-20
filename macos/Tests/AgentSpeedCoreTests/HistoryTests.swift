@@ -318,6 +318,8 @@ struct HistoryServiceTests {
         let store = HistoryStore()
         let storeURL = directory.file("Application Support/AgentSpeed/history.sqlite")
         let service = HistoryService(store: store, configuration: HistoryTests.fixtureConfiguration, storeURL: storeURL)
+        var exported = PeerLocalHistory.empty
+        service.onPeerHistory = { exported = $0 }
         service.start()
         defer { service.stop() }
 
@@ -327,6 +329,8 @@ struct HistoryServiceTests {
         }
         #expect(ready)
         #expect(!store.days.isEmpty)
+        #expect(exported.analyzed > 0)
+        #expect(exported.days == store.days)
         #expect(FileManager.default.fileExists(atPath: storeURL.path))
         let expectedOutput = store.days.reduce(0) { $0 + $1.totals.output }
 

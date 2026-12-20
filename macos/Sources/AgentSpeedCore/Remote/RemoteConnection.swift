@@ -1,8 +1,9 @@
 import Foundation
 import os
 
-/// One host's connection (REMOTE 4.2–4.4): probe → (upload) → run over `/usr/bin/ssh`, then the protocol of
-/// section 5 on the relay's stdin and stdout, with pings, the silence rule, back-off and the history schedule.
+/// One host's connection (REMOTE 4.2–4.4): probe → (upload) → run over `/usr/bin/ssh`, or on Darwin probe →
+/// `nc -U` to the remote app's socket with no upload. Then the protocol of
+/// section 5 on that stdin and stdout, with pings, the silence rule, back-off and the history schedule.
 /// Events go to `onEvent` on `eventQueue`, in order.
 ///
 /// `@unchecked Sendable`: every mutable property is only touched on `queue`.
@@ -56,6 +57,8 @@ public final class RemoteConnection: @unchecked Sendable {
     var stdoutBuffer = Data()
     var stderrBuffer = Data()
     var relay: RemoteRelayExecutable?
+    /// The run command is `nc -U` to the remote app, not a bundled relay.
+    var usesPeerSocket = false
     var uploadHandle: FileHandle?
     var uploadedBytes: Int64 = 0
     var reportedUploadFraction = 0.0
@@ -140,7 +143,7 @@ public final class RemoteConnection: @unchecked Sendable {
         queue.async { [self] in
             guard settings.quota != config else { return }
             settings.quota = config
-            if stage == .run { send(RelayLineEncoder.quota(config)) }
+            if stage == .run { send(RelayLineEncoder.quota(config, peer: usesPeerSocket)) }
         }
     }
 
@@ -159,7 +162,7 @@ public final class RemoteConnection: @unchecked Sendable {
             config.claudeBridge = false
             config.sources.remove(.claudeCode)
             settings.quota = config
-            send(RelayLineEncoder.quota(config))
+            send(RelayLineEncoder.quota(config, peer: usesPeerSocket))
             schedule(.retire, after: timeout) { $0.stopNow() }
         }
     }
@@ -170,8 +173,8 @@ public final class RemoteConnection: @unchecked Sendable {
             guard stage == .run, var config = settings.quota, config.claudeBridge else { return }
             config.claudeBridge = false
             config.sources.remove(.claudeCode)
-            send(RelayLineEncoder.quota(config))
-            if let current = settings.quota { send(RelayLineEncoder.quota(current)) }
+            send(RelayLineEncoder.quota(config, peer: usesPeerSocket))
+            if let current = settings.quota { send(RelayLineEncoder.quota(current, peer: usesPeerSocket)) }
         }
     }
 
@@ -203,6 +206,7 @@ public final class RemoteConnection: @unchecked Sendable {
         stage = .idle
         endReason = nil
         relay = nil
+        usesPeerSocket = false
         session = RemoteSessionState()
         guard host.isConnectable else {
             report(.invalidDestination)
@@ -298,7 +302,9 @@ public final class RemoteConnection: @unchecked Sendable {
         case .upload:
             uploadFinished(status: status)
         case .run:
-            fail(RemoteStatusClassifier.classify(exitStatus: status, stderr: stderrBuffer, stage: .run))
+            let socketClosedEarly = usesPeerSocket && !session.helloReceived
+            fail(RemoteStatusClassifier.classify(exitStatus: status, stderr: stderrBuffer, stage: .run,
+                                                 peer: socketClosedEarly))
         case .idle:
             break
         }
@@ -317,6 +323,9 @@ public final class RemoteConnection: @unchecked Sendable {
             fail(.unsupportedSystem(system: system))
         case .cannotVerify:
             fail(.cannotVerify)
+        case .peer:
+            usesPeerSocket = true
+            launch(.run, RemoteCommand.peer())
         case .supported(let arch):
             guard let executable = environment.relays.executable(for: arch) else {
                 Self.logger.error("No bundled relay for \(arch.rawValue, privacy: .public)")
@@ -407,6 +416,8 @@ public final class RemoteConnection: @unchecked Sendable {
     // MARK: - Ending
 
     /// Ends the running process: stdin closed, SIGTERM, SIGKILL after 2 s. Its exit then reports `reason`.
+    /// Darwin `nc` would keep the socket open for reading after stdin EOF, but SIGTERM still follows at once, so the
+    /// peer must end the session when the socket closes and must not wait for a clean half-close.
     func endProcess(reason: RemoteStatus? = nil) {
         if let reason, endReason == nil { endReason = reason }
         guard let process else { return }

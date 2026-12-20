@@ -14,8 +14,8 @@ struct RemoteHostQuotaRow: View {
         let l10n = model.l10n
         Toggle(isOn: Binding(get: { draft.quotaClaudeCli }, set: { on in on ? confirm() : (draft.quotaClaudeCli = false) })) {
             VStack(alignment: .leading, spacing: 3) {
-                RowTitle(l10n("remote.quota.claudeCli"))
-                Footnote(l10n("remote.quota.claudeCli.hint"))
+                RowTitle(l10n("mac.remote.quota.claudeCli"))
+                Footnote(l10n("mac.remote.quota.claudeCli.hint"))
                 if let state = bridgeState {
                     RemoteBridgeStatusLine(state: state, model: model, hostId: draft.original?.id ?? "")
                 }
@@ -45,8 +45,8 @@ struct RemoteHostQuotaRow: View {
         let l10n = model.l10n
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = l10n("remote.quota.claudeCli.confirm.title", hostName)
-        alert.informativeText = l10n("remote.quota.claudeCli.confirm.message", Self.settingsPath(model, hostId: draft.original?.id))
+        alert.messageText = l10n("mac.remote.quota.claudeCli.confirm.title", hostName)
+        alert.informativeText = l10n("mac.remote.quota.claudeCli.confirm.message", Self.settingsPath(model, hostId: draft.original?.id))
         alert.addButton(withTitle: l10n("settings.quota.claudeCli.confirm.ok"))
         alert.addButton(withTitle: l10n("history.cancel"))
         let handle: (NSApplication.ModalResponse) -> Void = { response in
