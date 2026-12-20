@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 19,
-  "updated": "2026-12-18",
+  "version": 20,
+  "updated": "2026-12-20",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -3530,8 +3530,36 @@ enum BundledPriceAssets {
         "deepseek-v4.1-flash-1017"
       ],
       "source": "https://api-docs.deepseek.com/quick_start/pricing",
-      "checked": "2026-10-24",
-      "note": "Peak = 01:00-04:00 and 06:00-10:00 UTC, Monday-Friday except Chinese public holidays; off-peak is half price. offPeakDates: the weekday holidays of the 2026 State Council schedule (Mid-Autumn, National Day; https://www.news.cn/politics/20251104/88bcffd88ae249e58c699b8772548e3d/c.html); weekend make-up workdays are treated as off-peak. Earlier periods: V4 Flash prices before the 2026-09-10 switch; the 2026-08 period assumes the later Monday-Friday rule."
+      "checked": "2026-12-20",
+      "note": "Peak = 01:00-04:00 and 06:00-10:00 UTC, Monday-Friday except Chinese public holidays; off-peak is half price. offPeakDates: the weekday holidays of the 2026 State Council schedule (Mid-Autumn, National Day; https://www.news.cn/politics/20251104/88bcffd88ae249e58c699b8772548e3d/c.html); weekend make-up workdays are treated as off-peak. Earlier periods: V4 Flash prices before the 2026-09-10 switch; the 2026-08 period assumes the later Monday-Friday rule. Magpie Baseten-fast routes ending in DeepSeek-V4.1-Flash-1017-Fast use the fixed Fast tier of $0.50/$2.00/$0.01 per million tokens.",
+      "fast": {
+        "prices": {
+          "input": 0.5,
+          "cachedInput": 0.01,
+          "output": 2
+        }
+      }
+    },
+    {
+      "id": "deepseek-v4.1-flash-1214",
+      "provider": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214 (Baseten)",
+      "status": "current",
+      "prices": {
+        "input": 0.25,
+        "cachedInput": 0.005,
+        "output": 1
+      },
+      "fast": {
+        "prices": {
+          "input": 0.5,
+          "cachedInput": 0.01,
+          "output": 2
+        }
+      },
+      "source": "https://www.baseten.co/pricing",
+      "checked": "2026-12-20",
+      "note": "Prices are the Baseten route rates published by the connected Magpie OpenAI-compatible /v1/models catalog on 2026-12-20. Agent Speed strips route prefixes and matches the final model component."
     },
     {
       "id": "deepseek-v4-pro",
@@ -5635,6 +5663,31 @@ enum BundledPriceAssets {
       "model": "moonshotai/k3.1-pro-highspeed",
       "provider": "openai",
       "expect": "kimi-k3.1-pro-highspeed"
+    },
+    {
+      "model": "remote-magpie/deepseek/deepseek-flash",
+      "provider": "magpie",
+      "expect": "deepseek-flash"
+    },
+    {
+      "model": "remote-magpie/baseten/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "provider": "magpie",
+      "expect": "deepseek-v4.1-flash-1214"
+    },
+    {
+      "model": "remote-magpie/baseten-fast/deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+      "provider": "magpie",
+      "expect": "deepseek-v4.1-flash-1214 fast"
+    },
+    {
+      "model": "remote-magpie/baseten-fast/deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+      "provider": "magpie",
+      "expect": "deepseek-flash fast"
+    },
+    {
+      "model": "remote-magpie/group/speed",
+      "provider": "magpie",
+      "expect": "unknown"
     }
   ]
 }
