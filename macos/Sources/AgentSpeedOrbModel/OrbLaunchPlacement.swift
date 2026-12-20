@@ -24,14 +24,24 @@ public enum OrbLaunchPlacement {
         primary: OrbDisplayInfo?,
         placed: [OrbDisc] = []
     ) -> CGPoint? {
+        placement(of: orb, document: document, arrangement: arrangement, displays: displays,
+                  main: main, primary: primary, placed: placed)?.center
+    }
+
+    public static func placement(
+        of orb: OrbConfig, document: OrbsDocument, arrangement: String, displays: [OrbDisplayInfo],
+        main: String, primary: OrbDisplayInfo?, placed: [OrbDisc] = []
+    ) -> (center: CGPoint, edge: OrbDockedEdge?)? {
         let radius = CGFloat(orb.footprintDiameter) / 2
         let entries = OrbLayoutResolver.entries(document: document, arrangement: arrangement, previousArrangement: nil,
                                                 connected: displays.map(\.key), main: main)
         var center: CGPoint
         var visible: CGRect
+        var edge: OrbDockedEdge?
         if let entry = entries[orb.id] ?? nil, let display = displays.first(where: { $0.key == entry.display }) ?? primary {
             visible = display.visible
             center = entry.record.center(radius: radius, visible: visible)
+            edge = entry.record.tuckEdge
         } else if let primary {
             visible = primary.visible
             center = OrbSnap.defaultCenter(radius: radius, in: visible)
@@ -41,6 +51,6 @@ public enum OrbLaunchPlacement {
         if !OrbPlacement.isFree(center, radius: radius, others: placed) {
             center = OrbPlacement.resolveOverlap(center, radius: radius, others: placed, visible: visible)
         }
-        return center
+        return (center, edge)
     }
 }

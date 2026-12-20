@@ -84,6 +84,10 @@ final class BoardPresenter {
         accessibility.onFocus = { [weak self] key in self?.focusFromAccessibility(key) }
         window.host.onKeyDown = { [weak self] event in self?.keyDown(event) ?? false }
         window.panel.onKeyChange = { [weak self] isKey in self?.keyChanged(isKey) }
+        window.onFold = { [weak self] in
+            self?.pointerLeft()
+            self?.cards?.dismiss()
+        }
         window.contentProvider = { [unowned self] in items() }
         window.onClick = { [weak self] point in self?.click(at: point) }
         window.host.onMouseMoved = { [weak self] event in self?.pointerMoved(event) }
@@ -397,6 +401,7 @@ final class BoardPresenter {
     }
 
     private func keyChanged(_ isKey: Bool) {
+        window.updateTuckActivity()
         if isKey {
             window.panel.makeFirstResponder(window.host)
             accessibility.setFocus(focus.enter())

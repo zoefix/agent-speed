@@ -489,6 +489,10 @@ subset of sources also shows its source chip (2b).
 Interaction:
 - Drag anywhere on the disc to move. On release within 24 pt of a screen edge, snap to a 12 pt margin (spring); other
   orbs attract it magnetically (2b). Position (per orb, per display arrangement, 2b) persists.
+- On macOS, dragging an orb or floating board to an edge also saves the chosen edge with its expanded position.
+  After the pointer leaves for 0.5 s, the window folds into a visible arrow handle inside the display's usable area
+  (16 × 44 pt on the sides, 44 × 16 pt at the top or bottom). Hover to expand. Moving from the handle to the
+  window keeps it open. Drag away from the edge to clear the saved edge. Click-through windows do not fold.
 - Double-click: open the dashboard.
 - Right-click: the orb's context menu (2b) — style, sources, size (S / M / L presets 112 / 148 / 196 and a slider), effects (Off /
   Soft / Standard / Max), always on top, click-through, add / duplicate / split / merge, hide, remove, settings, quit.

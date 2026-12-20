@@ -28,6 +28,20 @@ struct BoardsDocumentTests {
         #expect(BoardsDocument(data: Data("not json".utf8)) == nil)
     }
 
+    @Test func tuckUsesTheExpandedPositionAndOnlyTheExplicitEdgeForEachArrangement() throws {
+        var document = try #require(BoardsDocument(data: Data(Self.specExample.utf8)))
+        var entry = try #require(document.entry(board: "B1", arrangement: "D1+D2"))
+        #expect(entry.record.tuckEdge == nil)
+        entry.record.tuckEdge = .right
+        document.setEntry(entry, board: "B1", arrangement: "D1")
+        let restored = try #require(BoardsDocument(data: document.data()))
+        #expect(restored.entry(board: "B1", arrangement: "D1+D2")?.record.tuckEdge == nil)
+        #expect(restored.entry(board: "B1", arrangement: "D1") == entry)
+        #expect(restored.displayRecords["B1"]?["D1"] == entry.record)
+        let visible = CGRect(x: -1200, y: 32, width: 1200, height: 800)
+        #expect(entry.record.center(radius: 210, visible: visible) == CGPoint(x: -222, y: visible.minY + 210))
+    }
+
     @Test func unknownValuesFallBack() throws {
         let json = """
         { "boards": [ { "id": "a", "style": "hologram", "size": "XL", "sources": ["codex", "future"], "opacity": 0.1 },
