@@ -15,6 +15,7 @@ struct RemoteHostsPane: View {
         let document = model.settings.remoteHosts
         let names = document.displayNames()
         Form {
+            PeerShareSection(model: model)
             Section {
                 if document.hosts.isEmpty {
                     RemoteHostsEmptyState(model: model) { editing = RemoteHostDraft() }
@@ -39,7 +40,7 @@ struct RemoteHostsPane: View {
                     }
                 }
             } footer: {
-                SectionFootnote(l10n("remote.footnote"))
+                SectionFootnote(l10n("mac.remote.footnote"))
             }
         }
         .settingsForm()
@@ -72,8 +73,8 @@ struct RemoteHostsPane: View {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = l10n("remote.remove.confirm", name)
-        alert.informativeText = l10n("remote.remove.files", remote.effectiveRelayFolder)
-            + (remote.quotaClaudeCli ? "\n\n" + l10n("remote.quota.removeNote", remote.effectiveRelayFolder) : "")
+        alert.informativeText = l10n("mac.remote.remove.files", remote.effectiveRelayFolder)
+            + (remote.quotaClaudeCli ? "\n\n" + l10n("mac.remote.quota.removeNote", remote.effectiveRelayFolder) : "")
         let remove = alert.addButton(withTitle: l10n("remote.remove.button"))
         remove.hasDestructiveAction = true
         alert.addButton(withTitle: l10n("history.cancel"))
@@ -113,7 +114,7 @@ private struct RemoteHostsEmptyState: View {
                 .accessibilityHidden(true)
             Text(l10n("remote.empty"))
                 .font(.system(size: 13, weight: .semibold))
-            Text(l10n("remote.empty.hint"))
+            Text(l10n("mac.remote.empty.hint"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -26,12 +26,14 @@ struct RemoteSessionState {
 extension RemoteConnection {
     /// The relay runs: `start` is its first line, then the watch if it is on.
     func beginSession() {
-        session.decoder = RelayLineDecoder(hostId: host.id)
+        let quotaSources = usesPeerSocket
+            ? RemoteQuotaConfig.allPeerSources : nil
+        session.decoder = RelayLineDecoder(hostId: host.id, quotaSources: quotaSources)
         session.lastLineAt = now
         scheduleSilenceCheck()
         send(RelayLineEncoder.start(todayStartMs: environment.todayStartMs(at: now), sources: settings.sources,
                                     zone: RemoteZone.current(environment.timeZone()), prices: settings.prices,
-                                    quota: settings.quota))
+                                    quota: settings.quota, peer: usesPeerSocket))
         if settings.watch { send(RelayLineEncoder.watch(true)) }
     }
 
@@ -64,6 +66,10 @@ extension RemoteConnection {
     }
 
     private func apply(_ message: RelayMessage) {
+        if case .error(let error) = message, error.code == .sharingOff {
+            endProcess(reason: .sharingOff)
+            return
+        }
         guard session.helloReceived else {
             guard case .hello(let hello) = message else {
                 countInvalid()

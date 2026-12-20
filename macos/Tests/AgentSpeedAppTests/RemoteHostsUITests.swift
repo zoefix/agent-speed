@@ -17,7 +17,7 @@ struct RemoteHostsUITests {
     static let everyStatus: [RemoteStatus] = [
         .connecting, .installing(fraction: 0.3), .seeding(fraction: 0.42), .connected, .unreachable, .authFailed,
         .hostKeyUnknown, .unsupportedSystem(system: "FreeBSD amd64"), .cannotVerify, .uploadFailed, .notExecutable,
-        .versionMismatch(relayProtocol: 2), .protocolError, .exited(status: 1), .sshMissing, .invalidDestination,
+        .versionMismatch(relayProtocol: 2), .sharingOff, .protocolError, .exited(status: 1), .sshMissing, .invalidDestination,
         .networkOff, .disabled,
     ]
 

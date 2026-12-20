@@ -29,6 +29,8 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
     private let subsets: OSAllocatedUnfairLock<Set<SubsetKey>>
     /// The remote hosts' received state (REMOTE 7), kept by the owner across restarts.
     private let remoteFeed: RemoteFeed?
+    /// Local peer frames. Touched from the owner's queue and from `queue`.
+    private let peerFeed = OSAllocatedUnfairLock<(@Sendable (PeerLiveFrame) -> Void)?>(initialState: nil)
 
     private var session: TranscriptSession?
     /// The stored performance history (METRICS 6.11), applied to every session this core creates.
@@ -104,6 +106,17 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
         }
     }
 
+    func setPeerFeed(_ feed: (@Sendable (PeerLiveFrame) -> Void)?) {
+        peerFeed.withLock { $0 = feed }
+        guard feed != nil else { return }
+        // Seed a new reader immediately, even when no local roots are available and ticks are paused.
+        queue.async { [weak self] in
+            guard let self, let session, !isCancelled else { return }
+            let now = Date()
+            emitPeer(session: session, context: SnapshotContext(session: session, todayStartMs: Self.todayStartMs(for: now)), now: now)
+        }
+    }
+
     func setSubsets(_ sets: Set<SubsetKey>) {
         let changed = subsets.withLock { current in
             guard current != sets else { return false }
@@ -147,13 +160,16 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
         let mailbox = self.mailbox
         let gate = ProgressGate()
         mailbox.post(SnapshotBuilder.placeholder(state: .starting(progress: 0), context: context, now: now))
+        emitPeerProgress(0, now: now)
 
         let cancelled = self.cancelled
         _ = session.seed(
             todayStartMs: todayStartMs,
-            progress: { value in
+            progress: { [weak self] value in
                 guard gate.admit(value) else { return }
-                mailbox.post(SnapshotBuilder.placeholder(state: .starting(progress: value), context: context, now: Date()))
+                let now = Date()
+                mailbox.post(SnapshotBuilder.placeholder(state: .starting(progress: value), context: context, now: now))
+                self?.emitPeerProgress(value, now: now)
             },
             isCancelled: { cancelled.withLock { $0 } }
         )
@@ -314,12 +330,24 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
         snapshot.observedAtMs = observedAtMs
         observedAtMs = nil
         mailbox.post(snapshot, events: events)
+        emitPeer(session: session, context: context, now: now)
     }
 
     private func publishPlaceholder(_ state: MonitorState, session: TranscriptSession) {
         let now = Date()
         let context = SnapshotContext(session: session, todayStartMs: Self.todayStartMs(for: now))
         mailbox.post(SnapshotBuilder.placeholder(state: state, context: context, now: now))
+        emitPeer(session: session, context: context, now: now)
+    }
+
+    /// Seeding frames carry only progress. A full frame is this computer's engine state, never a remote host's.
+    private func emitPeer(session: TranscriptSession, context: SnapshotContext, now: Date) {
+        guard let feed = peerFeed.withLock({ $0 }) else { return }
+        feed(PeerLiveCapture.frame(session: session, context: context, nowMs: Clock.milliseconds(now)))
+    }
+
+    private func emitPeerProgress(_ progress: Double, now: Date) {
+        peerFeed.withLock { $0 }?(PeerLiveFrame.seeding(nowMs: Clock.milliseconds(now), progress: progress))
     }
 
     // MARK: - Helpers

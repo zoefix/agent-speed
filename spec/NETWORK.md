@@ -240,14 +240,13 @@ own avatar through the signed API endpoint rather than following an arbitrary ex
 ## 7. Remote hosts (SSH)
 
 Only for hosts the user added in Settings → 遠端主機 (`spec/REMOTE.md`). The app runs the system OpenSSH client
-(`/usr/bin/ssh`) to each enabled host with the user's own SSH configuration; Agent Speed itself opens no socket and
-contacts no other machine for this feature.
+(`/usr/bin/ssh`) to each enabled host with the user's own SSH configuration. SSH carries all traffic between hosts.
 
 - **When**: while the host is enabled and the app runs: one long-lived SSH session per host, reconnecting with
   back-off after failures (REMOTE 4.4). Nothing while the master switch `networkEnabled` is off (REMOTE 2.3). A WSL
   distro host on Windows (REMOTE 12) is reached with `wsl.exe` on the same computer, not over the network, so the
   switch does not stop it; its relay's quota requests still follow the switch.
-- **What is sent to the host**: the relay executable when the host does not have this version yet (REMOTE 4.2), the
+- **What is sent to the host**: the relay executable when a Linux host does not have this version yet (REMOTE 4.2), the
   enabled source keys, today's start time, the Mac's time zone (IANA id and TZif data) and the current public price
   table (REMOTE 5.3). Nothing else about the Mac or its other hosts.
 - **What comes back**: token counts, times, model and provider ids, mode facts, project names, working directories,
@@ -255,6 +254,10 @@ contacts no other machine for this feature.
   Never conversation content.
 - **Live reporting** (section 6) may include the hosts' agents in the speed, tokens and models it already sends; it
   never sends a host name, destination, path or anything about the SSH connection.
+- **macOS share** (REMOTE 13): while Share This Mac is on (the default) and the master switch is on, the Mac app
+  listens on the Unix socket `~/.cache/agent-speed/peer.sock` (directory 0700, socket 0600) so another Mac can read
+  this Mac through SSH. It is not a TCP port. The app still opens no connection of its own for sharing. The master
+  switch off, the share switch off, or quitting closes the socket. Linux and Windows do not open it.
 
 ## 8. Local network
 

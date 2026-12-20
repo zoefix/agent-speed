@@ -33,6 +33,26 @@ struct QuotaPhaseTwoTests {
         QuotaWindow(kind: .credits, usedPercent: 25, resetsAtMs: nil),
     ])
 
+    @Test func peerDesktopQuotaFollowsBothLocalSwitchesAndNeverRelaysAnotherHost() {
+        let model = Self.model()
+        let desktop = QuotaSnapshot(source: .claudeDesktop, observedMs: Self.now, windows: [
+            QuotaWindow(kind: .fiveHour, usedPercent: 34, resetsAtMs: nil),
+        ])
+        let foreign = RemoteQuotaReport(hostId: Self.hostId, snapshot: Self.kimi(), running: true,
+                                        signedIn: true, status: .ok(Self.now))
+        model.quota.preview(desktop: desktop, cli: nil,
+                            hosts: [Self.hostId: HostQuotaState(reports: [.kimi: foreign])], nowMs: Self.now)
+        #expect(model.quota.peerReadings().map(\.source) == [.claudeDesktop])
+        #expect(model.quota.peerReadings().first?.signedIn == true)
+        model.settings.quotaClaudeDesktop = false
+        #expect(model.quota.peerReadings().isEmpty)
+        #expect(!model.settings.remoteQuotaSwitches.sources.contains(.claudeDesktop))
+        model.settings.quotaClaudeDesktop = true
+        model.settings.setEnabled(.claudeDesktop, false)
+        #expect(model.quota.peerReadings().isEmpty)
+        #expect(!model.settings.remoteQuotaSwitches.sources.contains(.claudeDesktop))
+    }
+
     @Test func switchesStartAsSpecifiedAndPersist() {
         let suite = "QuotaPhaseTwoTests.defaults.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -50,7 +70,7 @@ struct QuotaPhaseTwoTests {
         #expect(reloaded.showsQuota(.qoderCli) && reloaded.showsQuota(.qoder))
         reloaded.quotaGrokBuild = false
         #expect(!reloaded.quotaRoutes.contains(.grokBuildLive))
-        #expect(reloaded.remoteQuotaSwitches.sources == [.codex, .antigravity, .kimi, .gemini, .droid])
+        #expect(reloaded.remoteQuotaSwitches.sources == [.codex, .claudeDesktop, .devin, .antigravity, .kimi, .gemini, .droid, .qoder, .qoderCli])
         #expect(!reloaded.remoteQuotaSwitches.grokLive)
         #expect(defaults.dictionaryRepresentation().keys.allSatisfy { !$0.lowercased().contains("zcodekey") })
     }
