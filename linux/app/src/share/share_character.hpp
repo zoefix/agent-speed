@@ -7,7 +7,6 @@
 
 #include "agentspeed/character/store.hpp"
 
-class Strings;
 
 namespace agentspeed::character {
 class Rig;
@@ -20,10 +19,8 @@ struct CharacterArt {
     QString id;
     QImage image;
     QColor accent;
-    // The caption under the figure (SHARE 4): the name in the app language, nothing else.
-    QString name;
     bool operator==(const CharacterArt& o) const {
-        return id == o.id && image.cacheKey() == o.image.cacheKey() && accent == o.accent && name == o.name;
+        return id == o.id && image.cacheKey() == o.image.cacheKey() && accent == o.accent;
     }
 };
 
@@ -35,6 +32,6 @@ QImage characterStill(const agentspeed::character::InstalledCharacter& pack);
 QImage composeStill(const agentspeed::character::Rig& rig, const QImage& atlas);
 // The image cut to the pixels with alpha above 8/255; null when none.
 QImage cropToContent(const QImage& image);
-std::optional<CharacterArt> artFor(const agentspeed::character::InstalledCharacter& pack, const Strings& strings);
+std::optional<CharacterArt> artFor(const agentspeed::character::InstalledCharacter& pack);
 
 }  // namespace share

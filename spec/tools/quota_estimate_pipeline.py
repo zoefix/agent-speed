@@ -258,6 +258,8 @@ class Engine:
         for s in self.snapshots:
             src, t = s["source"], s["observedMs"]
             e = in_force(tl.get(src, []), t)
+            if src not in VENDOR:
+                e = (t, qe.pair_key(self.salt, self.install, s.get("machine", "local"), src), None, None)
             if e is None:
                 continue
             t_lo = t
@@ -299,7 +301,7 @@ class Engine:
             groups.setdefault(key, []).append(o)
         out = []
         for (account, wid, plan, tier), os_ in groups.items():
-            name = os_[0]["name"] if os_[0]["kind"] == "modelWeek" else None
+            name = qe.model_filter(os_[0]["kind"], os_[0]["name"])
             vendor = self.vendor_of(os_[0]["source"])
             cls = qe.class_of(account, plan and "%s/%s" % (vendor, plan), tier, wid)
             for inst in qe.instances(os_):
@@ -612,6 +614,34 @@ def ledger_cases():
           line("a", t + 61_000, "plus", five=(2, sec(t + 4 * HOUR)))]
     cases.append(case("other Codex provider", "a response whose model_provider is not openai is no subscription spend",
                       ev, t + HOUR, outputs=["responses"]))
+    return cases + model_filter_cases()
+
+
+def model_filter_cases():
+    src = "antigravity"
+    flash, argon = "gemini-3.8-flash", "gemini-4-argon"
+    at, now = BASE + 90 * MINUTE, BASE + 2 * HOUR
+    spend = [resp(src, BASE + m * MINUTE, usd * 1_000_000, model=model, counts=tokens(i, 10, 50, None, 5))
+             for m, model, usd, i in ((10, flash, 2, 100), (20, OPUS, 9, 200), (70, flash, 4, 300),
+                                      (75, OPUS, 5, 400), (80, argon, 8, 500), (100, flash, 1, 600),
+                                      (105, "gpt-5.5", 3, 700))]
+    five = [qr.window("fiveHour", 30, BASE + 5 * HOUR, "Gemini"),
+            qr.window("fiveHour", 25, BASE + 6 * HOUR, "Claude/GPT")]
+    week = [qr.window("sevenDay", p, BASE + 7 * DAY, name)
+            for name, p in (("Gemini", 15), ("Gemini Argon", 20), ("Claude/GPT", 35))]
+    cases = []
+    for label, why, windows in (
+            ("Antigravity 5h", "Claude/GPT starts an hour later: only the later Opus and GPT count. Gemini excludes "
+             "Argon even without an Argon window.", five),
+            ("Antigravity 7d", "The same spend in three weekly groups: Argon is separate and both Opus rows count "
+             "toward Claude/GPT.", week)):
+        snapshot = {"type": "snapshot", "source": src, "observedMs": at, "windows": windows}
+        cases.append(case(label, why, spend + [snapshot], now, outputs=["instances", "entries"], tokenUsage=True))
+    ev = [profile(BASE), resp("claudeCode", BASE + HOUR, 2_000_000, model=FABLE, counts=tokens(300, 30, 200, 50)),
+          resp("claudeCode", BASE + HOUR, 4_000_000, model=OPUS),
+          snap("claudeCode", at, fable=(10, BASE + 7 * DAY))]
+    cases.append(case("modelWeek", "Fable still counts only its model family, even with unmeasured Opus spend.",
+                      ev, now, outputs=["entries"], tokenUsage=True))
     return cases
 
 

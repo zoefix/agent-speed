@@ -139,7 +139,7 @@ struct MinimaxFixtureTests {
 
     /// The startup read with the scenario's window; the history scenarios (no window) read every session, which an early
     /// start of day does too, since every fixture session has `updated_at_ms`.
-    @Test(arguments: ["startup", "history", "unsupported"])
+    @Test(arguments: ["startup", "history", "unsupported", "advisor"])
     func theLiveSourceReadsEveryScenario(_ name: String) throws {
         let scenario = try Self.scenario(name)
         let copy = try Copy()

@@ -332,20 +332,10 @@ struct ShareCardStats: View {
 struct ShareCardFooter: View {
     let content: ShareCardContent
     let icon: CGImage?
-    let caption: String?
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            if let caption {
-                Text(caption)
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundStyle(ShareInk.tertiary.opacity(0.85))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.bottom, 9)
-            }
             Rectangle().fill(ShareInk.hairline).frame(height: 1)
             HStack(spacing: 8) {
                 if let icon {

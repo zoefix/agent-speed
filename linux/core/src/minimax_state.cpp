@@ -191,6 +191,7 @@ void State::messageEvent(const MessageRow& row, bool first, const std::map<std::
         }
         case Message::Kind::Other: pending_.erase(row.id); return;
         case Message::Kind::User:
+        case Message::Kind::Review:
         case Message::Kind::Step: break;
     }
     pending_.erase(row.id);
@@ -219,21 +220,36 @@ void State::applyRow(const MessageRow& row, std::vector<Emitted>& out) {
         return;
     }
     if (!row.msgId) {
-        agent.setPhase(message.hasTools ? Phase::Generating : Phase::Idle, ms);
+        if (message.kind == Message::Kind::Step) agent.setPhase(message.hasTools ? Phase::Generating : Phase::Idle, ms);
         return;
     }
     const auto key = std::string(kKeyPrefix) + *row.msgId;
-    if (const auto owner = keys_.owner(key); owner && *owner != path_) return;
-    if (row.turnId) {
-        const auto [applied, added] = applied_.try_emplace({session, *row.turnId, message.counts}, ms);
-        if (!added) applied->second = std::max(applied->second, ms);
+    if (message.kind == Message::Kind::Step) {
+        if (keys_.ownedByOther(key, path_)) return;
+        if (row.turnId) {
+            const auto [applied, added] = applied_.try_emplace({session, *row.turnId, message.counts}, ms);
+            if (!added) applied->second = std::max(applied->second, ms);
+        }
+        const auto* matched = match(session, row.turnId, message.counts);
+        // `input` includes both caches: a step is a call when its input or its output is above 0.
+        if (message.counts.input > 0 || message.counts.output > 0 || message.counts.cacheRead > 0 || message.counts.cacheWrite > 0) {
+            stepCall(session, agent, key, row, matched, out);
+        }
+        agent.setPhase(message.hasTools ? Phase::Generating : Phase::Idle, ms);
     }
-    const auto* matched = match(session, row.turnId, message.counts);
-    // `input` includes both caches: a step is a call when its input or its output is above 0.
-    if (message.counts.input > 0 || message.counts.output > 0 || message.counts.cacheRead > 0 || message.counts.cacheWrite > 0) {
-        call(session, agent, key, row, matched, out);
+
+    // Consultations have their own usage even when the step has none. They never match a token row or change phase.
+    for (const auto& advisor : message.advisors) {
+        ParsedResponse response;
+        response.key = key + "#" + advisor.callId;
+        if (keys_.ownedByOther(response.key, path_)) continue;
+        response.model = advisor.model;
+        response.provider = advisor.provider;
+        response.endMs = ms;
+        if (advisor.durationMs) response.startMs = saturatingMinus(ms, *advisor.durationMs);
+        response.tokens = advisor.tokens;
+        emitResponse(session, agent, std::move(response), out, false);
     }
-    agent.setPhase(message.hasTools ? Phase::Generating : Phase::Idle, ms);
 }
 
 const State::TokenRecord* State::match(const std::string& session, const std::optional<std::string>& turn, const Counts& counts) {
@@ -256,8 +272,19 @@ std::optional<std::string> State::turnModel(const std::string& session, const st
     return tokens_.at(ids->second.front()).model;
 }
 
-void State::call(const std::string& session, AgentState& agent, const std::string& key, const MessageRow& row, const TokenRecord* matched,
-                 std::vector<Emitted>& out) {
+// An advisor call keeps its own model for its cost; the agent shows the main model's (METRICS 4.24).
+void State::emitResponse(const std::string& session, AgentState& agent, ParsedResponse response, std::vector<Emitted>& out,
+                         bool setsModel) {
+    response.source = SourceKind::MiniMaxCode;
+    response.agentId = agentId(session);
+    // Only the key's first emission counts a request. Reading it again updates the response.
+    const bool completion = keys_.tryClaim(response.key, path_);
+    if (setsModel && response.model) agent.model = response.model;
+    out.push_back({std::move(response), completion, std::nullopt});
+}
+
+void State::stepCall(const std::string& session, AgentState& agent, const std::string& key, const MessageRow& row, const TokenRecord* matched,
+                     std::vector<Emitted>& out) {
     const auto& message = *row.message;
     const auto ms = *row.timeMs;
     const auto r = message.requestMs;
@@ -286,8 +313,6 @@ void State::call(const std::string& session, AgentState& agent, const std::strin
     const auto& c = message.counts;
     ParsedResponse response;
     response.key = key;
-    response.source = SourceKind::MiniMaxCode;
-    response.agentId = agentId(session);
     response.model = model;
     response.provider = provider;
     response.startMs = start;
@@ -297,10 +322,7 @@ void State::call(const std::string& session, AgentState& agent, const std::strin
     response.tokens.cachedInput = c.cacheRead;
     response.tokens.cacheWriteInput = c.cacheWrite;
     response.tokens.output = c.output;
-    // The key's first emission; the same key again (an output retry, the database read again) updates the response.
-    const bool completion = keys_.tryClaim(key, path_);
-    if (model) agent.model = model;
-    out.push_back({std::move(response), completion, std::nullopt});
+    emitResponse(session, agent, std::move(response), out);
 
     for (const auto& element : message.tools) {
         if (!element.id || !element.name || element.hasParent || agent.toolIds.contains(*element.id)) continue;

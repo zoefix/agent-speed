@@ -199,8 +199,9 @@ final class MinimaxDatabase {
     }
 
     private static func message(_ row: SQLiteStatement) -> MessageRow {
-        let message = row.type(6) == SQLITE_TEXT ? row.withText(6) { MinimaxMessage.parse($0) } : nil
-        return MessageRow(id: row.int64(0), session: text(row, 1), msgId: row.string(2) ?? "", role: text(row, 3),
+        let role = text(row, 3)
+        let message = row.type(6) == SQLITE_TEXT ? row.withText(6) { MinimaxMessage.parse($0, role: role) } : nil
+        return MessageRow(id: row.int64(0), session: text(row, 1), msgId: row.string(2) ?? "", role: role,
                           turn: text(row, 4), timeMs: time(row, column: 5), message: message)
     }
 

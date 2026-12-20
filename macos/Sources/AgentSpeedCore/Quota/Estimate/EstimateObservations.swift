@@ -57,9 +57,13 @@ public enum QuotaEstimateWindow {
         "\(kind.rawValue):\(name ?? ""):\(minutes)"
     }
 
-    /// The model filter of a window: only a `modelWeek` window counts its model family alone.
+    /// QUOTAS 10.3: keep modelWeek's case-insensitive words distinct from the exact group names.
     static func modelName(kind: QuotaWindowKind, name: String?) -> String? {
-        kind == .modelWeek ? name : nil
+        if kind == .modelWeek { return name?.lowercased() }
+        switch name {
+        case "Gemini", "Gemini Argon", "Claude/GPT": return name
+        default: return nil
+        }
     }
 
     static func halfLifeMs(minutes: Int?) -> Int64 {

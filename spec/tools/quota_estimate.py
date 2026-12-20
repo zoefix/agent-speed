@@ -146,10 +146,21 @@ def minute_of(ms):
     return ms // MINUTE * MINUTE
 
 
+def model_filter(kind, name):
+    """10.3: keep modelWeek's case-insensitive words distinct from the exact group names."""
+    if kind == "modelWeek" and name:
+        return name.lower()
+    return name if name in ("Gemini", "Gemini Argon", "Claude/GPT") else None
+
+
 def model_matches(model, name):
     if not name:
         return True
     tokens = set(str(model).lower().split("-"))
+    if name == "Gemini":
+        return "gemini" in tokens and "argon" not in tokens
+    if name == "Claude/GPT":
+        return "gemini" not in tokens
     return all(part in tokens for part in name.lower().split())
 
 
@@ -604,7 +615,7 @@ def report_entry(acc, now_ms, ledger, price_version, origin, token_usage=False):
     firstAfterReset}; origin: the service's api origin; token_usage: the service advertises `quotaTokenUsage`."""
     est = acc["estimate"]
     cap = est.get("cap")
-    name = acc["name"] if acc["kind"] == "modelWeek" else None
+    name = model_filter(acc["kind"], acc["name"])
     live, estimated, resets = live_percent(acc["p"], acc["t"], acc["R"], acc["S"], acc["minutes"], acc["kind"], cap,
                                            ledger, acc["accounts"], name, now_ms, acc.get("firstAfterReset"))
     passed = now_ms >= acc["R"]
@@ -761,7 +772,8 @@ def segment_cases():
     for c in cases:
         led = ledger_from(c["rows"])
         inst = instances(c["observations"])[0]
-        name = c["observations"][0]["name"]
+        first = c["observations"][0]
+        name = model_filter(first["kind"], first["name"])
         segs = segments(inst, led, {"a"}, name)
         b = instance_bounds(segs, inst["R"])
         out.append(dict(c, expected={"S": inst["S"], "Shi": inst["Shi"], "segments": [fmt_seg(s) for s in segs],
@@ -1137,6 +1149,13 @@ HAND = {
     "weights": [1.0, 0.5, 0.5, 0.5, 0.015625],
     # QUOTAS 10.3: Opus 9 000 000 for 1000 tokens sets the rate; 500 unpriced tokens add 4 500 000.
     "pipeline/ledger": [9_000_000, [12_000_000, 1], 16_500_000],
+    # Observed spend, current spend, input tokens and live percent per window.
+    "pipeline/filters": {
+        "Antigravity 5h": [(6_000_000, 7_000_000, 1000, 35), (5_000_000, 8_000_000, 1100, 40)],
+        "Antigravity 7d": [(6_000_000, 7_000_000, 1000, 17.5), (8_000_000, 8_000_000, 500, 20),
+                           (14_000_000, 17_000_000, 1300, 42.5)],
+        "modelWeek": [(2_000_000, 2_000_000, 300, 10)],
+    },
     # QUOTAS 10.7: first response starts at R + 38 min 0 s (minute R + 37 min 47 s + 13 s), now R + 2 h.
     "pipeline/live": [(None, 0.0, False, None), (None, 3.0, True, 13_067_000)],
     "pipeline/store": {"observations": 256, "instances": 64, "keys": 1},
@@ -1206,6 +1225,12 @@ def hand_errors(cases):
     s = pl["ledger"][0]["expected"]["sums"][0]
     if [s["inner"], s["outer"], s["outerHigh"]] != HAND["pipeline/ledger"]:
         errors.append("pipeline ledger sums differ from the worked values")
+    entries = {c["name"]: c["expected"].get("entries", []) for c in pl["ledger"]}
+    for label, expected in HAND["pipeline/filters"].items():
+        got = [(e["observedUsedMicroUsd"], e["usedMicroUsd"], e["tokenUsage"]["inputTokens"], e["livePercent"])
+               for e in entries.get(label, [])]
+        if got != expected:
+            errors.append("model filters: %s differs from the worked values" % label)
     live = [tuple(e["expected"]["entries"][0][f] for f in ("usedPercent", "livePercent", "liveEstimated", "resetsInMs"))
             for e in pl["live"][:2]]
     if live != HAND["pipeline/live"]:

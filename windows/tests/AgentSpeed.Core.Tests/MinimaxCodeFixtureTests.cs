@@ -23,7 +23,7 @@ public sealed class MinimaxCodeFixtureTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    public static TheoryData<string> Scenarios() => ["history", "startup", "unsupported"];
+    public static TheoryData<string> Scenarios() => ["history", "startup", "unsupported", "advisor"];
 
     private static JsonElement Expected => Document.Value.RootElement;
 

@@ -130,6 +130,7 @@ final class MinimaxHistoryPlanner {
     static func identity(_ stats: MinimaxDatabase.SessionStats, updatedMs: Int64?) -> (size: Int64, modified: Int64) {
         let text = [stats.messages, stats.maxMessageId, stats.tokens, stats.maxTokenId].map(String.init).joined(separator: "|")
             + "|" + (updatedMs.map(String.init) ?? "")
-        return (stats.messages, Int64(bitPattern: KeyHash.fnv1a(text)))
+        // Reread sessions cached before advisor calls were counted without invalidating other sources.
+        return (stats.messages, Int64(bitPattern: KeyHash.fnv1a("advisor|" + text)))
     }
 }

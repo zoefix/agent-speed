@@ -13,7 +13,7 @@ internal sealed record MinimaxCodeSession(string Id, string? ParentId, string? W
 /// <param name="TimeMs"><c>created_at_ms</c>; null when it is no finite number.</param>
 /// <param name="Data">Null when <c>data_json</c> is not a text of at most 32 MiB holding one JSON object.</param>
 internal readonly record struct MinimaxCodeMessage(
-    long Id, string? SessionId, string MsgId, string? Role, string? TurnId, long? TimeMs, MinimaxCodeData? Data);
+    long Id, string? SessionId, string MsgId, string? TurnId, long? TimeMs, MinimaxCodeData? Data);
 
 /// <summary>One <c>local_runtime_token_usage</c> row with a time.</summary>
 internal sealed record MinimaxCodeToken(long Id, string SessionId, string? TurnId, string? Model, long Ts, MinimaxCodeCounts Counts);
@@ -365,8 +365,9 @@ internal sealed class MinimaxCodeDatabase : IDisposable
 
     private static MinimaxCodeMessage Row(SqliteStatement query)
     {
-        var data = query.ColumnType(6) == SqliteNative.ColumnText ? MinimaxCodeData.Parse(query.GetUtf8(6)) : null;
-        return new MinimaxCodeMessage(query.GetInt64(0), Text(query, 1), query.GetString(2) ?? string.Empty, Text(query, 3),
+        var role = Text(query, 3);
+        var data = query.ColumnType(6) == SqliteNative.ColumnText ? MinimaxCodeData.Parse(query.GetUtf8(6), role) : null;
+        return new MinimaxCodeMessage(query.GetInt64(0), Text(query, 1), query.GetString(2) ?? string.Empty,
             query.IsNull(4) ? null : query.GetString(4), Ms(query, 5), data);
     }
 

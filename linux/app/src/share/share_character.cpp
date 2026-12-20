@@ -112,14 +112,14 @@ QImage characterStill(const ac::InstalledCharacter& pack) {
     return image;
 }
 
-std::optional<CharacterArt> artFor(const ac::InstalledCharacter& pack, const Strings& strings) {
+std::optional<CharacterArt> artFor(const ac::InstalledCharacter& pack) {
     const QImage image = characterStill(pack);
     if (image.isNull()) return std::nullopt;
     const auto& m = pack.manifest;
     const auto rgb = ac::CharacterManifest::rgb(m.accent);
     const QColor accent = rgb ? QColor::fromRgbF(static_cast<float>(rgb->r), static_cast<float>(rgb->g), static_cast<float>(rgb->b))
                               : kDefaultAccent;
-    return CharacterArt{q(pack.id()), image, accent, q(m.name.localized(strings.language().toStdString()))};
+    return CharacterArt{q(pack.id()), image, accent};
 }
 
 }  // namespace share

@@ -48,8 +48,8 @@ resolution: each visible part copies its atlas pixels, clipped to its triangles,
 to its rest vertices, then the result is cropped to pixels with alpha above 8/255. A part that does not keep that
 offset (within 0.75 px) falls back to the pack's `preview.png`.
 
-Caption under the figure: the character's name only (`name` in the app language). The card names no artist,
-author or license: those credits stay where the project already shows them (Settings, README).
+No caption: the card names neither the character nor its artist, author or license (user's choice, 2026-12-19; the
+name under the figure is gone). Those credits stay where the project already shows them (Settings, README).
 
 ## 5. Numbers and text
 
@@ -85,7 +85,7 @@ Designed at 540 × 675 pt and exported at 2× (1080 × 1350 px PNG, 4:5, opaque)
   12.5 pt α 0.66, at most two lines), rows (eyebrow; name 12.5 pt medium and value 12.5 pt semibold; 3 pt bars of one
   length, 78 pt shorter than the column when amounts show; amount 10 pt α 0.5), stats (15.5 pt semibold values,
   10 pt labels, hairline dividers), ending 76 pt above the bottom. Rows sit 8 pt apart.
-- Footer: 44 pt margins, 34 pt from the bottom: the character's name 8.5 pt right-aligned, hairline white α 0.09, then icon 17 pt,
+- Footer: 44 pt margins, 34 pt from the bottom: hairline white α 0.09, then icon 17 pt,
   footer text 10.5 pt medium α 0.66 and the address 10.5 pt monospaced α 0.66.
 - Text is always white at α ≥ 0.5 on the dark backdrop (≥ 4.5 : 1).
 
