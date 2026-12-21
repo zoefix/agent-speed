@@ -154,6 +154,26 @@ TEST_F(RemoteConnection, UploadsWhenTheRelayIsMissing) {
     EXPECT_TRUE(transport_.last().isRun());
 }
 
+TEST_F(RemoteConnection, AHungUploadEndsTheConnectionAsUnreachable) {
+    connect();
+    transport_.last().out(kProbeOutput);
+    transport_.last().exit(0);
+    ASSERT_EQ(transport_.launched.size(), 2u);
+    auto& upload = transport_.last();
+    ASSERT_TRUE(upload.isUpload());
+
+    scheduler_.advance(149'000);
+    EXPECT_FALSE(upload.terminated);
+    scheduler_.advance(1'000);
+    EXPECT_TRUE(upload.terminated);
+    EXPECT_TRUE(upload.inputClosed);
+    upload.exit(143);
+    EXPECT_EQ(lastStatus().status.code, StatusCode::Unreachable);
+    EXPECT_EQ(lastStatus().retryAtMs, scheduler_.now + 5'000);
+    EXPECT_EQ(transport_.launched.size(), 2u);
+    EXPECT_FALSE(upload.isRun());
+}
+
 TEST_F(RemoteConnection, UploadMismatchIsUploadFailed) {
     connect();
     transport_.last().out(kProbeOutput);
@@ -284,6 +304,7 @@ TEST_F(RemoteConnection, WakeRetriesAWaitingHostAtOnce) {
 TEST_F(RemoteConnection, StopClosesInputTerminatesAndKillsAfterTwoSeconds) {
     auto& run = helloed();
     connection_->stop(Status::of(StatusCode::Disabled));
+    EXPECT_EQ(connection_->stage(), Connection::Stage::Idle);
     EXPECT_TRUE(run.inputClosed);
     EXPECT_TRUE(run.terminated);
     EXPECT_FALSE(run.killed);
