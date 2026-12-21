@@ -78,6 +78,22 @@ public sealed class RemoteConnectionTests
     }
 
     [Fact]
+    public void AHungUploadEndsTheConnectionAsUnreachable()
+    {
+        using var harness = new ConnectionHarness(installed: false, upload: static (_, _) => { });
+        harness.Start();
+        var upload = harness.Transport.Launched[^1];
+        Assert.True(upload.IsUpload);
+        harness.Advance(149);
+        Assert.False(upload.WasTerminated);
+        harness.Advance(1);
+        Assert.True(upload.WasTerminated);
+        Assert.Equal(RemoteStatus.Unreachable, harness.Events.Statuses()[^1]);
+        Assert.Equal([5.0], harness.RetryDelays);
+        Assert.Empty(harness.Transport.Runs);
+    }
+
+    [Fact]
     public void UploadsTheEmbeddedRelay()
     {
         var bundle = RemoteRelayBundle.FromResources(typeof(RemoteConnectionTests).Assembly, "1.7.0");
