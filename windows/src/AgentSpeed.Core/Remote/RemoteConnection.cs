@@ -323,6 +323,8 @@ internal sealed partial class RemoteConnection
                 Schedule(TimerSlot.StageLimit, ProbeLimit, () => EndProcess(RemoteStatus.Unreachable));
                 break;
             case Stage.Upload:
+                // A hung upload pipe must not leave the host in Installing forever.
+                Schedule(TimerSlot.StageLimit, ProbeLimit, () => EndProcess(RemoteStatus.Unreachable));
                 StreamUpload();
                 break;
             case Stage.Run:
