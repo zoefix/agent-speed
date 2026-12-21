@@ -178,6 +178,39 @@ struct RemoteConnectionTests {
         #expect(statuses.contains(.installing(fraction: 1)))
     }
 
+    @Test func aHungUploadEndsTheConnectionAsUnreachable() throws {
+        let harness = try RemoteConnectionHarness(installed: false, upload: { _, _ in })
+        harness.start()
+        let upload = try #require(harness.transport.launched.last)
+        #expect(upload.isUpload)
+        harness.advance(149)
+        #expect(!upload.wasTerminated)
+        harness.advance(1)
+        #expect(upload.wasTerminated)
+        #expect(harness.events.statuses().last == .unreachable)
+        #expect(harness.retryDelays == [5])
+        #expect(harness.run == nil)
+    }
+
+    @Test func uploadedBytesMustMatchTheDigestSent() throws {
+        let harness = try RemoteConnectionHarness(installed: false)
+        let url = harness.relays.x86.url
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let modified = try #require(attributes[.modificationDate] as? Date)
+        // Cache the original digest with the timestamp precision that FileManager can restore.
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        try #require(harness.relays.bundle.executable(for: .x86_64) == harness.relays.x86)
+
+        var bytes = try Data(contentsOf: url)
+        bytes[0] ^= 0xFF
+        try bytes.write(to: url)
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        harness.start()
+        #expect(harness.events.statuses().last == .uploadFailed)
+        #expect(harness.transport.launched[1].wasTerminated)
+        #expect(harness.run == nil)
+    }
+
     @Test func uploadMismatchIsUploadFailed() throws {
         let harness = try RemoteConnectionHarness(installed: false, upload: { process, _ in
             process.sendStdout("hash \(String(repeating: "0", count: 64))\n")
