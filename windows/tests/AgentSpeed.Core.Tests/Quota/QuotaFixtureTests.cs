@@ -170,14 +170,15 @@ public sealed class QuotaFixtureTests
         {
             var name = c.GetProperty("name").GetString()!;
             var text = c.GetProperty("settings").ValueKind == JsonValueKind.Null ? null : c.GetProperty("settings").GetString();
-            var sidecar = c.GetProperty("sidecar").ValueKind == JsonValueKind.Null ? null : JsonNode.Parse(c.GetProperty("sidecar").GetRawText())!.AsObject();
-            JsonObject? previous = sidecar;
+            // The sidecar as the bridge keeps it: its text.
+            var sidecar = c.GetProperty("sidecar").ValueKind == JsonValueKind.Null ? null : c.GetProperty("sidecar").GetRawText();
+            var previous = sidecar;
             if (c.GetProperty("on") is { ValueKind: JsonValueKind.Object } on)
             {
                 var result = ClaudeCliSettings.On(text, command, sidecar);
                 Assert.Equal(on.GetProperty("status").GetString(), result.Status == ClaudeCliBridgeStatus.Unreadable ? "unreadable" : "on");
                 AssertText(on.GetProperty("settings"), result.Settings, name + " on");
-                AssertJson(on.GetProperty("previous"), result.Previous, name + " previous");
+                AssertJson(on.GetProperty("previous"), result.Previous is null ? null : JsonNode.Parse(result.Previous), name + " previous");
                 previous = result.Previous;
                 text = result.Settings;
             }
