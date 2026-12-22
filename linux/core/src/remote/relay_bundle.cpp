@@ -67,6 +67,8 @@ std::optional<std::string> RelayBundle::locate(const std::vector<std::string>& e
     return std::nullopt;
 }
 
+bool RelayBundle::hasAny() const { return directory_ && holdsRelay(*directory_); }
+
 std::optional<RelayExecutable> RelayBundle::executable(Arch arch) const {
     if (!directory_) return std::nullopt;
     const auto path = *directory_ + "/" + relay_name::bundled(arch);

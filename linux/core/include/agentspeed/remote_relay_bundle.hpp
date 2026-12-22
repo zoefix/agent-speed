@@ -35,6 +35,8 @@ public:
 
     const std::optional<std::string>& directory() const { return directory_; }
     const std::string& version() const { return version_; }
+    // Check for a regular file without opening it.
+    bool hasAny() const;
     // Nullopt when the file is missing, empty or unreadable.
     std::optional<RelayExecutable> executable(Arch arch) const;
 

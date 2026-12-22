@@ -179,6 +179,16 @@ protected:
     fs::path dir_;
 };
 
+TEST_F(RemoteRelayBundle, HasAnyChecksForAFileWithoutHashing) {
+    RelayBundle bundle(dir_.string(), "1.6.1");
+    EXPECT_FALSE(bundle.hasAny());
+    EXPECT_FALSE(RelayBundle(std::nullopt, "1").hasAny());
+    fs::create_directory(dir_ / "agent-speed-relay-linux-x86_64");
+    EXPECT_FALSE(bundle.hasAny());
+    write("agent-speed-relay-linux-aarch64", "x");
+    EXPECT_TRUE(bundle.hasAny());
+}
+
 TEST_F(RemoteRelayBundle, FindsBothArchitecturesWithTheirDigests) {
     write("agent-speed-relay-linux-x86_64", "abc");
     write("agent-speed-relay-linux-aarch64", "");

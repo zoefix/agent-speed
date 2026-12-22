@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 
@@ -57,6 +58,7 @@ public final class RemoteConnection: @unchecked Sendable {
     var stderrBuffer = Data()
     var relay: RemoteRelayExecutable?
     var uploadHandle: FileHandle?
+    var uploadHasher: SHA256?
     var uploadedBytes: Int64 = 0
     var reportedUploadFraction = 0.0
 
@@ -250,6 +252,7 @@ public final class RemoteConnection: @unchecked Sendable {
         case .probe:
             schedule(.stageLimit, after: Self.probeLimit) { $0.endProcess(reason: .unreachable) }
         case .upload:
+            schedule(.stageLimit, after: Self.probeLimit) { $0.endProcess(reason: .unreachable) }
             streamUpload()
         case .run:
             beginSession()
@@ -356,13 +359,14 @@ public final class RemoteConnection: @unchecked Sendable {
         launch(.run, command)
     }
 
-    /// Streams the bundled relay into the upload command's stdin, one chunk after the other, then closes it.
+    /// Checks the digest of the uploaded bytes before it closes the upload command's stdin.
     private func streamUpload() {
         guard let relay, let handle = try? FileHandle(forReadingFrom: relay.url) else {
             endProcess(reason: .uploadFailed)
             return
         }
         uploadHandle = handle
+        uploadHasher = SHA256()
         uploadedBytes = 0
         reportedUploadFraction = 0
         uploadNextChunk(token: processToken)
@@ -374,10 +378,17 @@ public final class RemoteConnection: @unchecked Sendable {
             return
         }
         guard let chunk = try? handle.read(upToCount: Self.uploadChunkBytes), !chunk.isEmpty else {
+            let sent = uploadHasher.map { FileDigest.hex($0.finalize()) }
             closeUpload()
+            guard let relay, sent == relay.sha256 else {
+                Self.logger.error("The relay's bytes do not match its digest")
+                endProcess(reason: .uploadFailed)
+                return
+            }
             process.closeInput()
             return
         }
+        uploadHasher?.update(data: chunk)
         process.write(chunk) { [weak self] written in
             self?.onQueue { connection in
                 guard token == connection.processToken else { return }
@@ -395,6 +406,7 @@ public final class RemoteConnection: @unchecked Sendable {
     func closeUpload() {
         try? uploadHandle?.close()
         uploadHandle = nil
+        uploadHasher = nil
     }
 
     private func reportUploadProgress(total: Int64) {
