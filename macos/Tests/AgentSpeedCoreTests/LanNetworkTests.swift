@@ -180,23 +180,6 @@ import Testing
 
 // MARK: - Helpers
 
-/// The latest value from a callback, awaited without holding a thread of the shared pool.
-final class StateBox<Value: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [Value] = []
-
-    func set(_ value: Value) { lock.withLock { values.append(value) } }
-
-    func wait(until match: (Value) -> Bool, seconds: Double = 8) async throws -> Value {
-        let deadline = Date().addingTimeInterval(seconds)
-        while Date() < deadline {
-            if let found = lock.withLock({ values.last(where: match) }) { return found }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        throw LanNetworkTests.Failure.timeout
-    }
-}
-
 /// A blocking TCP client on loopback; reads run on a global queue, not the cooperative pool.
 final class Socket: @unchecked Sendable {
     let fd: Int32

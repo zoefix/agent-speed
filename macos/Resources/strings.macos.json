@@ -635,5 +635,149 @@
     "zh-Hans": "在“设置 → API → 局域网”开启后，Agent Speed 会让局域网内的设备读取实时速度，并把速度发送到你添加的设备。",
     "en": "When you turn it on in Settings → API → Local Network, Agent Speed lets devices on your network read the live speed and sends it to devices you add.",
     "ja": "「設定 → API → ローカルネットワーク」でオンにすると、Agent Speed はネットワーク内のデバイスにライブ速度を読み取らせ、追加したデバイスへ送信します。"
+  },
+  "mac.remote.status.sharingOff": {
+    "zh-Hant": "請在那台 Mac 打開 Agent Speed，並開啟網路與共享。",
+    "zh-Hans": "请在那台 Mac 打开 Agent Speed，并开启网络和共享。",
+    "en": "Open Agent Speed on that Mac and turn on network access and sharing.",
+    "ja": "相手の Mac で Agent Speed を開き、ネットワークと共有をオンにしてください。"
+  },
+  "mac.remote.status.unsupportedSystem": {
+    "zh-Hant": "不支援這個系統（%@）。支援 macOS 和 Linux（x86_64、ARM64）。",
+    "zh-Hans": "不支持这个系统（%@）。支持 macOS 和 Linux（x86_64、ARM64）。",
+    "en": "Unsupported system (%@). Use macOS or Linux (x86_64 or ARM64).",
+    "ja": "未対応のシステム（%@）です。macOS または Linux（x86_64、ARM64）を使用してください。"
+  },
+  "mac.remote.empty.hint": {
+    "zh-Hant": "透過 SSH 加入另一台 Mac 或 Linux 主機，一起查看兩邊的 agent 速度。",
+    "zh-Hans": "通过 SSH 添加另一台 Mac 或 Linux 主机，一起查看两边的 agent 速度。",
+    "en": "Add a Mac or Linux host over SSH to see its agents alongside this Mac’s.",
+    "ja": "SSH で別の Mac または Linux ホストを追加すると、この Mac と並べて agent の速度を確認できます。"
+  },
+  "mac.remote.footnote": {
+    "zh-Hant": "使用你的 SSH 設定和金鑰，不會詢問或儲存密碼。遠端 Mac 需開啟 Agent Speed 和共享。Linux（x86_64、ARM64）會在 ~/.cache/agent-speed 安裝唯讀輔助程式。",
+    "zh-Hans": "使用你的 SSH 配置和密钥，不会询问或保存密码。远端 Mac 需开启 Agent Speed 和共享。Linux（x86_64、ARM64）会在 ~/.cache/agent-speed 安装只读辅助程序。",
+    "en": "Agent Speed uses your SSH settings and keys and never asks for or saves passwords. On a Mac, open Agent Speed and enable sharing. On Linux (x86_64 or ARM64), a read-only helper is installed in ~/.cache/agent-speed.",
+    "ja": "お使いの SSH 設定と鍵を使い、パスワードの入力や保存は行いません。接続先の Mac では Agent Speed を開いて共有をオンにしてください。Linux（x86_64、ARM64）には読み取り専用ヘルパーを ~/.cache/agent-speed に配置します。"
+  },
+  "mac.privacy.remote": {
+    "zh-Hant": "遠端主機：使用你的 SSH 設定和金鑰。Mac 分享本機統計，Linux 使用唯讀輔助程式。傳回的資料包含模型和專案名稱，不含對話內容。",
+    "zh-Hans": "远程主机：使用你的 SSH 配置和密钥。Mac 共享本机统计，Linux 使用只读辅助程序。返回的数据包含模型和项目名称，不含对话内容。",
+    "en": "Remote hosts use your SSH settings and keys. Macs share local statistics. Linux hosts run a read-only helper. Results include model and project names, never conversations.",
+    "ja": "リモートホストにはお使いの SSH 設定と鍵で接続します。Mac はローカルの統計を共有し、Linux は読み取り専用ヘルパーを使います。モデル名とプロジェクト名を含みますが、会話内容は送信しません。"
+  },
+  "mac.remote.relayFolder.hint": {
+    "zh-Hant": "僅 Linux：輔助程式和快取的位置。Mac 不會安裝輔助程式。",
+    "zh-Hans": "仅 Linux：辅助程序和缓存的位置。Mac 不会安装辅助程序。",
+    "en": "Linux helper and cache folder. No helper is installed on a Mac.",
+    "ja": "Linux のヘルパーとキャッシュの保存先です。Mac にはインストールしません。"
+  },
+  "mac.remote.remove.files": {
+    "zh-Hant": "立即中斷連線。若為 Linux 主機，可自行刪除 %@ 中的輔助程式。",
+    "zh-Hans": "立即断开连接。如果是 Linux 主机，可自行删除 %@ 中的辅助程序。",
+    "en": "The connection stops immediately. On Linux, you can delete the helper in %@.",
+    "ja": "接続をすぐに切断します。Linux では %@ にあるヘルパーを削除できます。"
+  },
+  "mac.remote.quota.claudeCli.hint": {
+    "zh-Hant": "Mac 只分享已有的額度。Linux 會設定 Claude Code 狀態列，關閉時還原。",
+    "zh-Hans": "Mac 只共享已有的额度。Linux 会设置 Claude Code 状态栏，关闭时还原。",
+    "en": "Macs share existing quota readings. On Linux the helper sets the Claude Code status line and restores it when turned off.",
+    "ja": "Mac は取得済みの利用枠を共有します。Linux では Claude Code のステータスラインを設定し、オフにすると元に戻します。"
+  },
+  "mac.remote.quota.claudeCli": {
+    "zh-Hant": "顯示這台主機的 Claude Code 額度",
+    "zh-Hans": "显示这台主机的 Claude Code 额度",
+    "en": "Show Claude Code quota on this host",
+    "ja": "このホストの Claude Code の利用枠を表示"
+  },
+  "mac.remote.quota.claudeCli.confirm.title": {
+    "zh-Hant": "顯示 %@ 的 Claude Code 額度？",
+    "zh-Hans": "显示 %@ 的 Claude Code 额度？",
+    "en": "Show Claude Code quota on %@?",
+    "ja": "%@ の Claude Code の利用枠を表示しますか？"
+  },
+  "mac.remote.quota.claudeCli.confirm.message": {
+    "zh-Hant": "僅 Linux：小程式會把主機上 %@ 的 statusLine 改成執行它自己。它只把 5h／7d 額度存在主機上，再照常執行你原本的狀態列。原檔會先備份在主機上，關閉這個功能時還原。",
+    "zh-Hans": "仅 Linux：小程序会把主机上 %@ 的 statusLine 改成运行它自己。它只把 5h／7d 额度存在主机上，再照常运行你原来的状态栏。原文件会先备份在主机上，关闭这个功能时还原。",
+    "en": "Linux only: The helper will set statusLine in %@ on the host to run itself. It only saves the 5h / 7d quota on the host, then runs your own status line as before. The file is backed up on the host first and restored when you turn this off.",
+    "ja": "Linux のみ：補助プログラムはホスト上の %@ の statusLine を自分自身を実行するように変更します。5h／7d の利用枠をホストに保存してから、元のステータスラインをそのまま実行します。ファイルは先にホスト上でバックアップされ、この機能をオフにすると元に戻ります。"
+  },
+  "mac.remote.quota.removeNote": {
+    "zh-Hant": "僅 Linux：這台主機接上了 Claude Code 狀態列。連得上時會先還原；連不上的話，主機上的狀態列會繼續執行 %@ 裡的小程式，直到你重新連上後關閉，或自行還原備份 claude-settings.backup.json。",
+    "zh-Hans": "仅 Linux：这台主机接入了 Claude Code 状态栏。连得上时会先还原；连不上的话，主机上的状态栏会继续运行 %@ 里的小程序，直到你重新连上后关闭，或自行还原备份 claude-settings.backup.json。",
+    "en": "Linux only: This host's Claude Code status line runs Agent Speed's helper. It is restored first if the host can be reached; otherwise the status line keeps running the helper in %@ until you reconnect and turn it off, or restore claude-settings.backup.json yourself.",
+    "ja": "Linux のみ：このホストの Claude Code のステータスラインは Agent Speed の補助プログラムを実行しています。接続できればまず元に戻します。接続できない場合は、再接続してオフにするか claude-settings.backup.json を自分で戻すまで、%@ の補助プログラムが実行され続けます。"
+  },
+  "mac.remote.share": {
+    "zh-Hant": "共享這台 Mac",
+    "zh-Hans": "共享这台 Mac",
+    "en": "Share This Mac",
+    "ja": "この Mac を共有"
+  },
+  "mac.remote.share.enabled": {
+    "zh-Hant": "讓其他 Mac 讀取",
+    "zh-Hans": "让其他 Mac 读取",
+    "en": "Let other Macs read",
+    "ja": "他の Mac に読み取らせる"
+  },
+  "mac.remote.share.hint": {
+    "zh-Hant": "預設開啟。對方用你已有的 SSH 來讀。",
+    "zh-Hans": "默认开启。对方用你已有的 SSH 来读。",
+    "en": "On by default. The other Mac reads over SSH you already use.",
+    "ja": "既定でオンです。相手はいつもの SSH で読み取ります。"
+  },
+  "mac.remote.share.footnote": {
+    "zh-Hant": "分享速度、用量、額度和專案路徑，不含對話內容。共享不會主動連線。",
+    "zh-Hans": "共享速度、用量、额度和项目路径，不含对话内容。共享不会主动发起连接。",
+    "en": "Shares speed, usage, quotas and project paths without conversation content. Sharing never initiates a connection.",
+    "ja": "速度、使用量、利用枠、プロジェクトのパスを共有します。会話内容は含みません。共有のためにこの Mac から接続することはありません。"
+  },
+  "mac.remote.share.status.listening": {
+    "zh-Hant": "其他 Mac 現在可以透過 SSH 讀取。",
+    "zh-Hans": "其他 Mac 现在可以通过 SSH 读取。",
+    "en": "Other Macs can read this Mac over SSH.",
+    "ja": "他の Mac が SSH で読み取れる状態です。"
+  },
+  "mac.remote.share.status.opening": {
+    "zh-Hant": "正在開啟…",
+    "zh-Hans": "正在打开…",
+    "en": "Opening…",
+    "ja": "開いています…"
+  },
+  "mac.remote.share.status.off": {
+    "zh-Hant": "已關閉。打開上面的開關後，其他 Mac 才能讀取。",
+    "zh-Hans": "已关闭。打开上面的开关后，其他 Mac 才能读取。",
+    "en": "Off. Turn the switch on for other Macs to read this Mac.",
+    "ja": "オフです。上のスイッチをオンにすると、他の Mac が読み取れます。"
+  },
+  "mac.remote.share.status.networkOff": {
+    "zh-Hant": "網路已關閉。到「關於」打開網路後才會共享。",
+    "zh-Hans": "网络已关闭。到“关于”打开网络后才会共享。",
+    "en": "Network access is off. Turn it on in About to share this Mac.",
+    "ja": "ネットワークはオフです。「情報」でオンにすると、この Mac を共有します。"
+  },
+  "mac.remote.share.status.directory": {
+    "zh-Hant": "無法建立 ~/.cache/agent-speed。確認你的帳戶能新建這個資料夾，然後結束再打開 Agent Speed。",
+    "zh-Hans": "无法创建 ~/.cache/agent-speed。确认你的账户能新建这个文件夹，然后退出再打开 Agent Speed。",
+    "en": "Couldn’t create ~/.cache/agent-speed. Make sure your account can create that folder, then quit and reopen Agent Speed.",
+    "ja": "~/.cache/agent-speed を作成できません。このフォルダを作れることを確認し、Agent Speed を終了して開き直してください。"
+  },
+  "mac.remote.share.status.socket": {
+    "zh-Hant": "沒能打開本機連線。結束 Agent Speed 再打開一次。",
+    "zh-Hans": "没能打开本地连接。退出 Agent Speed 再打开一次。",
+    "en": "Couldn’t open the local connection. Quit Agent Speed and open it again.",
+    "ja": "ローカル接続を開けませんでした。Agent Speed を終了して開き直してください。"
+  },
+  "mac.remote.share.status.permission": {
+    "zh-Hant": "本機連線不是只有你能讀寫。結束 Agent Speed 再打開一次。",
+    "zh-Hans": "本地连接不是只有你能读写。退出 Agent Speed 再打开一次。",
+    "en": "The local connection isn’t private to you. Quit Agent Speed and open it again.",
+    "ja": "ローカル接続が自分専用になっていません。Agent Speed を終了して開き直してください。"
+  },
+  "mac.remote.share.status.unavailable": {
+    "zh-Hant": "共享還沒準備好。結束 Agent Speed 再打開一次。",
+    "zh-Hans": "共享还没准备好。退出 Agent Speed 再打开一次。",
+    "en": "Sharing isn’t ready. Quit Agent Speed and open it again.",
+    "ja": "共有の準備ができていません。Agent Speed を終了して開き直してください。"
   }
 }

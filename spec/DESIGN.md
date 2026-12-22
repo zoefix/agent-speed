@@ -4790,9 +4790,16 @@ fit ten tabs in every language). Grouped `Form`:
    button: *Edit…*, *Retry now* (only when not connected), *Copy SSH command* (`ssh <destination>`, for the
    first-connection fingerprint check), *Remove…*. Empty state: `remote.empty` with a short how-it-works line.
 2. **Add Host…** (`remote.add`) below the list, disabled at 8 hosts (tooltip `remote.limit`).
-3. **Footnote** — `remote.footnote`: what is sent (numbers only, never conversation content), that the user's own
-   SSH configuration and keys are used, that a small read-only program is placed in `~/.cache/agent-speed` on the
-   host, and that only Linux (x86_64, ARM64) is supported.
+3. **Footnote** — `mac.remote.footnote` on macOS: the user's own SSH configuration and keys are used. A Mac runs
+   Agent Speed with sharing enabled. A Linux host (x86_64, ARM64) gets a small read-only program in
+   `~/.cache/agent-speed`. Other platforms retain `remote.footnote`. Above the list, macOS
+   adds Share This Mac (`mac.remote.share`, REMOTE 13): the switch `mac.remote.share.enabled` is on by default and
+   is disabled while the network master switch is off, with `mac.remote.share.status.networkOff` telling the user to
+   turn network on in About. `mac.remote.share.footnote` mentions speed, usage, quotas and project paths. Sharing never
+   initiates a connection. While the switch is on, one status line: green `listening`, a breathing dot while opening, or red
+   for a directory, socket, permission or unavailable failure, each saying what to do next. A Mac that is not sharing
+   shows `mac.remote.status.sharingOff` on its host row (needs the user, no countdown): open Agent Speed there and leave
+   sharing on.
 
 **Status line** (`remote.status.*`): 已連線 · 3 個 agent (`connected`, with today's main sessions on the host);
 連線中… / 正在安裝… / 讀取中 42 % (progress); 無法連線，10 秒後重試 (`unreachable`, counting down); 需要金鑰登入

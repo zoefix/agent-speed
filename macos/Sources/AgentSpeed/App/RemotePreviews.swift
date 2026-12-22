@@ -4,7 +4,7 @@ import AppKit
 import SwiftUI
 
 /// `--render-previews` group `remote` (DESIGN 13): Settings → 遠端主機 empty and with eight hosts in every status (one
-/// with history too large to sync), About with the remote hosts' privacy paragraph, the
+/// with history too large to sync), Share This Mac listening, off, network off and socket failed, About with the remote hosts' privacy paragraph, the
 /// Add / Edit sheet (empty, a field error, a test result, a failed test, testing), the orb editor's Hosts section and the
 /// dashboard's Hosts section with remote agents, in every language and appearance
 /// (`remote-<surface>-<language>-<scheme>.png`); the orb and board Hosts submenus and the toolbar fit as text.
@@ -30,6 +30,8 @@ enum RemotePreviews {
     static func render(model: AppModel, into directory: URL) {
         let originalLanguage = model.settings.language
         let originalHosts = model.settings.remoteHosts
+        let originalNetwork = model.settings.networkEnabled
+        let originalSharing = model.settings.peerShareEnabled
         let orbId = model.orbs.orbs.first?.id
         let originalOrb = orbId.flatMap { model.orbs.orb($0) }
 
@@ -44,6 +46,9 @@ enum RemotePreviews {
                         dark: dark, to: directory.appendingPathComponent("remote-\(name)-\(suffix)"))
                 }
 
+                model.settings.networkEnabled = true
+                model.settings.peerShareEnabled = true
+                model.peer.preview(.listening)
                 model.settings.remoteHosts = .empty
                 publish(model)
                 write("pane-empty", SettingsPaneView(pane: .remote, model: model))
@@ -51,6 +56,17 @@ enum RemotePreviews {
                 model.settings.remoteHosts = document
                 publish(model)
                 write("pane-hosts", SettingsPaneView(pane: .remote, model: model))
+                model.settings.peerShareEnabled = false
+                model.peer.preview(.stopped)
+                write("pane-share-off", SettingsPaneView(pane: .remote, model: model))
+                model.settings.peerShareEnabled = true
+                model.settings.networkEnabled = false
+                model.peer.preview(.stopped)
+                write("pane-share-network", SettingsPaneView(pane: .remote, model: model))
+                model.settings.networkEnabled = true
+                model.peer.preview(.failed(.socket))
+                write("pane-share-socket", SettingsPaneView(pane: .remote, model: model))
+                model.peer.preview(.listening)
                 write("about", SettingsPaneView(pane: .about, model: model))
 
                 for (name, sheet) in sheets(model) { write("sheet-\(name)", sheet) }
@@ -80,6 +96,9 @@ enum RemotePreviews {
             model.orbs.setHosts(originalOrb.hosts, of: originalOrb.id)
         }
         model.settings.remoteHosts = originalHosts
+        model.settings.networkEnabled = originalNetwork
+        model.settings.peerShareEnabled = originalSharing
+        model.peer.shutdown()
         model.history.publish(remoteTooLarge: [])
         model.settings.language = originalLanguage
         model.l10n.apply(originalLanguage)
@@ -98,6 +117,10 @@ enum RemotePreviews {
             ("error", RemoteHostSheet(model: model, draft: invalid, advancedExpanded: true, onClose: {})),
             ("edit", RemoteHostSheet(model: model, draft: edited,
                                      test: .finished(.supported(system: "Linux x86_64", arch: .x86_64)), onClose: {})),
+            ("mac", RemoteHostSheet(model: model, draft: RemoteHostDraft(editing: RemoteHost(destination: "work-mac")),
+                                    test: .finished(.supported(system: "Darwin arm64", arch: .aarch64)), onClose: {})),
+            ("sharing-off", RemoteHostSheet(model: model, draft: RemoteHostDraft(editing: RemoteHost(destination: "work-mac")),
+                                            test: .finished(.failed(.sharingOff)), onClose: {})),
             ("testfail", RemoteHostSheet(model: model, draft: RemoteHostDraft(editing: hosts[4]),
                                          test: .finished(.failed(.hostKeyUnknown)), onClose: {})),
             ("testing", RemoteHostSheet(model: model, draft: RemoteHostDraft(editing: hosts[1]), test: .running,

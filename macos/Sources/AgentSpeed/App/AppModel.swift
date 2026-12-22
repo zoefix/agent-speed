@@ -70,6 +70,8 @@ final class AppModel {
     let report: ReportController
     /// The local network feed (DESIGN 14): off until the user turns on the server or adds a target.
     let lan: LanController
+    /// This Mac's SSH share (REMOTE 13). On by default; the network switch and quitting close it.
+    let peer: PeerShareController
     /// Character packs for the `character` orb style (CHARACTERS 2): installed ones, the catalog and downloads.
     let characters: CharacterLibrary
     /// The menu bar intelligence block's thinking line, hidden after its rate has read 0 for 3 s (DESIGN 10).
@@ -138,7 +140,11 @@ final class AppModel {
         report = ReportController(settings: settings, store: store, traffic: traffic, priceBook: priceBook,
                                   appData: Self.appDataDirectory)
         lan = LanController(settings: settings, store: store)
-        quota = QuotaController(settings: settings, store: store, traffic: traffic, data: Self.appDataDirectory)
+        let quotas = QuotaController(settings: settings, store: store, traffic: traffic, data: Self.appDataDirectory)
+        quota = quotas
+        peer = PeerShareController(settings: settings, store: store, quotas: { [weak quotas] in
+            quotas?.peerReadings() ?? []
+        })
         report.quotaEntries = { [weak quota] now, origin in quota?.reportEntries(nowMs: now, origin: origin) ?? [] }
         characters = CharacterLibrary.standard(defaults: settings.storage)
         characters.networkEnabled = { [weak settings] in settings?.networkEnabled ?? false }
@@ -249,6 +255,7 @@ final class AppModel {
             self.remoteHistory.setHosts(document.hosts.map { (id: $0.id, name: names[$0.id] ?? $0.automaticName) })
         })
         remoteHosts.start(settings: settings, prices: prices, salt: estimator.saltHex)
+        peer.activate(monitor: monitor)
         monitor.start()
         estimator.start()
         quota.activate()
@@ -326,6 +333,7 @@ final class AppModel {
         if let estimator { service.estimateSink = { [weak estimator] in estimator?.historyUpdated($0) } }
         // The stored performance records give the score card its baselines (METRICS 6.11).
         history.perfRecordsHandler = { [weak self] records in self?.monitor?.setPerfHistory(records) }
+        service.onPeerHistory = { [weak peer] in peer?.noteLocalHistory($0) }
         historyService = service
         service.start()
     }
@@ -360,6 +368,7 @@ final class AppModel {
     }
 
     func shutdown() {
+        peer.shutdown()
         quota.shutdown()
         report.shutdown()
         lan.shutdown()

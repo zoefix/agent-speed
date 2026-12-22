@@ -85,6 +85,7 @@ final class FakeProcess: RemoteProcess, @unchecked Sendable {
     var isProbe: Bool { remoteCommand.contains(RemoteScripts.probe) }
     var isUpload: Bool { remoteCommand.contains(RemoteScripts.upload) }
     var isRun: Bool { remoteCommand.contains(RemoteScripts.run) }
+    var isPeer: Bool { remoteCommand.contains(RemoteScripts.peer) }
 
     /// Runs for every write that was accepted.
     var onWrite: (@Sendable (FakeProcess, Data) -> Void)?
@@ -170,7 +171,7 @@ final class FakeTransport: RemoteTransport, @unchecked Sendable {
     }
 
     var launched: [FakeProcess] { lock.withLock { processes } }
-    var runs: [FakeProcess] { launched.filter(\.isRun) }
+    var runs: [FakeProcess] { launched.filter { $0.isRun || $0.isPeer } }
 }
 
 /// Collects a hub's or connection's events.

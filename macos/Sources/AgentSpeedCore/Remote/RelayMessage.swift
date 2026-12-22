@@ -120,7 +120,7 @@ public struct RemoteSourceReport: Equatable, Sendable {
 
 public struct RelayError: Equatable, Sendable {
     public enum Code: Equatable, Sendable {
-        case badStart, historyFailed, `internal`
+        case badStart, historyFailed, `internal`, sharingOff
         case other(String)
     }
 

@@ -3,7 +3,7 @@ import Testing
 @testable import AgentSpeedCore
 
 /// DESIGN 13, *Test Connection*: one probe (REMOTE 4.2 step 1) over the user's `ssh`, its verdict or the status a
-/// connection would show, never an upload or a relay run.
+/// connection would show, never an upload or a relay run. Darwin then opens the app socket.
 @Suite("Remote test connection")
 struct RemoteConnectionTestTests {
     private final class Outcomes: @unchecked Sendable {
@@ -25,8 +25,8 @@ struct RemoteConnectionTestTests {
         let outcomes = Outcomes()
         let environment = RemoteEnvironment(transport: transport, scheduling: scheduling, processEnvironment: [:])
         RemoteConnectionTest.start(host, environment: environment, queue: queue) { outcomes.append($0) }
-        queue.sync {}
-        queue.sync {}
+        // Probe, then (Darwin only) the socket command and its hello, each hop queued separately.
+        for _ in 0..<8 { queue.sync {} }
         return (outcomes.all, transport)
     }
 
@@ -56,12 +56,6 @@ struct RemoteConnectionTestTests {
         }
         #expect(auth.outcomes == [.failed(.authFailed)])
 
-        let unsupported = Self.run { process in
-            process.sendStdout("system Darwin arm64\ntool shasum -a 256\nend\n")
-            process.finish(0)
-        }
-        #expect(unsupported.outcomes == [.failed(.unsupportedSystem(system: "Darwin arm64"))])
-
         let noTool = Self.run { process in
             process.sendStdout("system Linux x86_64\ntool none\nend\n")
             process.finish(0)
@@ -73,6 +67,93 @@ struct RemoteConnectionTestTests {
             process.finish(0)
         }
         #expect(banner.outcomes == [.failed(.exited(status: 0))])
+    }
+
+    @Test func darwinTestKeepsStdinOpenUntilHello() throws {
+        let transport = FakeTransport()
+        transport.script = { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin arm64\nend\n")
+                process.finish(0)
+            }
+        }
+        let queue = DispatchQueue(label: "test.remote.delayedHello")
+        let outcomes = Outcomes()
+        let environment = RemoteEnvironment(transport: transport, scheduling: ManualScheduling(), processEnvironment: [:])
+        let test = RemoteConnectionTest.start(RemoteHost(destination: "mac"), environment: environment, queue: queue) {
+            outcomes.append($0)
+        }
+        defer { test.cancel() }
+        for _ in 0..<4 { queue.sync {} }
+        let launchedPeer = transport.launched.first(where: \.isPeer)
+        let peer = try #require(launchedPeer)
+        #expect(peer.writtenTypes == ["start"] && !peer.isInputClosed)
+        #expect(outcomes.all.isEmpty)
+        peer.send(RelayLines.hello())
+        queue.sync {}
+        #expect(peer.isInputClosed)
+        #expect(outcomes.all == [.supported(system: "Darwin arm64", arch: .aarch64)])
+    }
+
+    @Test func aDarwinHostIsThePeerSocketNotARelay() {
+        let reachable = Self.run { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin arm64\ntool shasum -a 256\nend\n")
+                process.finish(0)
+            } else {
+                process.onWrite = { process, _ in process.send(RelayLines.hello()) }
+            }
+        }
+        #expect(reachable.outcomes == [.supported(system: "Darwin arm64", arch: .aarch64)])
+        #expect(reachable.transport.launched.count == 2)
+        #expect(reachable.transport.launched[0].isProbe && reachable.transport.launched[0].isInputClosed)
+        #expect(reachable.transport.launched[1].isPeer)
+        // `start` was accepted, so stdin was still open when it was written. The test then closes it.
+        #expect(reachable.transport.launched[1].writtenTypes == ["start"])
+        #expect(!reachable.transport.launched.contains { $0.isUpload || $0.isRun })
+
+        let missing = Self.run { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin x86_64\ntool none\nend\n")
+                process.finish(0)
+            } else {
+                process.finish(1)
+            }
+        }
+        #expect(missing.outcomes == [.failed(.sharingOff)])
+
+        let refused = Self.run { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin arm64\ntool shasum\nend\n")
+                process.finish(0)
+            } else {
+                process.onWrite = { process, _ in
+                    process.send(#"{"t":"error","code":"sharingOff","detail":"off"}"#)
+                }
+            }
+        }
+        #expect(refused.outcomes == [.failed(.sharingOff)])
+
+        let mismatch = Self.run { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin aarch64\ntool shasum\nend\n")
+                process.finish(0)
+            } else {
+                process.onWrite = { process, _ in process.send(RelayLines.hello(protocolVersion: 2)) }
+            }
+        }
+        #expect(mismatch.outcomes == [.failed(.versionMismatch(relayProtocol: 2))])
+
+        // A socket that accepts and closes with no bytes (the connection cap) is not sharing off.
+        let closed = Self.run { process in
+            if process.isProbe {
+                process.sendStdout("system Darwin arm64\ntool shasum\nend\n")
+                process.finish(0)
+            } else {
+                process.finish(0)
+            }
+        }
+        #expect(closed.outcomes == [.failed(.exited(status: 0))])
     }
 
     @Test func anInvalidHostOrAMissingSshNeverLaunches() {

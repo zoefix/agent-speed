@@ -3,10 +3,18 @@ import Foundation
 /// What the app asks a host's relay to read (REMOTE 11.1): the sources whose quota switch is on, the master switch,
 /// Grok's live request and the host's Claude Code bridge.
 public struct RemoteQuotaConfig: Equatable, Sendable {
-    /// The sources a host can read (REMOTE 11); every other key is left out.
+    /// The sources a Linux host can read (REMOTE 11); every other key is left out of the Linux request.
     public static let hostSources: [SourceKind] = [.codex, .claudeCode, .grokBuild, .kimi, .gemini, .droid, .antigravity]
 
+    /// Sources a Darwin peer may also report. Not requested from, or accepted on, a Linux relay.
+    public static let peerSources: [SourceKind] = [.claudeDesktop, .devin, .qoder, .qoderCli, .zcode, .workbuddy]
+
+    static let allPeerSources = Set(hostSources + peerSources)
+    var requestedPeerSources: Set<SourceKind> { sources.union(peerOnly) }
+
     public var sources: Set<SourceKind>
+    /// Enabled sources from `peerSources`. The Linux line never includes them.
+    public var peerOnly: Set<SourceKind>
     public var network: Bool
     public var grokLive: Bool
     public var claudeBridge: Bool
@@ -15,7 +23,9 @@ public struct RemoteQuotaConfig: Equatable, Sendable {
     public var salt: String?
 
     public init(sources: Set<SourceKind>, network: Bool, grokLive: Bool, claudeBridge: Bool, salt: String? = nil) {
-        self.sources = sources.intersection(Self.hostSources)
+        let requested = sources
+        self.sources = requested.intersection(Self.hostSources)
+        self.peerOnly = requested.intersection(Self.peerSources)
         self.network = network
         self.grokLive = grokLive
         self.claudeBridge = claudeBridge

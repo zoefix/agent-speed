@@ -72,7 +72,7 @@ struct AboutPane: View {
         let l10n = model.l10n
         let report = model.report
         let lanDocument = model.settings.lan
-        let remote = (model.hasRemoteHosts ? [l10n("privacy.remote")] : [])
+        let remote = (model.hasRemoteHosts ? [l10n("mac.privacy.remote")] : [])
             + (lanDocument.server.enabled || !lanDocument.targets.isEmpty ? [l10n("privacy.lan")] : [])
         // The quotas' paragraph follows the performance score's, always (QUOTAS 8).
         guard report.isOn else {
