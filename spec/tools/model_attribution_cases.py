@@ -198,7 +198,7 @@ REPORT_IDS = [[m, OPUS_55] for m in (
     [m, "gpt-6.2-sol"] for m in ("gpt-6.2-sol-fast", "gpt-6.2-sol-ultrafast", "openai/gpt-6.2-sol-ultrafast")] + [
     ["gpt-5.5-ultrafast", "gpt-5.5"], ["claude-sonnet-5-5-fast", "claude-sonnet-5-5"],
     ["grok-4-fast", "grok-4-fast-reasoning"]] + [
-    [m, "unknown"] for m in ("claude-opus-5-5-latest", "claude-opus-55", "claude-opus-5-6", "<synthetic>")]
+    [m, "unknown"] for m in ("claude-opus-5-5-latest", "claude-opus-55", "claude-opus-5-9", "<synthetic>")]
 
 COMMENT = (
     "METRICS 4.1 step 4 and 11.3-11.4 (Attribution), written by hand. `cases`: feed each file's `lines` in order to a "
