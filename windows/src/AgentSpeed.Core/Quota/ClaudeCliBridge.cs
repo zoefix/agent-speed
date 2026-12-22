@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json.Nodes;
 
 namespace AgentSpeed.Core.Quota;
 
@@ -46,6 +45,23 @@ public sealed class ClaudeCliBridge
         _helper = helper;
     }
 
+    /// <summary>
+    /// Moves a file onto another, replacing it; false when that failed. Tests replace it to play the lock a running
+    /// executable holds on Windows.
+    /// </summary>
+    internal Func<string, string, bool> MoveHelper { get; init; } = static (from, to) =>
+    {
+        try
+        {
+            File.Move(from, to, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    };
+
     public ClaudeCliPaths Paths => _paths;
 
     /// <summary>The <c>command</c> value the settings get on this platform.</summary>
@@ -53,7 +69,11 @@ public sealed class ClaudeCliBridge
         ? ClaudeCliSettings.WindowsCommand(_paths.HelperCopy)
         : ClaudeCliSettings.PosixCommand(_paths.HelperCopy);
 
-    /// <summary>Copies the helper to <c>&lt;data&gt;/bin</c> when the bytes differ (temporary file, then rename); false without a helper.</summary>
+    /// <summary>
+    /// Copies the helper to <c>&lt;data&gt;/bin</c> when the bytes differ (temporary file, then rename). A copy that is
+    /// running right now cannot be replaced on Windows: it keeps working as <c>.old</c> until it is unlocked, and the new
+    /// copy takes its place. False without a helper.
+    /// </summary>
     public bool EnsureHelper()
     {
         using var source = _helper();
@@ -70,8 +90,11 @@ public sealed class ClaudeCliBridge
             return false;
         }
 
+        var old = _paths.HelperCopy + ".old";
         try
         {
+            // A copy an earlier session left as `.old` goes when nothing runs it.
+            TryDelete(old);
             if (File.Exists(_paths.HelperCopy) && new FileInfo(_paths.HelperCopy).Length == bytes.Length
                 && File.ReadAllBytes(_paths.HelperCopy).AsSpan().SequenceEqual(bytes))
             {
@@ -81,11 +104,22 @@ public sealed class ClaudeCliBridge
             Directory.CreateDirectory(_paths.BinFolder);
             var temp = _paths.HelperCopy + "." + Environment.ProcessId + ".tmp";
             File.WriteAllBytes(temp, bytes);
-            try
+            var placed = MoveHelper(temp, _paths.HelperCopy);
+            if (!placed && File.Exists(_paths.HelperCopy))
             {
-                File.Move(temp, _paths.HelperCopy, overwrite: true);
+                // The copy is in use: it stays as `.old` for the sessions that run it, and the new copy goes in its place.
+                if (MoveHelper(_paths.HelperCopy, old))
+                {
+                    placed = MoveHelper(temp, _paths.HelperCopy);
+                    if (!placed)
+                    {
+                        // The new copy did not take: the old one goes back.
+                        MoveHelper(old, _paths.HelperCopy);
+                    }
+                }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+
+            if (!placed)
             {
                 TryDelete(temp);
                 // A copy that is running right now cannot be replaced; an older copy still works.
@@ -129,9 +163,9 @@ public sealed class ClaudeCliBridge
         try
         {
             Directory.CreateDirectory(_paths.QuotaFolder);
-            if (!ReferenceEquals(on.Previous, sidecar) && on.Previous is not null)
+            if (on.Previous is not null && !ReferenceEquals(on.Previous, sidecar))
             {
-                WriteAtomically(_paths.Sidecar, ClaudeCliSettings.SidecarText(on.Previous));
+                WriteAtomically(_paths.Sidecar, on.Previous);
                 wroteSidecar = true;
                 if (text is not null)
                 {
@@ -190,11 +224,12 @@ public sealed class ClaudeCliBridge
         }
     }
 
-    private JsonObject? ReadSidecar()
+    /// <summary>The sidecar's text (its <c>statusLine</c> member keeps the previous value); null without a file or when it cannot be read.</summary>
+    private string? ReadSidecar()
     {
         try
         {
-            return ClaudeCliSettings.ReadSidecar(ReadText(_paths.Sidecar));
+            return ReadText(_paths.Sidecar);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
