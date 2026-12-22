@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 19,
-  "updated": "2026-12-18",
+  "version": 20,
+  "updated": "2026-12-21",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -186,9 +186,9 @@ enum BundledPriceAssets {
   },
   "models": [
     {
-      "id": "claude-opus-5-5",
+      "id": "claude-opus-5-6",
       "provider": "anthropic",
-      "name": "Claude Opus 5.5",
+      "name": "Claude Opus 5.6",
       "status": "current",
       "prices": {
         "input": 4,
@@ -207,7 +207,32 @@ enum BundledPriceAssets {
         }
       },
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "checked": "2026-10-22",
+      "checked": "2026-12-21",
+      "note": "Cache read is 0.05x input. Fast mode is priced for Claude Models on Google Cloud (Anthropic managed); its cache prices are derived from the fast input price with the standard cache multipliers (pricing page)."
+    },
+    {
+      "id": "claude-opus-5-5",
+      "provider": "anthropic",
+      "name": "Claude Opus 5.5",
+      "status": "legacy",
+      "prices": {
+        "input": 4,
+        "cachedInput": 0.2,
+        "cacheWrite": 5,
+        "cacheWrite1h": 8,
+        "output": 20
+      },
+      "fast": {
+        "prices": {
+          "input": 8,
+          "cachedInput": 0.4,
+          "cacheWrite": 10,
+          "cacheWrite1h": 16,
+          "output": 40
+        }
+      },
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked": "2026-12-21",
       "note": "Cache read is 0.05x input. Fast-mode cache prices derived from the fast input price with the standard cache multipliers (fast-mode page)."
     },
     {
@@ -449,9 +474,9 @@ enum BundledPriceAssets {
       "note": "Limited availability."
     },
     {
-      "id": "claude-sonnet-5-5",
+      "id": "claude-sonnet-5-6",
       "provider": "anthropic",
-      "name": "Claude Sonnet 5.5",
+      "name": "Claude Sonnet 5.6",
       "status": "current",
       "prices": {
         "input": 2,
@@ -461,7 +486,23 @@ enum BundledPriceAssets {
         "output": 10
       },
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "checked": "2026-10-22",
+      "checked": "2026-12-21",
+      "note": "Cache read is 0.05x input."
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "name": "Claude Sonnet 5.5",
+      "status": "legacy",
+      "prices": {
+        "input": 2,
+        "cachedInput": 0.1,
+        "cacheWrite": 2.5,
+        "cacheWrite1h": 4,
+        "output": 10
+      },
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked": "2026-12-21",
       "note": "Cache read is 0.05x input."
     },
     {
@@ -5244,6 +5285,46 @@ enum BundledPriceAssets {
     {
       "model": "claude-opus-5-5@default",
       "expect": "claude-opus-5-5"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "claude-opus-5-6[1m]",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "claude-opus-5-6-fast",
+      "expect": "claude-opus-5-6 fast"
+    },
+    {
+      "model": "anthropic/claude-opus-5.6",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "claude-opus-5-6@default",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "claude-opus-5-6-thinking-high",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "global.anthropic.claude-opus-5-6",
+      "expect": "claude-opus-5-6"
+    },
+    {
+      "model": "claude-sonnet-5-6",
+      "expect": "claude-sonnet-5-6"
+    },
+    {
+      "model": "claude-sonnet-5-6[1m]",
+      "expect": "claude-sonnet-5-6"
+    },
+    {
+      "model": "claude-sonnet-5-6-fast",
+      "expect": "unknown"
     },
     {
       "model": "claude-3-5-sonnet-20240620",
