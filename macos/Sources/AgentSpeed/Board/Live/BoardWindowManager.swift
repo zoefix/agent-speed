@@ -62,7 +62,7 @@ final class BoardWindowManager {
     /// The shown boards, as obstacles for the orbs and for each other.
     func shapes(excluding id: String? = nil) -> [FloatingShape] {
         presenters.values.compactMap { presenter in
-            guard presenter.id != id, presenter.window.panel.isVisible else { return nil }
+            guard presenter.id != id, presenter.window.panel.isVisible || presenter.window.tuck.isFolded else { return nil }
             return presenter.window.shape
         }
     }
@@ -86,8 +86,9 @@ final class BoardWindowManager {
             if let presenter = presenters[board.id] {
                 presenter.apply(board)
             } else {
-                let center = pendingPlacement.contains(board.id) ? .zero : launchCenter(for: board, placed: placed)
+                let (center, edge) = pendingPlacement.contains(board.id) ? (CGPoint.zero, nil) : launchPlacement(for: board, placed: placed)
                 let presenter = BoardPresenter(model: model, runtime: runtime, center: center, dark: Self.isDark)
+                if let edge { presenter.window.move(to: center, animated: false, tuckEdge: edge) }
                 presenter.window.obstacles = { [weak self] in
                     guard let self else { return [] }
                     return self.orbShapes() + self.shapes(excluding: board.id)
@@ -140,7 +141,7 @@ final class BoardWindowManager {
 
     /// Its entry for this arrangement (or the arrangement resolver's choice), else placed like a new board without
     /// an anchor, clear of the orbs and the boards placed before it.
-    private func launchCenter(for board: BoardConfig, placed: [FloatingShape]) -> CGPoint {
+    private func launchPlacement(for board: BoardConfig, placed: [FloatingShape]) -> (CGPoint, OrbDockedEdge?) {
         let connected = OrbsController.connectedDisplays
         let main = OrbsController.mainDisplay ?? connected.first ?? ""
         let entries = OrbLayoutResolver.entries(document: model.boards.document, arrangement: arrangement,
@@ -151,12 +152,13 @@ final class BoardWindowManager {
             let center = OrbSnap.clamped(entry.record.center(radius: half, visible: visible), radius: half, in: visible)
             let shape = template(for: board).moved(to: center)
             let others = orbShapes() + placed
-            return FloatingPlacement.isFree(shape, others: others) ? center
+            let target = FloatingPlacement.isFree(shape, others: others) ? center
                 : FloatingPlacement.resolveOverlap(shape, others: others, visible: visible)
+            return (target, entry.record.tuckEdge)
         }
-        guard let screen = Self.primaryScreen else { return .zero }
-        return FloatingPlacement.placeNew(template(for: board), near: nil, others: orbShapes() + placed,
-                                          visible: screen.visibleFrame)
+        guard let screen = Self.primaryScreen else { return (.zero, nil) }
+        return (FloatingPlacement.placeNew(template(for: board), near: nil, others: orbShapes() + placed,
+                                           visible: screen.visibleFrame), nil)
     }
 
     private func handle(_ change: BoardsChange) {
@@ -188,7 +190,8 @@ final class BoardWindowManager {
     private func settled(_ id: String, center: CGPoint) {
         guard let window = presenters[id]?.window, let screen = Self.screen(containing: center),
               let display = screen.orbDisplayUUID else { return }
-        let record = OrbPositionRecord(center: center, radius: window.side / 2, visible: screen.visibleFrame)
+        var record = OrbPositionRecord(center: center, radius: window.side / 2, visible: screen.visibleFrame)
+        record.tuckEdge = window.tuckEdge
         model.boards.setPlacement(OrbLayoutEntry(display: display, record: record), of: id, arrangement: arrangement)
     }
 
@@ -210,7 +213,8 @@ final class BoardWindowManager {
             let half = window.side / 2
             var center: CGPoint
             var visible: CGRect
-            if let entry = entries[board.id] ?? nil, let screen = Self.screen(with: entry.display) ?? Self.primaryScreen {
+            let entry = entries[board.id] ?? nil
+            if let entry, let screen = Self.screen(with: entry.display) ?? Self.primaryScreen {
                 visible = screen.visibleFrame
                 center = entry.record.center(radius: half, visible: visible)
             } else if let screen = Self.screen(containing: window.center) {
@@ -225,7 +229,7 @@ final class BoardWindowManager {
                 center = FloatingPlacement.resolveOverlap(shape, others: placed, visible: visible)
             }
             placed.append(window.shape.moved(to: center))
-            window.move(to: center, animated: false)
+            window.move(to: center, animated: false, tuckEdge: entry?.record.tuckEdge)
         }
     }
 }
