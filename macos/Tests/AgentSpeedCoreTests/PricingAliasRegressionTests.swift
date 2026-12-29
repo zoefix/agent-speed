@@ -74,6 +74,19 @@ struct PricingAliasRegressionTests {
         #expect(table.cost(of: privateModel) == nil)
     }
 
+    @Test func antigravityServingVariantsUseTheirPublishedAliases() throws {
+        let table = PriceBook.bundled
+        for (responseModel, display, expected, cost) in [
+            ("gemini-4-neon-b", "Gemini 4 Neon (High)", "gemini-4-neon", Int64(1935)),
+            ("gemini-4-helium", "Gemini Helium (High)", "gemini-helium", Int64(968)),
+        ] {
+            let record = try Self.antigravityResponse(responseModel: responseModel, display: display)
+            #expect(record.model == responseModel)
+            #expect(table.reportModelId(model: record.model, provider: record.provider) == expected)
+            #expect(table.cost(of: record) == cost)
+        }
+    }
+
     @Test func aNewAliasPricesRetainedResponsesAndReportsTheCostOnlyOnce() throws {
         let current = PriceBook.bundled
         let old = try Self.withoutDatedFlashAlias(current)
