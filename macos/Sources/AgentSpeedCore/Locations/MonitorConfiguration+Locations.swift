@@ -266,6 +266,7 @@ extension MonitorConfiguration {
             || resolvedQoderRoots != other.resolvedQoderRoots
             || resolvedOpenbitfunRoots != other.resolvedOpenbitfunRoots
             || resolvedMinimaxRoots != other.resolvedMinimaxRoots
+            || locations[.alma] != other.locations[.alma]
     }
 }
 

@@ -52,7 +52,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .codebuddyCode: self = .codebuddyCode
         case .commandCode: self = .commandCode
         case .qianwenGo: self = .qianwenGo
-        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun, .minimaxCode: return nil
+        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun, .minimaxCode, .almaSideChat, .alma, .almaTool: return nil
         }
     }
 

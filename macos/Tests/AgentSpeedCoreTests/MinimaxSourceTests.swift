@@ -297,7 +297,7 @@ struct MinimaxSourceTests {
     }
 
     @Test func sourceOrderAndRegistrations() {
-        #expect(SourceKind.allCases.last == .minimaxCode && TranscriptFolder.allCases.last == .minimaxCode)
+        #expect(SourceKind.allCases[24] == .minimaxCode && TranscriptFolder.allCases[23] == .minimaxCode)
         #expect(SourceSet(.minimaxCode).rawValue == 1 << 24)
         #expect(!SourceKind.minimaxCode.recordsReasoningApart)
         #expect(!PerfFormula.notRecorded(.L, source: .minimaxCode) && !PerfFormula.notRecorded(.N, source: .minimaxCode)
