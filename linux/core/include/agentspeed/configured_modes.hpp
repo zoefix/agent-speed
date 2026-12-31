@@ -39,4 +39,13 @@ std::map<std::string, ExecutionModes> workBuddy(const std::string& databasePath,
 // `state.db` `sessions.model_config.reasoning_config` of each session id: `enabled: false` is `off`, else its `effort`.
 std::map<std::string, ExecutionModes> hermes(const std::string& databasePath, const std::vector<std::string>& sessions);
 
+// What `pi.sqlite` says about a session of PI-Desktop (METRICS 4.13), which its transcript does not hold: the folder name
+// of its project, nullopt without one, and `sessions.thinking_level`. Only the project's path and that level are selected.
+struct PiDesktopSession {
+    std::optional<std::string> project;
+    ExecutionModes modes;
+    bool operator==(const PiDesktopSession&) const = default;
+};
+std::map<std::string, PiDesktopSession> piDesktop(const std::string& databasePath, const std::vector<std::string>& sessions);
+
 }  // namespace agentspeed::session_modes

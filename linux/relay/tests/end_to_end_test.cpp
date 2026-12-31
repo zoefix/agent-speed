@@ -907,6 +907,73 @@ TEST(RelayEndToEnd, ReadsAlmaFromItsDesktopAndServerFolders) {
     fs::remove_all(temp);
 }
 
+// METRICS 4.13 on a remote host: the relay reads the sessions of PI-Desktop's headless runtime (`~/.pi-desktop`), with their
+// projects and effort from `pi.sqlite`, as pi-desktop-expected.json does.
+TEST(RelayEndToEnd, ReadsPiDesktopsSessions) {
+    const auto temp = makeTempDir("agentspeed-relay-pidesktop");
+    const FakeHome home(temp / "home", {{"pi-desktop/data", ".pi-desktop"}}, "pi-desktop-expected.json");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "pi-desktop-expected.json");
+    ASSERT_TRUE(expected.ok);
+    constexpr std::int64_t kSessionDay = 1796169600000;  // 2026-12-02T00:00:00Z
+    std::int64_t second = 0;
+    for (const auto& name : expected.root()["order"].elements()) setMtime(*home.toHome(*name.string()), kSessionDay + ++second * 1000);
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()}, {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(kSessionDay) +
+                           R"(,"sources":["pi"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    std::set<std::string> wantKeys, sentKeys;
+    for (const auto& [name, want] : expected.root()["files"].members()) {
+        SCOPED_TRACE(name);
+        const auto id = *home.toHome(name);
+        const auto agent = received.agents.find(id);
+        ASSERT_NE(agent, received.agents.end());
+        const auto a = agent->second->root()["a"];
+        EXPECT_TRUE(a["source"].equals("pi"));
+        EXPECT_EQ(fixtures::optString(a["project"]), fixtures::optString(want["project"]));
+        EXPECT_EQ(fixtures::optString(a["model"]), fixtures::optString(want["model"]));
+        EXPECT_FALSE(a["subagent"].isTrue());
+        EXPECT_EQ(*a["phase"].string(), *want["phase"].string());
+        EXPECT_EQ(fixtures::optInt(a["inFlightStartMs"]), fixtures::optInt(want["inFlightStartMs"]));
+        EXPECT_EQ(fixtures::optInt(a["lastLineMs"]), fixtures::optInt(want["lastLineMs"]));
+        fixtures::expectCurrent(modesOf(a["modes"]), modesOf(a["sessionModes"]), modesOf(a["configuredModes"]), want);
+        EXPECT_EQ(a["actions"].size(), want["actions"].size());
+        for (const auto& r : want["responses"].elements()) {
+            // The relay sends what ended today; the reporter's session is of January.
+            if (*r["endMs"].truncated() < kSessionDay) continue;
+            const auto key = *r["key"].string();
+            wantKeys.insert(key);
+            const auto line = received.responses.find(key);
+            ASSERT_NE(line, received.responses.end()) << key;
+            EXPECT_TRUE(line->second->root()["r"]["agent"].equals(id)) << key;
+            expectResponse(line->second->root()["r"], r);
+        }
+    }
+    for (const auto& [key, line] : received.responses) sentKeys.insert(key);
+    EXPECT_EQ(sentKeys, wantKeys);
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    fs::remove_all(temp);
+}
+
 // METRICS 4.8 on a remote host: the automatic Antigravity entry reads T3 Code's stores below `~/.t3`, here one instance
 // holding the CLI store's fixtures (and their config file), and skips an instance without `conversations` and a linked
 // instance folder.

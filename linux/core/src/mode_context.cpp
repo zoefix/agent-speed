@@ -1,7 +1,5 @@
 #include "agentspeed/mode_context.hpp"
 
-#include <vector>
-
 #include "agentspeed/codebuddy.hpp"
 #include "agentspeed/fs_util.hpp"
 
@@ -35,7 +33,8 @@ bool ModeContext::Gemini::refresh() {
 }
 
 // Queries when the file changed, else only the sessions not queried yet.
-bool ModeContext::Store::refresh(const std::set<std::string>& sessions) {
+template <typename Value>
+bool ModeContext::Store<Value>::refresh(const std::set<std::string>& sessions) {
     const auto current = stampOf(path), wal = stampOf(path + "-wal");
     const bool fileChanged = current != stamp || wal != walStamp;
     stamp = current;
@@ -45,14 +44,14 @@ bool ModeContext::Store::refresh(const std::set<std::string>& sessions) {
         if (fileChanged || !queried.contains(session)) pending.push_back(session);
     }
     if (pending.empty()) return false;
-    const auto read = session_modes::workBuddy(path, pending);
+    const auto answers = read(path, pending);
     bool changed = false;
     for (const auto& session : pending) {
         queried.insert(session);
-        const auto it = read.find(session);
-        auto value = it == read.end() ? ExecutionModes() : it->second;
+        const auto it = answers.find(session);
+        auto value = it == answers.end() ? Value() : it->second;
         auto& held = values[session];
-        changed |= value != held;
+        changed |= !(value == held);
         held = std::move(value);
     }
     return changed;
@@ -77,7 +76,9 @@ void ModeContext::addRoot(RootFamily family, const std::string& root) {
         case RootFamily::WorkBuddyAi: {
             const auto folder = paths::workBuddyDataFolderOf(root);
             configs_[root] = Config{fsx::join(folder, "settings.json"), configured::workBuddy, {}, {}};
-            stores_[root].path = fsx::join(folder, "workbuddy.db");
+            auto& store = stores_[root];
+            store.path = fsx::join(folder, "workbuddy.db");
+            store.read = session_modes::workBuddy;
             break;
         }
         // The configured value only: the CLI keeps a session's effort in memory and has no `workbuddy.db`.
@@ -93,7 +94,7 @@ void ModeContext::addOrcaSessions(const std::string& root, const std::string& co
     if (!root.empty()) configs_.try_emplace(root, Config{config, configured::antigravity, {}, {}});
 }
 
-bool ModeContext::refresh(const std::map<std::string, std::set<std::string>>& workBuddySessions) {
+bool ModeContext::refresh(const Sessions& workBuddySessions, const Sessions& piDesktopSessions) {
     bool changed = false;
     for (auto& [root, config] : configs_) changed |= config.refresh();
     for (auto& [path, gemini] : gemini_) changed |= gemini.refresh();
@@ -101,6 +102,13 @@ bool ModeContext::refresh(const std::map<std::string, std::set<std::string>>& wo
     for (auto& [root, store] : stores_) {
         const auto sessions = workBuddySessions.find(root);
         changed |= store.refresh(sessions == workBuddySessions.end() ? none : sessions->second);
+    }
+    std::erase_if(piDesktop_, [&](const auto& entry) { return !piDesktopSessions.contains(entry.first); });
+    for (const auto& [database, sessions] : piDesktopSessions) {
+        auto& store = piDesktop_[database];
+        store.path = database;
+        store.read = session_modes::piDesktop;
+        changed |= store.refresh(sessions);
     }
     return changed;
 }
@@ -120,6 +128,13 @@ ExecutionModes ModeContext::session(const std::string& root, const std::string& 
     if (store == stores_.end()) return {};
     const auto value = store->second.values.find(sessionId);
     return value == store->second.values.end() ? ExecutionModes() : value->second;
+}
+
+session_modes::PiDesktopSession ModeContext::piDesktop(const std::string& database, const std::string& sessionId) const {
+    const auto store = piDesktop_.find(database);
+    if (store == piDesktop_.end()) return {};
+    const auto value = store->second.values.find(sessionId);
+    return value == store->second.values.end() ? session_modes::PiDesktopSession() : value->second;
 }
 
 }  // namespace agentspeed

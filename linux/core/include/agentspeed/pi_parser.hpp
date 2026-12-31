@@ -4,6 +4,7 @@
 #include <memory>
 #include <set>
 
+#include "agentspeed/pi_desktop.hpp"
 #include "agentspeed/transcript_parser.hpp"
 
 namespace agentspeed {
@@ -46,7 +47,8 @@ std::optional<std::string> parentFileOf(const std::string& path);
 
 }  // namespace pi
 
-// METRICS 4.13: Pi (Pi Coding Agent) sessions, the upstream of omp.
+// METRICS 4.13: Pi (Pi Coding Agent) sessions, the upstream of omp, and PI-Desktop's, whose files have a format of their
+// own. The first line of a file decides which of the two it is.
 class PiParser : public TranscriptParser {
 public:
     PiParser(std::string agentId, Deduper& deduper, std::optional<std::string> parentPath);
@@ -56,10 +58,13 @@ public:
     AgentLink link() const override;
 
     const std::optional<std::string>& parentPath() const { return parentPath_; }
-    std::optional<std::int64_t> headerMs() const { return headerMs_; }
-    CopyFacts copyFacts() const override { return {headerMs_, std::nullopt, false}; }
+    std::optional<std::int64_t> headerMs() const { return desktop_ ? desktop_->headerMs() : headerMs_; }
+    bool isPiDesktop() const { return desktop_.has_value(); }
+    CopyFacts copyFacts() const override { return {headerMs(), std::nullopt, false, true, isPiDesktop()}; }
 
 private:
+    void startDesktop(const json::Value& header);
+    void feedDesktop(std::string_view text, ResponseSink& sink);
     void apply(const pi::Line& line, ResponseSink& sink);
     void applyAssistant(const pi::Line& line, std::int64_t ts, ResponseSink& sink);
     void applySide(const std::string& id, std::int64_t ts, const pi::Call& call, const std::optional<std::string>& model,
@@ -68,8 +73,12 @@ private:
     void emitResponse(const std::string& key, std::optional<std::int64_t> startMs, std::int64_t endMs, const pi::Call& call,
                       const std::optional<std::string>& model, const std::optional<std::string>& provider,
                       const ExecutionModes& modes, ResponseSink& sink);
+    // Hands on what is new: a repeated response with the same values adds nothing.
+    void emitChanged(ParsedResponse response, ResponseSink& sink);
 
     std::optional<std::string> parentPath_;
+    bool readsFirstLine_ = true;
+    std::optional<pi_desktop::Transcript> desktop_;
     std::set<std::string> pendingToolCalls_;
     std::map<std::string, ParsedResponse> responses_;
     ExecutionModes context_;

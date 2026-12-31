@@ -1,15 +1,13 @@
 #include "agentspeed/configured_modes.hpp"
 
-#include <fcntl.h>
 #include <sqlite3.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include <regex>
 #include <sstream>
 
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/json.hpp"
+#include "agentspeed/path_text.hpp"
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/text.hpp"
 
@@ -21,25 +19,10 @@ constexpr std::int64_t kMaxBytes = 1 << 20;
 
 // A symbolic link is not followed.
 std::optional<std::string> contents(const std::string& path) {
-    const int descriptor = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-    if (descriptor < 0) return std::nullopt;
-    std::optional<std::string> text;
-    struct stat st {};
-    if (::fstat(descriptor, &st) == 0 && S_ISREG(st.st_mode) && st.st_size <= kMaxBytes) {
-        std::string data(static_cast<std::size_t>(st.st_size), '\0');
-        std::size_t filled = 0;
-        while (filled < data.size()) {
-            const auto read = ::pread(descriptor, data.data() + filled, data.size() - filled, static_cast<off_t>(filled));
-            if (read <= 0) break;
-            filled += static_cast<std::size_t>(read);
-        }
-        if (filled == data.size() && text::sanitizeUtf8(data) == data) {
-            if (data.rfind("\xEF\xBB\xBF", 0) == 0) data.erase(0, 3);
-            text = std::move(data);
-        }
-    }
-    ::close(descriptor);
-    return text;
+    auto data = fsx::readPlainFile(path, kMaxBytes);
+    if (!data || text::sanitizeUtf8(*data) != *data) return std::nullopt;
+    if (data->starts_with("\xEF\xBB\xBF")) data->erase(0, 3);
+    return data;
 }
 
 // The JSON object of a config file.
@@ -148,15 +131,13 @@ namespace agentspeed::session_modes {
 
 namespace {
 
-// The first column of `sql` for each id, where it is text; a file, table, column or row that is missing gives nothing.
-// `sql` takes the id as `?1`.
-std::map<std::string, std::string> textColumn(const std::string& path, const char* sql, const std::vector<std::string>& ids) {
-    std::map<std::string, std::string> values;
-    const auto file = fsx::statOf(path);
-    if (ids.empty() || !file || !file->regular) return values;
+using TextById = std::map<std::string, std::string>;
+
+// The first column of a query for each id, which it takes as `?1`, where it is text; a table, column or row that is missing
+// gives nothing.
+TextById textColumn(const sqlite::Connection& connection, const char* sql, const std::vector<std::string>& ids) {
+    TextById values;
     try {
-        bool immutable = false;
-        auto connection = sqlite::openReadOnly(path, immutable);
         auto statement = connection.prepare(sql);
         for (const auto& id : ids) {
             statement.reset();
@@ -171,6 +152,20 @@ std::map<std::string, std::string> textColumn(const std::string& path, const cha
     return values;
 }
 
+// The same for several queries in one read, one result for each; nothing for a file that is missing or a link.
+std::vector<TextById> textColumns(const std::string& path, const std::vector<const char*>& queries, const std::vector<std::string>& ids) {
+    std::vector<TextById> out(queries.size());
+    const auto file = fsx::statOf(path);
+    if (ids.empty() || !file || !file->regular) return out;
+    try {
+        bool immutable = false;
+        const auto connection = sqlite::openReadOnly(path, immutable);
+        for (std::size_t i = 0; i < queries.size(); ++i) out[i] = textColumn(connection, queries[i], ids);
+    } catch (const sqlite::Error&) {
+    }
+    return out;
+}
+
 ExecutionModes selected(const std::optional<std::string>& token) {
     return ExecutionModes::of(native::effort(token, ModeEvidence::Selected, ModeScope::Session));
 }
@@ -179,15 +174,15 @@ ExecutionModes selected(const std::optional<std::string>& token) {
 
 std::map<std::string, ExecutionModes> workBuddy(const std::string& databasePath, const std::vector<std::string>& sessions) {
     std::map<std::string, ExecutionModes> out;
-    for (const auto& [id, token] : textColumn(databasePath, "SELECT thought_level FROM sessions WHERE id = ?1", sessions)) {
-        out[id] = selected(token);
-    }
+    const auto levels = textColumns(databasePath, {"SELECT thought_level FROM sessions WHERE id = ?1"}, sessions).front();
+    for (const auto& [id, token] : levels) out[id] = selected(token);
     return out;
 }
 
 std::map<std::string, ExecutionModes> hermes(const std::string& databasePath, const std::vector<std::string>& sessions) {
     std::map<std::string, ExecutionModes> out;
-    const auto rows = textColumn(databasePath, "SELECT CASE WHEN length(model_config) <= 65536 THEN model_config END FROM sessions WHERE id = ?1", sessions);
+    const auto rows =
+        textColumns(databasePath, {"SELECT CASE WHEN length(model_config) <= 65536 THEN model_config END FROM sessions WHERE id = ?1"}, sessions).front();
     for (const auto& [id, text] : rows) {
         json::Document document;
         ExecutionModes modes;
@@ -199,6 +194,22 @@ std::map<std::string, ExecutionModes> hermes(const std::string& databasePath, co
             }
         }
         out[id] = std::move(modes);
+    }
+    return out;
+}
+
+std::map<std::string, PiDesktopSession> piDesktop(const std::string& databasePath, const std::vector<std::string>& sessions) {
+    std::map<std::string, PiDesktopSession> out;
+    const auto rows = textColumns(databasePath,
+                                  {"SELECT p.path FROM sessions s JOIN projects p ON p.id = s.project_id WHERE s.id = ?1",
+                                   "SELECT thinking_level FROM sessions WHERE id = ?1"},
+                                  sessions);
+    for (const auto& [id, path] : rows[0]) {
+        if (auto name = path_text::basename(path); !name.empty()) out[id].project = std::move(name);
+    }
+    for (const auto& [id, level] : rows[1]) {
+        // `omit` leaves the level to the provider.
+        if (level != "omit") out[id].modes = selected(level);
     }
     return out;
 }

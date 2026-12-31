@@ -116,6 +116,7 @@ add_library(agentspeed_base STATIC
     src/path_text.cpp
     src/perf.cpp
     src/perf_history.cpp
+    src/pi_desktop.cpp
     src/pi_parser.cpp
     src/price_book.cpp
     src/price_validator.cpp

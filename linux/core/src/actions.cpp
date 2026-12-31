@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "agentspeed/commandcode_parser.hpp"
+#include "agentspeed/pi_desktop.hpp"
 #include "agentspeed/rfc3339.hpp"
 
 namespace agentspeed::work {
@@ -267,6 +268,10 @@ void ActionReader::onLine(const TranscriptParser& parser, const json::Value& lin
         case SourceKind::Omp:
         case SourceKind::Pi:
         case SourceKind::OpenClaw:
+            if (parser.copyFacts().piDesktop) {
+                piDesktop(parser, line);
+                return;
+            }
             gate = piFamily(parser, line);
             break;
         case SourceKind::Droid:
@@ -333,6 +338,16 @@ ActionReader::Gate ActionReader::piFamily(const TranscriptParser& p, const json:
     const auto key = std::string(sourceId(p.source())) + ":" + *obj["id"].string() + ":" + std::to_string(stamp);
     if (ownedByOther(p, key) || (p.source() == SourceKind::OpenClaw && openclawMirror(p, message))) return {};
     return {t};
+}
+
+// METRICS 4.13: a tool row is written when the tool has ended, so it is call and result in one.
+void ActionReader::piDesktop(const TranscriptParser& p, const json::Value& obj) {
+    const auto row = pi_desktop::toolRow(obj, p.copyFacts().createdMs);
+    if (!row) return;
+    const auto id = row->block["callId"].string(), tool = row->block["name"].string();
+    if (!id || !tool) return;
+    log_.record({{ToolEvent::Kind::Call, *id, *tool, inputDigest(row->block["args"]), std::nullopt}}, row->callMs, p.model(), seeding_);
+    log_.record({{ToolEvent::Kind::Result, *id, {}, {}, row->failed}}, row->resultMs, p.model(), seeding_);
 }
 
 ActionReader::Gate ActionReader::droid(const TranscriptParser& p, const json::Value& obj) const {
