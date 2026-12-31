@@ -32,6 +32,14 @@
                 <ComboBoxItem Content="{loc:Loc settings.bar.mode.glyph}" />
             </ComboBox>
         </controls:SettingsCard>
+        <!-- DESIGN 3, Size: the widget on the taskbar changes at once and is the preview. -->
+        <controls:SettingsCard Header="{loc:Loc settings.taskbar.size}" Icon="&#xE8E9;">
+            <ComboBox MinWidth="200" SelectedIndex="{Binding TaskbarSizeIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.taskbar.size}">
+                <ComboBoxItem Content="{loc:Loc settings.taskbar.size.compact}" />
+                <ComboBoxItem Content="{loc:Loc settings.taskbar.size.standard}" />
+                <ComboBoxItem Content="{loc:Loc settings.taskbar.size.large}" />
+            </ComboBox>
+        </controls:SettingsCard>
         <controls:SettingsCard Header="{loc:Loc settings.bar.colored}" Icon="&#xE790;">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BarColoredGlyph, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.bar.colored}" />
         </controls:SettingsCard>

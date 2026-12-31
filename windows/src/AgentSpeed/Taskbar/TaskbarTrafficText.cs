@@ -53,7 +53,7 @@ internal sealed class TaskbarTrafficText
         var capHeight = (_face.CapsHeight > 0 ? _face.CapsHeight : 0.7) * TextSize;
         var first = Math.Round((centerY - Pitch / 2 + capHeight / 2) * scale) / scale;
         DrawLine(dc, "↓", block.Rx, left, numberRight, first, scale);
-        DrawLine(dc, "↑", block.Tx, left, numberRight, first + Pitch, scale);
+        DrawLine(dc, "↑", block.Tx, left, numberRight, Snap(first + Pitch, scale), scale);
     }
 
     private void DrawLine(DrawingContext dc, string arrow, Core.Traffic.TrafficFormat.Parts? parts, double left, double numberRight,

@@ -99,8 +99,9 @@ public static class PlacementMath
     /// <summary>
     /// Taskbar widget rectangle in screen pixels (DESIGN 3, Position on the taskbar): its trailing edge
     /// <paramref name="gap"/> plus <paramref name="offset"/> before the notification area (left of it, or above it when
-    /// vertical), spanning the taskbar's thickness. The offset is limited and clears <paramref name="occupied"/> as
-    /// <see cref="TaskbarWidgetOffset"/> says; null when the widget has no room.
+    /// vertical), spanning the thickness of <paramref name="taskbar"/>, the visible one (<see cref="TaskbarBand"/>). The
+    /// offset is limited and clears <paramref name="occupied"/> as <see cref="TaskbarWidgetOffset"/> says; null when the
+    /// widget has no room.
     /// </summary>
     public static RectD? TaskbarWidget(RectD taskbar, RectD tray, double length, double gap, bool vertical, double offset = 0,
         IReadOnlyList<RectD>? occupied = null)
@@ -110,22 +111,10 @@ public static class PlacementMath
             return null;
         }
 
-        var end = TaskbarWidgetEnd(taskbar, tray, gap, vertical) - shift;
-        if (vertical)
-        {
-            return new RectD(taskbar.X, Math.Round(end - length), taskbar.Width, Math.Round(length));
-        }
-
-        var left = end - length;
-        var y = taskbar.Y;
-        var h = taskbar.Height;
-        if (!tray.IsEmpty && tray.Height > 0 && tray.Height < taskbar.Height)
-        {
-            y = tray.Y;
-            h = tray.Height;
-        }
-
-        return new RectD(Math.Round(left), y, Math.Round(length), h);
+        var start = Math.Round(TaskbarWidgetEnd(taskbar, tray, gap, vertical) - shift - length);
+        return vertical
+            ? new RectD(taskbar.X, start, taskbar.Width, Math.Round(length))
+            : new RectD(start, taskbar.Y, Math.Round(length), taskbar.Height);
     }
 
     /// <summary>

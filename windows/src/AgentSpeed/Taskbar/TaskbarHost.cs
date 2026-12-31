@@ -54,7 +54,10 @@ internal sealed unsafe class TaskbarHost : IDisposable
     private nint _hwnd;
     private nint _parent;
     private RECT _screenRect;
+
+    /// <summary>Pixels per DIP of the content: the taskbar's DPI scale times <see cref="_sizeFactor"/> (DESIGN 3, Size).</summary>
     private double _scale = 1;
+    private double _sizeFactor = 1;
     private bool _vertical;
     private bool _embedFailed;
     private bool _hiddenForFullscreen;
@@ -240,16 +243,18 @@ internal sealed unsafe class TaskbarHost : IDisposable
             return;
         }
 
-        var scaleChanged = Math.Abs(geo.Scale - _scale) > 0.001 || geo.Vertical != _vertical;
-        UpdateSecondaryCell(geo.Scale);
-        UpdateQuotaCells(geo.Scale);
-        if (_drag is not null && scaleChanged)
+        var sizeFactor = SizeFactor(geo);
+        var scale = geo.Scale * sizeFactor;
+        var scaleChanged = Math.Abs(scale - _scale) > 0.001 || geo.Vertical != _vertical;
+        UpdateSecondaryCell(scale);
+        UpdateQuotaCells(scale);
+        if (_drag is not null && _geometry is { } placed && (placed.Dpi != geo.Dpi || placed.Vertical != geo.Vertical))
         {
             // The taskbar turned or changed DPI under the pointer: the press no longer maps onto it.
             CancelPress();
         }
 
-        var length = ResolveLength(_renderer.MeasureLength(_state, geo.Scale, geo.Vertical), forceLength || scaleChanged || _hwnd == 0);
+        var length = ResolveLength(_renderer.MeasureLength(_state, scale, geo.Vertical), forceLength || scaleChanged || _hwnd == 0);
         if (TaskbarLocator.WidgetRect(geo, length, OffsetPixels(geo.Scale)) is not { } rect)
         {
             Teardown();
@@ -257,7 +262,8 @@ internal sealed unsafe class TaskbarHost : IDisposable
             return;
         }
 
-        _scale = geo.Scale;
+        _scale = scale;
+        _sizeFactor = sizeFactor;
         _vertical = geo.Vertical;
         _geometry = geo;
         _length = length;
@@ -303,6 +309,10 @@ internal sealed unsafe class TaskbarHost : IDisposable
         }
     }
 
+    /// <summary>What the size setting scales the content by on this taskbar (DESIGN 3, Size).</summary>
+    private double SizeFactor(TaskbarGeometry geometry) =>
+        TaskbarSizes.Factor(_state.Size, geometry.Thickness, _renderer.Extent(_state, geometry.Vertical));
+
     private bool CreateEmbedded(nint taskbar, RECT screen)
     {
         if (!EnsureClass())
@@ -344,7 +354,8 @@ internal sealed unsafe class TaskbarHost : IDisposable
 
         SetPresence(TaskbarPresence.Embedded);
         UpdateAccessibleName(force: true);
-        AppLog.Info("Taskbar widget embedded.");
+        User32.GetWindowRect(taskbar, out var window);
+        AppLog.Info($"Taskbar widget embedded: {screen} in the taskbar window {window}.");
         return true;
     }
 
@@ -458,17 +469,18 @@ internal sealed unsafe class TaskbarHost : IDisposable
 
             if (_presence == TaskbarPresence.Embedded)
             {
-                var geometry = TaskbarLocator.Find();
-                if (geometry is null || geometry.Value.Taskbar != _parent)
+                if (TaskbarLocator.Find() is not { } geometry || geometry.Taskbar != _parent)
                 {
                     Reembed();
                     return;
                 }
 
-                var desired = _renderer.MeasureLength(_state, geometry.Value.Scale, geometry.Value.Vertical);
-                var length = Math.Abs(geometry.Value.Scale - _scale) > 0.001 ? desired : _width.Peek(desired, Environment.TickCount64);
-                var rect = TaskbarLocator.WidgetRect(geometry.Value, length, OffsetPixels(geometry.Value.Scale));
-                if (rect is not { } r || !RectEquals(r, _screenRect) || Math.Abs(geometry.Value.Scale - _scale) > 0.001)
+                var scale = geometry.Scale * SizeFactor(geometry);
+                var scaleChanged = Math.Abs(scale - _scale) > 0.001;
+                var desired = _renderer.MeasureLength(_state, scale, geometry.Vertical);
+                var length = scaleChanged ? desired : _width.Peek(desired, Environment.TickCount64);
+                var rect = TaskbarLocator.WidgetRect(geometry, length, OffsetPixels(geometry.Scale));
+                if (rect is not { } r || !RectEquals(r, _screenRect) || scaleChanged)
                 {
                     Ensure();
                     return;
@@ -616,7 +628,7 @@ internal sealed unsafe class TaskbarHost : IDisposable
         var width = Math.Max(1, _screenRect.Width);
         var height = Math.Max(1, _screenRect.Height);
         var key = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{width}x{height}|{_scale:F3}|{_state.ValueText ?? SpeedFormat.Speed(_state.Value)}|{_state.ValueMuted}|{_state.Secondary?.Live.Number}|{_state.Secondary?.Today.Number}|{_state.Secondary?.Live.Dim}|{_state.Secondary?.Today.Dim}|{_renderer.SecondaryCell:F2}|{_state.Tier}|{Math.Round(_scene.Heat * 720)}|{Math.Round(_scene.FillOpacity * 40)}|{Math.Round(_scene.Glow * 40)}|{_hovered}|{_pressed}|{_state.TaskbarDark}|{_state.HighContrast}|{_state.ColoredGlyph}|{_state.Mode}|{_state.ShowUnit}|{_state.Traffic?.Rx?.Text}|{_state.Traffic?.Tx?.Text}|{_state.Traffic?.Bits}|{_state.SystemUsage?.DrawKey}|{_state.SkydiveRate}|{_state.Intelligence?.Label}|{_state.Intelligence?.Index}|{_state.Intelligence?.Form}|{_state.Intelligence?.Provisional}|{_state.Intelligence?.Thinking}|{_state.Intelligence?.ThinkingDim}|{_state.Intelligence?.ThinkingHidden}|{_state.Quota?.DrawKey}|{_renderer.QuotaCells.Label:F2}|{_renderer.QuotaCells.Number:F2}");
+            $"{width}x{height}|{_scale:F3}|{_sizeFactor:F3}|{_state.ValueText ?? SpeedFormat.Speed(_state.Value)}|{_state.ValueMuted}|{_state.Secondary?.Live.Number}|{_state.Secondary?.Today.Number}|{_state.Secondary?.Live.Dim}|{_state.Secondary?.Today.Dim}|{_renderer.SecondaryCell:F2}|{_state.Tier}|{Math.Round(_scene.Heat * 720)}|{Math.Round(_scene.FillOpacity * 40)}|{Math.Round(_scene.Glow * 40)}|{_hovered}|{_pressed}|{_state.TaskbarDark}|{_state.HighContrast}|{_state.ColoredGlyph}|{_state.Mode}|{_state.ShowUnit}|{_state.Traffic?.Rx?.Text}|{_state.Traffic?.Tx?.Text}|{_state.Traffic?.Bits}|{_state.SystemUsage?.DrawKey}|{_state.SkydiveRate}|{_state.Intelligence?.Label}|{_state.Intelligence?.Index}|{_state.Intelligence?.Form}|{_state.Intelligence?.Provisional}|{_state.Intelligence?.Thinking}|{_state.Intelligence?.ThinkingDim}|{_state.Intelligence?.ThinkingHidden}|{_state.Quota?.DrawKey}|{_renderer.QuotaCells.Label:F2}|{_renderer.QuotaCells.Number:F2}");
         if (!force && key == _renderKey)
         {
             beforePresent?.Invoke();
@@ -631,7 +643,7 @@ internal sealed unsafe class TaskbarHost : IDisposable
 
         try
         {
-            _renderer.Render(_state, _scene, width, height, _scale, _vertical, _hovered, _pressed, _surface.Bits, _surface.ByteCount);
+            _renderer.Render(_state, _scene, width, height, _scale, _vertical, _hovered, _pressed, _surface.Bits, _surface.ByteCount, _sizeFactor);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OutOfMemoryException)
         {

@@ -2131,6 +2131,22 @@ Glanceable and calm; it must never jitter in width.
   source's subscription quota (`5h` / `7d`, `settings.bar.quota`; QUOTAS), and this computer's CPU and memory
   (`settings.bar.system`, section 15). They are fixed-width two-line blocks after the value and the money block, shown
   alone or together (section 10, *Menu bar and taskbar*).
+- Size (Windows only; `settings.taskbar.size`, section 5; issue #135): compact, standard (default) or large scales all
+  content alike by 0.88, 1 or 1.2 — glyph, value, unit, money block, readout blocks and the gaps between them. The
+  taskbar measures in this document are the standard size's. Large makes the value 18 DIP and two-line text 12 DIP,
+  close to the system clock beside them.
+  - The factor is lowered where the visible taskbar (*Position on the taskbar*, below) has less room: the tallest
+    content — a two-line block, 22 DIP at the standard size, or without one the value, 15 DIP — keeps at least 3 DIP
+    above and below it. It never goes below 0.8. So a 40 or 48 DIP taskbar shows every size in full, a 30 DIP one
+    (small taskbar buttons on Windows 10) shows large at 1.09 with a two-line block, and standard gives way only below
+    28 DIP.
+  - A vertical taskbar takes the same factors, limited by its width against the widest content: the value at its usual
+    widest (`8.88k`), the unit, or a block without the gap before it. The digits of the moment never count, so the
+    size does not follow them. A wide block makes standard give way there too, instead of touching or crossing the
+    taskbar's sides.
+  - The content is measured, laid out and rasterized at the resulting scale and stays on whole pixels; a finished
+    image is never stretched. The hover plate (40 DIP high), the gap to the notification area and the stored position
+    belong to the taskbar and keep their measures at every size.
 - Click: open/close the dashboard. Right-click (Windows) / ⌥-click (macOS): quick menu.
 - The widget follows the system/taskbar light or dark theme for text; the glyph keeps heat colors.
 
@@ -2139,13 +2155,36 @@ Glanceable and calm; it must never jitter in width.
 Windows only. macOS has no equivalent: the system places menu bar items and the user rearranges them with ⌘-drag.
 
 - Default spot: just before the notification area — the widget's trailing edge (the one facing the notification area)
-  4 px × the taskbar's DPI scale before it, spanning the notification area's height when that is shorter than the
-  taskbar. Other programs that draw on the taskbar (for example KuGou Music's taskbar lyrics) may claim the same spot,
-  so the user can move the widget along the taskbar.
+  4 px × the taskbar's DPI scale before it, spanning the visible taskbar (next item). Other programs that draw on the
+  taskbar (for example KuGou Music's taskbar lyrics) may claim the same spot, so the user can move the widget along
+  the taskbar.
+- Visible taskbar: across the taskbar (top and height; left and width on a vertical one) the widget spans the part of
+  the shell's taskbar window that the user sees. Usually that is the whole window. Some Windows 11 builds make the
+  window thicker than the taskbar, with a transparent strip on the side away from the screen edge (issue #135: on
+  26H2, build 26300, the window and the notification area in it are 72 DIP thick around a 48 DIP taskbar); content
+  centred in that window sits too high. The first of these that holds is the visible taskbar:
+  1. the window that holds the task buttons, `ReBarWindow32`; when it cannot be read, `MSTaskSwWClass` below it;
+  2. the strip the taskbar reserves at its screen edge: the monitor less its work area. Not while the taskbar hides
+     itself (`ABM_GETSTATE`): it reserves nothing then, and a strip there belongs to another docked bar;
+  3. on a horizontal taskbar, the notification area when it is shorter than the window;
+  4. the whole window.
+
+  1 and 2 hold only for a rectangle that lies inside the taskbar window, reaches the window's side at the screen edge
+  the taskbar is docked to, is thinner than the window by more than 1 px and is at least 24 DIP thick. The visible
+  taskbar then runs from the rectangle's inner side to that edge, over the taskbar's whole length. Where everything
+  agrees (Windows 11 without the strip) the whole window remains. Windows 10 always shows its whole window, so only 3
+  and 4 are asked there. Another bar docked at the same edge makes the strip of 2 thicker than the taskbar, so 1 goes
+  first, and a strip thicker than the window never holds.
+
+  Every question about where the taskbar is across its length takes the visible one: placing the widget, embedded or
+  floating, dragging it, the neighbours below, and whether an auto-hiding taskbar is slid out (with less than 8 DIP of
+  it on its monitor the floating widget hides). The periodic check below compares it too, so the widget follows a
+  change. Unverified on a build with the strip: a taskbar that hides itself, and one at the top, left or right edge;
+  only the reporter's bottom taskbar has been measured.
 - Other programs' windows on the taskbar: every visible window that another program hosts anywhere inside the taskbar
   window (TrafficMonitor's `TrafficMonitorTaskbarWindow` beside the notification area, taskbar lyrics, other meters) is
   kept clear by the same scaled gap. The shell's own parts and any Agent Speed widget are not counted, nor is a window
-  that does not cross the taskbar or covers more than half of its length (an overlay, not a neighbour). A spot that would
+  that does not cross the visible taskbar or covers over half its length (an overlay, not a neighbour). A spot that would
   come within the gap of one moves toward the taskbar's start until the widget clears every one of them, so neighbours
   in a row are passed together; without room before the limit below it moves back toward the notification area instead;
   with room on neither side the widget is unavailable, as when the taskbar has no room. Drawing, the press that starts a
@@ -2927,6 +2966,10 @@ with Mica). Sections:
   `settings.bar.show`, the card `settings.taskbar.position` with the hint `settings.taskbar.position.hint` and the
   button `settings.taskbar.position.reset`: it puts the widget back at its default spot (`taskbar.offset` 0, section
   3, Position on the taskbar) and is disabled while the widget is already there, whether or not the widget is shown.
+  Right after the display mode, Windows also adds the popup `settings.taskbar.size` (大小) with
+  `settings.taskbar.size.compact`, `.standard` and `.large` (緊湊 / 標準 / 飽滿; section 3, *Size*). The widget on the
+  taskbar changes at once, so it is the preview. Storage: `taskbar.size` in the settings file, `compact`, `standard`
+  (default) or `large`; an unknown value reads as `standard`.
 - **懸浮窗 Floating orbs** — the orb list and the per-orb editor (Floating orb pane, below).
 - **特效 Effects** — Intensity (Off / Soft / Standard / Max), Celebrate new peaks, Response pulses,
   **Preview effects** button: runs the demo driver for 20 s sweeping through every tier.
@@ -3706,7 +3749,7 @@ Order, left to right: the value, the money block (section 3) when shown, the net
 changes width with the values.
 
 - **Block**: after the value and after the money block when section 3 shows one, 8 pt gap; two lines centred on the
-  bar, 9 pt (menu bar) / 10 px (taskbar), weight 500, tabular digits, 10 pt / 11 px pitch; numbers in the label color
+  bar, 9 pt (menu bar) / 10 px (taskbar), weight 500, tabular digits, 10 pt / 12 px pitch; numbers in the label color
   at 85 %, everything else in the secondary color; fixed cells — so the item's width never changes with the values
   and section 3's width rule is untouched. Display mode "glyph only" hides it.
 - **Network** (`settings.bar.traffic` = `machine` or `agents`): `↓ 1.28 MB/s` over `↑ 64.0 KB/s`. It stays visible at `0 B/s` (a system meter is

@@ -128,6 +128,9 @@ public sealed record AppSettings
     /// </summary>
     public double TaskbarOffset { get; init; }
 
+    /// <summary><c>settings.taskbar.size</c> (DESIGN 3, Size), stored as <c>taskbar.size</c>: how large the widget draws its content.</summary>
+    public TaskbarSize TaskbarSize { get; init; } = TaskbarSize.Standard;
+
     /// <summary>
     /// The taskbar's second value (DESIGN 3): with <see cref="CostSettings.LiveUnit"/> tokens, the live money rate after
     /// the value (the live value choice <c>settings.liveUnit.both</c>). Off by default; hidden in glyph-only mode.
@@ -490,6 +493,7 @@ public sealed record AppSettings
         RedlineTotal = HeatMath.ClampRedlineTotal(RedlineTotal),
         BarMode = Enum.IsDefined(BarMode) ? BarMode : BarDisplayMode.GlyphAndValue,
         TaskbarOffset = TaskbarPosition.Normalize(TaskbarOffset),
+        TaskbarSize = Enum.IsDefined(TaskbarSize) ? TaskbarSize : TaskbarSize.Standard,
         BarQuota = BarQuotaSettings.Valid(BarQuota),
         BarQuotaPercent = Enum.IsDefined(BarQuotaPercent) ? BarQuotaPercent : BarQuotaPercent.Used,
         OrbSize = double.IsFinite(OrbSize) ? Math.Clamp(Math.Round(OrbSize), MinOrbSize, MaxOrbSize) : DefaultOrbSize,

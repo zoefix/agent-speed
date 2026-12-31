@@ -69,7 +69,7 @@ internal sealed class TaskbarQuotaText
         foreach (var line in block.Lines.Take(2))
         {
             DrawLine(dc, line, left, numberRight, baseline, scale);
-            baseline += Pitch;
+            baseline = Snap(baseline + Pitch, scale);
         }
     }
 

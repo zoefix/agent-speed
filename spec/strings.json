@@ -1488,6 +1488,30 @@
     "en": "Reset position",
     "ja": "位置をリセット"
   },
+  "settings.taskbar.size": {
+    "zh-Hant": "大小",
+    "zh-Hans": "大小",
+    "en": "Size",
+    "ja": "サイズ"
+  },
+  "settings.taskbar.size.compact": {
+    "zh-Hant": "緊湊",
+    "zh-Hans": "紧凑",
+    "en": "Compact",
+    "ja": "コンパクト"
+  },
+  "settings.taskbar.size.standard": {
+    "zh-Hant": "標準",
+    "zh-Hans": "标准",
+    "en": "Standard",
+    "ja": "標準"
+  },
+  "settings.taskbar.size.large": {
+    "zh-Hant": "飽滿",
+    "zh-Hans": "饱满",
+    "en": "Large",
+    "ja": "大きめ"
+  },
   "taskbar.dragHint": {
     "zh-Hant": "拖曳即可沿工作列移動",
     "zh-Hans": "拖动即可沿任务栏移动",

@@ -6,11 +6,16 @@ using AgentSpeed.Presentation.Layout;
 
 namespace AgentSpeed.Taskbar;
 
+/// <param name="TaskbarRect">The visible taskbar (<see cref="TaskbarBand"/>), which the widget spans; the shell's window may be thicker.</param>
 /// <param name="Occupied">Windows of other programs shown on the taskbar (for example TrafficMonitor), which the widget avoids.</param>
+/// <param name="Monitor">The monitor the taskbar is docked on; empty when it cannot be read.</param>
 internal readonly record struct TaskbarGeometry(nint Taskbar, nint Tray, RECT TaskbarRect, RECT TrayRect, uint Dpi, bool Vertical,
-    ImmutableArray<RECT> Occupied = default)
+    ImmutableArray<RECT> Occupied = default, RECT Monitor = default)
 {
     public double Scale => Dpi / 96.0;
+
+    /// <summary>The visible taskbar's height, or its width when vertical (DIPs).</summary>
+    public double Thickness => (Vertical ? TaskbarRect.Width : TaskbarRect.Height) / Scale;
 }
 
 /// <summary>Finds the primary taskbar and its notification area. Physical pixels throughout.</summary>
@@ -18,6 +23,8 @@ internal static class TaskbarLocator
 {
     public const string TaskbarClass = "Shell_TrayWnd";
     public const string TrayClass = "TrayNotifyWnd";
+    private const string RebarClass = "ReBarWindow32";
+    private const string TaskButtonsClass = "MSTaskSwWClass";
 
     public static TaskbarGeometry? Find()
     {
@@ -41,8 +48,51 @@ internal static class TaskbarLocator
             dpi = 96;
         }
 
-        return new TaskbarGeometry(taskbar, trayWindow, bar, tray, dpi, bar.Height > bar.Width, Occupants(taskbar, bar));
+        var vertical = bar.Height > bar.Width;
+        var monitor = MonitorOf(bar);
+        var parts = new TaskbarParts(ToRect(bar), vertical, dpi / 96.0) { Tray = ToRect(tray) };
+        if (WindowEffects.IsWindows11)
+        {
+            // Only Windows 11 makes the window thicker than the taskbar; Windows 10 keeps its result whatever these report.
+            parts = parts with
+            {
+                Buttons = ToRect(TaskButtons(taskbar)),
+                Monitor = monitor?.BoundsRect ?? default,
+                Work = monitor?.WorkRect ?? default,
+            };
+        }
+
+        var visible = ToPixels(TaskbarBand.Visible(parts, AutoHides));
+        return new TaskbarGeometry(taskbar, trayWindow, visible, tray, dpi, vertical, Occupants(taskbar, visible), monitor?.Bounds ?? default);
     }
+
+    /// <summary>The window that holds the task buttons; Windows 11 draws the buttons itself but still lays this window out over them.</summary>
+    private static RECT TaskButtons(nint taskbar)
+    {
+        var rebar = User32.FindWindowEx(taskbar, 0, RebarClass, null);
+        if (rebar != 0 && User32.GetWindowRect(rebar, out var rect) && !rect.IsEmpty)
+        {
+            return rect;
+        }
+
+        var buttons = User32.FindWindowEx(rebar != 0 ? rebar : taskbar, 0, TaskButtonsClass, null);
+        return buttons != 0 && User32.GetWindowRect(buttons, out rect) ? rect : default;
+    }
+
+    private static bool AutoHides()
+    {
+        var data = new APPBARDATA { cbSize = (uint)Marshal.SizeOf<APPBARDATA>() };
+        return (Shell32.SHAppBarMessage(ABM.GETSTATE, ref data) & ABS.AUTOHIDE) != 0;
+    }
+
+    /// <summary>
+    /// The monitor the taskbar is docked on: the primary one while the window reaches onto it, because a taskbar slid out over
+    /// an edge between two monitors lies mostly on the other one.
+    /// </summary>
+    private static MonitorInfo? MonitorOf(RECT taskbar) =>
+        Monitors.FromPoint(new POINT(0, 0)) is { } primary && Overlap(primary.Bounds, taskbar) ? primary : Monitors.FromRect(taskbar);
+
+    private static bool Overlap(RECT a, RECT b) => a.Left < b.Right && a.Right > b.Left && a.Top < b.Bottom && a.Bottom > b.Top;
 
     /// <summary>
     /// The rectangles of visible windows that other programs host anywhere inside the taskbar (DESIGN 3, Position on the
@@ -91,8 +141,7 @@ internal static class TaskbarLocator
         {
             User32.GetWindowThreadProcessId(hwnd, out var process);
             if (process == 0 || process == shell || process == self || !User32.IsWindowVisible(hwnd)
-                || !User32.GetWindowRect(hwnd, out var rect) || rect.IsEmpty
-                || rect.Right <= bar.Left || rect.Left >= bar.Right || rect.Bottom <= bar.Top || rect.Top >= bar.Bottom
+                || !User32.GetWindowRect(hwnd, out var rect) || rect.IsEmpty || !Overlap(rect, bar)
                 || User32.GetClassName(hwnd) == TaskbarHost.WidgetClassName)
             {
                 return;
@@ -106,13 +155,9 @@ internal static class TaskbarLocator
     public static RECT? WidgetRect(TaskbarGeometry geometry, int length, double offset)
     {
         var (bar, tray, gap) = Layout(geometry);
-        var rect = PlacementMath.TaskbarWidget(bar, tray, length, gap, geometry.Vertical, offset, Occupied(geometry));
-        if (rect is not { } r)
-        {
-            return null;
-        }
-
-        return new RECT((int)r.X, (int)r.Y, (int)r.Right, (int)r.Bottom);
+        return PlacementMath.TaskbarWidget(bar, tray, length, gap, geometry.Vertical, offset, Occupied(geometry)) is { } rect
+            ? ToPixels(rect)
+            : null;
     }
 
     /// <summary>The offset (physical pixels) the widget takes on this taskbar for a requested one; null without room.</summary>
@@ -123,21 +168,8 @@ internal static class TaskbarLocator
     }
 
     /// <summary>True when the taskbar is slid off-screen (auto-hide) on its monitor.</summary>
-    public static bool IsAutoHidden(TaskbarGeometry geometry)
-    {
-        var monitor = Monitors.FromRect(geometry.TaskbarRect);
-        if (monitor is null)
-        {
-            return false;
-        }
-
-        var m = monitor.Bounds;
-        var b = geometry.TaskbarRect;
-        var visibleWidth = Math.Min(b.Right, m.Right) - Math.Max(b.Left, m.Left);
-        var visibleHeight = Math.Min(b.Bottom, m.Bottom) - Math.Max(b.Top, m.Top);
-        var thickness = geometry.Vertical ? visibleWidth : visibleHeight;
-        return thickness < 8 * geometry.Scale;
-    }
+    public static bool IsAutoHidden(TaskbarGeometry geometry) =>
+        TaskbarBand.IsSlidOut(ToRect(geometry.TaskbarRect), ToRect(geometry.Monitor), geometry.Vertical, geometry.Scale);
 
     /// <summary>A full-screen app (game, video, presentation) covers the taskbar's monitor.</summary>
     public static bool IsFullscreenActive(TaskbarGeometry geometry)
@@ -166,17 +198,13 @@ internal static class TaskbarLocator
             return false;
         }
 
-        var monitor = Monitors.FromRect(geometry.TaskbarRect);
-        if (monitor is null)
-        {
-            return false;
-        }
-
-        var m = monitor.Bounds;
-        return window.Left <= m.Left && window.Top <= m.Top && window.Right >= m.Right && window.Bottom >= m.Bottom;
+        var m = geometry.Monitor;
+        return !m.IsEmpty && window.Left <= m.Left && window.Top <= m.Top && window.Right >= m.Right && window.Bottom >= m.Bottom;
     }
 
     private static RectD ToRect(RECT r) => new(r.Left, r.Top, r.Width, r.Height);
+
+    private static RECT ToPixels(RectD r) => new((int)r.X, (int)r.Y, (int)r.Right, (int)r.Bottom);
 
     private static RectD[] Occupied(TaskbarGeometry geometry) =>
         geometry.Occupied.IsDefaultOrEmpty ? [] : [.. geometry.Occupied.Select(ToRect)];

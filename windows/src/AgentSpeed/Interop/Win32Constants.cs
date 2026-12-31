@@ -151,6 +151,11 @@ internal static class ABM
     public const uint GETTASKBARPOS = 0x00000005;
 }
 
+internal static class ABS
+{
+    public const uint AUTOHIDE = 0x00000001;
+}
+
 internal static class ABE
 {
     public const uint LEFT = 0;

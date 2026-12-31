@@ -7,6 +7,7 @@ using AgentSpeed.Core;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Presentation.Settings.Locations;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings.Boards;
 using AgentSpeed.Presentation.Settings.Orbs;
@@ -53,6 +54,7 @@ public static class SettingsSerializer
             w.WriteString("quota", BarQuotaSettings.Key(s.BarQuota));
             w.WriteString("quotaPercent", BarQuotaSettings.PercentKey(s.BarQuotaPercent));
             w.WriteNumber("offset", s.TaskbarOffset);
+            w.WriteString("size", TaskbarSizes.Key(s.TaskbarSize));
             w.WriteEndObject();
 
             w.WriteStartObject("orb");
@@ -310,6 +312,7 @@ public static class SettingsSerializer
             BarQuota = BarQuotaSettings.Parse(ReadString(taskbar, "quota")),
             BarQuotaPercent = BarQuotaSettings.ParsePercent(ReadString(taskbar, "quotaPercent")),
             TaskbarOffset = ReadDouble(taskbar, "offset", d.TaskbarOffset),
+            TaskbarSize = TaskbarSizes.Parse(ReadString(taskbar, "size")),
             ShowOrb = ReadBool(orb, "show", d.ShowOrb),
             ShowOrbs = ReadBool(root, "showOrbs", ReadBool(orb, "show", d.ShowOrb)),
             OrbNames = OrbNamesModes.Parse(ReadString(root, "orbNames")),

@@ -109,8 +109,9 @@ public class TaskbarPositionTests
     [Fact]
     public void AnOffsetKeepsAShorterTraysHeight()
     {
-        var widget = PlacementMath.TaskbarWidget(Bar, new RectD(1700, 4, 220, 40), 90, 4, vertical: false, offset: 100);
-        Assert.Equal(new RectD(1506, 4, 90, 40), widget);
+        var tray = new RectD(1700, 4, 220, 40);
+        var visible = TaskbarBand.Visible(new TaskbarParts(Bar, Vertical: false, Scale: 1) { Tray = tray }, () => false);
+        Assert.Equal(new RectD(1506, 4, 90, 40), PlacementMath.TaskbarWidget(visible, tray, 90, 4, vertical: false, offset: 100));
     }
 
     [Fact]
