@@ -6,7 +6,7 @@ namespace AgentSpeed.Core.Pi;
 /// <summary>
 /// PI-Desktop's transcripts (METRICS 4.13 <i>PI-Desktop</i>): one main session per file with its sub-agents' rows in it. A row is
 /// written when it is complete and keeps its id when it changes; the file is then replaced and read again from its start, where the
-/// same keys merge as updates.
+/// same keys merge as updates and the actions carry on.
 /// </summary>
 internal sealed partial class PiParser
 {
@@ -28,6 +28,8 @@ internal sealed partial class PiParser
             ShowSession();
         }
     }
+
+    protected override bool KeepsActions => IsDesktop;
 
     private void ApplyRow(PiDesktopRow row, IResponseSink sink)
     {
