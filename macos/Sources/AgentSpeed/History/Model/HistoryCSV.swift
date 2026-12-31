@@ -51,9 +51,7 @@ enum HistoryCSV {
         case .commandCode: "command-code"
         case .qianwenGo: "qianwen-go"
         case .minimaxCode: "minimax-code"
-        case .almaSideChat: "alma-side-chat"
         case .alma: "alma"
-        case .almaTool: "alma-tool"
         }
     }
 

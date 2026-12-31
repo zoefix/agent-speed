@@ -1,7 +1,7 @@
 import Foundation
 
-/// A settings row group with its own location list (METRICS 2.1): Claude Code and Claude Desktop share `claude`,
-/// and the three Alma sources share `alma`. The raw values are the member names of the stored document.
+/// A settings row group with its own location list (METRICS 2.1): Claude Code and Claude Desktop share `claude`, every
+/// other source has its own. The raw values are the member names of the stored document.
 public enum TranscriptFolder: String, CaseIterable, Sendable {
     case codex
     case claude
@@ -71,7 +71,7 @@ extension SourceKind {
         case .commandCode: .commandCode
         case .qianwenGo: .qianwenGo
         case .minimaxCode: .minimaxCode
-        case .almaSideChat, .alma, .almaTool: .alma
+        case .alma: .alma
         }
     }
 }

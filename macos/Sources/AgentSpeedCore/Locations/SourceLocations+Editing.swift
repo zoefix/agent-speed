@@ -81,6 +81,7 @@ extension SourceLocations {
         if folder == .qoder { return QoderRoot.location(path).locationKey }
         if folder == .openbitfun { return OpenBitFunRoot.location(path).locationKey }
         if folder == .minimaxCode { return MinimaxRoot.location(path).locationKey }
+        if folder == .alma { return LocationPaths.resolved(AlmaPaths.databasePath(in: path)) }
         return LocationPaths.resolved(namedRoot(path, folder: folder))
     }
 
@@ -112,9 +113,10 @@ extension SourceLocations {
             case .qoder: roots = (configuration.qoderAutomaticRoots ?? TranscriptLocations.defaultQoderRoots).map(\.locationKey)
             case .openbitfun:
                 roots = (configuration.openbitfunAutomaticRoots ?? TranscriptLocations.defaultOpenbitfunRoots).map(\.locationKey)
-            case .alma: roots = [LiveMonitor.defaultAlmaRoot.path]
             case .minimaxCode:
                 roots = (configuration.minimaxAutomaticRoots ?? TranscriptLocations.defaultMinimaxRoots).map(\.locationKey)
+            case .alma:
+                roots = (configuration.almaAutomaticRoots ?? TranscriptLocations.defaultAlmaRoots).map(AlmaPaths.databasePath(in:))
             default: roots = []
             }
         }

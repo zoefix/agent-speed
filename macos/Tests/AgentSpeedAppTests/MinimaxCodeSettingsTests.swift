@@ -23,7 +23,7 @@ struct MinimaxCodeSettingsTests {
         #expect(settings.isEnabled(.minimaxCode) && !settings.isEnabled(.devin))
         #expect(settings.sourceLocations[.minimaxCode] == [.automatic])
         #expect(TranscriptFolder.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma]
-            && SourceKind.allCases.suffix(5) == [.qianwenGo, .minimaxCode, .almaSideChat, .alma, .almaTool])
+            && SourceKind.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma])
     }
 
     @Test func theAutomaticEntryNamesTheDataFolderOnly() {

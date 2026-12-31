@@ -73,8 +73,7 @@ public enum PerfFormula {
     /// Sources whose logs say when the first content was written or arrived (METRICS 4.1, 4.2, 4.9, 4.17, 4.21, 4.23,
     /// 4.24).
     static let latencySources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .devin, .workbuddy, .workbuddyAi,
-                                                  .codebuddyCode, .openbitfun, .qianwenGo, .minimaxCode,
-                                                  .almaSideChat, .alma, .almaTool]
+                                                  .codebuddyCode, .openbitfun, .qianwenGo, .minimaxCode]
     /// Sources with tool calls (METRICS 6.10).
     static let actionSources: Set<SourceKind> = [.codex, .claudeCode, .claudeDesktop, .omp, .pi, .openclaw, .droid,
                                                  .commandCode, .qianwenGo, .minimaxCode]

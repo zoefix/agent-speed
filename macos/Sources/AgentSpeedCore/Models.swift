@@ -42,9 +42,8 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case qianwenGo
     /// MiniMax Code (`mcode` and the desktop app's local mode): its runtime database, one agent per session.
     case minimaxCode
-    case almaSideChat
+    /// Alma (the desktop app and its server): its chat database, one agent per thread and per sub-agent run.
     case alma
-    case almaTool
 
     public var id: String { rawValue }
 }
@@ -470,7 +469,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
     var openbitfunAutomaticRoots: [OpenBitFunRoot]?
     /// Tests: MiniMax Code's automatic roots (its data folder and profile folders), instead of the process's own.
     var minimaxAutomaticRoots: [MinimaxRoot]?
-    var almaHome: URL?
+    /// Tests: Alma's automatic data folders, instead of the process's own.
+    var almaAutomaticRoots: [String]?
 
     /// `locations`, with each named URL as that source's only user location (`[path]`, no automatic entry): the
     /// one-folder form tests and the probe use.
@@ -500,7 +500,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
         openbitfunRoot: URL? = nil,
         commandCodeRoot: URL? = nil,
         qianwenGoRoot: URL? = nil,
-        minimaxCodeRoot: URL? = nil
+        minimaxCodeRoot: URL? = nil,
+        almaRoot: URL? = nil
     ) {
         self.enabledSources = enabledSources
         self.locations = locations
@@ -510,7 +511,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
             (.zcode, zcodeRoot), (.kimi, kimiRoot), (.grokBuild, grokBuildRoot), (.pi, piRoot), (.openclaw, openclawRoot),
             (.hermes, hermesRoot), (.droid, droidRoot), (.devin, devinRoot), (.qoder, qoderRoot), (.qoderCli, qoderCliRoot),
             (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot), (.commandCode, commandCodeRoot),
-            (.qianwenGo, qianwenGoRoot), (.minimaxCode, minimaxCodeRoot),
+            (.qianwenGo, qianwenGoRoot), (.minimaxCode, minimaxCodeRoot), (.alma, almaRoot),
         ]
         for case let (folder, url?) in single { self.locations[folder] = [.path(url.path)] }
     }

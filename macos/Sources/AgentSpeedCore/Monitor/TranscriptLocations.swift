@@ -267,6 +267,11 @@ enum TranscriptLocations {
         MinimaxPaths.automaticRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
     }
 
+    /// Alma's automatic data folder (METRICS 2, 4.25).
+    static var defaultAlmaRoots: [String] {
+        AlmaPaths.automaticFolders(environment: ProcessInfo.processInfo.environment, home: home.path)
+    }
+
     /// Qoder CLI's automatic roots (METRICS 2, 4.19): the `projects` folder of each edition's config folder.
     static var defaultQoderCliRoots: [URL] {
         QoderPaths.cliRoots(environment: ProcessInfo.processInfo.environment, home: home.path)

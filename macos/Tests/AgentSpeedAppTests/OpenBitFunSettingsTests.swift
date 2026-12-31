@@ -24,7 +24,7 @@ struct OpenBitFunSettingsTests {
         #expect(settings.sourceLocations[.openbitfun] == [.automatic])
         #expect(SourceKind.openbitfun.transcriptFolder == .openbitfun)
         #expect(TranscriptFolder.allCases.suffix(5) == [.openbitfun, .commandCode, .qianwenGo, .minimaxCode, .alma]
-            && SourceKind.allCases.suffix(7) == [.openbitfun, .commandCode, .qianwenGo, .minimaxCode, .almaSideChat, .alma, .almaTool])
+            && SourceKind.allCases.suffix(5) == [.openbitfun, .commandCode, .qianwenGo, .minimaxCode, .alma])
     }
 
     @Test func theAutomaticEntryNamesTheLedgerAndTheHome() {

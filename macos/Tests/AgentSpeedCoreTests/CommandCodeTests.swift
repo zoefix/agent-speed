@@ -256,7 +256,7 @@ struct CommandCodeTests {
     }
 
     @Test func sourceOrderAndProcessRow() {
-        #expect(SourceKind.allCases.suffix(6) == [.commandCode, .qianwenGo, .minimaxCode, .almaSideChat, .alma, .almaTool]
+        #expect(SourceKind.allCases.suffix(4) == [.commandCode, .qianwenGo, .minimaxCode, .alma]
             && TranscriptFolder.allCases.suffix(4) == [.commandCode, .qianwenGo, .minimaxCode, .alma])
         #expect(SourceSet(.commandCode).rawValue == 1 << 22)
         #expect(TranscriptFamily.commandCode.sources == [.commandCode] && TranscriptFamily.commandCode.folder == .commandCode)

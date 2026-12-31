@@ -374,11 +374,6 @@ struct SpeedEngine: Sendable {
         resting.invalidateAll()
     }
 
-    /// A ledger can identify an already delivered local step as a duplicate after the fact.
-    mutating func withdrawLocalResponse(_ key: String) {
-        if responses[key]?.host == RemoteHost.localId { removeResponse(key) }
-    }
-
     private mutating func removeResponse(_ key: String) {
         guard let old = responses.removeValue(forKey: key) else { return }
         resting.invalidate(agents[old.agentId])

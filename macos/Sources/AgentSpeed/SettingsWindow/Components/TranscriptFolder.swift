@@ -169,14 +169,14 @@ extension TranscriptFolder {
         locationExists(url) && (self != .antigravity || LiveMonitor.isReadableAntigravityStore(url))
     }
 
-    /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE and MiniMax Code the
-    /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24).
+    /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE, MiniMax Code and Alma the
+    /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24, 4.25).
     func locationExists(_ url: URL) -> Bool {
-        if self == .alma { return LiveMonitor.almaLocationExists(url) }
         if self == .devin { return LiveMonitor.devinLocationExists(url) }
         if self == .qoder { return LiveMonitor.qoderLocationExists(url) }
         if self == .openbitfun { return LiveMonitor.openbitfunLocationExists(url) }
         if self == .minimaxCode { return LiveMonitor.minimaxLocationExists(url) }
+        if self == .alma { return LiveMonitor.almaLocationExists(url) }
         return Self.exists(url) || (acceptsDatabaseFile && FolderChooser.isOpenClawDatabase(url))
     }
 

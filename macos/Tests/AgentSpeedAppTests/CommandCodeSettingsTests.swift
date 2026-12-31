@@ -23,7 +23,7 @@ struct CommandCodeSettingsTests {
         #expect(settings.isEnabled(.commandCode) && !settings.isEnabled(.devin))
         #expect(settings.sourceLocations[.commandCode] == [.automatic])
         #expect(TranscriptFolder.allCases.suffix(4) == [.commandCode, .qianwenGo, .minimaxCode, .alma]
-            && SourceKind.allCases.suffix(6) == [.commandCode, .qianwenGo, .minimaxCode, .almaSideChat, .alma, .almaTool])
+            && SourceKind.allCases.suffix(4) == [.commandCode, .qianwenGo, .minimaxCode, .alma])
     }
 
     @Test func theAutomaticEntryNamesTheProjectsFolder() {

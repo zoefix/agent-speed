@@ -311,7 +311,6 @@ public enum CharacterVendors {
         case .workbuddy, .workbuddyAi, .codebuddyCode: "tencent"
         case .qianwenGo: "alibaba"
         case .minimaxCode: "minimax"
-        case .almaSideChat, .alma, .almaTool: "alma"
         default: nil
         }
     }
