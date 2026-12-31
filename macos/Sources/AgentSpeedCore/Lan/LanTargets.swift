@@ -158,11 +158,11 @@ final class LanTargetSender: @unchecked Sendable {
         send(frame) { _ in }
     }
 
-    func sendOnce(frame: ReportJSON, completion: @escaping (LanTargetStatus) -> Void) {
+    func sendOnce(frame: ReportJSON, completion: @escaping @Sendable (LanTargetStatus) -> Void) {
         send(frame, completion: completion)
     }
 
-    private func send(_ frame: ReportJSON, completion: @escaping (LanTargetStatus) -> Void) {
+    private func send(_ frame: ReportJSON, completion: @escaping @Sendable (LanTargetStatus) -> Void) {
         busy = true
         switch target.kind {
         case .udp: sendDatagram(frame, completion: completion)
@@ -195,7 +195,7 @@ final class LanTargetSender: @unchecked Sendable {
     }
 
     /// Resolves off the queue, then continues on it with the local addresses (or a status).
-    private func resolve(datagram: Bool, then body: @escaping (Result<LanResolved, LanTargetState>) -> Void) {
+    private func resolve(datagram: Bool, then body: @escaping @Sendable (Result<LanResolved, LanTargetState>) -> Void) {
         let host = address.host
         let port = address.port
         let udp = target.kind == .udp
@@ -213,7 +213,7 @@ final class LanTargetSender: @unchecked Sendable {
 
     // MARK: UDP
 
-    private func sendDatagram(_ frame: ReportJSON, completion: @escaping (LanTargetStatus) -> Void) {
+    private func sendDatagram(_ frame: ReportJSON, completion: @escaping @Sendable (LanTargetStatus) -> Void) {
         let now = LanClock.nowMs()
         if let resolved, now - resolvedAt < Self.resolveMs {
             transmit(frame, to: resolved, completion: completion)
@@ -268,7 +268,7 @@ final class LanTargetSender: @unchecked Sendable {
 
     // MARK: HTTP
 
-    private func post(_ frame: ReportJSON, completion: @escaping (LanTargetStatus) -> Void) {
+    private func post(_ frame: ReportJSON, completion: @escaping @Sendable (LanTargetStatus) -> Void) {
         resolve(datagram: false) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -285,7 +285,7 @@ final class LanTargetSender: @unchecked Sendable {
     }
 
     private func connect(host: NWEndpoint.Host, port: NWEndpoint.Port, body: Data,
-                         completion: @escaping (LanTargetStatus) -> Void) {
+                         completion: @escaping @Sendable (LanTargetStatus) -> Void) {
         let exchange = LanHTTPExchange(host: host, port: port, request: request(body), queue: queue)
         connection = exchange.connection
         exchange.run { [weak self] state, code in
@@ -325,7 +325,7 @@ final class LanTargetSender: @unchecked Sendable {
                 $0.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_scope_id }
             }
             var name = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
-            if scope != 0, if_indextoname(scope, &name) != nil { text += "%" + String(cString: name) }
+            if scope != 0, if_indextoname(scope, &name) != nil { text += "%" + String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
         }
         return NWEndpoint.Host(text)
     }

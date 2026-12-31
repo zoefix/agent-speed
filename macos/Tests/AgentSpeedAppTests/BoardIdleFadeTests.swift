@@ -46,9 +46,10 @@ struct BoardIdleFadeTests {
         let clock = FakeClock()
         let gauge = LiveGauge()
         let interaction = OrbInteraction()
-        var enabled = true
+        final class Switch { var enabled = true }
+        let setting = Switch()
         var dimmed: [Bool] = []
-        let dimmer = OrbWindowIdleDimmer(gauge: gauge, enabled: { enabled }, interaction: interaction, now: { clock.now }) {
+        let dimmer = OrbWindowIdleDimmer(gauge: gauge, enabled: { setting.enabled }, interaction: interaction, now: { clock.now }) {
             dimmed.append($0)
         }
         defer { dimmer.cancel() }
@@ -96,7 +97,7 @@ struct BoardIdleFadeTests {
         dimmer.refresh()
         #expect(dimmed.last == true)
 
-        enabled = false
+        setting.enabled = false
         dimmer.refresh()
         #expect(dimmed.last == false, "switching it off restores")
     }
