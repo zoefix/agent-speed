@@ -3,7 +3,8 @@ import Foundation
 extension QuotaEstimateFile {
     /// The stored form, without the file's path (its row names it): rows `[source, model, start, end, cost, tokens,
     /// requests, line, counts, public]` with counts `[input, output, cachedInput, cacheWriteInput, reasoning]` or null
-    /// (version 1 rows end after `line`: unmeasured), and lines `[ts, tLo, plan, [[kind, name, minutes, percent, reset]]]`.
+    /// (version 1 rows end after `line`: unmeasured), lines `[ts, tLo, plan, [[kind, name, minutes, percent, reset]]]`, and
+    /// a Codex rollout's creator `[key, first line]` when it names one (version 3).
     func encoded() -> Data {
         func optional(_ value: Int64?) -> Any { value as Any? ?? NSNull() }
         let rows: [[Any]] = spend.map {
@@ -18,7 +19,9 @@ extension QuotaEstimateFile {
                 [w.kind.rawValue, w.name as Any? ?? NSNull(), w.minutes ?? 0, w.usedPercent, w.resetsAtMs ?? 0]
             }]
         }
-        return (try? JSONSerialization.data(withJSONObject: ["spend": rows, "lines": lines])) ?? Data()
+        var object: [String: Any] = ["spend": rows, "lines": lines]
+        if let creator { object["creator"] = [creator.key, creator.firstLineMs] as [Any] }
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
     }
 
     /// Nil when the data does not parse. `texts` shares equal model and plan names between rows and files.
@@ -28,6 +31,10 @@ extension QuotaEstimateFile {
         func int(_ value: Any) -> Int64? { (value as? NSNumber)?.int64Value }
         func shared(_ text: String) -> String { texts.insert(text).memberAfterInsert }
         var out = QuotaEstimateFile()
+        if let creator = object["creator"] as? [Any], creator.count == 2, let key = creator[0] as? String,
+           let first = int(creator[1]) {
+            out.creator = QuotaCodexCreator(key: shared(key), firstLineMs: first)
+        }
         for row in rows {
             guard row.count == 8 || row.count == 10, let source = row[0] as? String, let model = row[1] as? String,
                   let end = int(row[3]), let tokens = int(row[5]), let requests = int(row[6]) else { return nil }

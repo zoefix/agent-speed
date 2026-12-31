@@ -5,6 +5,8 @@ struct PiParser: Sendable {
     let agentId: String
     let fileID: FileID
     private(set) var state: AgentState
+    /// The format is settled: the file's first line decides whether it is PI-Desktop's (METRICS 4.13).
+    private(set) var hasReadLine = false
 
     private var headerSeen = false
     private var headerMs: Int64?
@@ -41,12 +43,18 @@ struct PiParser: Sendable {
         state.actions.storesActions = false
     }
 
+    /// The tool calls read before the file was replaced.
+    mutating func keepActions(_ actions: ActionLog) {
+        state.actions = actions
+    }
+
     mutating func consume(
         _ extraction: LineExtraction<PiLine>,
         tools: [ToolEvent] = [],
         deduper: inout Deduper,
         emit: (ResponseUpsert) -> Void
     ) {
+        hasReadLine = true
         switch extraction {
         case .blank:
             return

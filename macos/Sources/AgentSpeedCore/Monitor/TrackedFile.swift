@@ -58,7 +58,9 @@ final class TrackedFile {
 
     /// Parser state restarts after truncation or replacement; the global dedupe set is kept.
     func resetParser() {
+        let previous = parser
         parser = TranscriptParser(family: family, agentId: path, fileID: fileID, root: root)
+        parser.keepPiDesktopActions(of: previous)
         if collectsQuotaLines { parser.collectCodexQuotaLines() }
     }
 

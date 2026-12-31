@@ -32,6 +32,13 @@ enum DumpQuota {
         var claudeSignIn = QuotaSignIn(.claudeCode, file: QuotaSignIn.claudeFile)
         let apps = QuotaProcessScan().scan(nowMs: nowMs)
         print("signedIn codex=\(codexSignIn.refresh(nowMs: nowMs)) claudeCode=\(claudeSignIn.refresh(nowMs: nowMs))")
+        // Counts only: an account home's folder name can be personal.
+        let orca = OrcaCodexHomes.current.accounts
+        let signedIn = orca.count { home in
+            var signIn = QuotaSignIn(codexHome: home)
+            return signIn.refresh(nowMs: nowMs)
+        }
+        if !orca.isEmpty { print("orca codex accounts=\(orca.count) signedIn=\(signedIn)") }
         print("runs codex=\(apps.codex) claudeCode=\(apps.claudeCode) claudeDesktop=\(apps.claudeDesktop)")
         // Desktop counts as signed in by its snapshot's age (QUOTAS 6).
         if let desktop { print("claudeDesktop snapshot \((nowMs - desktop.observedMs) / 60_000) min old") }

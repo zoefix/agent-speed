@@ -91,6 +91,37 @@ public struct QuotaCodexLine: Equatable, Sendable {
     public var id: ID { ID(file: file, ts: ts) }
 }
 
+/// The account that created a Codex rollout, as its key, with the time of the rollout's first usable token count line:
+/// a session can go on under another account, so only that line is certain to be the creator's (QUOTAS 10.1).
+public struct QuotaCodexCreator: Equatable, Sendable {
+    public var key: String
+    public var firstLineMs: Int64
+
+    public init(key: String, firstLineMs: Int64) {
+        self.key = key
+        self.firstLineMs = firstLineMs
+    }
+}
+
+/// Where Codex's rollouts come from (QUOTAS 3, 10.1): with several homes several accounts may be at work.
+public struct QuotaCodexHomes: Equatable, Sendable {
+    /// Orca keeps an account home, or more than one Codex root exists.
+    public var several: Bool
+    /// The folders of Orca's homes: the default sign-in names no account of a file in them.
+    public var orcaFolders: [String]
+    /// The history of an account home lies under `~/.codex` with everybody's: the default sign-in names no account.
+    public var sharedHistory: Bool
+    /// Other names of linked rollouts, with the one each is read under now (METRICS 4.2 *Same file*).
+    public var names: [String: String]
+
+    public init(several: Bool = false, orcaFolders: [String] = [], sharedHistory: Bool = false, names: [String: String] = [:]) {
+        self.several = several
+        self.orcaFolders = orcaFolders
+        self.sharedHistory = sharedHistory
+        self.names = names
+    }
+}
+
 /// A source's account key from a certain moment (QUOTAS 10.1 *Key timeline*).
 public struct QuotaKeyEntry: Hashable, Sendable {
     public var at: Int64
@@ -180,6 +211,11 @@ public struct QuotaEstimateInputs: Sendable {
     public var spend: [QuotaEstimateSpend] = []
     public var codexLines: [QuotaCodexLine] = []
     public var codexKeys: [QuotaKeyEntry] = []
+    public var codexHomes = QuotaCodexHomes()
+    /// The key that the `auth.json` of each of Orca's account homes last named, by home.
+    public var codexHomeKeys: [String: String] = [:]
+    /// By rollout; only with several homes.
+    public var codexCreators: [String: QuotaCodexCreator] = [:]
     public var claudeProfiles: [QuotaClaudeProfile] = []
     public var snapshots: [QuotaEstimateSnapshot] = []
     public var stored: QuotaEstimateStore = .empty
@@ -192,5 +228,7 @@ public struct QuotaEstimateInputs: Sendable {
 /// (QUOTAS 10.3, 10.4). Called on the monitor's queue: implementations only queue the work.
 public protocol QuotaSpendSink: AnyObject, Sendable {
     func spend(_ record: ResponseRecord)
-    func codexLines(_ lines: [QuotaCodexLine])
+    /// Token counts of one rollout, with its creator once that is known.
+    func codexLines(_ lines: [QuotaCodexLine], creator: QuotaCodexCreator?)
+    func codexHomes(_ homes: QuotaCodexHomes)
 }

@@ -96,27 +96,36 @@ Codex writes the account's limits into its rollouts with every token count (obse
   - `resets_at`, epoch seconds, when it is a number.
   - Else `resets_in_seconds` (older Codex versions), counted from the line's timestamp.
   - Else null.
-- `observedMs` is the line's timestamp. The reader keeps the snapshot with the newest `observedMs` of each account
-  across every Codex location, and shows one account's (*Several accounts*). A token count with no usable window (both
-  null) replaces nothing.
+- `observedMs` is the line's timestamp. The reader keeps the snapshot with the newest `observedMs` across every Codex
+  location (with several homes one of each account, and shows one account's: *Several accounts*). A token count with
+  no usable window (both null) replaces nothing.
 - Seeding reads the same lines, so the newest snapshot exists right after launch when the newest rollout is within
   the parser's retention (METRICS 6.1). An older one is gone. Its windows would have reset anyway.
 
-**Several accounts** can run Codex at the same time, each in a home of its own (Orca, METRICS 4.2 *Orca's Codex homes*;
-a second `CODEX_HOME` added as a location). A line does not name its account, but an account has one window of each
-length at a time, so the line's longest window (most minutes; the first of two equal ones) stands for it. Lines whose
-longest windows have the same kind and length, with `resetsAtMs` within 2 minutes of the first such line's (or both
-unknown), form a *group*. One line of one group is shown, so windows of different accounts are never mixed, and the
-group changes only with what the user does, not with every line:
+**Several accounts** can run Codex at the same time, each in a home of its own. Codex has *several homes* while Orca
+keeps an account home (METRICS 4.2 *Orca's Codex homes*, homes 2 and 3) or more than one Codex root exists (OpenClaw's
+Codex homes, a second `CODEX_HOME` added as a location). With one home the newest line is shown, as ever, and the rest
+of this section does not apply.
+
+A line does not name its account, but an account has one window of each length at a time, so the line's longest window
+(most minutes; the first of two equal ones) stands for it. Lines whose longest windows have the same kind and length,
+with `resetsAtMs` within 2 minutes of the first such line's (or both unknown), form a *group*. One line of one group
+is shown, so windows of different accounts are never mixed, and the group changes only with what the user does, not
+with every line:
 - A line's *turn* is the time of the latest turn start (METRICS 4.2: `event_msg` `task_started` or `user_message`) before
   it in its rollout, or, when what was read of the rollout has none before it, of the first line read. Lines of
   sub-agents have none.
 - A group's *activity* is the latest turn of its lines. Its snapshot is its newest line, whatever that line's turn.
-- Shown is the snapshot of the first group in this order: groups whose longest window has not reset yet before those
-  whose has; then the later activity, groups without one last; then the newer `observedMs`.
+- A group has *started over* once its longest window's reset has passed, or, before that, once another group's longest
+  window of the same kind and length began (`resetsAtMs − minutes`) after the group's newest line, or at most 2
+  minutes before it (a response under way still writes the old values): the vendor sometimes resets a week early, for
+  everyone.
+- Shown is the snapshot of the first group in this order: groups that have not started over before those that have;
+  then the later activity, groups without one last; then the newer `observedMs`.
 
 So the account in which the user last started a turn keeps the display while others work on, until a turn starts in
-another one; with a single account the newest line is shown, as ever. Groups not observed for 8 days are dropped.
+another one; one account in several homes shows its newest line. Groups not observed for 8 days are dropped, except
+the newest one.
 
 Codex's `codex app-server` offers `account/rateLimits/read` (experimental). It is not used: the user chose the local
 records (2026-11-10).
@@ -994,13 +1003,15 @@ Spend and observations are pooled per account, identified by
   after the response, at most 5 s later, in the same file), and that line's windows tell the account. A response
   without such a line (API-key sign-in, another provider, a bucket other than `codex`) is no subscription spend and is
   left out.
-  - *Chains.* The window instance (10.4) of a line's longest window (3 *Several accounts*) decides its account, since an
-    account has one such window at a time. The longest instances whose lines name the same shorter instance are one
-    account too (the long window was reset while the short one ran), and so is that shorter instance where it is a
-    line's only window — unless two of those longest instances run at the same time (their `[R − minutes, R]` overlap by
-    more than 2 minutes): then two accounts began the short window together, and it links nothing. The linked
-    instances (union-find) are a chain, and a chain is one account.
-  - *Keys.* A chain takes the first of these keys that it has; equal keys are one account:
+  - *Chains.* Linked window instances (10.4, union-find) are a chain, and a chain is one account. With one home (3
+    *Several accounts*) all instances that a line names are linked. With several homes the instance of a line's
+    longest window decides its account, since an account has one such window at a time. The longest instances whose
+    lines name the same shorter instance are one account too (the long window was reset while the short one ran), and
+    so is that shorter instance where it is a line's only window — unless two of those longest instances run at the
+    same time (their `[R − minutes, R]` overlap by more than 2 minutes): then two accounts began the short window
+    together, and it links nothing.
+  - *Keys.* A chain takes the first of these keys that it has; equal keys are one account. With one home there are
+    only the default sign-in of step 2 and step 3:
     1. The creator's: `creator_account_id` of the first `session_meta` (seen in rollouts since Codex 0.177.4, equal to
        `tokens.account_id`) of a rollout whose first usable token count line, copied history left out, is in the chain.
        Only a rollout's first line is certain to be its creator's: a session can go on under another account, whose
@@ -1008,17 +1019,23 @@ Spend and observations are pooled per account, identified by
        within the same 2 minutes: each line then takes its own rollout's creator when that is one of them, else the
        newest one.
     2. The sign-in at its newest line that has one: for a file under one of Orca's account homes (METRICS 4.2, homes 2
-       and 3) the key of that home's `auth.json`, one account for the home's whole life; for any other file the key of
-       the default `auth.json` in force at the line, when the line was read at or after the first key seen. The default
-       key names no chain while an account home's `sessions` is a link (shared history: the rollouts under `~/.codex`
-       are then any account's), nor for files under Orca's runtime home.
+       and 3) the key that home's `auth.json` named last, since a home belongs to one account for its whole life and
+       also after it is gone; for any other file the key of the default `auth.json` in force at the line, when the
+       line was read at or after the first key seen. The default key names no chain while an account home's `sessions`
+       is a link (shared history: the rollouts under `~/.codex` are then any account's), nor for files elsewhere in
+       the folders Orca keeps its homes in (a home without a key, its runtime home). No sign-in counts for a file with
+       several names (METRICS 4.2 *Same file*): any of their accounts may have written it.
     3. Its own: vendor `codex-chain` with id = its smallest instance tag in string order
        (`<kind>:<name>:<minutes>@<first R of the instance>`, R in ms) that no other chain's lines name.
   - The account Codex spends on now, whose estimate stands beside the shown windows (10.7, 10.8), is that of the line
-    section 3 shows.
+    section 3 shows, on a host that of the line its relay sent last. It is found by the line's longest window, since
+    the estimate may not have read that line yet.
 - **Remote hosts.** The relay adds `account` (the key; for Codex, of the account whose windows the line has) to its
   quota line (REMOTE 11.1). A host's sources and this computer's sources with equal keys are one account unless their
-  fingerprint contradicts it (an unknown one shares).
+  fingerprint contradicts it (an unknown one shares). Of several Codex accounts at work on a host the relay sends one
+  line at a time, now and then an earlier one again, which counts once; only the lines of the account itself enter its
+  fingerprint; and a line without a key, while other lines of the host have one, is of the account whose lines have
+  the same longest window (3), else of the pair (host, source).
 
 ### 10.2 Plan and cap class
 
@@ -1120,11 +1137,12 @@ R)`: `t` its `observedMs`, `R` its reset.
   instance. `S = max R − minutes` starts the lower-bound sums and `S⁺ = min R − minutes` the upper-bound ones; for a
   `fiveHour` window whose `R` is a whole hour, `S⁺` is one more hour earlier (the reset may be rounded up). An
   observation with `t` outside `[S⁺ − 1 min, R + 1 min]` is skipped.
-- **Sources of observations.** Codex: every token count line with rate limits (3), so that history exists at the
-  first launch. Claude CLI: each change of the quota file (5.5) or of the usage cache (5.6), each window at its own
-  time and in time order (5.6 *Estimate*). Desktop: each new cache entry (4.4). Phase 2: each response; Antigravity's
-  snapshot goes window by window as Claude Code's does (5.6 *Estimate*), so a window it keeps from an earlier answer
-  (9.4, *Missing windows*) is not observed again. Remote hosts: each quota line.
+- **Sources of observations.** Codex: every token count line with rate limits (3), so that history exists at the first
+  launch; a linked rollout's lines once, also where the history holds it under another name than the live reader
+  (METRICS 4.2 *Same file*). Claude CLI: each change of the quota file (5.5) or of the usage cache (5.6), each window
+  at its own time and in time order (5.6 *Estimate*). Desktop: each new cache entry (4.4). Phase 2: each response;
+  Antigravity's snapshot goes window by window as Claude Code's does (5.6 *Estimate*), so a window it keeps from an
+  earlier answer (9.4, *Missing windows*) is not observed again. Remote hosts: each quota line.
 - **Store.** `<data>/quota/estimate.json` (0600, a temporary file then a rename, written at most once a minute and at
   quit): `{"version": 2, "observations": [...], "instances": [...], "keys": [...]}` (version 1 keyed accounts with a
   random salt and is replaced) with the last 8 days of
@@ -1338,13 +1356,14 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
     entries; `test_reporting_extensions.py` checks that they are equal and valid.
 - Several Codex accounts: `spec/fixtures/codex-accounts-cases.json`, written by `spec/tools/codex_accounts.py --write`
   and checked with `quota_estimate.py --check-fixtures`:
-  - `shown` (3): two accounts at work with the display on the one whose turn began last, a turn in the other, sub-agents,
-    rollouts read without their turn start, a week that resets, resets 2 and 3 minutes apart, unknown resets, and no
-    window mixed with another account's; after every line, which line is shown;
+  - `shown` (3): two accounts at work with the display on the one whose turn began last, a turn in the other,
+    sub-agents, rollouts read without their turn start, a week that resets, one the vendor resets early, an account
+    not used for days, resets 2 and 3 minutes apart, unknown resets, no window mixed with another account's, and the
+    same lines with one home; after every line, which line is shown;
   - `signIn` (6): the default home and account homes, signed in with ChatGPT, with a key or not at all;
   - `accounts` (10.1), in the shape of the `pipeline` cases: two short windows begun together, a session that goes on
-    under another account, both windows begun together, account homes without creators, shared history, a week that
-    resets inside a 5-hour window, a 5-hour window alone, and a creator against the sign-in of the moment.
+    under another account, both windows begun together, account homes without creators, shared history, one home, a
+    week that resets inside a 5-hour window, a 5-hour window alone, and a creator against the sign-in of the moment.
 - Phase 2: every response shape of section 9 (Grok config from a log and from the API, Devin rows, Antigravity
   summaries and `GetUserStatus`, its servers' executables, agy's usage reports and versions, Kimi current and legacy,
   Gemini buckets, Factory limits, z.ai limits, Qoder and WorkBuddy summaries), named-window labels and order, and

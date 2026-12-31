@@ -108,13 +108,14 @@ final class QuotaController {
          userAgent: String = "AgentSpeed/\(UpdateConfiguration.bundleVersion) (macOS)",
          zcodeKeys: any ZcodeKeyStoring = KeychainZcodeKeyStore(),
          vendorEnvironment: QuotaVendorEnvironment? = nil,
-         signInFiles: (codex: URL, claude: URL) = (QuotaSignIn.codexFile, QuotaSignIn.claudeFile)) {
+         signInFiles: (codex: URL, claude: URL) = (QuotaSignIn.codexFile, QuotaSignIn.claudeFile),
+         orcaHomes: @escaping @Sendable () -> [String] = { [] }) {
         self.settings = settings
         self.store = store
         self.traffic = traffic
         self.zcodeKeys = zcodeKeys
         worker = QuotaWorker(bridge: ClaudeStatusLineBridge(settings: claudeSettings, data: data), desktopFolder: desktopFolder,
-                             qianwenFolder: qianwenFolder, signInFiles: signInFiles)
+                             qianwenFolder: qianwenFolder, signInFiles: signInFiles, orcaHomes: orcaHomes)
         vendorService = QuotaVendorService(environment: vendorEnvironment
             ?? QuotaVendorEnvironment(userAgent: userAgent, zcodeKey: { zcodeKeys.read() }))
         minuteMs = Self.minute(Self.nowMs())

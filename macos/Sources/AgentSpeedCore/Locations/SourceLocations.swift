@@ -32,11 +32,11 @@ public enum TranscriptFolder: String, CaseIterable, Sendable {
     /// The sources read through this folder's list, in source order.
     public var sources: [SourceKind] { SourceKind.allCases.filter { $0.transcriptFolder == self } }
 
-    /// omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one chosen folder is narrower than the
-    /// automatic set, so choosing the default location adds it as a user location instead of bringing the automatic
-    /// entry back.
+    /// Codex (the homes of OpenClaw and Orca), omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one
+    /// chosen folder is narrower than the automatic set, so choosing the default location adds it as a user location
+    /// instead of bringing the automatic entry back.
     public var automaticIsWiderThanDefault: Bool {
-        self == .omp || self == .antigravity || self == .pi || self == .openclaw || self == .minimaxCode
+        self == .codex || self == .omp || self == .antigravity || self == .pi || self == .openclaw || self == .minimaxCode
     }
 
     /// The picker also accepts a database file: `openclaw-agent.sqlite` (DESIGN 5).
