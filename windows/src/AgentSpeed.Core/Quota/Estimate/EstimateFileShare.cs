@@ -7,28 +7,36 @@ namespace AgentSpeed.Core.Quota.Estimate;
 /// <summary>
 /// One analysed file's share of the spend ledger (QUOTAS 10.3): its responses within 8 days summed per minute (Codex's
 /// whole) and its Codex token count lines with a window (10.4). Kept in the history store beside the file's days; numbers,
-/// model ids and plan names only.
+/// model ids, plan names and an account key only.
 /// </summary>
 public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses, IReadOnlyList<CodexTokenLine> Lines)
 {
     /// <summary>
     /// Bumped when the share's contents change: stored shares of another version are made again while their file is recent.
-    /// 2: token counts (QUOTAS 10.3); version 1 rows decode as unmeasured.
+    /// 2: token counts (QUOTAS 10.3); version 1 rows decode as unmeasured. 3: a Codex rollout's creator (10.1).
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     public static EstimateFileShare Empty { get; } = new([], []);
+
+    /// <summary>The account that created the rollout the lines are from; null when it names none.</summary>
+    public CodexCreator? Creator { get; init; }
 
     public bool IsEmpty => Responses.Count == 0 && Lines.Count == 0;
 
     /// <summary>The share of <paramref name="file"/>: responses that ended within 8 days of <paramref name="nowMs"/>, summed per minute, and its lines.</summary>
-    internal static EstimateFileShare Of(string file, IEnumerable<EstimateResponse> responses, IEnumerable<CodexTokenLine> lines, long nowMs)
+    internal static EstimateFileShare Of(string file, IEnumerable<EstimateResponse> responses, IEnumerable<CodexTokenLine> lines, long nowMs,
+        CodexCreator? creator = null)
     {
         var keep = nowMs - EstimateLimits.KeepMs;
         var spend = EstimateSpend.PerMinute(responses.Where(r => r.EndMs >= keep).Select(r => r.Source == SourceKind.Codex ? r with { File = file } : r));
         var kept = Compact(lines.Where(l => l.Ts >= keep && l.Windows.Count > 0).Select(l => l with { File = file }));
-        return spend.Count == 0 && kept.Length == 0 ? Empty : new EstimateFileShare([.. spend], kept);
+        return Of([.. spend], kept, creator);
     }
+
+    private static EstimateFileShare Of(EstimateResponse[] responses, CodexTokenLine[] lines, CodexCreator? creator) =>
+        responses.Length == 0 && lines.Length == 0 ? Empty
+        : new EstimateFileShare(responses, lines) { Creator = lines.Length > 0 ? creator : null };
 
     /// <summary>What still counts at <paramref name="keep"/>, for an app that runs for weeks and a store that holds months.</summary>
     internal EstimateFileShare Since(long keep)
@@ -40,7 +48,7 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
 
         EstimateResponse[] responses = [.. Responses.Where(r => r.EndMs >= keep)];
         CodexTokenLine[] lines = [.. Lines.Where(l => l.Ts >= keep)];
-        return responses.Length == 0 && lines.Length == 0 ? Empty : new EstimateFileShare(responses, lines);
+        return Of(responses, lines, Creator);
     }
 
     /// <summary>One list for the windows that neighbouring lines repeat: Codex logs them with every token count.</summary>
@@ -64,7 +72,7 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
     /// <summary>
     /// The share as stored: compact JSON, the file implied by its row. Responses are <c>[source, model, start, end, cost, tokens,
     /// requests, provider, cloudRoute, counts, public]</c> with counts <c>[input, output, cachedInput, cacheWriteInput,
-    /// reasoning]</c> or null; version 1 rows end after <c>cloudRoute</c>.
+    /// reasoning]</c> or null; version 1 rows end after <c>cloudRoute</c>. A rollout's creator is <c>[account key, firstMs]</c>.
     /// </summary>
     public byte[] Encode()
     {
@@ -128,6 +136,14 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
             }
 
             w.WriteEndArray();
+            if (Creator is { } creator)
+            {
+                w.WriteStartArray("c");
+                w.WriteStringValue(creator.Key);
+                w.WriteNumberValue(creator.FirstMs);
+                w.WriteEndArray();
+            }
+
             w.WriteEndObject();
         }
 
@@ -191,13 +207,19 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
                 lines.Add(new CodexTokenLine(file, l[0].GetInt64(), windows.ToArray(), Shared(l[1].GetString())));
             }
 
-            return new EstimateFileShare(responses.ToArray(), Compact(lines));
+            return new EstimateFileShare(responses.ToArray(), Compact(lines))
+            {
+                Creator = root.TryGetProperty("c", out var creator) ? CreatorOf(creator) : null,
+            };
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
         {
             return null;
         }
     }
+
+    private static CodexCreator CreatorOf(JsonElement e) =>
+        e[0].GetString() is { } key && AccountKeys.IsKey(key) ? new CodexCreator(key, e[1].GetInt64()) : throw new FormatException();
 
     private static long? Long(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : e.GetInt64();
 

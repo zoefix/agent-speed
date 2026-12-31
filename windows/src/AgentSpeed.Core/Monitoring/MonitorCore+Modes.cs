@@ -1,4 +1,5 @@
 using AgentSpeed.Core.IO;
+using AgentSpeed.Core.Pi;
 using AgentSpeed.Core.WorkBuddy;
 
 namespace AgentSpeed.Core.Monitoring;
@@ -11,6 +12,7 @@ internal sealed partial class MonitorCore
 {
     private readonly ConfiguredValues _configured = new();
     private readonly Dictionary<string, SessionStore> _workBuddySessions = new(PathComparer);
+    private readonly Dictionary<string, PiDesktopStore> _piDesktopSessions = new(PathComparer);
 
     /// <summary>An agent takes the config files of the root it is read under (METRICS 2.1 Configured values).</summary>
     private ExecutionModes ConfiguredOf(TrackedFile tracked) =>
@@ -31,6 +33,7 @@ internal sealed partial class MonitorCore
     {
         var changed = _configured.Refresh();
         changed |= RefreshWorkBuddySessions();
+        changed |= RefreshPiDesktopSessions();
         foreach (var tracked in _files.Values)
         {
             PushAgent(tracked);
@@ -54,6 +57,28 @@ internal sealed partial class MonitorCore
             foreach (var tracked in group)
             {
                 tracked.Parser.SessionModes = store.Of(WorkBuddyPaths.SessionId(tracked.Parser.AgentId));
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>The project and current effort of PI-Desktop's sessions, from the <c>pi.sqlite</c> beside their folder (METRICS 4.13).</summary>
+    private bool RefreshPiDesktopSessions()
+    {
+        var read = _files.Values.Select(f => f.Parser).OfType<PiParser>().Where(p => p.IsDesktop).ToList();
+        var changed = false;
+        foreach (var group in read.GroupBy(p => PiDesktopPaths.DatabaseOf(p.AgentId), PathComparer).Where(g => g.Key.Length > 0))
+        {
+            if (!_piDesktopSessions.TryGetValue(group.Key, out var store))
+            {
+                _piDesktopSessions[group.Key] = store = new PiDesktopStore(group.Key);
+            }
+
+            changed |= store.Refresh([.. group.Select(p => PiDesktopPaths.SessionId(p.AgentId))]);
+            foreach (var parser in group)
+            {
+                parser.DesktopSession = store.Of(PiDesktopPaths.SessionId(parser.AgentId));
             }
         }
 

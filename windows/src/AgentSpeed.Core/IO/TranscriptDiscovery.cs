@@ -37,7 +37,10 @@ internal enum TranscriptNaming
     KimiSession,
     GrokBuildSession,
 
-    /// <summary><c>*.jsonl</c> in a root or below it, nothing starting with <c>.</c> (Pi, METRICS 4.13).</summary>
+    /// <summary>
+    /// <c>*.jsonl</c> in a root or below it, nothing starting with <c>.</c> and no <c>*.revisions.jsonl</c> (Pi and PI-Desktop,
+    /// METRICS 4.13).
+    /// </summary>
     PiSession,
 
     /// <summary><c>openclaw-agent.sqlite</c> and its WAL below an <c>agents</c> folder (OpenClaw, METRICS 4.14); not enumerated.</summary>
@@ -90,7 +93,8 @@ internal static class TranscriptDiscovery
                 or TranscriptNaming.OpenBitFunFiles or TranscriptNaming.MinimaxCodeDatabase => false,
             TranscriptNaming.KimiSession => fileName.SequenceEqual("wire.jsonl"),
             TranscriptNaming.GrokBuildSession => fileName.SequenceEqual("updates.jsonl"),
-            TranscriptNaming.OmpSession or TranscriptNaming.PiSession => Omp.OmpDiscovery.IsSessionFileName(fileName),
+            TranscriptNaming.OmpSession => Omp.OmpDiscovery.IsSessionFileName(fileName),
+            TranscriptNaming.PiSession => Omp.OmpDiscovery.IsPiSessionFileName(fileName),
             TranscriptNaming.AntigravityDatabase or TranscriptNaming.AntigravitySlots => Antigravity.AntigravityPaths.IsDatabaseName(fileName),
             TranscriptNaming.WorkBuddySession => WorkBuddy.WorkBuddyDiscovery.IsSessionFileName(fileName),
             TranscriptNaming.DroidSession => Droid.DroidPaths.IsTranscriptName(fileName),

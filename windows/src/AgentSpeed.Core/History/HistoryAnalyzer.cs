@@ -34,6 +34,9 @@ internal sealed record HistoryOptions
 
     /// <summary>The clock of the quota estimate's 8 days (QUOTAS 10.3); tests fix it.</summary>
     public Func<long> NowMs { get; init; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>Tells Codex rollouts with equal names apart (METRICS 4.2 <i>Same file</i>); null asks the file system.</summary>
+    public Func<string, FileIdentity?>? CodexIdentity { get; init; }
 }
 
 internal readonly record struct HistoryProgress(int FilesDone, int FilesTotal, long BytesDone, long BytesTotal)
@@ -69,9 +72,10 @@ internal sealed partial class HistoryAnalyzer
     /// each response's first-content time and each tool call's result time and model (METRICS 6.11). 10: the effort and speed
     /// of omp, OpenClaw, Kimi, ZCode, Antigravity and Droid responses (EXECUTION-MODES). 11: Grok Build reasoning counted
     /// apart from its output (METRICS 4.12). 12: the measured attempts of WorkBuddy calls, which change their duration and
-    /// <c>firstMs</c> (METRICS 4.9).
+    /// <c>firstMs</c> (METRICS 4.9). 13: PI-Desktop's transcripts (METRICS 4.13), stored without responses by earlier builds when a user
+    /// location named their folder.
     /// </summary>
-    public const int AnalysisVersion = 12;
+    public const int AnalysisVersion = 13;
 
     private const string OpenCodeFamily = "opencode";
     private const string ZoneMeta = "timeZone";
@@ -375,15 +379,17 @@ internal sealed partial class HistoryAnalyzer
     {
         var plan = new Plan();
         var seen = new HashSet<string>(PathComparer);
-        foreach (var (family, root, naming) in Roots(locations, enabled))
-        {
-            if (!SafeDirectoryExists(root))
-            {
-                continue;
-            }
+        var found = Roots(locations, enabled).Where(root => SafeDirectoryExists(root.Path))
+            .Select(root => (root.Family, root.Path, Files: TranscriptDiscovery.Enumerate(root.Path, root.Naming, cancellationToken, int.MaxValue)))
+            .ToList();
 
+        // What is stored under a name that is not read any more stays and still owns its keys, like a deleted file's (METRICS 4.2).
+        var codexNames = new CodexFileNames(_options.CodexIdentity);
+        codexNames.Update([.. found.Where(root => root.Family == RootFamily.Codex).Select(root => root.Files)]);
+        foreach (var (family, root, files) in found)
+        {
             var familyName = family.ToString();
-            foreach (var file in TranscriptDiscovery.Enumerate(root, naming, cancellationToken, int.MaxValue))
+            foreach (var file in family == RootFamily.Codex ? codexNames.Read(files) : files)
             {
                 if (!seen.Add(file.Path))
                 {
@@ -442,7 +448,7 @@ internal sealed partial class HistoryAnalyzer
             }
 
             yield return (family, path, naming);
-            if (family == RootFamily.Codex && SourceLocations.ArchiveRootOf(path) is { Length: > 0 } archive)
+            if (family == RootFamily.Codex && locations.ArchiveOf(path) is { Length: > 0 } archive)
             {
                 yield return (family, archive, naming);
             }

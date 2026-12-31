@@ -81,13 +81,14 @@ internal sealed partial class HistoryAnalyzer
         }
 
         IReadOnlyList<CodexTokenLine> lines = [];
+        CodexCreator? creator = null;
         if (parser is CodexParser { EstimateLines: { } collected } codex)
         {
-            lines = collected;
+            (lines, creator) = (collected, codex.Creator);
             codex.EstimateLines = null;
         }
 
-        var share = EstimateFileShare.Of(entry.Path, spend, lines, nowMs);
+        var share = EstimateFileShare.Of(entry.Path, spend, lines, nowMs, creator);
         entry.Estimate = share;
         _estimates[entry.Path] = (EstimateFileShare.Version, share);
     }

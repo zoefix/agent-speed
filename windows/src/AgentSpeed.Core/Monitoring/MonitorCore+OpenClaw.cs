@@ -11,7 +11,6 @@ internal sealed partial class MonitorCore
     private IReadOnlyList<string> _openClawRootPaths = [];
     private IReadOnlyList<string> _openClawUserRoots = [];
     private bool _openClawAutomatic;
-    private bool _codexAutomatic;
     private bool _openClawSeeded;
 
     /// <summary>OpenClaw's automatic state folders as rediscovery reads them again (METRICS 4.14); tests replace it.</summary>
@@ -24,7 +23,6 @@ internal sealed partial class MonitorCore
         _openClawRootPaths = locations.OpenClawRoots ?? [];
         _openClawUserRoots = locations.OpenClawUserRoots;
         _openClawAutomatic = locations.OpenClawAutomatic;
-        _codexAutomatic = locations.CodexAutomatic;
         if (_enabled.Contains(SourceKind.OpenClaw) && _openClawRootPaths.Count > 0)
         {
             _openClaw = new OpenClawSource(_openClawRootPaths, _openClawAutomatic ? () => CurrentOpenClawRoots() : null, _deduper);
@@ -91,28 +89,6 @@ internal sealed partial class MonitorCore
         }
 
         return changed;
-    }
-
-    /// <summary>
-    /// Agent-scoped Codex homes of agent databases that appeared while running join the Codex roots (METRICS 2, 4.14),
-    /// while the Codex list has its automatic entry.
-    /// </summary>
-    private void AddNewCodexHomeRoots()
-    {
-        if (!_codexAutomatic)
-        {
-            return;
-        }
-
-        var known = new HashSet<string>(_roots.Where(r => r.Family == RootFamily.Codex).Select(r => Path.TrimEndingDirectorySeparator(r.Path)), PathComparer);
-        var databases = OpenClawPaths.Databases(CurrentOpenClawRoots());
-        foreach (var root in SourceLocations.NormalizeAll(OpenClawPaths.CodexRoots(databases)))
-        {
-            if (known.Add(Path.TrimEndingDirectorySeparator(root)))
-            {
-                _roots.Add(new SourceRoot(RootFamily.Codex, root, Families.IsEnabled(RootFamily.Codex, _enabled)));
-            }
-        }
     }
 
     /// <summary>Applies one read of the OpenClaw databases; true when anything changed.</summary>

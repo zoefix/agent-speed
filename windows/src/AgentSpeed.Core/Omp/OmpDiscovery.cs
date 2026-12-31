@@ -6,7 +6,8 @@ namespace AgentSpeed.Core.Omp;
 /// <summary>
 /// omp session files (METRICS 4.7): <c>*.jsonl</c> at least one folder below a root, within the depth limit. Every file
 /// or folder whose name starts with <c>.</c> (gc staging, rewrite temps) and every reparse point is skipped. Pi
-/// (METRICS 4.13) uses the same rules but also takes files directly in its root (custom session folders are flat).
+/// (METRICS 4.13) uses the same rules but also takes files directly in its root (custom session folders and PI-Desktop's are flat)
+/// and skips PI-Desktop's retired <c>*.revisions.jsonl</c>.
 /// </summary>
 internal static class OmpDiscovery
 {
@@ -14,6 +15,10 @@ internal static class OmpDiscovery
 
     public static bool IsSessionFileName(ReadOnlySpan<char> fileName) =>
         fileName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) && !fileName.StartsWith('.');
+
+    /// <summary>A Pi session file, PI-Desktop's included.</summary>
+    public static bool IsPiSessionFileName(ReadOnlySpan<char> fileName) =>
+        IsSessionFileName(fileName) && !fileName.EndsWith(Pi.PiDesktopPaths.RetiredSuffix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Session files under <paramref name="root"/>; when more than <paramref name="limit"/>, the newest ones.</summary>
     /// <param name="flat">Files directly in the root count too (Pi); omp needs at least one folder between them.</param>
@@ -71,8 +76,9 @@ internal static class OmpDiscovery
     /// <summary>Validates a watcher-reported path with the rules of <see cref="Enumerate"/>.</summary>
     public static bool IsSessionPath(string root, string path, bool flat = false)
     {
+        var name = Path.GetFileName(path.AsSpan());
         if (!TranscriptDiscovery.IsAcceptablePath(root, path, TranscriptNaming.Jsonl)
-            || !IsSessionFileName(Path.GetFileName(path.AsSpan())))
+            || !(flat ? IsPiSessionFileName(name) : IsSessionFileName(name)))
         {
             return false;
         }
@@ -92,12 +98,15 @@ internal static class OmpDiscovery
     }
 
     private static bool IsFlatSessionEntry(ref FileSystemEntry entry) =>
+        IsSessionEntry(ref entry) && IsPiSessionFileName(entry.FileName);
+
+    private static bool IsSessionEntry(ref FileSystemEntry entry) =>
         !entry.IsDirectory
         && (entry.Attributes & FileAttributes.ReparsePoint) == 0
         && IsSessionFileName(entry.FileName);
 
     private static bool IsNestedSessionEntry(ref FileSystemEntry entry) =>
-        IsFlatSessionEntry(ref entry)
+        IsSessionEntry(ref entry)
         && Path.TrimEndingDirectorySeparator(entry.Directory).Length > Path.TrimEndingDirectorySeparator(entry.RootDirectory).Length;
 
     /// <summary>Components of <paramref name="path"/> below <paramref name="root"/>; 0 when it is not inside it.</summary>

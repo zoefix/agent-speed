@@ -64,6 +64,7 @@ internal sealed partial class MonitorCore : IDisposable
     private readonly AntigravityConnections _connections = new();
     private readonly bool _ompAutomatic;
     private readonly bool _piAutomatic;
+    private string? _piDesktopRoot;
     private bool _openCodeSeeded;
     private bool _linksChanged;
     private long _removedMalformedLines;
@@ -127,6 +128,8 @@ internal sealed partial class MonitorCore : IDisposable
         InitializeHermes(locations, zone);
         _ompAutomatic = locations.OmpAutomatic;
         _piAutomatic = locations.PiAutomatic;
+        _piDesktopRoot = locations.PiDesktopRoot;
+        _orca = locations.OrcaHomes;
         RefreshAvailability();
     }
 
@@ -176,6 +179,9 @@ internal sealed partial class MonitorCore : IDisposable
     /// <summary>Pi's automatic roots as rediscovery reads them again (METRICS 4.13); tests replace it.</summary>
     internal Func<IReadOnlyList<string>> AutomaticPiRoots { get; set; } = static () => LiveMonitor.DefaultPiRoots;
 
+    /// <summary>PI-Desktop's root among them, as rediscovery reads it again (METRICS 4.13); tests replace it.</summary>
+    internal Func<string> AutomaticPiDesktopRoot { get; set; } = static () => LiveMonitor.DefaultPiDesktopRoot;
+
     /// <summary>
     /// A new Pi root covers a folder read as omp so far: its files must count once, as Pi, so the session starts over
     /// with freshly resolved roots instead of moving them (today's omp responses would stay counted).
@@ -186,7 +192,8 @@ internal sealed partial class MonitorCore : IDisposable
     public IReadOnlyList<SourceRoot> Roots => _roots;
 
     /// <summary>Every folder a file watcher should observe, including the OpenCode database folder.</summary>
-    public IEnumerable<SourceRoot> WatchRoots => _roots
+    public IEnumerable<SourceRoot> WatchRoots => _roots.Where(root => !IsWatchedWithItsAccounts(root))
+        .Concat(_orcaWatchRoots)
         .Concat(_zcodeWatchRoots)
         .Concat(_openCodeWatchRoots)
         .Concat(_openClawWatchRoots)
@@ -202,6 +209,9 @@ internal sealed partial class MonitorCore : IDisposable
 
     public int TrackedFileCount => _files.Count;
 
+    /// <summary>The paths of the files that are read (tests).</summary>
+    internal IReadOnlyCollection<string> TrackedPaths => _files.Keys;
+
     /// <summary>Antigravity databases with an open connection (METRICS 5.4 caps them).</summary>
     internal int OpenDatabaseConnections => _files.Values.Count(f => f.Tailer is AntigravityTailer { HasConnection: true });
 
@@ -211,6 +221,7 @@ internal sealed partial class MonitorCore : IDisposable
     public void RefreshAvailability()
     {
         RefreshZCodeAvailability();
+        RefreshOrcaWatchRoots();
         RefreshOpenClawWatchRoots();
         RefreshHermesWatchRoots();
         RefreshDevinWatchRoots();
@@ -321,6 +332,7 @@ internal sealed partial class MonitorCore : IDisposable
         var stopwatch = Stopwatch.StartNew();
         var plans = new List<ReadPlan>();
         var discovered = 0;
+        Dictionary<SourceRoot, List<DiscoveredFile>>? codex = null;
         foreach (var root in _roots)
         {
             if (!root.Enabled || root.Seeded)
@@ -335,7 +347,7 @@ internal sealed partial class MonitorCore : IDisposable
             }
 
             // A file reachable from two roots of the list is one file, under the first root that reaches it (METRICS 2.1).
-            foreach (var file in TranscriptDiscovery.Enumerate(root.Path, root.Naming, cancellationToken))
+            foreach (var file in FilesOf(root, ref codex, cancellationToken))
             {
                 if (_files.ContainsKey(file.Path))
                 {
@@ -423,6 +435,7 @@ internal sealed partial class MonitorCore : IDisposable
         var qoderChanged = false;
         var minimaxCodeChanged = false;
         List<string>? openBitFunPaths = null;
+        List<(SourceRoot Root, string Path)>? codexPaths = null;
         foreach (var incoming in paths)
         {
             var path = incoming;
@@ -484,6 +497,12 @@ internal sealed partial class MonitorCore : IDisposable
                 continue;
             }
 
+            if (CodexNames.InUse(path) is { } name && _files.TryGetValue(name, out var used) && SafeFileExists(name))
+            {
+                changed |= ReadLive(used);
+                continue;
+            }
+
             if (_files.TryGetValue(path, out var tracked) || _files.TryGetValue(AntigravityPaths.DatabaseOf(path), out tracked))
             {
                 if (!SafeFileExists(tracked.Path))
@@ -503,11 +522,22 @@ internal sealed partial class MonitorCore : IDisposable
             {
                 if (root.Enabled && root.Seeded && TranscriptDiscovery.IsAcceptablePath(root.Path, path, root.Naming))
                 {
+                    if (root.Family == RootFamily.Codex)
+                    {
+                        (codexPaths ??= []).Add((root, path));
+                        break;
+                    }
+
                     var file = root.Family == RootFamily.Antigravity ? AntigravityPaths.DatabaseOf(path) : path;
                     changed |= AddRuntimeFile(root, file, todayStartMs);
                     break;
                 }
             }
+        }
+
+        if (codexPaths is not null)
+        {
+            changed |= AddCodexFiles(codexPaths, todayStartMs);
         }
 
         if (zcodeChanged && _zcodeSeeded)
@@ -682,6 +712,7 @@ internal sealed partial class MonitorCore : IDisposable
             changed |= RediscoverMinimaxCode(todayStartMs);
         }
 
+        changed |= LeaveMovedPiDesktopRoot();
         AddNewPiRoots();
         if (RestartRequested)
         {
@@ -689,7 +720,7 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         AddNewOmpRoots();
-        AddNewCodexHomeRoots();
+        changed |= RefreshCodexHomes();
         RefreshOpenClawWatchRoots();
         if (_openClaw is not null && !_openClawSeeded && _openClaw.Available)
         {
@@ -713,6 +744,7 @@ internal sealed partial class MonitorCore : IDisposable
             changed |= RefreshHermes(discover: true);
         }
 
+        Dictionary<SourceRoot, List<DiscoveredFile>>? codex = null;
         foreach (var root in _roots.ToList())
         {
             if (!root.Enabled)
@@ -731,12 +763,13 @@ internal sealed partial class MonitorCore : IDisposable
             if (!root.Seeded)
             {
                 Seed(nowMs, todayStartMs, cancellationToken);
+                codex = null;
                 changed = true;
                 continue;
             }
 
             var seen = new HashSet<string>(PathComparer);
-            foreach (var file in TranscriptDiscovery.Enumerate(root.Path, root.Naming, cancellationToken))
+            foreach (var file in FilesOf(root, ref codex, cancellationToken))
             {
                 seen.Add(file.Path);
                 if (!_files.TryGetValue(file.Path, out var tracked))
@@ -1675,6 +1708,34 @@ internal sealed partial class MonitorCore : IDisposable
         {
             _roots.Add(new SourceRoot(RootFamily.Pi, path, enabled));
         }
+    }
+
+    /// <summary>
+    /// PI-Desktop's data was moved while running (METRICS 4.13): the folder it left is a backup, so only the one in force is read,
+    /// never both. A user location stays.
+    /// </summary>
+    private bool LeaveMovedPiDesktopRoot()
+    {
+        if (_piDesktopRoot is not { } previous)
+        {
+            return false;
+        }
+
+        _piDesktopRoot = Locations.LocationPaths.Normalized(AutomaticPiDesktopRoot());
+        return !PathComparer.Equals(previous, _piDesktopRoot) && !_locations.PiUserRoots.Contains(previous, PathComparer)
+            && _roots.Find(r => r.Family == RootFamily.Pi && PathComparer.Equals(r.Path, previous)) is { } left && RemoveRoot(left);
+    }
+
+    /// <summary>A root that is no longer one of its source's: its files leave the list with it, their responses stay in every total.</summary>
+    private bool RemoveRoot(SourceRoot root)
+    {
+        _roots.Remove(root);
+        foreach (var tracked in _files.Values.Where(f => f.Root == root).ToList())
+        {
+            Remove(tracked);
+        }
+
+        return true;
     }
 
     private static bool SafeDirectoryExists(string path)

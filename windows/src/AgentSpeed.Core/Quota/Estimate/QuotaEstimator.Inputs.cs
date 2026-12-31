@@ -22,7 +22,9 @@ public sealed partial class QuotaEstimator
     private readonly Dictionary<string, EstimateResponse> _live = new(StringComparer.Ordinal);
     private List<EstimateResponse> _folded = [];
     private readonly Dictionary<(string File, long Ts), CodexTokenLine> _lines = [];
+    private readonly Dictionary<string, CodexCreator> _creators = new(StringComparer.Ordinal);
     private readonly List<(long At, string Key)> _codexKeys = [];
+    private CodexHomeKeys _codexHomes = CodexHomeKeys.None;
     private readonly List<ClaudeProfile> _profiles = [];
     private readonly Dictionary<SourceKind, List<EstimateSnapshot>> _snapshots = [];
     private readonly Dictionary<(string Host, SourceKind Source), List<HostSnapshot>> _hostSnapshots = [];
@@ -85,7 +87,8 @@ public sealed partial class QuotaEstimator
     }
 
     /// <summary>A token count line with a window read from this computer's rollouts (QUOTAS 10.4).</summary>
-    public void CodexLine(CodexTokenLine line)
+    /// <param name="creator">The account that created the line's rollout, when it names one (10.1).</param>
+    public void CodexLine(CodexTokenLine line, CodexCreator? creator = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.Windows.Count == 0 || line.Ts < _clock() - EstimateLimits.KeepMs)
@@ -95,6 +98,11 @@ public sealed partial class QuotaEstimator
 
         lock (_gate)
         {
+            if (creator is { } made)
+            {
+                _creators[line.File] = made;
+            }
+
             if (_lines.TryAdd((line.File, line.Ts), line))
             {
                 _dirty = true;
@@ -103,8 +111,8 @@ public sealed partial class QuotaEstimator
     }
 
     /// <summary>
-    /// Reads the sign-in files again where they changed (Codex's while its quota shows, Claude Code's while Claude Code's or
-    /// Desktop's does) and keeps each new key; called from the quota readers' worker.
+    /// Reads the sign-in files again where they changed (Codex's, Orca's account homes included, while its quota shows, Claude Code's
+    /// while Claude Code's or Desktop's does) and keeps each new key; called from the quota readers' worker.
     /// </summary>
     public void RefreshSignIns(long nowMs, bool codex, bool claude)
     {
@@ -114,8 +122,9 @@ public sealed partial class QuotaEstimator
         }
 
         var codexChanged = codex && signIn.RefreshCodex(nowMs);
+        var homesChanged = codex && signIn.RefreshCodexHomes(nowMs);
         var claudeChanged = claude && signIn.RefreshClaude(nowMs);
-        if (!codexChanged && !claudeChanged)
+        if (!codexChanged && !homesChanged && !claudeChanged)
         {
             return;
         }
@@ -123,6 +132,12 @@ public sealed partial class QuotaEstimator
         lock (_gate)
         {
             EnsureLoaded();
+            if (homesChanged)
+            {
+                _codexHomes = signIn.CodexHomes;
+                _dirty = true;
+            }
+
             if (codexChanged && signIn.CodexKey is { } key && key != (_codexKeys.Count > 0 ? _codexKeys[^1].Key : LatestStored(SourceKind.Codex)?.Key))
             {
                 _codexKeys.Add((nowMs, key));
@@ -137,12 +152,21 @@ public sealed partial class QuotaEstimator
         }
     }
 
-    /// <summary>A snapshot of this computer's Claude CLI, Claude Desktop (with its organization) or phase 2 source.</summary>
+    /// <summary>
+    /// A snapshot of this computer's Claude CLI, Claude Desktop (with its organization) or phase 2 source. Codex's only tells which
+    /// account shows: its values come line by line (<see cref="CodexLine"/>).
+    /// </summary>
     public void Snapshot(QuotaSnapshot snapshot, string? desktopOrganization = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.Source == SourceKind.Codex || !snapshot.HasWindows)
+        if (!snapshot.HasWindows)
         {
+            return;
+        }
+
+        if (snapshot.Source == SourceKind.Codex)
+        {
+            ShowCodex(null, snapshot.Windows);
             return;
         }
 
@@ -177,8 +201,13 @@ public sealed partial class QuotaEstimator
             return;
         }
 
+        if (snapshot.Source == SourceKind.Codex)
+        {
+            ShowCodex(report.HostId, snapshot.Windows);
+        }
+
         Func<HostSnapshot, HostSnapshot, bool>? sameTime =
-            snapshot.Source == SourceKind.ClaudeCode ? null : static (a, b) => a.ObservedMs == b.ObservedMs;
+            snapshot.Source is SourceKind.ClaudeCode or SourceKind.Codex ? null : static (a, b) => a.ObservedMs == b.ObservedMs;
         lock (_gate)
         {
             var key = (report.HostId, snapshot.Source);
@@ -191,6 +220,12 @@ public sealed partial class QuotaEstimator
             foreach (var part in Parts(report.HostId, snapshot))
             {
                 var item = new HostSnapshot(report.HostId, part.Source, part.ObservedMs, part.Windows, report.Account, report.Plan, report.Tier);
+                if (item.Source == SourceKind.Codex && list.Exists(s => s.ObservedMs == item.ObservedMs && s.Account == item.Account))
+                {
+                    // Of several accounts the relay may show an earlier line again.
+                    continue;
+                }
+
                 _dirty |= AddThinned(list, item, sameTime,
                     static (a, b) => a.Account == b.Account && a.Plan == b.Plan && a.Tier == b.Tier && a.Windows.SequenceEqual(b.Windows));
             }
@@ -200,6 +235,11 @@ public sealed partial class QuotaEstimator
     /// <summary>A removed host's lines go with it.</summary>
     public void ForgetHost(string hostId)
     {
+        lock (_latestGate)
+        {
+            _shownCodex.Remove(hostId);
+        }
+
         lock (_gate)
         {
             foreach (var key in _hostSnapshots.Keys.Where(k => k.Host == hostId).ToList())
@@ -311,9 +351,15 @@ public sealed partial class QuotaEstimator
             _folded = Fold([.. _folded.Where(r => r.EndMs >= keep), .. fold]);
         }
 
-        foreach (var key in _lines.Where(p => p.Key.Ts < keep).Select(p => p.Key).ToList())
+        var past = _lines.Keys.Where(k => k.Ts < keep).ToList();
+        if (past.Count > 0)
         {
-            _lines.Remove(key);
+            past.ForEach(key => _lines.Remove(key));
+            var files = _lines.Keys.Select(k => k.File).ToHashSet(StringComparer.Ordinal);
+            foreach (var file in _creators.Keys.Where(f => !files.Contains(f)).ToList())
+            {
+                _creators.Remove(file);
+            }
         }
 
         foreach (var list in _snapshots.Values)
@@ -369,6 +415,11 @@ public sealed partial class QuotaEstimator
             foreach (var file in history.Files.Keys.Order(StringComparer.Ordinal))
             {
                 var share = history.Files[file];
+                if (share.Creator is { } creator)
+                {
+                    input.CodexCreators[file] = creator;
+                }
+
                 input.Responses.AddRange(share.Responses.Where(r => r.EndMs < cut && r.EndMs >= keep));
                 foreach (var line in share.Lines)
                 {
@@ -389,6 +440,12 @@ public sealed partial class QuotaEstimator
             input.CodexLines.AddRange(lines.Values.Where(l => l.Ts >= keep).OrderBy(l => l.File, StringComparer.Ordinal).ThenBy(l => l.Ts));
         }
 
+        foreach (var (file, creator) in _creators)
+        {
+            input.CodexCreators[file] = creator;
+        }
+
+        input.CodexHomes = _codexHomes;
         input.CodexKeys.AddRange(_codexKeys);
         input.ClaudeProfiles.AddRange(_profiles);
         foreach (var (source, list) in _snapshots.OrderBy(p => p.Key))

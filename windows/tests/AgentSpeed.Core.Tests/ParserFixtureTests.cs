@@ -60,8 +60,17 @@ public sealed class ParserFixtureTests
         Assert.Equal(NullableLong(expected.GetProperty("lastLineMs")), parser.LastLineMs);
         Assert.Equal(expected.GetProperty("malformedLines").GetInt64(), parser.MalformedLines);
 
-        var expectedResponses = expected.GetProperty("responses").EnumerateArray().ToList();
         var responses = actual.Sink.Latest;
+        AssertResponses(expected, relative, parser, responses);
+        var (session, configured) = Context(relative, parser);
+        AssertModes(expected, relative, parser.Modes, responses, session, configured);
+        AssertActions(expected, relative, parser.WorkActions);
+    }
+
+    /// <summary>Every field of the file's responses, in emission order.</summary>
+    internal static void AssertResponses(JsonElement expected, string relative, TranscriptParser parser, IReadOnlyList<ParsedResponse> responses)
+    {
+        var expectedResponses = expected.GetProperty("responses").EnumerateArray().ToList();
         Assert.Equal(
             expectedResponses.Select(r => r.GetProperty("key").GetString()!).ToList(),
             responses.Select(r => r.Key).ToList());
@@ -88,10 +97,6 @@ public sealed class ParserFixtureTests
             Assert.Equal(parser.Source, r.Source);
             Assert.Equal(parser.AgentId, r.AgentId);
         }
-
-        var (session, configured) = Context(relative, parser);
-        AssertModes(expected, relative, parser.Modes, responses, session, configured);
-        AssertActions(expected, relative, parser.WorkActions);
     }
 
     /// <summary>
@@ -304,7 +309,8 @@ public sealed class ParserFixtureTests
             return FeedLines(new OmpParser(path, deduper, OmpFixture.RootOf(path)), content, sink, maxLines);
         }
 
-        if (relative.StartsWith("pi/", StringComparison.Ordinal))
+        // PI-Desktop's transcripts are the same source's; each file's first line decides its format (METRICS 4.13).
+        if (relative.StartsWith("pi/", StringComparison.Ordinal) || relative.StartsWith("pi-desktop/", StringComparison.Ordinal))
         {
             return FeedLines(PiParser.ForPath(path, deduper), content, sink, maxLines);
         }

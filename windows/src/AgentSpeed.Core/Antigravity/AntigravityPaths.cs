@@ -1,4 +1,5 @@
 using AgentSpeed.Core.IO;
+using AgentSpeed.Core.Locations;
 
 namespace AgentSpeed.Core.Antigravity;
 
@@ -79,7 +80,7 @@ internal static class AntigravityPaths
     /// <param name="environment">Reads one environment variable; null means unset.</param>
     public static IReadOnlyList<string> OrcaSessionFolders(Func<string, string?> environment, bool windows, bool macOS, string home)
     {
-        var sessions = Join(windows, Join(windows, OrcaDataFolder(environment, windows, macOS, home), "orca"), "agy-sessions");
+        var sessions = Join(windows, Join(windows, LocationPaths.ElectronData(environment, windows, macOS, home), "orca"), "agy-sessions");
         return windows ? [sessions, Join(true, Join(true, home, ".gemini"), "sessions")] : [sessions];
     }
 
@@ -109,7 +110,7 @@ internal static class AntigravityPaths
             raw = Join(windows, home, raw[2..]);
         }
 
-        return IsAbsolute(raw, windows) ? raw : null;
+        return LocationPaths.IsAbsolute(raw, windows) ? raw : null;
     }
 
     /// <summary>The <c>conversations</c> folder of a store; a path that already names it is used directly.</summary>
@@ -197,25 +198,6 @@ internal static class AntigravityPaths
         }
     }
 
-    /// <summary>
-    /// <c>&lt;data&gt;</c> of METRICS 4.8: Windows <c>%APPDATA%</c> trimmed (unset or blank: <c>~\AppData\Roaming</c>), macOS
-    /// <c>~/Library/Application Support</c>, Linux <c>$XDG_CONFIG_HOME</c> trimmed (unset or blank: <c>~/.config</c>).
-    /// </summary>
-    private static string OrcaDataFolder(Func<string, string?> environment, bool windows, bool macOS, string home)
-    {
-        if (windows)
-        {
-            return environment("APPDATA")?.Trim() is { Length: > 0 } appData ? appData : Join(true, Join(true, home, "AppData"), "Roaming");
-        }
-
-        if (macOS)
-        {
-            return Join(false, Join(false, home, "Library"), "Application Support");
-        }
-
-        return environment("XDG_CONFIG_HOME")?.Trim() is { Length: > 0 } config ? config : Join(false, home, ".config");
-    }
-
     private static string Join(bool windows, string parent, string child)
     {
         if (parent.Length == 0)
@@ -225,17 +207,5 @@ internal static class AntigravityPaths
 
         var separator = windows ? '\\' : '/';
         return parent[^1] is '/' or '\\' ? parent + child : parent + separator + child;
-    }
-
-    private static bool IsAbsolute(string path, bool windows)
-    {
-        if (!windows)
-        {
-            return path.StartsWith('/');
-        }
-
-        var p = path.Replace('/', '\\');
-        return p.StartsWith(@"\\", StringComparison.Ordinal)
-            || (p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && p[2] == '\\');
     }
 }
