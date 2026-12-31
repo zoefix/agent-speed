@@ -2196,6 +2196,24 @@
     "en": "Daily output",
     "ja": "日別の出力"
   },
+  "history.chart.total": {
+    "zh-Hant": "每日總量",
+    "zh-Hans": "每日总量",
+    "en": "Daily total",
+    "ja": "日別の合計"
+  },
+  "history.chart.total.hint": {
+    "zh-Hant": "每日總 token（輸入含快取 + 輸出）",
+    "zh-Hans": "每日总 token（输入含缓存 + 输出）",
+    "en": "Daily total tokens (input incl. cache + output)",
+    "ja": "日別の合計トークン（キャッシュを含む入力 + 出力）"
+  },
+  "history.chart.total.byModel": {
+    "zh-Hant": "歷史紀錄沒有各模型的輸入量，所以這裡依輸出比較。",
+    "zh-Hans": "历史记录里没有各模型的输入量，所以这里按输出比较。",
+    "en": "The history has no input per model, so models are compared by output.",
+    "ja": "履歴にモデル別の入力がないため、ここでは出力で比較しています。"
+  },
   "history.chart.speed": {
     "zh-Hant": "平均速度",
     "zh-Hans": "平均速度",
@@ -2237,6 +2255,12 @@
     "zh-Hans": "输入（含缓存）",
     "en": "Input (incl. cache)",
     "ja": "入力（キャッシュ含む）"
+  },
+  "history.table.total": {
+    "zh-Hant": "總量",
+    "zh-Hans": "总量",
+    "en": "Total",
+    "ja": "合計"
   },
   "history.table.cacheHit": {
     "zh-Hant": "快取命中",

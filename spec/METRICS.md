@@ -3781,9 +3781,10 @@ Per local calendar day (date of `endMs`, `YYYY-MM-DD` in the computer's time zon
 `requests`, `input`, `cachedInput`, `cacheWriteInput`, `output`, `reasoning`, `measuredOutput` and `measuredMs`
 (sum of output and widened duration of measured responses, 3.3), `unfinalized` (count), `agents` (distinct agent ids
 with at least one response), and per model `requests`, `output`, `measuredOutput` and `measuredMs` (so a model's average speed can be shown). The day's average speed is
-`measuredOutput / (measuredMs / 1000)`. `peak` is stored only for days observed live: it is the day's overall
-`peakToday` (all sources together), repeated on every source row of that day; a UI shows it only for all sources and
-combines rows with max, never sum.
+`measuredOutput / (measuredMs / 1000)`. The day's total tokens are `input + output` (3.2), added up when they are shown
+(DESIGN 4b, item 3) and never stored; a model has no `input` of its own, so it has no total. `peak` is stored only for
+days observed live: it is the day's overall `peakToday` (all sources together), repeated on every source row of that
+day; a UI shows it only for all sources and combines rows with max, never sum.
 
 A response whose `endMs` is before `0001-01-03T00:00:00Z` or after `9999-12-29T23:59:59.999Z` (only broken timestamps
 get there, 3.1, 3.6) has no date, since in some time zone it would fall outside the years 0001–9999: it is left out of
