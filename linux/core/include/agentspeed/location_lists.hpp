@@ -25,7 +25,7 @@ struct DataLocation {
 
 using LocationList = std::vector<DataLocation>;
 
-// The twenty-three lists in settings order, and their stored names (`codex`, `claude`, … `minimaxCode`).
+// The twenty-four lists in settings order, and their stored names (`codex`, `claude`, … `alma`).
 const std::vector<RootFamily>& locationListOrder();
 std::string_view listName(RootFamily list);
 std::optional<RootFamily> listNamed(std::string_view name);
@@ -33,7 +33,7 @@ std::optional<RootFamily> listNamed(std::string_view name);
 // One folder per source, the single setting of earlier versions; nullopt reads the automatic roots.
 struct RootSettings {
     std::optional<std::string> codex, claude, dsh, openCode, gemini, omp, antigravity, workBuddy, workBuddyAi, zcode, kimi,
-        grokBuild, pi, openClaw, hermes, droid, devin, qoder, qoderCli, codeBuddyCode, openBitFun, commandCode, miniMaxCode;
+        grokBuild, pi, openClaw, hermes, droid, devin, qoder, qoderCli, codeBuddyCode, openBitFun, commandCode, miniMaxCode, alma;
 };
 
 enum class AddOutcome { Added, RestoredAutomatic, AlreadyListed, AlreadyAutomatic, Full, Invalid };

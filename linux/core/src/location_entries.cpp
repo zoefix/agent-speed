@@ -21,6 +21,8 @@ bool locationExists(RootFamily list, const std::string& path) {
     if (list == RootFamily::Qoder) return qoder::databaseOf(path).has_value();
     // A MiniMax Code folder counts when it holds the runtime database in one of the runtime's layouts.
     if (list == RootFamily::MiniMaxCode) return minimax::resolveLocation(path).has_value();
+    // An Alma folder counts when it holds the chat database.
+    if (list == RootFamily::Alma) return alma::isDatabaseFile(alma::databaseOf(path));
     // An OpenBitFun folder counts when it names a ledger or a home.
     if (list == RootFamily::OpenBitFun) {
         const auto r = openbitfun::resolveLocation(path);
@@ -49,6 +51,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::CodeBuddyCode: return SourceLocations::defaultRoot(SourceKind::CodeBuddyCode, environment, home);
         case RootFamily::CommandCode: return SourceLocations::defaultRoot(SourceKind::CommandCode, environment, home);
         case RootFamily::MiniMaxCode: return SourceLocations::defaultRoot(SourceKind::MiniMaxCode, environment, home);
+        case RootFamily::Alma: return SourceLocations::defaultRoot(SourceKind::Alma, environment, home);
         default: return {};
     }
 }
@@ -80,6 +83,8 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
         }
         // The data folder, then every profile folder.
         case RootFamily::MiniMaxCode: return minimax::automaticFolders(environment, home);
+        // The desktop app's data folder, then the server's.
+        case RootFamily::Alma: return alma::automaticFolders(environment, home);
         default: {
             const auto root = defaultOf(list, environment, home);
             return root.empty() ? std::vector<std::string>{} : std::vector<std::string>{root};

@@ -153,7 +153,7 @@ Window {
         for (var i = 0; i < all.length; ++i) seen[all[i].source] = true
         var order = ["codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
                      "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-                     "codebuddyCode", "openbitfun", "commandCode", "minimaxCode"]
+                     "codebuddyCode", "openbitfun", "commandCode", "minimaxCode", "alma"]
         return order.filter(function(s) { return seen[s] && prefs.disabledSources.indexOf(s) < 0 })
     }
     readonly property var chartSeries: {

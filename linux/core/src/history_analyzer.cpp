@@ -38,6 +38,27 @@ constexpr const char* kQoderFamily = "qoder";
 constexpr const char* kOpenBitFunFamily = "openbitfun";
 constexpr const char* kOpenBitFunAgentFamily = "openbitfunAgent";
 constexpr const char* kMiniMaxFamily = "minimaxCode";
+constexpr const char* kAlmaFamily = "alma";
+constexpr const char* kAlmaAgentFamily = "almaAgent";
+
+// A source stored by date: the family of the marker entry that owns a date's keys, and of the entries of its agents.
+struct DatedFamilies {
+    const char* marker;
+    const char* agent;
+};
+DatedFamilies datedFamilies(SourceKind source) {
+    if (source == SourceKind::Alma) return {kAlmaFamily, kAlmaAgentFamily};
+    return {kOpenBitFunFamily, kOpenBitFunAgentFamily};
+}
+
+// The date's key and the agent id of the agent entry `<path>#YYYY-MM-DD|<agent id>`.
+std::optional<std::pair<std::string, std::string>> datedAgentEntry(const std::string& path) {
+    for (auto at = path.find('#'); at != std::string::npos; at = path.find('#', at + 1)) {
+        if (at + 11 >= path.size() || path[at + 11] != '|' || !pricing::UtcDay::isDateText(std::string_view(path).substr(at + 1, 10))) continue;
+        return std::make_pair(path.substr(0, at + 11), path.substr(at + 12));
+    }
+    return std::nullopt;
+}
 
 const char* familyName(RootFamily family) {
     switch (family) {
@@ -64,6 +85,7 @@ const char* familyName(RootFamily family) {
         case RootFamily::OpenBitFun: return "OpenBitFun";
         case RootFamily::CommandCode: return "CommandCode";
         case RootFamily::MiniMaxCode: return "MiniMaxCode";
+        case RootFamily::Alma: return "Alma";
     }
     return "?";
 }
@@ -235,13 +257,8 @@ struct Analyzer::Work {
     std::vector<HermesWork> hermes;
     std::vector<DevinSession> devin;
     std::vector<QoderSession> qoder;
-    struct OpenBitFunWork {
-        OpenBitFunDate date;
-        // The date's agent entries as stored.
-        std::vector<std::string> agents;
-    };
-    std::vector<OpenBitFunWork> openBitFun;
     std::vector<MiniMaxSession> miniMax;
+    std::vector<DatedWork> openBitFun, alma;
     std::set<std::int64_t> replaced;
 };
 
@@ -387,9 +404,10 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
     planQoder(locations, enabled, zoneChanged, work, report);
     planOpenBitFun(locations, enabled, zoneChanged, work, report);
     planMiniMax(locations, enabled, zoneChanged, work, report);
+    planAlma(locations, enabled, zoneChanged, work, report);
     report.filesPlanned = static_cast<int>(work.files.size() + work.openClaw.size() + work.hermes.size() + work.zcode.size() +
                                            work.openCode.size() + work.devin.size() + work.qoder.size() + work.openBitFun.size() +
-                                           work.miniMax.size());
+                                           work.miniMax.size() + work.alma.size());
     progress_ = progress;
     struct Reset {
         std::function<void(int, int)>& progress;
@@ -408,8 +426,9 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
         if (!report.cancelled) analyzeOpenCode(work, ledger, labeler, report);
         if (!report.cancelled) analyzeDevin(work, ledger, labeler, report);
         if (!report.cancelled) analyzeQoder(work, ledger, labeler, report);
-        if (!report.cancelled) analyzeOpenBitFun(work, ledger, labeler, report);
+        if (!report.cancelled) analyzeDates(work.openBitFun, SourceKind::OpenBitFun, ledger, labeler, report);
         if (!report.cancelled) analyzeMiniMax(work, ledger, labeler, report);
+        if (!report.cancelled) analyzeDates(work.alma, SourceKind::Alma, ledger, labeler, report);
     } catch (...) {
         flush(pending_);
         throw;
@@ -746,80 +765,101 @@ void Analyzer::analyzeQoder(Work& work, KeyLedger& ledger, const DayLabeler& lab
     analyzeSessions(work.qoder, kQoderFamily, SourceKind::Qoder, ledger, labeler, report);
 }
 
+Analyzer::DatedAgents Analyzer::datedAgents(SourceKind source) const {
+    DatedAgents out;
+    for (const auto& [path, entry] : entries_) {
+        if (entry.family != datedFamilies(source).agent) continue;
+        if (const auto split = datedAgentEntry(path)) out[split->first].push_back(&entry);
+    }
+    return out;
+}
+
+bool Analyzer::repricesDate(const DatedAgents& agents, const std::string& key) const {
+    const auto found = agents.find(key);
+    return repricing_ && found != agents.end() &&
+           std::any_of(found->second.begin(), found->second.end(), [](const StoredFile* e) { return e->hasUnpriced(); });
+}
+
+Analyzer::DatedWork Analyzer::datedWork(std::string key, std::vector<ParsedResponse> responses, std::int64_t size, std::int64_t modified,
+                                        const DatedAgents& agents, std::set<std::int64_t>& replaced) const {
+    DatedWork item{std::move(key), std::move(responses), size, modified, {}};
+    if (const auto* previous = previousOf(item.key)) replaced.insert(previous->id);
+    if (const auto found = agents.find(item.key); found != agents.end()) {
+        for (const auto* entry : found->second) {
+            replaced.insert(entry->id);
+            item.agents.push_back(entry->path);
+        }
+    }
+    return item;
+}
+
 void Analyzer::planOpenBitFun(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report) {
     if (!enabled.contains(SourceKind::OpenBitFun) || locations.openBitFunRoots.empty()) return;
-    std::map<std::string, std::vector<const StoredFile*>> agents;
-    for (const auto& [path, entry] : entries_) {
-        if (entry.family != kOpenBitFunAgentFamily) continue;
-        if (const auto split = openBitFunAgentEntry(path)) agents[split->first].push_back(&entry);
-    }
-    const auto planned = openBitFunPlanner_.plan(locations.openBitFunRoots, [&](const std::string& key, std::int64_t size, std::int64_t modified) {
-        const auto found = agents.find(key);
-        const bool unpriced = repricing_ && found != agents.end() &&
-                              std::any_of(found->second.begin(), found->second.end(), [](const StoredFile* e) { return e->hasUnpriced(); });
-        return !unpriced && unchanged(previousOf(key), kOpenBitFunFamily, size, modified, force, std::nullopt);
+    const auto agents = datedAgents(SourceKind::OpenBitFun);
+    auto planned = openBitFunPlanner_.plan(locations.openBitFunRoots, [&](const std::string& key, std::int64_t size, std::int64_t modified) {
+        return !repricesDate(agents, key) && unchanged(previousOf(key), kOpenBitFunFamily, size, modified, force, std::nullopt);
     });
     report.filesDiscovered += openBitFunPlanner_.discovered();
     report.filesUnreadable += openBitFunPlanner_.unreadable();
-    for (const auto& date : planned) {
-        Work::OpenBitFunWork item{date, {}};
-        if (const auto* previous = previousOf(date.key)) work.replaced.insert(previous->id);
-        if (const auto found = agents.find(date.key); found != agents.end()) {
-            for (const auto* entry : found->second) {
-                work.replaced.insert(entry->id);
-                item.agents.push_back(entry->path);
-            }
-        }
-        work.openBitFun.push_back(std::move(item));
+    for (auto& date : planned) {
+        work.openBitFun.push_back(datedWork(std::move(date.key), std::move(date.responses), date.size, date.modified, agents, work.replaced));
     }
 }
 
-void Analyzer::analyzeOpenBitFun(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report) {
-    for (auto& item : work.openBitFun) {
-        const auto& marker = item.date.key;
-        // The keys of a ledger date own their responses like a file's (METRICS 3.4).
+void Analyzer::planAlma(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report) {
+    if (!enabled.contains(SourceKind::Alma) || locations.almaRoots.empty()) return;
+    const auto agents = datedAgents(SourceKind::Alma);
+    auto planned = almaPlanner_.plan(locations.almaRoots, [&](const std::string& key, std::int64_t size, std::int64_t modified) {
+        const auto* previous = previousOf(key);
+        // Alma's clean-up or a deleted thread took rows of this date: what was read from them stays, whatever changed.
+        if (previous && previous->family == kAlmaFamily && size < previous->size) return true;
+        return !repricesDate(agents, key) && unchanged(previous, kAlmaFamily, size, modified, force, std::nullopt);
+    });
+    report.filesDiscovered += almaPlanner_.discovered();
+    report.filesUnreadable += almaPlanner_.unreadable();
+    for (auto& date : planned) {
+        work.alma.push_back(datedWork(std::move(date.key), std::move(date.responses), date.size, date.modified, agents, work.replaced));
+    }
+}
+
+void Analyzer::analyzeDates(std::vector<DatedWork>& dates, SourceKind source, KeyLedger& ledger, const DayLabeler& labeler, Report& report) {
+    const auto families = datedFamilies(source);
+    for (auto& item : dates) {
+        // The keys of a date own their responses like a file's (METRICS 3.4).
         std::vector<std::string> order;
         std::map<std::string, std::vector<ParsedResponse>> byAgent;
-        for (auto& response : item.date.responses) {
+        for (auto& response : item.responses) {
             std::string owner;
-            if (!ledger.tryClaim(response.key, marker, &owner) && owner != marker) continue;
+            if (!ledger.tryClaim(response.key, item.key, &owner) && owner != item.key) continue;
             auto& responses = byAgent[response.agentId];
             if (responses.empty()) order.push_back(response.agentId);
             responses.push_back(std::move(response));
         }
-        StoredFile entry;
-        entry.path = marker;
-        entry.family = kOpenBitFunFamily;
-        entry.size = item.date.size;
-        entry.modified = item.date.modified;
-        entry.version = kVersion;
-        keep(std::move(entry), ledger.finish(marker));
+        const auto entryOf = [&item](std::string path, const char* family) {
+            StoredFile entry;
+            entry.path = std::move(path);
+            entry.family = family;
+            entry.size = item.size;
+            entry.modified = item.modified;
+            entry.version = kVersion;
+            return entry;
+        };
+        keep(entryOf(item.key, families.marker), ledger.finish(item.key));
         std::set<std::string> written;
         for (const auto& agent : order) {
-            StoredFile agentEntry;
-            agentEntry.path = marker + "|" + agent;
-            agentEntry.family = kOpenBitFunAgentFamily;
-            agentEntry.size = item.date.size;
-            agentEntry.modified = item.date.modified;
-            agentEntry.version = kVersion;
-            contribute(agentEntry, byAgent[agent], SourceKind::OpenBitFun, labeler);
-            agentEntry.perf = emittedRecords(byAgent[agent], SourceKind::OpenBitFun, labeler);
-            written.insert(agentEntry.path);
-            keep(std::move(agentEntry), {});
+            auto entry = entryOf(item.key + "|" + agent, families.agent);
+            contribute(entry, byAgent[agent], source, labeler);
+            entry.perf = emittedRecords(byAgent[agent], source, labeler);
+            written.insert(entry.path);
+            keep(std::move(entry), {});
         }
         // Agents this date no longer has keep nothing of it.
         for (const auto& path : item.agents) {
-            if (written.contains(path)) continue;
-            StoredFile stale;
-            stale.path = path;
-            stale.family = kOpenBitFunAgentFamily;
-            stale.size = item.date.size;
-            stale.modified = item.date.modified;
-            stale.version = kVersion;
-            keep(std::move(stale), {});
+            if (!written.contains(path)) keep(entryOf(path, families.agent), {});
         }
         advance(report);
-        report.bytesAnalyzed += item.date.size;
+        // The size of an Alma date is its number of rows.
+        if (source == SourceKind::OpenBitFun) report.bytesAnalyzed += item.size;
         if (pending_.size() >= 256) flush(pending_);
     }
 }
@@ -1066,19 +1106,21 @@ std::vector<DailyUsage> Analyzer::days(const std::set<SourceKind>* sources, cons
     std::map<DayKey, DayAggregate> totals;
     std::map<DayKey, std::set<std::string>> distinctAgents;
     for (const auto& [path, entry] : entries_) {
-        // A Hermes session spans rotated files, an OpenBitFun session ledger dates: their days count it once.
+        // A Hermes session spans rotated files, an OpenBitFun session and an Alma thread dates: their days count it once.
         std::optional<std::string> agent;
         if (entry.family == kHermesFamily) agent = path.substr(path.find('|') + 1);
-        if (entry.family == kOpenBitFunAgentFamily) {
-            if (const auto split = openBitFunAgentEntry(path)) agent = split->second;
+        if (entry.family == kOpenBitFunAgentFamily || entry.family == kAlmaAgentFamily) {
+            if (const auto split = datedAgentEntry(path)) agent = split->second;
         }
+        // Alma's calls without a thread have no agent.
+        const bool counted = agent && (entry.family != kAlmaAgentFamily || alma::isAgentId(*agent));
         for (const auto& [key, day] : entry.days) {
             if (sources && !sources->contains(key.source)) continue;
             auto& total = totals[key];
             total.merge(day);
             if (agent) {
                 total.agents -= day.agents;
-                if (day.requests > 0) distinctAgents[key].insert(*agent);
+                if (counted && day.requests > 0) distinctAgents[key].insert(*agent);
             }
         }
     }

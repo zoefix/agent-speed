@@ -30,6 +30,7 @@ enum class RootFamily {
     OpenBitFun,
     CommandCode,
     MiniMaxCode,
+    Alma,
 };
 
 RootFamily familyOf(SourceKind source);

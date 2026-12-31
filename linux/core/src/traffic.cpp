@@ -134,7 +134,7 @@ std::vector<std::string> desktopApps(Platform p) {
         return {"/Applications/Claude.app/Contents/MacOS/Claude", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
                 "/Applications/Codex.app/Contents/MacOS/Codex", "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
                 "/Applications/Antigravity.app/Contents/MacOS/Antigravity", "/Applications/Devin.app/Contents/MacOS/Devin",
-                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder"};
+                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder", "/Applications/Alma.app/Contents/MacOS/Alma"};
     }
     // Devin Desktop's own executable is an app process (Windows: an assumed path); its `devin acp` agent follows the row.
     if (p == Platform::Windows) return {"%LOCALAPPDATA%/AnthropicClaude/", "%LOCALAPPDATA%/Programs/Devin/Devin.exe"};
@@ -333,6 +333,8 @@ std::optional<SourceKind> matchSource(const Env& env, const Process& p, const st
     if (contains(script, "/node_modules/command-code/dist/")) return SourceKind::CommandCode;
     // The npm package's `cli.js`, which `mcode` starts (also under the installer's `~/.minimax-code`); not a source checkout.
     if (contains(script, "/@minimax-ai/code/")) return SourceKind::MiniMaxCode;
+    // The Go server and its Node child, which send every request; the window's own process is `Alma`.
+    if (name == "alma-server") return SourceKind::Alma;
     const auto edition = workBuddyEdition(env.platform, env.platform == Platform::MacOS ? p.bundle.value_or("") : name);
     if (edition) {
         for (std::size_t i = 1; i < p.args.size(); ++i) {
@@ -627,7 +629,7 @@ void Engine::tick(const Sample& sample, const std::vector<AgentFacts>& agents) {
             src.unassignedTx += acc.v[1] + acc.v[3];
         }
     }
-    for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) {
+    for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) {
         const auto source = static_cast<SourceKind>(k);
         const auto it = totals.find(source);
         const std::array<std::uint64_t, 4> v = it == totals.end() ? std::array<std::uint64_t, 4>{} : it->second;
@@ -666,7 +668,7 @@ std::vector<HistoryRow> Engine::history() const {
     std::vector<HistoryRow> rows;
     for (const auto& [date, d] : days_) {
         rows.push_back({date, "machine", d.machine.rx, d.machine.tx, 0, 0, d.machine.sampledMs});
-        for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) {
+        for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) {
             const auto source = static_cast<SourceKind>(k);
             const auto it = d.sources.find(source);
             if (it == d.sources.end()) continue;

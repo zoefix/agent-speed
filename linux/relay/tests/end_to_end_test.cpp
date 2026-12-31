@@ -7,9 +7,14 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <tuple>
 
+#include "agentspeed/history_analyzer.hpp"
 #include "agentspeed/history_store.hpp"
+#include "agentspeed/locations.hpp"
 #include "agentspeed/modes.hpp"
+#include "agentspeed/price_book.hpp"
+#include "agentspeed/tz.hpp"
 #include "fake_home.hpp"
 #include "fixture_support.hpp"
 #include "history_sync.hpp"
@@ -411,9 +416,9 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     EXPECT_EQ(sources.size(), MonitorConfig::allSources().size());
     for (const auto& s : sources) {
         const auto id = *s["source"].string();
-        // The harness, Devin, Qoder IDE, OpenBitFun and MiniMax Code fixtures are not laid out in this fake home.
+        // The harness, Devin, Qoder IDE, OpenBitFun, MiniMax Code and Alma fixtures are not laid out in this fake home.
         const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun" &&
-                                   id != "minimaxCode";
+                                   id != "minimaxCode" && id != "alma";
         EXPECT_EQ(s["available"].isTrue(), fixtureSource) << id;
         if (id == "antigravity") {
             EXPECT_TRUE(s["unsupported"].isTrue());
@@ -775,6 +780,121 @@ TEST(RelayEndToEnd, ReadsMiniMaxCodeFromItsDataAndProfileFolders) {
         EXPECT_TRUE(d->root()["source"].equals("minimaxCode"));
         const auto aggregate = d->root()["aggregate"];
         gotDays[*d->root()["day"].string()] = {*fixtures::optInt(aggregate["requests"]), *fixtures::optInt(aggregate["output"])};
+    }
+    EXPECT_EQ(gotDays, wantDays);
+
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    // Reading created nothing next to the databases.
+    for (const auto& name : fixtures::listFiles(fs::path(home.path()))) {
+        EXPECT_FALSE(name.ends_with("-wal") || name.ends_with("-shm") || name.ends_with("-journal")) << name;
+    }
+    fs::remove_all(temp);
+}
+
+// METRICS 4.25 on a remote host: the relay reads the data folder of Alma's desktop app (`~/.config/alma`), then the one of
+// its headless server (`~/.local/share/alma`), as alma-expected.json's `startup` scenario reads a database and its copy.
+TEST(RelayEndToEnd, ReadsAlmaFromItsDesktopAndServerFolders) {
+    const auto temp = makeTempDir("agentspeed-relay-alma");
+    const FakeHome home(temp / "home", {{"alma/data", ".config/alma"}, {"alma/copy", ".local/share/alma"}}, "alma-expected.json");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "alma-expected.json");
+    ASSERT_TRUE(expected.ok);
+    const auto startup = expected.root()["scenarios"]["startup"];
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+
+    const auto dayStart = *startup["sinceMs"].truncated() + 15 * 60'000;
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()}, {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(dayStart) +
+                           R"(,"sources":["alma"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    const auto status = next(relay, std::chrono::seconds(10));
+    ASSERT_TRUE(status);
+    ASSERT_EQ(status->type(), "status");
+    const auto sources = status->root()["sources"].elements();
+    ASSERT_EQ(sources.size(), 1u);
+    EXPECT_TRUE(sources[0]["source"].equals("alma"));
+    EXPECT_TRUE(sources[0]["available"].isTrue());
+
+    std::set<std::string> wantKeys, wantAgents, sentAgents;
+    std::int64_t malformed = 0;
+    const auto expectResponses = [&](const json::Value& list) {
+        for (const auto& r : list.elements()) {
+            const auto key = *r["key"].string();
+            SCOPED_TRACE(key);
+            wantKeys.insert(key);
+            const auto line = received.responses.find(key);
+            ASSERT_NE(line, received.responses.end());
+            EXPECT_TRUE(line->second->root()["r"]["agent"].equals(*home.toHome(*r["agentId"].string())));
+            expectResponse(line->second->root()["r"], r);
+        }
+    };
+    for (const auto& [id, want] : startup["agents"].members()) {
+        SCOPED_TRACE(id);
+        const auto agentId = *home.toHome(id);
+        wantAgents.insert(agentId);
+        malformed += *want["malformedLines"].truncated();
+        const auto agent = received.agents.find(agentId);
+        ASSERT_NE(agent, received.agents.end());
+        const auto a = agent->second->root()["a"];
+        EXPECT_TRUE(a["source"].equals("alma"));
+        EXPECT_EQ(fixtures::optString(a["project"]), fixtures::optString(want["project"]));
+        EXPECT_EQ(fixtures::optString(a["model"]), fixtures::optString(want["model"]));
+        EXPECT_EQ(fixtures::optString(a["cwd"]), fixtures::optString(want["cwdPath"]));
+        EXPECT_EQ(a["subagent"].isTrue(), want["isSubagent"].isTrue());
+        EXPECT_EQ(*a["phase"].string(), *want["phase"].string());
+        EXPECT_EQ(fixtures::optInt(a["inFlightStartMs"]), fixtures::optInt(want["inFlightStartMs"]));
+        EXPECT_EQ(fixtures::optInt(a["lastLineMs"]), fixtures::optInt(want["lastLineMs"]));
+        const auto parent = received.parents.find(agentId);
+        EXPECT_EQ(parent == received.parents.end() ? std::nullopt : std::optional<std::string>(home.toFixture(parent->second)),
+                  fixtures::optString(want["parentId"]));
+        expectResponses(want["responses"]);
+    }
+    // Calls of no tracked agent count too; those without a thread name no agent the relay sends.
+    expectResponses(startup["others"]);
+    for (const auto& [id, line] : received.agents) sentAgents.insert(id);
+    EXPECT_EQ(sentAgents, wantAgents);
+    std::set<std::string> sentKeys;
+    for (const auto& [key, line] : received.responses) sentKeys.insert(key);
+    EXPECT_EQ(sentKeys, wantKeys);
+    EXPECT_EQ(fixtures::optInt(status->root()["malformed"]), malformed);
+
+    // History (8.2): the days this computer's analysis makes of the same databases.
+    using Totals = std::tuple<std::int64_t, std::int64_t, std::int64_t>;
+    std::map<std::string, Totals> wantDays, gotDays;
+    {
+        const std::set<SourceKind> only{SourceKind::Alma};
+        const auto store = history::Store::open((temp / "local.sqlite").string());
+        history::Analyzer analyzer(*store, std::make_shared<pricing::PriceBook>());
+        const auto none = [](const std::string&) -> std::optional<std::string> { return std::nullopt; };
+        analyzer.run(SourceLocations::resolve(LocationLists(), none, home.path()), only, TimeZone::utc(), "UTC");
+        for (const auto& day : analyzer.days(&only)) wantDays[day.key.day] = {day.totals.requests, day.totals.output, day.totals.agents};
+    }
+    ASSERT_FALSE(wantDays.empty());
+    ASSERT_TRUE(relay.send(R"({"t":"history","digests":{}})"));
+    const auto answer = readHistory(relay);
+    ASSERT_TRUE(answer.done);
+    for (const auto& d : answer.days) {
+        EXPECT_TRUE(d->root()["source"].equals("alma"));
+        const auto aggregate = d->root()["aggregate"];
+        gotDays[*d->root()["day"].string()] = {*fixtures::optInt(aggregate["requests"]), *fixtures::optInt(aggregate["output"]),
+                                               *fixtures::optInt(aggregate["agents"])};
     }
     EXPECT_EQ(gotDays, wantDays);
 

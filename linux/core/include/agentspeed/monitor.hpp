@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "agentspeed/alma_source.hpp"
 #include "agentspeed/dedupe.hpp"
 #include "agentspeed/devin_source.hpp"
 #include "agentspeed/discovery.hpp"
@@ -256,6 +257,12 @@ private:
     bool refreshMiniMax(bool discover, std::int64_t todayStartMs);
     bool applyMiniMax(const minimax::Update& update, bool seeded);
     std::pair<std::string, bool> miniMaxStatus() const;
+    // Alma (monitor_alma.cpp).
+    void initAlma();
+    void seedAlma(std::int64_t todayStartMs);
+    bool refreshAlma(bool discover, std::int64_t todayStartMs);
+    bool applyAlma(const alma::Update& update, bool seeded);
+    std::pair<std::string, bool> almaStatus() const;
     void upsert(const ParsedResponse& response, bool completion, bool seeded);
     std::pair<std::string, bool> sourceStatus(SourceKind kind) const;
 
@@ -290,6 +297,8 @@ private:
     std::unique_ptr<openbitfun::Source> openBitFun_;
     std::unique_ptr<minimax::Source> miniMax_;
     std::map<std::string, minimax::Agent> miniMaxPushed_;
+    std::unique_ptr<alma::Source> alma_;
+    std::map<std::string, alma::Agent> almaPushed_;
     std::shared_ptr<const TimeZone> zone_;
     std::map<std::string, std::uint64_t> openClawPushed_, hermesPushed_;
     std::map<std::string, std::unique_ptr<work::ActionReader>> windowActions_;
@@ -318,7 +327,7 @@ private:
                      std::int64_t nowMs);
     void addRestingRows(Snapshot& snap, const std::vector<engine::Response>& recent, std::int64_t nowMs, std::int64_t todayStartMs);
     bool openCodeSeeded_ = false, zcodeSeeded_ = false, openClawSeeded_ = false, hermesSeeded_ = false, devinSeeded_ = false,
-         qoderSeeded_ = false, openBitFunSeeded_ = false, miniMaxSeeded_ = false;
+         qoderSeeded_ = false, openBitFunSeeded_ = false, miniMaxSeeded_ = false, almaSeeded_ = false;
     const std::int64_t epoch_;
     std::shared_ptr<const report::Counters> reportCounters_ = std::make_shared<report::Counters>();
     std::uint64_t reportCountersVersion_ = 0;
