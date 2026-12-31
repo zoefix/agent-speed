@@ -105,4 +105,13 @@ void TranscriptParser::setPhase(Phase phase, std::int64_t timestampMs, std::opti
     }
 }
 
+void TranscriptParser::showPhase(Phase phase, std::optional<std::int64_t> sinceMs) {
+    const auto inFlight = phase == Phase::Generating ? sinceMs : std::nullopt;
+    if (phase_ == phase && phaseSinceMs_ == sinceMs && inFlightStartMs_ == inFlight) return;
+    phase_ = phase;
+    phaseSinceMs_ = sinceMs;
+    inFlightStartMs_ = inFlight;
+    ++version_;
+}
+
 }  // namespace agentspeed

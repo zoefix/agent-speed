@@ -179,6 +179,10 @@ private:
         bool seeded = false;
         // Resolves to the folder of an earlier root of the same family: read once, under that root (METRICS 2.1).
         bool duplicate = false;
+        // PI-Desktop's folder of the automatic entry, whose data can move while the app runs (METRICS 4.13).
+        bool piDesktop = false;
+        // No longer named by the automatic entry: not read, its files are dropped.
+        bool retired = false;
     };
     struct Tracked {
         std::size_t root = 0;
@@ -211,7 +215,7 @@ private:
     void pushInfo(AgentInfo info, const AgentLink& link);
     // The parser's session-current fact, or the stores', and the agent's configured values.
     void fillContext(AgentInfo& info, const Tracked& file) const;
-    // Checks the config files and `workbuddy.db`; agents take what changed.
+    // Checks the config files, `workbuddy.db` and `pi.sqlite`; agents take what changed.
     bool refreshModeContext();
     ModeAttribution currentEffort(const std::string& agentId) const;
     void removeAgent(const std::string& id);

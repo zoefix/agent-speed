@@ -95,7 +95,14 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
 std::vector<std::string> automaticShown(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
         case RootFamily::Omp: return {paths::ompDefaultRoot(environment, home)};
-        case RootFamily::Pi: return {paths::piDefaultRoot(environment, home)};
+        case RootFamily::Pi: {
+            const auto main = paths::piDefaultRoot(environment, home);
+            std::vector<std::string> found;
+            for (const auto& root : {main, paths::piDesktopRoot(environment, home)}) {
+                if (isReadableLocation(list, root)) found.push_back(root);
+            }
+            return found.empty() ? std::vector<std::string>{main} : found;
+        }
         case RootFamily::Antigravity:
         case RootFamily::OpenClaw: {
             const auto defaults = defaultLocations(list, environment, home);

@@ -16,6 +16,7 @@
 #include "agentspeed/openclaw.hpp"
 #include "agentspeed/opencode_set.hpp"
 #include "agentspeed/parents.hpp"
+#include "agentspeed/pi_parser.hpp"
 #include "agentspeed/price_book.hpp"
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/tz.hpp"
@@ -34,10 +35,15 @@ constexpr std::int64_t kDatabaseReadIntervalMs = 500;
 
 std::int64_t msOf(std::int64_t ns) { return ns / 1'000'000; }
 
-// A WorkBuddy session's id is its transcript's name.
+// The id of a WorkBuddy or PI-Desktop session is its transcript's name.
 std::string sessionIdOf(const std::string& path) {
     const auto name = path.substr(path.find_last_of('/') + 1);
     return name.substr(0, name.find_last_of('.'));
+}
+
+bool isPiDesktop(const TranscriptParser& parser) {
+    const auto* pi = dynamic_cast<const PiParser*>(&parser);
+    return pi && pi->isPiDesktop();
 }
 
 std::int64_t nextEpoch() {
@@ -121,6 +127,7 @@ void Monitor::addRoot(RootFamily family, const std::string& path) {
                              ? paths::workBuddyDataFolderOf(path)
                              : path;
     root.enabled = familyEnabled(family);
+    root.piDesktop = family == RootFamily::Pi && config_.locations.isPiDesktopOnly(path);
     if (root.enabled && root.layout == RootLayout::OrcaSlots) {
         modeContext_.addOrcaSessions(path, config_.locations.orcaConfig);
     } else if (root.enabled) {
@@ -133,7 +140,7 @@ bool Monitor::refreshAvailability() {
     bool changed = false;
     std::map<RootFamily, std::set<std::string>> resolved;
     for (auto& root : roots_) {
-        const bool exists = !root.detectionPath.empty() && fsx::isDirectory(root.detectionPath);
+        const bool exists = !root.retired && !root.detectionPath.empty() && fsx::isDirectory(root.detectionPath);
         const bool duplicate = exists && !resolved[root.family].insert(resolvedPath(root.path)).second;
         changed |= root.duplicate != duplicate || root.available != (exists && !duplicate);
         root.duplicate = duplicate;
@@ -344,19 +351,27 @@ void Monitor::fillContext(AgentInfo& info, const Tracked& file) const {
     const auto& parser = *file.parser;
     info.configuredModes = modeContext_.configured(root.family, root.path, parser.model());
     info.sessionModes = parser.sessionModes();
+    const auto& path = file.tailer->path();
     if (root.family == RootFamily::WorkBuddy || root.family == RootFamily::WorkBuddyAi) {
-        info.sessionModes = modeContext_.session(root.path, sessionIdOf(file.tailer->path()));
+        info.sessionModes = modeContext_.session(root.path, sessionIdOf(path));
+    } else if (root.family == RootFamily::Pi && isPiDesktop(parser)) {
+        auto session = modeContext_.piDesktop(paths::piDesktopDatabaseOf(path), sessionIdOf(path));
+        info.sessionModes = std::move(session.modes);
+        info.project = session.project ? session.project : parser.project();
     }
 }
 
 bool Monitor::refreshModeContext() {
-    std::map<std::string, std::set<std::string>> sessions;
+    ModeContext::Sessions workBuddy, piDesktop;
     for (const auto& [path, file] : files_) {
         const auto& root = roots_[file->root];
-        if (root.family != RootFamily::WorkBuddy && root.family != RootFamily::WorkBuddyAi) continue;
-        if (file->parser->lastLineMs() && !file->parser->isSubagent()) sessions[root.path].insert(sessionIdOf(path));
+        if (root.family == RootFamily::Pi) {
+            if (isPiDesktop(*file->parser)) piDesktop[paths::piDesktopDatabaseOf(path)].insert(sessionIdOf(path));
+        } else if (root.family == RootFamily::WorkBuddy || root.family == RootFamily::WorkBuddyAi) {
+            if (file->parser->lastLineMs() && !file->parser->isSubagent()) workBuddy[root.path].insert(sessionIdOf(path));
+        }
     }
-    if (!modeContext_.refresh(sessions)) return false;
+    if (!modeContext_.refresh(workBuddy, piDesktop)) return false;
     for (const auto& [path, file] : files_) {
         if (const auto agent = agents_.find(file->parser->agentId()); agent != agents_.end()) fillContext(agent->second, *file);
     }
@@ -531,7 +546,7 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
     changed |= refreshAvailability();
     for (std::size_t r = 0; r < roots_.size(); ++r) {
         if (!roots_[r].enabled) continue;
-        if (roots_[r].duplicate) {
+        if (roots_[r].duplicate || roots_[r].retired) {
             std::vector<std::string> covered;
             for (const auto& [path, file] : files_) {
                 if (file->root == r) covered.push_back(path);
@@ -587,14 +602,17 @@ void Monitor::addNewOmpRoots() {
 
 void Monitor::addNewPiRoots() {
     if (!config_.locations.piAutomatic) return;
+    const auto automatic = paths::piRoots(environment_, home_);
     std::set<std::string> known;
     std::vector<std::string> omp;
-    for (const auto& r : roots_) {
+    for (auto& r : roots_) {
+        // The folder PI-Desktop's data left is a backup: only the one in force is read.
+        if (r.piDesktop) r.retired = std::find(automatic.begin(), automatic.end(), r.path) == automatic.end();
         if (r.family == RootFamily::Pi) known.insert(r.path);
         if (r.family == RootFamily::Omp) omp.push_back(r.path);
     }
     std::vector<std::string> added;
-    for (const auto& p : paths::piRoots(environment_, home_)) {
+    for (const auto& p : automatic) {
         if (known.insert(p).second) added.push_back(p);
     }
     if (added.empty()) return;

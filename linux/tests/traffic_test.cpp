@@ -117,7 +117,12 @@ TEST(Traffic, FormatsBytes) {
 TEST(Traffic, MatchesTheReferenceCases) {
     fixtures::JsonFile file(fixtures::fixtureDir() / "traffic-cases.json");
     ASSERT_TRUE(file.ok);
-    for (const auto& c : file.root()["cases"].elements()) {
+    // `piDesktop`: PI-Desktop's processes, part of the source `pi`.
+    auto cases = file.root()["cases"].elements();
+    const auto desktop = file.root()["piDesktop"]["cases"].elements();
+    ASSERT_FALSE(desktop.empty());
+    cases.insert(cases.end(), desktop.begin(), desktop.end());
+    for (const auto& c : cases) {
         SCOPED_TRACE(*c["name"].string());
         Env env;
         const auto platform = c["platform"].string().value_or("macos");

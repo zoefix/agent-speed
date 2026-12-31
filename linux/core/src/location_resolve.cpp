@@ -116,6 +116,7 @@ std::string userRoot(const std::string& path, RootFamily family) {
         case RootFamily::QoderCli: return qoder::cliProjectsOf(path);
         case RootFamily::CodeBuddyCode:
         case RootFamily::CommandCode: return codebuddy::projectsOf(path);
+        case RootFamily::Pi: return paths::piRootOf(path);
         default: return path;
     }
 }
@@ -202,7 +203,6 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.workBuddyAiRoots = rootsOf(RootFamily::WorkBuddyAi, paths::workBuddyProjectsOf);
     l.kimiRoots = rootsOf(RootFamily::Kimi, harness::sessionsOf);
     l.grokBuildRoots = rootsOf(RootFamily::GrokBuild, harness::sessionsOf);
-    l.piRoots = rootsOf(RootFamily::Pi, itself);
     l.droidRoots = rootsOf(RootFamily::Droid, droid::rootOf);
     l.qoderCliRoots = rootsOf(RootFamily::QoderCli, qoder::cliProjectsOf);
     l.codeBuddyCodeRoots = rootsOf(RootFamily::CodeBuddyCode, codebuddy::projectsOf);
@@ -232,6 +232,19 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         }
         return roots;
     };
+    // PI-Desktop's folder is looked up by fileRoots(), after Pi's own roots.
+    std::vector<std::string> pi;
+    for (const auto& entry : lists[RootFamily::Pi]) {
+        if (!entry.automatic) {
+            pi.push_back(paths::piRootOf(entry.path));
+            continue;
+        }
+        for (auto& root : paths::piOwnRoots(environment, home)) pi.push_back(std::move(root));
+        l.piDesktop = paths::PiDesktopHome::of(environment, home);
+        l.piDesktopPlace = pi.size();
+    }
+    l.piRoots = unique(pi);
+
     l.openCodeRoots = uniqueDatabases(databaseRoots(RootFamily::OpenCode), openCodeDatabase);
     l.zcodeRoots = uniqueDatabases(databaseRoots(RootFamily::ZCode), harness::zcodeDatabase);
 
@@ -317,7 +330,9 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     const auto add = [&](RootFamily family, const std::vector<std::string>& paths) {
         for (const auto& path : unique(paths)) roots.emplace_back(family, path);
     };
-    const auto pis = unique(piRoots);
+    auto pi = piRoots;
+    if (piDesktop) pi.insert(pi.begin() + static_cast<std::ptrdiff_t>(std::min(piDesktopPlace, pi.size())), piDesktop->sessionsNow());
+    const auto pis = unique(pi);
     auto codex = codexRoots;
     if (codexAutomatic && !codex.empty()) {
         const auto homes = paths::openClawCodexRoots(paths::openClawDatabases(openClawRoots));
@@ -339,6 +354,10 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     add(RootFamily::CodeBuddyCode, codeBuddyCodeRoots);
     add(RootFamily::CommandCode, commandCodeRoots);
     return roots;
+}
+
+bool SourceLocations::isPiDesktopOnly(const std::string& root) const {
+    return piDesktop && root == piDesktop->sessionsNow() && std::find(piRoots.begin(), piRoots.end(), root) == piRoots.end();
 }
 
 RootLayout SourceLocations::layoutOf(RootFamily family, const std::string& root) const {

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "agentspeed/json.hpp"
 #include "agentspeed/rfc3339.hpp"
@@ -153,7 +154,10 @@ std::unique_ptr<PiParser> PiParser::forPath(const std::string& path, Deduper& de
     return std::make_unique<PiParser>(path, deduper, pi::parentFileOf(path));
 }
 
-AgentLink PiParser::link() const { return {agentId(), LinkKind::PiPath, std::nullopt, parentPath_, headerMs_, 0}; }
+// A PI-Desktop transcript is one main session, wherever the file lies.
+AgentLink PiParser::link() const {
+    return {agentId(), LinkKind::PiPath, std::nullopt, desktop_ ? std::nullopt : parentPath_, headerMs(), 0};
+}
 
 void PiParser::reset() {
     TranscriptParser::reset();
@@ -162,12 +166,25 @@ void PiParser::reset() {
     context_ = ExecutionModes();
     headerSeen_ = false;
     headerMs_.reset();
+    readsFirstLine_ = true;
+    desktop_.reset();
     setSource(SourceKind::Pi);
     setSubagent(parentPath_.has_value());
 }
 
 void PiParser::feed(std::string_view text, ResponseSink& sink) {
+    if (std::exchange(readsFirstLine_, false)) {
+        json::Document doc;
+        if (doc.parse(text) && pi_desktop::isHeader(doc.root())) {
+            startDesktop(doc.root());
+            return;
+        }
+    }
     if (json::isBlank(text)) return;
+    if (desktop_) {
+        feedDesktop(text, sink);
+        return;
+    }
     bool malformed = false;
     auto line = pi::readLine(text, malformed);
     if (malformed) {
@@ -176,6 +193,38 @@ void PiParser::feed(std::string_view text, ResponseSink& sink) {
     }
     apply(*line, sink);
     observeText(text);
+}
+
+void PiParser::startDesktop(const json::Value& header) {
+    desktop_.emplace(header);
+    setSubagent(false);
+    setProject(std::string(pi_desktop::kNoProject));
+    markChanged();
+    if (const auto created = desktop_->headerMs()) touch(*created);
+}
+
+void PiParser::feedDesktop(std::string_view text, ResponseSink& sink) {
+    json::Document doc;
+    if (!doc.parse(text) || !doc.root().isObject()) {
+        countMalformed();
+        return;
+    }
+    const auto row = desktop_->read(doc.root(), [this](const std::string& key) { return deduper().ownedByOther(key, agentId()); });
+    if (row.lastMs) touch(*row.lastMs);
+    for (const auto& call : row.calls) {
+        ParsedResponse r;
+        r.key = call.key;
+        r.model = call.model;
+        r.startMs = call.startMs;
+        r.endMs = call.endMs;
+        r.firstMs = call.firstMs;
+        r.tokens = call.tokens;
+        emitChanged(std::move(r), sink);
+        if (call.isOwn) setModel(call.model);
+    }
+    const auto [phase, since] = desktop_->lanes().state();
+    showPhase(phase, since);
+    observe(doc.root(), text);
 }
 
 void PiParser::apply(const pi::Line& line, ResponseSink& sink) {
@@ -277,26 +326,25 @@ void PiParser::selectEffort(const std::optional<std::string>& level, ModeEvidenc
 void PiParser::emitResponse(const std::string& key, std::optional<std::int64_t> startMs, std::int64_t endMs, const pi::Call& call,
                             const std::optional<std::string>& model, const std::optional<std::string>& provider,
                             const ExecutionModes& modes, ResponseSink& sink) {
-    const bool completion = deduper().tryClaim(key, agentId());
     ParsedResponse r;
     r.key = key;
-    r.source = SourceKind::Pi;
-    r.agentId = agentId();
     r.model = model;
     r.startMs = startMs;
     r.endMs = endMs;
     r.tokens = call.tokens;
     r.provider = provider;
     r.modes = modes;
-    if (auto previous = responses_.find(key); previous != responses_.end()) {
-        const auto& p = previous->second;
-        if (p.startMs == r.startMs && p.endMs == r.endMs && p.tokens == r.tokens && p.model == r.model &&
-            p.provider == r.provider && p.modes == r.modes) {
-            return;
-        }
-    }
-    responses_[key] = r;
-    sink.onResponse(r, completion);
+    emitChanged(std::move(r), sink);
+}
+
+void PiParser::emitChanged(ParsedResponse response, ResponseSink& sink) {
+    response.source = SourceKind::Pi;
+    response.agentId = agentId();
+    const bool completion = deduper().tryClaim(response.key, agentId());
+    auto& held = responses_[response.key];
+    if (held == response) return;
+    held = std::move(response);
+    sink.onResponse(held, completion);
 }
 
 }  // namespace agentspeed

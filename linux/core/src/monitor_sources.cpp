@@ -234,7 +234,7 @@ std::pair<std::string, bool> Monitor::sourceStatus(SourceKind kind) const {
     const auto family = familyOf(kind);
     std::string first, detected;
     for (const auto& root : roots_) {
-        if (root.family != family) continue;
+        if (root.family != family || root.retired) continue;
         // Antigravity's row names a store rather than its `conversations` folder; Orca's session folder names itself.
         const auto named = family == RootFamily::Antigravity && root.layout == RootLayout::Family ? fsx::parentOf(root.path) : root.path;
         if (first.empty()) first = named;

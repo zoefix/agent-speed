@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
@@ -38,8 +39,26 @@ std::string normalizeRoot(const std::optional<std::string>& root);
 
 std::vector<std::string> ompRoots(const Environment& environment, const std::string& home);
 std::string ompDefaultRoot(const Environment& environment, const std::string& home);
-std::vector<std::string> piRoots(const Environment& environment, const std::string& home);
 std::string piDefaultRoot(const Environment& environment, const std::string& home);
+// Pi's own roots: the default one, then its custom session folder.
+std::vector<std::string> piOwnRoots(const Environment& environment, const std::string& home);
+// Where PI-Desktop keeps its data (METRICS 4.13): `$PI_DESKTOP_DATA_DIR` when it is an absolute path, else the folder its
+// relocation pointer names (`PI-Desktop/storage-location.json` in Electron's app data folder), else `~/.pi-desktop`.
+struct PiDesktopHome {
+    std::string chosen, pointer, fallback;
+
+    static PiDesktopHome of(const Environment& environment, const std::string& home);
+    // `<data>/sessions`. The pointer is read at every call: the data can move while the app runs.
+    std::string sessionsNow() const;
+};
+std::string piDesktopRoot(const Environment& environment, const std::string& home);
+// Every root of Pi's automatic entry: its own, then PI-Desktop's.
+std::vector<std::string> piRoots(const Environment& environment, const std::string& home);
+// `pi.sqlite` beside the folder of a PI-Desktop transcript.
+std::string piDesktopDatabaseOf(const std::string& transcript);
+// The root a user location of Pi names: the `sessions` folder of a PI-Desktop data folder, which holds `pi.sqlite`, else
+// the location itself.
+std::string piRootOf(const std::string& location);
 // omp roots that are neither a Pi root nor inside one (METRICS 4.7).
 std::vector<std::string> withoutPi(const std::vector<std::string>& omp, const std::vector<std::string>& pi);
 
@@ -77,7 +96,8 @@ std::string geminiSettingsOf(const std::vector<std::string>& roots, const Enviro
 
 // The root a user location names (METRICS 2, last column): an Antigravity store's `conversations`, a WorkBuddy data
 // folder's `projects`, a Kimi Code CLI or Grok Build data directory's `sessions`, a `.factory` folder's `sessions`, a
-// Qoder CLI, CodeBuddy Code or Command Code config folder's `projects`; any other location is the root itself.
+// Qoder CLI, CodeBuddy Code or Command Code config folder's `projects`, a PI-Desktop data folder's `sessions`; any other
+// location is the root itself.
 std::string userRoot(const std::string& path, RootFamily family);
 
 // A Hermes Agent root (METRICS 2, 4.15): the automatic home, or a user location (a home or one `logs` folder).
@@ -89,6 +109,10 @@ struct SourceLocations {
         workBuddyAiRoots, kimiRoots, grokBuildRoots, piRoots, droidRoots, qoderCliRoots, codeBuddyCodeRoots, commandCodeRoots;
     // One root per database: a root naming the database file of an earlier root is left out.
     std::vector<std::string> openCodeRoots, zcodeRoots;
+    // PI-Desktop's home while Pi's list holds the automatic entry, and the place of its folder among `piRoots`, which leaves
+    // it out: after Pi's own roots (METRICS 4.13).
+    std::optional<paths::PiDesktopHome> piDesktop;
+    std::size_t piDesktopPlace = 0;
     // OpenClaw's roots as resolved (the state folders found, then the user locations), and the user locations alone.
     std::vector<std::string> openClawRoots, openClawUserRoots;
     std::vector<HermesRoot> hermesRoots;
@@ -119,8 +143,11 @@ struct SourceLocations {
     static std::string defaultRoot(SourceKind source, const Environment& environment, const std::string& home);
 
     // Transcript roots in family order and list order, each path once per family; an omp root under a Pi root is Pi's.
-    // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now.
+    // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now, Pi's the folder
+    // PI-Desktop uses now.
     std::vector<std::pair<RootFamily, std::string>> fileRoots() const;
+    // Whether PI-Desktop alone names this Pi root: only the folder in force is read, the one its data left is a backup.
+    bool isPiDesktopOnly(const std::string& root) const;
     // How a root of fileRoots() holds its files: Orca's session folder as stores, one per slot.
     RootLayout layoutOf(RootFamily family, const std::string& root) const;
     // OpenClaw's roots now: the state folders found while the list holds the automatic entry, then the user locations.
