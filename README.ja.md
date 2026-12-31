@@ -92,7 +92,7 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 
 | ソース | フォルダ |
 | --- | --- |
-| Codex（CLI・IDE・デスクトップ） | `~/.codex/sessions` と `archived_sessions`、圧縮された記録を含む（または `$CODEX_HOME`） |
+| Codex（CLI・IDE・デスクトップ） | `~/.codex/sessions` と `archived_sessions`、圧縮された記録を含む（または `$CODEX_HOME`）、さらに Orca に追加したすべての Codex アカウント |
 | Claude Code（CLI・IDE） | `~/.claude/projects`（または `$CLAUDE_CONFIG_DIR/projects`） |
 | Claude Desktop（Code と agent セッション） | `~/.claude/projects`（自動で区別） |
 | DSH（`dsh`、デスクトップと CLI） | `~/.dsh/sessions`（または `$DSH_HOME/sessions`） |
@@ -105,7 +105,7 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | ZCode | `~/.zcode/cli/db/db.sqlite`（または `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（または `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（または `$GROK_HOME/sessions`） |
-| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（または `$PI_CODING_AGENT_DIR/sessions`）と、設定されていれば Pi 独自のセッションフォルダー |
+| Pi（Pi Coding Agent・PI-Desktop） | `~/.pi/agent/sessions`（または `$PI_CODING_AGENT_DIR/sessions`）と、設定されていれば Pi 独自のセッションフォルダー、さらに PI-Desktop の `~/.pi-desktop/sessions`（または `$PI_DESKTOP_DATA_DIR/sessions`、データを別の場所に移していればその場所） |
 | OpenClaw（このコンピューター上の Gateway） | エージェントのデータベース `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`。各プロファイルフォルダー `~/.openclaw-<プロファイル>` も含む（または `$OPENCLAW_STATE_DIR`） |
 | Hermes Agent | `~/.hermes/logs` と各プロファイルの `logs`（Windows は `%LOCALAPPDATA%\hermes`。または `$HERMES_HOME`） |
 | Factory Droid（`droid`・Factory Desktop） | `~/.factory/sessions` |
@@ -144,7 +144,7 @@ Qoder CLI と Qoder デスクトップアプリは、Qoder 独自のモデルで
 
 ローカルネットワーク（任意）：「設定 → API → ローカルネットワーク」でオンにしたときだけ動作します。アクセスキーを持つネットワーク内のデバイスは 1 つのポートからライブ速度を読み取れ（Bonjour 名 `_agentspeed._tcp`）、アプリは追加されたアドレスへ速度を送信します。送信先はローカルネットワークのアドレスに限られ、プロキシは使いません。送るのは出力速度、推定の割合、作業中のセッション数、1 分間の速度の推移、このコンピュータの名前だけで、会話の内容・モデル・プロジェクト・パス・費用は含みません。データはネットワーク内を平文で流れます。ネットワークのマスタースイッチがオフのときはポートを閉じ、何も送信しません。
 
-推論の強さと高速化：ほとんどの agent は、この 2 つを上記の記録に書き込みます。それ以外の場合、Agent Speed は読み取り専用でいくつかの項目を追加で読みますが、会話の内容は決して読みません。データベースは 3 つです：OpenClaw の `trajectory_runtime_events`（クエリで絞り込んだ `trace.metadata` 行のみ。そこから残すのも think level と fast mode だけで、圧縮された行はメモリ上で展開して破棄します）、WorkBuddy の `workbuddy.db`（`sessions.id` と `sessions.thought_level` のみ）、Hermes Agent の `state.db`（そのセッションの `model_config.reasoning_config` のみ）。これらを開くときに `-wal` や `-shm` は作成せず、Hermes のデータベースは短時間だけ開きます。設定ファイルはそれぞれ 1 項目だけ読みます：Codex `config.toml`（`service_tier`）、Gemini CLI `~/.gemini/settings.json`（その agent のモデルに一致する override の `thinkingLevel` または `thinkingBudget`）、Antigravity `~/.gemini/config/config.json`（`vertexServiceTier`）、WorkBuddy `settings.json`（`reasoningEffort`）、Hermes Agent `config.yaml`（`agent.reasoning_effort`、`agent.service_tier`）。設定ファイルにしかない値は、agent が実際に使っているとは限らないため「設定値」の印を付けて表示し、履歴や統計には含めず、送信もしません。どこにも記録されていない値は不明のままで、推測はしません。
+推論の強さと高速化：ほとんどの agent は、この 2 つを上記の記録に書き込みます。それ以外の場合、Agent Speed は読み取り専用でいくつかの項目を追加で読みますが、会話の内容は決して読みません。データベースは 4 つです：OpenClaw の `trajectory_runtime_events`（クエリで絞り込んだ `trace.metadata` 行のみ。そこから残すのも think level と fast mode だけで、圧縮された行はメモリ上で展開して破棄します）、WorkBuddy の `workbuddy.db`（`sessions.id` と `sessions.thought_level` のみ）、PI-Desktop の `pi.sqlite`（セッションの `thinking_level` とプロジェクトのフォルダーのみ）、Hermes Agent の `state.db`（そのセッションの `model_config.reasoning_config` のみ）。これらを開くときに `-wal` や `-shm` は作成せず、Hermes のデータベースは短時間だけ開きます。設定ファイルはそれぞれ 1 項目だけ読みます：Codex `config.toml`（`service_tier`）、Gemini CLI `~/.gemini/settings.json`（その agent のモデルに一致する override の `thinkingLevel` または `thinkingBudget`）、Antigravity `~/.gemini/config/config.json`（`vertexServiceTier`）、WorkBuddy `settings.json`（`reasoningEffort`）、Hermes Agent `config.yaml`（`agent.reasoning_effort`、`agent.service_tier`）。設定ファイルにしかない値は、agent が実際に使っているとは限らないため「設定値」の印を付けて表示し、履歴や統計には含めず、送信もしません。どこにも記録されていない値は不明のままで、推測はしません。
 
 性能スコア：Agent Speed は、応答の時間と token 数、ツール呼び出しの開始・終了の時刻とエラーの有無から各 agent の性能スコアを計算します。プロンプト、コマンド、ファイルの内容は使いません。使用履歴にはモデルごとの日別の合計だけを保存します。送信するのは、ライブ送信をオンにしてモデルの共有もオンのままにし、サービスが対応している場合だけで、内容は現在のスコアとモデルごとの性能統計（出力量と所要時間の合計、最初の出力までの時間の分布、思考、キャッシュ、ツール呼び出しの回数・所要時間・失敗数、アクティブ時間）です。これらはランキングと統計分析に使われます。個々のリクエストやツール呼び出しのデータ、プロンプト、コマンド、パス、時刻は送信しません。
 

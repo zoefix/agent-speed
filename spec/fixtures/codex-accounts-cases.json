@@ -1,0 +1,2672 @@
+{
+ "_comment": "Codex accounts (QUOTAS 3, 6, 10.1), written by spec/tools/codex_accounts.py --write and checked by quota_estimate.py --check-fixtures. `shown`: lines of several rollouts in reading order (`subagent`: the rollout is a sub-agent's); `shown[i]` is the step whose line gives the shown snapshot after step i, evaluated at that line's time (null: none yet), and `expected` the snapshot after the last step. `signIn`: the text of the default home's auth.json and of each account home's (null: no such file), whether Codex counts as signed in, and the account id each file names. `accounts`: cases of the estimate pipeline (as `pipeline` of quota-estimate-cases.json) whose `tokenCount` events may have `creatorId` (the rollout's creator_account_id), `first` (the rollout's first usable line) and `home` (the file is under an account home: the id its auth.json names, null when none); a `codexHomes` event says whether an account home shares its history.",
+ "version": 1,
+ "shown": [
+  {
+   "name": "two accounts at work",
+   "why": "the account whose turn began last keeps the display while the other goes on; a turn in the other takes it with its first line; each account shows its own newest line",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 1,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:07:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 11,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 21,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:08:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 2,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:09:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 12,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 21,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:10:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "user_message"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:11:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 3,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 3,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:12:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 13,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 22,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    3,
+    3,
+    5,
+    5,
+    5,
+    8,
+    9
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112720000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 13.0,
+      "resetsAtMs": 1796122800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 22.0,
+      "resetsAtMs": 1796371200000
+     }
+    ]
+   }
+  },
+  {
+   "name": "sub-agents",
+   "why": "a sub-agent's turn start is no activity of its account, its lines still refresh the snapshot",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T07:51:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:02:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 1,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b/sub",
+     "line": {
+      "timestamp": "2026-12-01T08:03:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     },
+     "subagent": true
+    },
+    {
+     "file": "b/sub",
+     "line": {
+      "timestamp": "2026-12-01T08:04:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 4,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 4,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     },
+     "subagent": true
+    },
+    {
+     "file": "a/sub",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     },
+     "subagent": true
+    },
+    {
+     "file": "a/sub",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 15,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 25,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     },
+     "subagent": true
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    7
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112360000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 15.0,
+      "resetsAtMs": 1796122800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1796371200000
+     }
+    ]
+   }
+  },
+  {
+   "name": "read from the middle",
+   "why": "without a turn start the first line read of the rollout counts as one, so two such rollouts do not take turns either",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:02:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 1,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:03:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 11,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 21,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:04:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 2,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    0,
+    1,
+    1,
+    3
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112240000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 2.0,
+      "resetsAtMs": 1796126400000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 2.0,
+      "resetsAtMs": 1796544000000
+     }
+    ]
+   }
+  },
+  {
+   "name": "one account, its week resets",
+   "why": "two sessions of one account; after the reset the older turn writes first, and the group of the past week gives way although its turn is the later one",
+   "steps": [
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-04T07:30:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-04T07:40:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-04T07:50:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 90,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-04T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 1,
+         "window_minutes": 10080,
+         "resets_at": 1796976000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-04T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796976060
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    null,
+    2,
+    3,
+    4
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796371560000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 2.0,
+      "resetsAtMs": 1796976060000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resets a little apart",
+   "why": "resets within 2 minutes of the group's first are one account, 3 minutes are not",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 10,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:02:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:03:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 11,
+         "window_minutes": 10080,
+         "resets_at": 1796371320
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:04:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 12,
+         "window_minutes": 10080,
+         "resets_at": 1796371080
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "c",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "c",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 50,
+         "window_minutes": 10080,
+         "resets_at": 1796371380
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:07:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 13,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    3,
+    4,
+    4,
+    6,
+    6
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112360000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 50.0,
+      "resetsAtMs": 1796371380000
+     }
+    ]
+   }
+  },
+  {
+   "name": "only the shown line's windows",
+   "why": "an account with a 7-day window alone never borrows another's 5-hour window; lines without a usable window change nothing",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:02:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:03:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:04:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    3,
+    3,
+    3
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112180000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 2.0,
+      "resetsAtMs": 1796544000000
+     }
+    ]
+   }
+  },
+  {
+   "name": "unknown resets",
+   "why": "longest windows without a reset time are one group",
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 10,
+         "window_minutes": 10080,
+         "resets_at": null
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:02:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:03:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 12,
+         "window_minutes": 10080,
+         "resets_at": null
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:04:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 11,
+         "window_minutes": 10080,
+         "resets_at": null
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    3,
+    4
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112240000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 11.0,
+      "resetsAtMs": null
+     }
+    ]
+   }
+  }
+ ],
+ "signIn": [
+  {
+   "name": "the default home",
+   "default": "{\"auth_mode\": \"chatgpt\", \"tokens\": {\"account_id\": \"acct-d\"}}",
+   "homes": [],
+   "signedIn": true,
+   "accountIds": [
+    "acct-d"
+   ]
+  },
+  {
+   "name": "an account home only",
+   "default": null,
+   "homes": [
+    "{\"auth_mode\": \"chatgpt\", \"tokens\": {\"account_id\": \"acct-1\"}}"
+   ],
+   "signedIn": true,
+   "accountIds": [
+    null,
+    "acct-1"
+   ]
+  },
+  {
+   "name": "the default home uses a key",
+   "default": "{\"auth_mode\": \"apikey\", \"OPENAI_API_KEY\": \"example\"}",
+   "homes": [
+    "{\"auth_mode\": \"apikey\", \"OPENAI_API_KEY\": \"example\"}",
+    "{\"auth_mode\": \"chatgpt\", \"tokens\": {\"account_id\": \"acct-2\"}}"
+   ],
+   "signedIn": true,
+   "accountIds": [
+    null,
+    null,
+    "acct-2"
+   ]
+  },
+  {
+   "name": "nobody",
+   "default": "{\"auth_mode\": \"apikey\", \"OPENAI_API_KEY\": \"example\"}",
+   "homes": [
+    null,
+    "{",
+    "[]"
+   ],
+   "signedIn": false,
+   "accountIds": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "tokens without an id",
+   "default": "{\"tokens\": {}}",
+   "homes": [
+    "{\"auth_mode\": \"chatgpt\", \"tokens\": {\"account_id\": \"\"}}"
+   ],
+   "signedIn": true,
+   "accountIds": [
+    null,
+    null
+   ]
+  }
+ ],
+ "accounts": [
+  {
+   "name": "short windows begun together",
+   "why": "two accounts begin their 5-hour windows a minute apart; the 7-day windows, which run at the same time, keep them two accounts, each named by the instance only it has",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793924933000,
+      "endMs": 1793924953000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793924954500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793942293
+       },
+       "secondary": {
+        "used_percent": 40,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793926013000,
+      "endMs": 1793926033000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793926034500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 11,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "5e1a5639de67d41d",
+     "2455cea2a847b06c",
+     "5e1a5639de67d41d"
+    ],
+    "instances": [
+     {
+      "account": "2455cea2a847b06c",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942293000,
+      "S": 1793924293000,
+      "Shi": 1793924293000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "2455cea2a847b06c",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "5e1a5639de67d41d",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 2,
+      "bounds": {
+       "lo": 25000000.0,
+       "hi": 100000000.0,
+       "offset": false
+      }
+     },
+     {
+      "account": "5e1a5639de67d41d",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 2,
+      "bounds": {
+       "lo": 8333333.333,
+       "hi": 11111111.111,
+       "offset": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a session that goes on under another account",
+   "why": "B's session is resumed under A: its later lines name A's windows, so they are A's, whoever created the rollout; the first line of each rollout names its creator",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793945893
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      },
+      "creatorId": "acct-b",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793925413000,
+      "endMs": 1793925433000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793925434500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 20,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793926613000,
+      "endMs": 1793926633000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793926634500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 21,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-b"
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "94ecc04a13f50058",
+     "01fccfd8942a9ddb",
+     "01fccfd8942a9ddb"
+    ],
+    "instances": [
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 2,
+      "bounds": {
+       "lo": 25000000.0,
+       "hi": 100000000.0,
+       "offset": false
+      }
+     },
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 2,
+      "bounds": {
+       "lo": 4545454.545,
+       "hi": 5263157.895,
+       "offset": false
+      }
+     },
+     {
+      "account": "94ecc04a13f50058",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "both windows begun together",
+   "why": "two accounts whose 5-hour and 7-day windows began within two minutes are one chain with two creators: every line takes its own rollout's, a rollout without one the newest",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 1,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793924933000,
+      "endMs": 1793924953000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793924954500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793942293
+       },
+       "secondary": {
+        "used_percent": 1,
+        "window_minutes": 10080,
+        "resets_at": 1794356293
+       }
+      },
+      "creatorId": "acct-b",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793926013000,
+      "endMs": 1793926033000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793926034500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 2,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a"
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fc",
+      "startMs": 1793926073000,
+      "endMs": 1793926093000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fc",
+      "ts": 1793926094500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 2,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "first": true
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "01fccfd8942a9ddb",
+     "94ecc04a13f50058",
+     "01fccfd8942a9ddb",
+     "94ecc04a13f50058"
+    ],
+    "instances": [
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 2,
+      "bounds": {
+       "lo": 25000000.0,
+       "hi": 100000000.0,
+       "offset": false
+      }
+     },
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 2,
+      "bounds": {
+       "lo": 33333333.333,
+       "hi": 200000000.0,
+       "offset": false
+      }
+     },
+     {
+      "account": "94ecc04a13f50058",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942293000,
+      "S": 1793924293000,
+      "Shi": 1793924233000,
+      "observations": 2,
+      "bounds": {
+       "lo": 25000000.0,
+       "hi": 100000000.0,
+       "offset": false
+      }
+     },
+     {
+      "account": "94ecc04a13f50058",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356293000,
+      "S": 1793751493000,
+      "Shi": 1793751433000,
+      "observations": 2,
+      "bounds": {
+       "lo": 33333333.333,
+       "hi": 200000000.0,
+       "offset": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "account homes without creators",
+   "why": "older rollouts name no creator: the home's auth.json does, for a file under an account home; a home whose sign-in cannot be read gives its chain no key, and the default sign-in names only the default home's",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "codexAuth",
+      "at": 1793924233000,
+      "accountId": "acct-d"
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "h1/f",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "h1/f",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "home": "acct-a"
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "h2/f",
+      "startMs": 1793925413000,
+      "endMs": 1793925433000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "h2/f",
+      "ts": 1793925434500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793945833
+       },
+       "secondary": {
+        "used_percent": 20,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      },
+      "home": null
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "f",
+      "startMs": 1793926013000,
+      "endMs": 1793926033000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "f",
+      "ts": 1793926034500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793949433
+       },
+       "secondary": {
+        "used_percent": 30,
+        "window_minutes": 10080,
+        "resets_at": 1794529033
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "01fccfd8942a9ddb",
+     "8beb64791995876b",
+     "8acc6906e1c7576a"
+    ],
+    "instances": [
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "8acc6906e1c7576a",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794529033000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "8beb64791995876b",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "shared history",
+   "why": "an account home's sessions folder is a link to ~/.codex: the default sign-in names no chain there, a creator still does",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "codexAuth",
+      "at": 1793924233000,
+      "accountId": "acct-d"
+     },
+     {
+      "type": "codexHomes",
+      "sharedHistory": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793925413000,
+      "endMs": 1793925433000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793925434500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793945833
+       },
+       "secondary": {
+        "used_percent": 20,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "01fccfd8942a9ddb",
+     "8beb64791995876b"
+    ],
+    "instances": [
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "8beb64791995876b",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "the week resets inside a short window",
+   "why": "the 7-day window ends while the 5-hour window runs: one account goes on, and a line with the 5-hour window alone is the same account",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 99,
+        "window_minutes": 10080,
+        "resets_at": 1793927833
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793929613000,
+      "endMs": 1793929633000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793929634500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 30,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 1,
+        "window_minutes": 10080,
+        "resets_at": 1794532633
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fc",
+      "startMs": 1793930213000,
+      "endMs": 1793930233000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fc",
+      "ts": 1793930234500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 31,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "4c8c86e357fe5ce5",
+     "4c8c86e357fe5ce5",
+     "4c8c86e357fe5ce5"
+    ],
+    "instances": [
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 3,
+      "bounds": {
+       "lo": 6250000.0,
+       "hi": 6896551.724,
+       "offset": false
+      }
+     },
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1793927833000,
+      "S": 1793323033000,
+      "Shi": 1793323033000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794532633000,
+      "S": 1793927833000,
+      "Shi": 1793927833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a short window alone, shared by two accounts",
+   "why": "a line with the 5-hour window alone does not say which of the two accounts that began it together it belongs to: it stays by itself",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793924933000,
+      "endMs": 1793924953000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793924954500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793942293
+       },
+       "secondary": {
+        "used_percent": 40,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      }
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fc",
+      "startMs": 1793925413000,
+      "endMs": 1793925433000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fc",
+      "ts": 1793925434500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 3,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "5e1a5639de67d41d",
+     "2455cea2a847b06c",
+     "4c8c86e357fe5ce5"
+    ],
+    "instances": [
+     {
+      "account": "2455cea2a847b06c",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942293000,
+      "S": 1793924293000,
+      "Shi": 1793924293000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "2455cea2a847b06c",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "5e1a5639de67d41d",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "5e1a5639de67d41d",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "creator before sign-in",
+   "why": "a creator decides over the sign-in of the moment, which a switch of accounts can outrun; without one the sign-in in force at the newest line does, as ever",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "codexAuth",
+      "at": 1793924233000,
+      "accountId": "acct-a"
+     },
+     {
+      "type": "codexAuth",
+      "at": 1793925433000,
+      "accountId": "acct-b"
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793925713000,
+      "endMs": 1793925733000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793925734500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793926013000,
+      "endMs": 1793926033000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793926034500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793945833
+       },
+       "secondary": {
+        "used_percent": 20,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      }
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "01fccfd8942a9ddb",
+     "94ecc04a13f50058"
+    ],
+    "instances": [
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942233000,
+      "S": 1793924233000,
+      "Shi": 1793924233000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "01fccfd8942a9ddb",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "94ecc04a13f50058",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  }
+ ]
+}

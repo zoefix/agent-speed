@@ -1,0 +1,1793 @@
+{
+ "_comment": "PI-Desktop's transcripts (METRICS 4.13), written by spec/tools/pi_desktop_fixtures.py and checked by spec/tools/pi_desktop_reference.py (reference.py --check-fixtures). Paths are relative to the fixtures folder; `pi-desktop/data` plays a data folder. `dataFolders`: the data folder from the environment, the home folder and the relocation pointer's document (null: no such file), and where that file is. `locations`: the root a user location names. `discover`: the files found under a location, sorted; `strays` are skipped. `formats`: whether a file's first line is PI-Desktop's. `order`: the files read completely in this order with one shared dedupe set; `files`: each one's agent state (project and current effort from `pi.sqlite`; `phaseSinceMs` only for PI-Desktop's format, null before the first change), its responses in emission order, its actions (METRICS 6.10) and each response's modes. `traces`: the state after the first n lines. `tailReads`: a file first read from a byte offset. `rewrites`: a file read as `before` and then replaced: `responses` are those of both versions, the later values winning.",
+ "version": 1,
+ "dataFolders": [
+  {
+   "why": "nothing set",
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {},
+   "pointer": null,
+   "data": "/home/dev/.pi-desktop",
+   "pointerPath": "/home/dev/.config/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "the variable, trimmed",
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {
+    "PI_DESKTOP_DATA_DIR": " /srv/pi "
+   },
+   "pointer": null,
+   "data": "/srv/pi",
+   "pointerPath": "/home/dev/.config/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "a relative variable counts as unset",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {
+    "PI_DESKTOP_DATA_DIR": "pi-data"
+   },
+   "pointer": {
+    "version": 1,
+    "roots": {
+     "data": "/Volumes/Big/pi",
+     "browser": "/Volumes/Big/pi-browser"
+    },
+    "backups": []
+   },
+   "data": "/Volumes/Big/pi",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "a blank variable, then the pointer",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {
+    "PI_DESKTOP_DATA_DIR": "  "
+   },
+   "pointer": {
+    "version": 1,
+    "roots": {
+     "data": "/Volumes/Big/pi",
+     "browser": "/Volumes/Big/pi-browser"
+    },
+    "backups": []
+   },
+   "data": "/Volumes/Big/pi",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "the variable before the pointer",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {
+    "PI_DESKTOP_DATA_DIR": "/srv/pi"
+   },
+   "pointer": {
+    "version": 1,
+    "roots": {
+     "data": "/Volumes/Big/pi",
+     "browser": "/Volumes/Big/pi-browser"
+    },
+    "backups": []
+   },
+   "data": "/srv/pi",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "a pointer to a relative folder",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {},
+   "pointer": {
+    "roots": {
+     "data": "Big/pi"
+    }
+   },
+   "data": "/Users/dev/.pi-desktop",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "a pointer without roots",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {},
+   "pointer": {
+    "roots": [
+     "/Volumes/Big/pi"
+    ]
+   },
+   "data": "/Users/dev/.pi-desktop",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "a pointer that is no object",
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {},
+   "pointer": [
+    "/Volumes/Big/pi"
+   ],
+   "data": "/Users/dev/.pi-desktop",
+   "pointerPath": "/Users/dev/Library/Application Support/PI-Desktop/storage-location.json"
+  },
+  {
+   "why": "Windows",
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {},
+   "pointer": null,
+   "data": "C:\\Users\\dev\\.pi-desktop",
+   "pointerPath": "C:\\Users\\dev\\AppData\\Roaming\\PI-Desktop\\storage-location.json"
+  },
+  {
+   "why": "Windows, moved to another drive",
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {
+    "APPDATA": "D:\\Roaming"
+   },
+   "pointer": {
+    "roots": {
+     "data": "E:/pi data"
+    }
+   },
+   "data": "E:/pi data",
+   "pointerPath": "D:\\Roaming\\PI-Desktop\\storage-location.json"
+  },
+  {
+   "why": "Windows, a variable without a drive",
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {
+    "PI_DESKTOP_DATA_DIR": "\\pi"
+   },
+   "pointer": null,
+   "data": "C:\\Users\\dev\\.pi-desktop",
+   "pointerPath": "C:\\Users\\dev\\AppData\\Roaming\\PI-Desktop\\storage-location.json"
+  },
+  {
+   "why": "Linux, another config folder",
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {
+    "XDG_CONFIG_HOME": "/srv/cfg"
+   },
+   "pointer": {
+    "roots": {
+     "data": "/data/pi"
+    }
+   },
+   "data": "/data/pi",
+   "pointerPath": "/srv/cfg/PI-Desktop/storage-location.json"
+  }
+ ],
+ "locations": {
+  "pi-desktop/data": "pi-desktop/data/sessions",
+  "pi-desktop/data/sessions": "pi-desktop/data/sessions",
+  "pi/agent/sessions": "pi/agent/sessions"
+ },
+ "discover": {
+  "pi-desktop/data": [
+   "pi-desktop/data/sessions/09e70004-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/570a0008-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/7a9e0006-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/9a71000a-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl",
+   "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl"
+  ],
+  "pi-desktop/data/sessions": [
+   "pi-desktop/data/sessions/09e70004-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/570a0008-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/7a9e0006-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/9a71000a-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl",
+   "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl"
+  ]
+ },
+ "strays": [
+  "pi-desktop/data/sessions/.hidden.jsonl",
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.inflight.json",
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.json.tmp",
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl.layout",
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.revisions.jsonl"
+ ],
+ "formats": {
+  "pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl": true,
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/09e70004-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/7a9e0006-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/570a0008-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl": true,
+  "pi-desktop/data/sessions/9a71000a-0000-4000-8000-000000000001.jsonl": false
+ },
+ "order": [
+  "pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl",
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/09e70004-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/7a9e0006-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/570a0008-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl",
+  "pi-desktop/data/sessions/9a71000a-0000-4000-8000-000000000001.jsonl"
+ ],
+ "files": {
+  "pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl": {
+   "source": "pi",
+   "project": "example-repo",
+   "model": "example-model-b",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1767603612900,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:0b1b2c3d-0000-4000-8000-000000000001",
+     "startMs": 1767603603000,
+     "endMs": 1767603604500,
+     "firstMs": null,
+     "model": "example-model-a",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 2000,
+     "cachedInput": 800,
+     "cacheWriteInput": 0,
+     "output": 300,
+     "reasoning": 180,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:0b1b2c3d-0000-4000-8000-000000000002",
+     "startMs": 1767603606000,
+     "endMs": 1767603608100,
+     "firstMs": null,
+     "model": "example-model-a",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 4500,
+     "cachedInput": 1800,
+     "cacheWriteInput": 100,
+     "output": 420,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:0b1b2c3d-0000-4000-8000-000000000003",
+     "startMs": 1767603612000,
+     "endMs": 1767603612900,
+     "firstMs": null,
+     "model": "example-model-b",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 5700,
+     "cachedInput": 2600,
+     "cacheWriteInput": 0,
+     "output": 90,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Bash",
+     "digest": "4cf29611a6693486",
+     "callMs": 1767603604000,
+     "resultMs": 1767603604040,
+     "failed": false,
+     "model": "example-model-a"
+    }
+   ],
+   "effort": {
+    "mode": "high",
+    "evidence": "selected"
+   },
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:0b1b2c3d-0000-4000-8000-000000000001": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:0b1b2c3d-0000-4000-8000-000000000002": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:0b1b2c3d-0000-4000-8000-000000000003": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1767603612900,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/71e10001-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "atlas",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796202080500,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:t-1",
+     "startMs": 1796202001600,
+     "endMs": 1796202005600,
+     "firstMs": 1796202003100,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 1550,
+     "cachedInput": 500,
+     "cacheWriteInput": 50,
+     "output": 200,
+     "reasoning": 120,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-2",
+     "startMs": 1796202009600,
+     "endMs": 1796202012100,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 20,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-3",
+     "startMs": 1796202020000,
+     "endMs": 1796202023000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 30,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-4",
+     "startMs": null,
+     "endMs": 1796202031800,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 40,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-5",
+     "startMs": null,
+     "endMs": 1796202040000,
+     "firstMs": null,
+     "model": null,
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-6",
+     "startMs": 1796202050000,
+     "endMs": 1796202052000,
+     "firstMs": 1796202050000,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 60,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-7",
+     "startMs": null,
+     "endMs": 1796202060000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 70,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-8",
+     "startMs": 1796202070000,
+     "endMs": 1796202071000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 80,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:t-9",
+     "startMs": null,
+     "endMs": 1796202080500,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 90,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:t-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-3": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-4": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-5": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-6": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-7": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-8": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:t-9": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796202080500,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796205635000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:s-1",
+     "startMs": 1796205601500,
+     "endMs": 1796205603000,
+     "firstMs": 1796205601900,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:s-2",
+     "startMs": 1796205605800,
+     "endMs": 1796205606800,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 11,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:s-3",
+     "startMs": null,
+     "endMs": 1796205621400,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 5,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:s-4",
+     "startMs": 1796205630800,
+     "endMs": 1796205632000,
+     "firstMs": 1796205631100,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 12,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:s-5",
+     "startMs": 1796205633900,
+     "endMs": 1796205634900,
+     "firstMs": 1796205634100,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 13,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Read",
+     "digest": "0cfb2bff76a15ece",
+     "callMs": 1796205603050,
+     "resultMs": 1796205603400,
+     "failed": false,
+     "model": "nova-large"
+    },
+    {
+     "tool": "Bash",
+     "digest": "4cf29611a6693486",
+     "callMs": 1796205603060,
+     "resultMs": 1796205605060,
+     "failed": true,
+     "model": "nova-large"
+    },
+    {
+     "tool": "RunCode",
+     "digest": "486d9affb60dbb00",
+     "callMs": 1796205606900,
+     "resultMs": 1796205608000,
+     "failed": true,
+     "model": "nova-large"
+    }
+   ],
+   "effort": {
+    "mode": "off",
+    "evidence": "selected"
+   },
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:s-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:s-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:s-3": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:s-4": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:s-5": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796205634900,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796209223000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:a-1",
+     "startMs": 1796209201500,
+     "endMs": 1796209203000,
+     "firstMs": 1796209202000,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-2",
+     "startMs": 1796209204000,
+     "endMs": 1796209206000,
+     "firstMs": 1796209204300,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 50,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 20,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-3",
+     "startMs": 1796209208000,
+     "endMs": 1796209209500,
+     "firstMs": 1796209208200,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 60,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 30,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-4",
+     "startMs": 1796209210000,
+     "endMs": 1796209211000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 11,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-5",
+     "startMs": 1796209211700,
+     "endMs": 1796209213000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 12,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-6",
+     "startMs": 1796209213500,
+     "endMs": 1796209215000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 70,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 40,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-7",
+     "startMs": 1796209216800,
+     "endMs": 1796209218000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 13,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-8",
+     "startMs": 1796209220000,
+     "endMs": 1796209221000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 80,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:a-9",
+     "startMs": 1796209222000,
+     "endMs": 1796209223000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 90,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 60,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Task",
+     "digest": "0e5584a0e51c8e6f",
+     "callMs": 1796209203100,
+     "resultMs": 1796209209600,
+     "failed": false,
+     "model": "nova-large"
+    },
+    {
+     "tool": "Task",
+     "digest": "9f50d4ea2d6004b3",
+     "callMs": 1796209211100,
+     "resultMs": 1796209211200,
+     "failed": false,
+     "model": "nova-large"
+    }
+   ],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:a-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-3": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-4": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-5": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-6": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-7": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-8": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:a-9": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796209221000,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/09e70004-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796216399700,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:o-1",
+     "startMs": null,
+     "endMs": 1796212804500,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 115,
+     "cachedInput": 10,
+     "cacheWriteInput": 5,
+     "output": 40,
+     "reasoning": 8,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:o-2",
+     "startMs": null,
+     "endMs": 1796212804500,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 200,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:img-1",
+     "startMs": null,
+     "endMs": 1796212809000,
+     "firstMs": null,
+     "model": "pixel-1",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 40,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 1200,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:img-2",
+     "startMs": null,
+     "endMs": 1796212809000,
+     "firstMs": null,
+     "model": "pixel-1",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 41,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 1100,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:o-3",
+     "startMs": 1796212809800,
+     "endMs": 1796212810800,
+     "firstMs": 1796212810000,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 300,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 60,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:cmp-1",
+     "startMs": null,
+     "endMs": 1796212812000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 4200,
+     "cachedInput": 1000,
+     "cacheWriteInput": 200,
+     "cacheWrite1hInput": 150,
+     "output": 400,
+     "reasoning": 100
+    },
+    {
+     "key": "pi-desktop:o-5",
+     "startMs": 1796212814900,
+     "endMs": 1796212815500,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 10,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 21,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:o-6",
+     "startMs": 1796216398700,
+     "endMs": 1796216399700,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 400,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 70,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "ImageGen",
+     "digest": "eef46741adfc3a9f",
+     "callMs": 1796212805000,
+     "resultMs": 1796212809000,
+     "failed": false,
+     "model": "nova-mini"
+    }
+   ],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:o-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:o-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:img-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:img-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:o-3": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:cmp-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:o-5": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:o-6": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796216399700,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796216403000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:f-1",
+     "startMs": 1796216401500,
+     "endMs": 1796216403000,
+     "firstMs": 1796216401900,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 500,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 80,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:f-1": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796216403000,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/7a9e0006-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796220014000,
+   "malformedLines": 3,
+   "responses": [
+    {
+     "key": "pi-desktop:odd",
+     "startMs": 1796220005000,
+     "endMs": 1796220006500,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 0,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 12,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:y-1",
+     "startMs": 1796220013000,
+     "endMs": 1796220014000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 1000000000000,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:odd": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:y-1": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796220014000,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796223608000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:old-1",
+     "startMs": 1796223601500,
+     "endMs": 1796223603000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:old-2",
+     "startMs": null,
+     "endMs": 1796223606000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 11,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:old-3",
+     "startMs": null,
+     "endMs": 1796223608000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 12,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Bash",
+     "digest": "4cf29611a6693486",
+     "callMs": 1796223603100,
+     "resultMs": 1796223604000,
+     "failed": false,
+     "model": "nova-large"
+    }
+   ],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:old-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:old-2": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:old-3": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796223608000,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/570a0008-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "pi-desktop",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "generating",
+   "inFlightStartMs": 1796227200000,
+   "lastLineMs": 1796227200000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:h-1",
+     "startMs": 1796198400000,
+     "endMs": 1796198401000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:h-1": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796227200000,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "atlas",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796230820800,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi-desktop:w-1",
+     "startMs": 1796230801500,
+     "endMs": 1796230803000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-3",
+     "startMs": 1796230805000,
+     "endMs": 1796230807000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 30,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-4",
+     "startMs": 1796230808000,
+     "endMs": 1796230809000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 40,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-5",
+     "startMs": 1796230819800,
+     "endMs": 1796230820800,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ],
+   "actions": [
+    {
+     "tool": "Task",
+     "digest": "9f50d4ea2d6004b3",
+     "callMs": 1796230803100,
+     "resultMs": 1796230803200,
+     "failed": false,
+     "model": "nova-large"
+    }
+   ],
+   "effort": {
+    "mode": "xhigh",
+    "evidence": "selected"
+   },
+   "speed": null,
+   "responseModes": {
+    "pi-desktop:w-1": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:w-3": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:w-4": {
+     "effort": null,
+     "speed": null
+    },
+    "pi-desktop:w-5": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "phaseSinceMs": 1796230820800,
+   "parentFile": null
+  },
+  "pi-desktop/data/sessions/9a71000a-0000-4000-8000-000000000001.jsonl": {
+   "source": "pi",
+   "project": "native",
+   "model": "nova-large",
+   "isSubagent": false,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796234403000,
+   "malformedLines": 0,
+   "responses": [
+    {
+     "key": "pi:e2:1796234401100",
+     "startMs": 1796234401100,
+     "endMs": 1796234402900,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": "nova",
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 25,
+     "reasoning": 0
+    }
+   ],
+   "actions": [],
+   "effort": null,
+   "speed": null,
+   "responseModes": {
+    "pi:e2:1796234401100": {
+     "effort": null,
+     "speed": null
+    }
+   },
+   "parentFile": null
+  }
+ },
+ "traces": [
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 1,
+   "phase": "idle",
+   "phaseSinceMs": null,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 2,
+   "phase": "generating",
+   "phaseSinceMs": 1796205601000,
+   "inFlightStartMs": 1796205601000
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 3,
+   "phase": "tools",
+   "phaseSinceMs": 1796205603000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 4,
+   "phase": "generating",
+   "phaseSinceMs": 1796205603400,
+   "inFlightStartMs": 1796205603400
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 5,
+   "phase": "generating",
+   "phaseSinceMs": 1796205605060,
+   "inFlightStartMs": 1796205605060
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 6,
+   "phase": "tools",
+   "phaseSinceMs": 1796205606800,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 7,
+   "phase": "tools",
+   "phaseSinceMs": 1796205606800,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 8,
+   "phase": "generating",
+   "phaseSinceMs": 1796205608000,
+   "inFlightStartMs": 1796205608000
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 9,
+   "phase": "generating",
+   "phaseSinceMs": 1796205608500,
+   "inFlightStartMs": 1796205608500
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 10,
+   "phase": "generating",
+   "phaseSinceMs": 1796205609000,
+   "inFlightStartMs": 1796205609000
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 11,
+   "phase": "idle",
+   "phaseSinceMs": 1796205609800,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 12,
+   "phase": "generating",
+   "phaseSinceMs": 1796205620000,
+   "inFlightStartMs": 1796205620000
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 13,
+   "phase": "idle",
+   "phaseSinceMs": 1796205621400,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 15,
+   "phase": "idle",
+   "phaseSinceMs": 1796205632000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 16,
+   "phase": "generating",
+   "phaseSinceMs": 1796205633000,
+   "inFlightStartMs": 1796205633000
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 17,
+   "phase": "idle",
+   "phaseSinceMs": 1796205634900,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/57a7e002-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 18,
+   "phase": "idle",
+   "phaseSinceMs": 1796205634900,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 3,
+   "phase": "tools",
+   "phaseSinceMs": 1796209203000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 4,
+   "phase": "tools",
+   "phaseSinceMs": 1796209206000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 5,
+   "phase": "generating",
+   "phaseSinceMs": 1796209207000,
+   "inFlightStartMs": 1796209207000
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 6,
+   "phase": "tools",
+   "phaseSinceMs": 1796209203000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 7,
+   "phase": "generating",
+   "phaseSinceMs": 1796209209600,
+   "inFlightStartMs": 1796209209600
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 8,
+   "phase": "tools",
+   "phaseSinceMs": 1796209211000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 9,
+   "phase": "generating",
+   "phaseSinceMs": 1796209211200,
+   "inFlightStartMs": 1796209211200
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 10,
+   "phase": "generating",
+   "phaseSinceMs": 1796209211200,
+   "inFlightStartMs": 1796209211200
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 11,
+   "phase": "tools",
+   "phaseSinceMs": 1796209215000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 12,
+   "phase": "generating",
+   "phaseSinceMs": 1796209216000,
+   "inFlightStartMs": 1796209216000
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 13,
+   "phase": "idle",
+   "phaseSinceMs": 1796209218000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 14,
+   "phase": "generating",
+   "phaseSinceMs": 1796209219000,
+   "inFlightStartMs": 1796209219000
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 15,
+   "phase": "idle",
+   "phaseSinceMs": 1796209221000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/a6e70003-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 16,
+   "phase": "idle",
+   "phaseSinceMs": 1796209221000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 3,
+   "phase": "idle",
+   "phaseSinceMs": 1796223603000,
+   "inFlightStartMs": null
+  },
+  {
+   "file": "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 4,
+   "phase": "generating",
+   "phaseSinceMs": 1796223604000,
+   "inFlightStartMs": 1796223604000
+  },
+  {
+   "file": "pi-desktop/data/sessions/1e6a0007-0000-4000-8000-000000000001.jsonl",
+   "afterLine": 5,
+   "phase": "idle",
+   "phaseSinceMs": 1796223606000,
+   "inFlightStartMs": null
+  }
+ ],
+ "tailReads": [
+  {
+   "file": "pi-desktop/data/sessions/f0420005-0000-4000-8000-000000000001.jsonl",
+   "offset": 130,
+   "phase": "idle",
+   "inFlightStartMs": null,
+   "lastLineMs": 1796216403000,
+   "responseKeys": [
+    "pi-desktop:f-1"
+   ]
+  }
+ ],
+ "rewrites": [
+  {
+   "file": "pi-desktop/data/sessions/4e340009-0000-4000-8000-000000000001.jsonl",
+   "before": "pi-desktop/before/4e340009-0000-4000-8000-000000000001.jsonl",
+   "phaseBefore": "tools",
+   "phase": "idle",
+   "model": "nova-large",
+   "responses": [
+    {
+     "key": "pi-desktop:w-1",
+     "startMs": 1796230801500,
+     "endMs": 1796230803000,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 10,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-2",
+     "startMs": 1796230803800,
+     "endMs": 1796230804800,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 20,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-3",
+     "startMs": 1796230805000,
+     "endMs": 1796230807000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 30,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-4",
+     "startMs": 1796230808000,
+     "endMs": 1796230809000,
+     "firstMs": null,
+     "model": "nova-mini",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 40,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    },
+    {
+     "key": "pi-desktop:w-5",
+     "startMs": 1796230819800,
+     "endMs": 1796230820800,
+     "firstMs": null,
+     "model": "nova-large",
+     "provider": null,
+     "fast": false,
+     "final": true,
+     "input": 100,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "output": 50,
+     "reasoning": 0,
+     "cacheWrite1hInput": 0
+    }
+   ]
+  }
+ ]
+}
