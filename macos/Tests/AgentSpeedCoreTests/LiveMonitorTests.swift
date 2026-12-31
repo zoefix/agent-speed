@@ -6,6 +6,34 @@ import Testing
 @MainActor
 @Suite("Live monitor", .serialized)
 struct LiveMonitorTests {
+    @Test func peerFeedReadsKeepConstantCallbackDepth() throws {
+        let feed = PeerFrameFeed()
+        let depths = OSAllocatedUnfairLock(initialState: [Int]())
+        feed.set { frame in
+            if frame.nowMs == 0 || frame.nowMs == 64 {
+                let depth = Thread.callStackReturnAddresses.count
+                depths.withLock { $0.append(depth) }
+            }
+        }
+        // Keep the sample short so a regression fails an assertion before exhausting the stack.
+        for tick in 0...64 { feed.send(PeerLiveFrame(nowMs: Int64(tick))) }
+        let samples = depths.withLock { $0 }
+        try #require(samples.count == 2)
+        try #require(samples[1] <= samples[0] + 4)
+        let delivered = OSAllocatedUnfairLock(initialState: 0)
+        feed.set { _ in delivered.withLock { $0 += 1 } }
+        for tick in 0..<10_000 { feed.send(PeerLiveFrame(nowMs: Int64(tick))) }
+        #expect(delivered.withLock { $0 } == 10_000)
+        feed.set(nil)
+        var captured = false
+        func capture() -> PeerLiveFrame {
+            captured = true
+            return PeerLiveFrame(nowMs: 0)
+        }
+        feed.send(capture())
+        #expect(!captured)
+    }
+
     static func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {

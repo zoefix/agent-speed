@@ -1,6 +1,23 @@
 import Foundation
 import os
 
+struct PeerFrameFeed: Sendable {
+    typealias Handler = @Sendable (PeerLiveFrame) -> Void
+    // A bare Handler? as generic inout state can acquire another pair of Swift
+    // reabstraction thunks on each withLock read, eventually overflowing the monitor stack.
+    private struct State: Sendable { var handler: Handler? }
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func set(_ handler: Handler?) {
+        state.withLock { $0.handler = handler }
+    }
+
+    func send(_ frame: @autoclosure () -> PeerLiveFrame) {
+        let snapshot = state.withLock { $0 }
+        snapshot.handler?(frame())
+    }
+}
+
 /// Runs a `TranscriptSession` on a private serial queue: seeding, FSEvents, the fallback stat loop,
 /// rediscovery and periodic publishing.
 ///
@@ -30,7 +47,7 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
     /// The remote hosts' received state (REMOTE 7), kept by the owner across restarts.
     private let remoteFeed: RemoteFeed?
     /// Local peer frames. Touched from the owner's queue and from `queue`.
-    private let peerFeed = OSAllocatedUnfairLock<(@Sendable (PeerLiveFrame) -> Void)?>(initialState: nil)
+    private let peerFeed = PeerFrameFeed()
 
     private var session: TranscriptSession?
     /// The stored performance history (METRICS 6.11), applied to every session this core creates.
@@ -107,7 +124,7 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
     }
 
     func setPeerFeed(_ feed: (@Sendable (PeerLiveFrame) -> Void)?) {
-        peerFeed.withLock { $0 = feed }
+        peerFeed.set(feed)
         guard feed != nil else { return }
         // Seed a new reader immediately, even when no local roots are available and ticks are paused.
         queue.async { [weak self] in
@@ -342,12 +359,11 @@ final class MonitorCore: RemoteFeedSink, @unchecked Sendable {
 
     /// Seeding frames carry only progress. A full frame is this computer's engine state, never a remote host's.
     private func emitPeer(session: TranscriptSession, context: SnapshotContext, now: Date) {
-        guard let feed = peerFeed.withLock({ $0 }) else { return }
-        feed(PeerLiveCapture.frame(session: session, context: context, nowMs: Clock.milliseconds(now)))
+        peerFeed.send(PeerLiveCapture.frame(session: session, context: context, nowMs: Clock.milliseconds(now)))
     }
 
     private func emitPeerProgress(_ progress: Double, now: Date) {
-        peerFeed.withLock { $0 }?(PeerLiveFrame.seeding(nowMs: Clock.milliseconds(now), progress: progress))
+        peerFeed.send(PeerLiveFrame.seeding(nowMs: Clock.milliseconds(now), progress: progress))
     }
 
     // MARK: - Helpers
