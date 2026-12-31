@@ -188,7 +188,9 @@ public sealed class OrcaCodexHomesTests : IDisposable
         Assert.Equal([$"{OrcaTree.Accounts}/two/home/sessions/{Day}/{Name("bbbb")}", $"{OrcaTree.Store}/{Day}/{Name("aaaa")}"], Read(core));
         Assert.Equal(110, TodayOutput(core));
 
-        // The account a user also listed by hand stays listed when Orca drops it.
+        // The account a user also listed by hand stays listed when Orca drops it. The link goes first: .NET fails on a junction
+        // inside a folder it deletes.
+        Directory.Delete(_tree.At($"{OrcaTree.Accounts}/one/home/sessions"));
         Directory.Delete(_tree.At(OrcaTree.Accounts), recursive: true);
         core.Rediscover(Now, Today, CancellationToken.None);
         Assert.Equal([_tree.At(OrcaTree.Store), _tree.At($"{OrcaTree.Accounts}/two/home/sessions")], Codex(core.Roots));
