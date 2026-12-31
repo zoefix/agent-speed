@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "agentspeed/json.hpp"
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/quota/files.hpp"
 #include "protocol.hpp"
 
@@ -62,10 +63,11 @@ private:
 
 // QUOTAS 10.2 for Codex on a host: the `plan_type` of the rate limits behind the collector's snapshot, else the newest
 // non-null one seen for the same account in this session (newer Codex builds write null). Fed beside the collector with
-// its rule: a line with a window and a newer time gives the snapshot. Thread-safe, like the collector.
+// its rule: a line with a window and a newer time gives the snapshot. Thread-safe, like the collector. With several Codex
+// homes CodexAccounts tells the plan.
 class CodexPlans {
 public:
-    void observe(const json::Value& rateLimits, std::int64_t timestampMs);
+    void observe(const quota::RateLimitLine& line);
     // The account in force by its identity (AccountFacts; nullopt: none); the lines that follow count for it.
     void setAccount(const std::optional<std::string>& identity);
     // Off, as the collector: lines are dropped and the snapshot's plan goes.

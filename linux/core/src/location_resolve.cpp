@@ -130,7 +130,7 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClawRootsOf(lists, environment, home)))) {
                 roots.push_back(std::move(root));
             }
-            const auto orca = codex::OrcaFolders::of(environment, home).homesNow();
+            const auto orca = paths::OrcaCodexFolders::of(environment, home).homesNow();
             roots.insert(roots.end(), orca.roots.begin(), orca.roots.end());
             return roots;
         }
@@ -197,7 +197,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         codexEntries.push_back(entry.automatic ? defaultRoot(SourceKind::Codex, environment, home) : entry.path);
     }
     l.codexRoots = unique(codexEntries);
-    l.orcaCodex = codex::OrcaFolders::of(environment, home);
+    l.orcaCodex = paths::OrcaCodexFolders::of(environment, home);
     l.claudeRoots = rootsOf(RootFamily::Claude, itself);
     l.dshRoots = rootsOf(RootFamily::DeepSeek, itself);
     l.geminiRoots = rootsOf(RootFamily::Gemini, itself);
@@ -328,7 +328,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     return l;
 }
 
-std::vector<std::string> SourceLocations::codexRootsWith(const std::vector<std::string>& openClaw, const codex::OrcaHomes& orca) const {
+std::vector<std::string> SourceLocations::codexRootsWith(const std::vector<std::string>& openClaw, const paths::OrcaCodexHomes& orca) const {
     if (!codexAutomatic || codexRoots.empty()) return unique(codexRoots);
     std::vector<std::string> roots{codexRoots.front()};
     for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClaw))) roots.push_back(std::move(root));
@@ -337,12 +337,12 @@ std::vector<std::string> SourceLocations::codexRootsWith(const std::vector<std::
     return unique(roots);
 }
 
-bool SourceLocations::isOrcaOnly(const std::string& root, const codex::OrcaHomes& orca) const {
+bool SourceLocations::isOrcaOnly(const std::string& root, const paths::OrcaCodexHomes& orca) const {
     const auto isIn = [&](const std::vector<std::string>& roots) { return std::find(roots.begin(), roots.end(), root) != roots.end(); };
     return isIn(orca.roots) && !isIn(codexRoots);
 }
 
-std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots(const codex::OrcaHomes& orca) const {
+std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots(const paths::OrcaCodexHomes& orca) const {
     std::vector<std::pair<RootFamily, std::string>> roots;
     const auto add = [&](RootFamily family, const std::vector<std::string>& paths) {
         for (const auto& path : unique(paths)) roots.emplace_back(family, path);

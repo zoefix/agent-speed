@@ -1,8 +1,8 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 #include "agentspeed/discovery.hpp"
@@ -21,15 +21,12 @@ public:
     // stays in use; else the first in root order, then in path order, is.
     void update(const std::vector<const Files*>& roots, const std::function<bool(const discovery::DiscoveredFile&)>& inUse);
 
-    // Every file with several names: the one in use, then the others.
-    const std::vector<std::vector<std::string>>& linked() const { return linked_; }
-    // The path is another name of a file that is read.
-    bool skips(const std::string& path) const { return skipped_.contains(path); }
-    void removeSkipped(Files& files) const;
+    // The other names, which are not read, each with the name in use of its file.
+    const std::map<std::string, std::string>& aliases() const { return aliases_; }
+    void removeAliases(Files& files) const;
 
 private:
-    std::vector<std::vector<std::string>> linked_;
-    std::unordered_set<std::string> skipped_;
+    std::map<std::string, std::string> aliases_;
 };
 
 }  // namespace agentspeed

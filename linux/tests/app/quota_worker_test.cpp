@@ -71,13 +71,16 @@ protected:
     void TearDown() override {
         worker_.reset();
         QDir(home() + QStringLiteral("/.config/Claude")).removeRecursively();
+        QDir(home() + QStringLiteral("/.config/orca")).removeRecursively();
         QDir(home() + QStringLiteral("/.local/share/agent-speed")).removeRecursively();
         QFile::remove(home() + QStringLiteral("/.claude.json"));
     }
     void observeCodex() {
         agentspeed::json::Document doc;
         ASSERT_TRUE(doc.parse(R"({"limit_id":"codex","primary":{"used_percent":23.0,"window_minutes":10080,"resets_at":1794897479}})"));
-        codex_->observe(doc.root(), 1794337882318);
+        const auto line = quota::rateLimitLineOf("/s/rollout-a.jsonl", 1794337882318, doc.root());
+        ASSERT_TRUE(line);
+        codex_->observe(*line);
     }
     void apply(QuotaWorkerSettings settings) {
         const int before = publications_;
@@ -121,9 +124,9 @@ TEST_F(QuotaWorkerGate, ADisabledSourceReadsAndShowsNothing) {
     s.switchesOn = {"quotaClaudeDesktop", "quotaClaudeCli"};
     apply(s);
     ASSERT_TRUE(pump([&] { return !find(last_, SourceKind::Codex); }));
-    EXPECT_FALSE(codex_->snapshot());
+    EXPECT_FALSE(codex_->snapshot(0));
     observeCodex();
-    EXPECT_FALSE(codex_->snapshot());
+    EXPECT_FALSE(codex_->snapshot(0));
 
     // Enabled again: the cache is searched again and the next Codex line counts.
     s.enabled = {SourceKind::Codex, SourceKind::ClaudeCode, SourceKind::ClaudeDesktop};
@@ -134,6 +137,20 @@ TEST_F(QuotaWorkerGate, ADisabledSourceReadsAndShowsNothing) {
     // The bridge is off: no Claude Code row and no CLI status.
     EXPECT_FALSE(find(last_, SourceKind::ClaudeCode));
     EXPECT_EQ(last_.cliState, QStringLiteral("off"));
+}
+
+// QUOTAS 6: a sign-in in one of Orca's account homes counts when nobody is signed in to ~/.codex.
+TEST_F(QuotaWorkerGate, AnAccountHomeOfOrcaCountsAsSignedIn) {
+    ASSERT_TRUE(home().startsWith(QDir::tempPath())) << home().toStdString();
+    ASSERT_FALSE(QFile::exists(home() + QStringLiteral("/.codex/auth.json")));
+    write(home() + QStringLiteral("/.config/orca/codex-accounts/a/home/auth.json"),
+          R"({"auth_mode":"chatgpt","tokens":{"account_id":"acct-1"}})");
+    QuotaWorkerSettings s;
+    s.enabled = {SourceKind::Codex};
+    s.switchesOn = {"quotaCodex"};
+    apply(s);
+    ASSERT_TRUE(pump([&] { return find(last_, SourceKind::Codex) != nullptr; }));
+    EXPECT_TRUE(find(last_, SourceKind::Codex)->signedIn);
 }
 
 // QUOTAS 5.6: Claude Code's row joins the bridge's file with the CLI's usage cache, read only while the bridge's switch

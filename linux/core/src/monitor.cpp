@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "agentspeed/antigravity.hpp"
-#include "agentspeed/codex_parser.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/gemini_parser.hpp"
@@ -79,7 +78,8 @@ Monitor::Monitor(MonitorConfig config)
     if (familyEnabled(RootFamily::Gemini)) {
         for (const auto& [root, settings] : config_.locations.geminiSettings) modeContext_.setGeminiSettings(root, settings);
     }
-    for (const auto& [family, path] : config_.locations.fileRoots()) addRoot(family, path);
+    orcaHomes_ = config_.locations.orcaCodex.homesNow();
+    for (const auto& [family, path] : config_.locations.fileRoots(orcaHomes_)) addRoot(family, path);
     initSources();
     refreshAvailability();
 }
@@ -127,7 +127,9 @@ void Monitor::addRoot(RootFamily family, const std::string& path) {
                              ? paths::workBuddyDataFolderOf(path)
                              : path;
     root.enabled = familyEnabled(family);
-    root.piDesktop = family == RootFamily::Pi && config_.locations.isPiDesktopOnly(path);
+    root.whileFound = (family == RootFamily::Pi && config_.locations.isPiDesktopOnly(path)) ||
+                      (family == RootFamily::Codex && config_.locations.isOrcaOnly(path, orcaHomes_));
+    root.rank = roots_.size();
     if (root.enabled && root.layout == RootLayout::OrcaSlots) {
         modeContext_.addOrcaSessions(path, config_.locations.orcaConfig);
     } else if (root.enabled) {
@@ -175,25 +177,6 @@ Monitor::Tracked& Monitor::track(std::size_t root, const std::string& path) {
     return ref;
 }
 
-void Monitor::observeRateLimits(Tracked& file) {
-    auto* codex = dynamic_cast<CodexParser*>(file.parser.get());
-    if (!codex || (!rateLimitObserver_ && !rateLimitLineObserver_)) return;
-    codex->setRateLimitObserver([this, agent = codex->agentId()](const json::Value& limits, std::int64_t ts) {
-        if (rateLimitObserver_) rateLimitObserver_(limits, ts);
-        if (rateLimitLineObserver_) rateLimitLineObserver_(agent, limits, ts);
-    });
-}
-
-void Monitor::setRateLimitObserver(std::function<void(const json::Value&, std::int64_t)> observer) {
-    rateLimitObserver_ = std::move(observer);
-    for (auto& [path, file] : files_) observeRateLimits(*file);
-}
-
-void Monitor::setRateLimitLineObserver(std::function<void(const std::string&, const json::Value&, std::int64_t)> observer) {
-    rateLimitLineObserver_ = std::move(observer);
-    for (auto& [path, file] : files_) observeRateLimits(*file);
-}
-
 void Monitor::forEachPriced(const std::function<void(const ParsedResponse&, const std::string&, std::optional<std::int64_t>)>& visit) const {
     store_->forEachPriced(visit);
 }
@@ -231,11 +214,12 @@ std::optional<Monitor::Plan> Monitor::planInitialRead(Tracked& file, const disco
 
 void Monitor::seedRoots(std::int64_t todayStartMs) {
     refreshAvailability();
+    auto rollouts = discoverRollouts();
     std::vector<Plan> plans;
     for (std::size_t r = 0; r < roots_.size(); ++r) {
         auto& root = roots_[r];
         if (!root.enabled || root.seeded || !root.available) continue;
-        for (const auto& found : discovery::enumerate(root.path, root.family, root.layout)) {
+        for (const auto& found : filesOf(r, rollouts)) {
             if (files_.contains(found.path)) continue;
             auto& file = track(r, found.path);
             if (auto plan = planInitialRead(file, found, todayStartMs)) plans.push_back(*plan);
@@ -542,8 +526,9 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
     addNewPiRoots();
     if (restartRequested_) return changed;
     addNewOmpRoots();
-    addNewCodexHomeRoots();
+    followCodexHomes();
     changed |= refreshAvailability();
+    auto rollouts = discoverRollouts();
     for (std::size_t r = 0; r < roots_.size(); ++r) {
         if (!roots_[r].enabled) continue;
         if (roots_[r].duplicate || roots_[r].retired) {
@@ -562,9 +547,10 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
             changed = true;
             continue;
         }
+        // A Codex root that appeared since this round began was seeded with the others just now.
+        if (roots_[r].family == RootFamily::Codex && !rollouts.contains(r)) continue;
         std::set<std::string> seen;
-        const auto root = roots_[r];
-        for (const auto& found : discovery::enumerate(root.path, root.family, root.layout)) {
+        for (const auto& found : filesOf(r, rollouts)) {
             seen.insert(found.path);
             const auto it = files_.find(found.path);
             if (it == files_.end()) {
@@ -607,7 +593,7 @@ void Monitor::addNewPiRoots() {
     std::vector<std::string> omp;
     for (auto& r : roots_) {
         // The folder PI-Desktop's data left is a backup: only the one in force is read.
-        if (r.piDesktop) r.retired = std::find(automatic.begin(), automatic.end(), r.path) == automatic.end();
+        if (r.family == RootFamily::Pi && r.whileFound) r.retired = std::find(automatic.begin(), automatic.end(), r.path) == automatic.end();
         if (r.family == RootFamily::Pi) known.insert(r.path);
         if (r.family == RootFamily::Omp) omp.push_back(r.path);
     }
@@ -621,18 +607,6 @@ void Monitor::addNewPiRoots() {
         return;
     }
     for (const auto& path : added) addRoot(RootFamily::Pi, path);
-}
-
-void Monitor::addNewCodexHomeRoots() {
-    if (!config_.locations.codexAutomatic) return;
-    std::set<std::string> known;
-    for (const auto& r : roots_) {
-        if (r.family == RootFamily::Codex) known.insert(fsx::trimTrailing(r.path));
-    }
-    for (const auto& root : paths::openClawCodexRoots(paths::openClawDatabases(config_.locations.openClawRootsNow(environment_, home_)))) {
-        const auto normalized = paths::normalizeRoot(root);
-        if (known.insert(fsx::trimTrailing(normalized)).second) addRoot(RootFamily::Codex, normalized);
-    }
 }
 
 int Monitor::sessionCount(SourceKind kind, std::int64_t todayStartMs) const {

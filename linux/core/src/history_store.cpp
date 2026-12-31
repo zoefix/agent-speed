@@ -234,7 +234,7 @@ void appendCounts(std::string& out, const std::optional<quota::estimate::Counts>
 }
 
 // Rows `[agent, source, model, provider, start, end, cost, tokens, requests, cloudRoute, counts, public]`; rows of
-// version 1 end after `cloudRoute`.
+// version 1 end after `cloudRoute`. Version 3 adds the creators `[agent, key, first line]`.
 std::string encodeEstimate(const EstimateFile& e) {
     std::map<std::string, std::size_t> agents;
     std::string names;
@@ -280,7 +280,15 @@ std::string encodeEstimate(const EstimateFile& e) {
         }
         lines += ']';
     }
-    return "{\"a\":[" + names + "],\"r\":[" + rows + "],\"l\":[" + lines + "]}";
+    std::string creators;
+    for (const auto& [rollout, creator] : e.creators) {
+        if (!creators.empty()) creators += ',';
+        creators += '[' + agent(rollout) + ',';
+        appendString(creators, creator.key);
+        creators += ',' + std::to_string(creator.firstMs) + ']';
+    }
+    if (!creators.empty()) creators = ",\"c\":[" + creators + ']';
+    return "{\"a\":[" + names + "],\"r\":[" + rows + "],\"l\":[" + lines + ']' + creators + '}';
 }
 
 std::optional<EstimateFile> decodeEstimate(std::string_view text) {
@@ -350,6 +358,15 @@ std::optional<EstimateFile> decodeEstimate(std::string_view text) {
         const auto ts = integer(c[1]);
         if (!agent || !ts || !(c[2].isObject() || c[2].isString())) return std::nullopt;
         e.lines.push_back({*agent, *ts, c[2].isObject() ? std::string(c[2].raw()) : *c[2].string()});
+    }
+    for (const auto& row : root["c"].elements()) {
+        const auto c = row.elements();
+        if (c.size() != 3) return std::nullopt;
+        const auto* agent = agentOf(c[0]);
+        auto key = c[1].nonEmptyString();
+        const auto firstMs = integer(c[2]);
+        if (!agent || !key || !firstMs) return std::nullopt;
+        e.creators[*agent] = quota::CodexCreator{std::move(*key), *firstMs};
     }
     return e;
 }

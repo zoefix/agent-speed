@@ -109,7 +109,7 @@ struct SourceLocations {
     std::vector<std::string> codexRoots, claudeRoots, dshRoots, geminiRoots, ompRoots, antigravityRoots, workBuddyRoots,
         workBuddyAiRoots, kimiRoots, grokBuildRoots, piRoots, droidRoots, qoderCliRoots, codeBuddyCodeRoots, commandCodeRoots;
     // Where Orca keeps its Codex homes (METRICS 4.2), whatever Codex's list says; `codexRoots` leaves them out.
-    codex::OrcaFolders orcaCodex;
+    paths::OrcaCodexFolders orcaCodex;
     // One root per database: a root naming the database file of an earlier root is left out.
     std::vector<std::string> openCodeRoots, zcodeRoots;
     // PI-Desktop's home while Pi's list holds the automatic entry, and the place of its folder among `piRoots`, which leaves
@@ -149,12 +149,12 @@ struct SourceLocations {
     // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now and Orca's homes
     // (those there now, or `orca` as found before), Pi's the folder PI-Desktop uses now.
     std::vector<std::pair<RootFamily, std::string>> fileRoots() const { return fileRoots(orcaCodex.homesNow()); }
-    std::vector<std::pair<RootFamily, std::string>> fileRoots(const codex::OrcaHomes& orca) const;
+    std::vector<std::pair<RootFamily, std::string>> fileRoots(const paths::OrcaCodexHomes& orca) const;
     // Codex's roots in list order, each once: the automatic entry's — the default root, the agent-scoped home of every agent
     // database under `openClaw`, Orca's —, then the user locations.
-    std::vector<std::string> codexRootsWith(const std::vector<std::string>& openClaw, const codex::OrcaHomes& orca) const;
+    std::vector<std::string> codexRootsWith(const std::vector<std::string>& openClaw, const paths::OrcaCodexHomes& orca) const;
     // Whether Orca alone names this Codex root: it leaves the list when that home is gone.
-    bool isOrcaOnly(const std::string& root, const codex::OrcaHomes& orca) const;
+    bool isOrcaOnly(const std::string& root, const paths::OrcaCodexHomes& orca) const;
     // Whether PI-Desktop alone names this Pi root: only the folder in force is read, the one its data left is a backup.
     bool isPiDesktopOnly(const std::string& root) const;
     // How a root of fileRoots() holds its files: Orca's session folder as stores, one per slot.

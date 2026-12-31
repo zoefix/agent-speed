@@ -16,6 +16,7 @@
 #include "agentspeed/opencode.hpp"
 #include "agentspeed/price_book.hpp"
 #include "agentspeed/pricing.hpp"
+#include "agentspeed/rollout_names.hpp"
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/tailer.hpp"
 #include "agentspeed/actions.hpp"
@@ -311,9 +312,11 @@ void Analyzer::contribute(StoredFile& entry, const std::vector<ParsedResponse>& 
 // The store holds months of shares and an app runs for weeks; only the days that still count stay in memory.
 void Analyzer::pruneEstimates() {
     for (auto& [path, entry] : entries_) {
-        auto& [version, responses, lines] = entry.estimate;
+        auto& responses = entry.estimate.responses;
+        auto& lines = entry.estimate.lines;
         if (std::erase_if(responses, [&](const auto& r) { return r.endMs < estimateSinceMs_; })) responses.shrink_to_fit();
         if (std::erase_if(lines, [&](const auto& l) { return l.ts < estimateSinceMs_; })) lines.shrink_to_fit();
+        if (lines.empty()) entry.estimate.creators.clear();
     }
 }
 
@@ -327,6 +330,7 @@ EstimateFile Analyzer::estimateSpend(std::int64_t sinceMs) const {
         for (const auto& l : entry.estimate.lines) {
             if (l.ts >= sinceMs) out.lines.push_back(l);
         }
+        out.creators.insert(entry.estimate.creators.begin(), entry.estimate.creators.end());
     }
     return out;
 }
@@ -448,30 +452,64 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
     return report;
 }
 
+// The rollouts of every Codex home, its archive after its sessions. A file with several names is analysed under the one that
+// has stored contributions (METRICS 4.2 Same file); a home's archive is no second home.
+Analyzer::Listing Analyzer::rollouts(const std::vector<std::string>& roots, const paths::OrcaCodexFolders& orca) const {
+    Listing found;
+    const auto add = [&](const std::string& folder) {
+        found.emplace_back(folder, discovery::enumerate(folder, RootFamily::Codex, RootLayout::Family, discovery::kUnlimited));
+    };
+    std::size_t homes = 0;
+    for (const auto& root : roots) {
+        if (fsx::isDirectory(root)) {
+            add(root);
+            ++homes;
+        }
+        const auto parent = fsx::parentOf(root);
+        if (parent.empty()) continue;
+        // In Orca's folders no link is followed: a linked archive is read where it lies.
+        const auto archive = fsx::join(parent, "archived_sessions");
+        if (orca.holds(root) ? fsx::isPlainDirectory(archive) : fsx::isDirectory(archive)) add(archive);
+    }
+    if (homes < 2) return found;
+    std::vector<const RolloutNames::Files*> compared;
+    for (const auto& [folder, files] : found) compared.push_back(&files);
+    RolloutNames names;
+    names.update(compared, [this](const discovery::DiscoveredFile& file) { return previousOf(file.path) != nullptr; });
+    for (auto& [folder, files] : found) names.removeAliases(files);
+    return found;
+}
+
 void Analyzer::planFiles(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report) {
     std::set<std::string> seen;
     std::map<RootFamily, std::set<std::string>> resolved;
+    const auto plan = [&](RootFamily family, const std::string& folder, const std::vector<discovery::DiscoveredFile>& files) {
+        for (const auto& file : files) {
+            if (!seen.insert(file.path).second) continue;
+            ++report.filesDiscovered;
+            const auto modified = family == RootFamily::Droid ? droidIdentity(file) : file.writeNs;
+            const auto* previous = previousOf(file.path);
+            if (unchanged(previous, familyName(family), file.length, modified, force, file.writeNs)) continue;
+            if (previous) work.replaced.insert(previous->id);
+            work.files.push_back({file.path, folder, family, file.length, file.writeNs, modified, previous});
+        }
+    };
+    std::vector<std::string> codexRoots;
+    std::vector<std::pair<RootFamily, std::string>> others;
     for (const auto& [family, root] : locations.fileRoots()) {
         if (!familyEnabled(family, enabled) || root.empty()) continue;
         // A root that resolves to an earlier root's folder is read once (METRICS 2.1 Reading).
-        if (fsx::isDirectory(root) && !resolved[family].insert(resolvedPath(root)).second) continue;
-        std::vector<std::string> roots{root};
+        const bool exists = fsx::isDirectory(root);
+        if (exists && !resolved[family].insert(resolvedPath(root)).second) continue;
         if (family == RootFamily::Codex) {
-            if (const auto parent = fsx::parentOf(root); !parent.empty()) roots.push_back(fsx::join(parent, "archived_sessions"));
+            codexRoots.push_back(root);
+        } else if (exists) {
+            others.emplace_back(family, root);
         }
-        const auto layout = locations.layoutOf(family, root);
-        for (const auto& folder : roots) {
-            if (!fsx::isDirectory(folder)) continue;
-            for (const auto& file : discovery::enumerate(folder, family, layout, discovery::kUnlimited)) {
-                if (!seen.insert(file.path).second) continue;
-                ++report.filesDiscovered;
-                const auto modified = family == RootFamily::Droid ? droidIdentity(file) : file.writeNs;
-                const auto* previous = previousOf(file.path);
-                if (unchanged(previous, familyName(family), file.length, modified, force, file.writeNs)) continue;
-                if (previous) work.replaced.insert(previous->id);
-                work.files.push_back({file.path, folder, family, file.length, file.writeNs, modified, previous});
-            }
-        }
+    }
+    for (const auto& [folder, files] : rollouts(codexRoots, locations.orcaCodex)) plan(RootFamily::Codex, folder, files);
+    for (const auto& [family, root] : others) {
+        plan(family, root, discovery::enumerate(root, family, locations.layoutOf(family, root), discovery::kUnlimited));
     }
     std::sort(work.files.begin(), work.files.end(), [](const Planned& a, const Planned& b) {
         return a.writeNs != b.writeNs ? a.writeNs < b.writeNs : a.path < b.path;
@@ -492,11 +530,14 @@ void Analyzer::analyzeFiles(Work& work, KeyLedger& ledger, const DayLabeler& lab
         work::ActionReader actions(file.path, 0);
         actions.setResultHandler([&](const work::Action& action) { sink.action(action); });
         if (work::hasActions(parser->source())) parser->setLineObserver(&actions);
-        // QUOTAS 10.3: the rate limits of the last 8 days.
+        // QUOTAS 10.3: the rate limits of the last 8 days, and who created their rollout.
         std::vector<EstimateLine> lines;
+        std::map<std::string, quota::CodexCreator> creators;
         if (auto* codex = dynamic_cast<CodexParser*>(parser.get())) {
-            codex->setRateLimitObserver([&lines, codex, since = estimateSinceMs_](const json::Value& limits, std::int64_t ts) {
-                if (ts >= since) lines.push_back({codex->agentId(), ts, compactJson(limits.raw())});
+            codex->setRateLimitObserver([&lines, &creators, since = estimateSinceMs_](const quota::RateLimitLine& line) {
+                if (line.ts < since) return;
+                lines.push_back({line.file, line.ts, compactJson(line.limits.raw())});
+                if (line.creator) creators.try_emplace(line.file, *line.creator);
             });
         }
         auto* droidParser = dynamic_cast<droid::Parser*>(parser.get());
@@ -537,6 +578,7 @@ void Analyzer::analyzeFiles(Work& work, KeyLedger& ledger, const DayLabeler& lab
         entry.version = kVersion;
         contribute(entry, sink.items(), parser->source(), labeler);
         entry.estimate.lines = std::move(lines);
+        entry.estimate.creators = std::move(creators);
         entry.perf = sink.perfRecords(parser->agentId(), parser->source(), labeler);
         keep(std::move(entry), ledger.finish(parser->agentId()));
         advance(report);

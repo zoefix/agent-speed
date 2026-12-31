@@ -12,6 +12,7 @@
 
 #include "agentspeed/dedupe.hpp"
 #include "agentspeed/model.hpp"
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/quota/estimate/tokens.hpp"
 
 namespace agentspeed {
@@ -129,7 +130,7 @@ struct EstimateResponse {
     bool publicModel = false;
     bool operator==(const EstimateResponse&) const = default;
 };
-// A Codex `token_count` line whose `payload.rate_limits` is an object (QUOTAS 3), within 8 days.
+// A Codex `token_count` line whose `payload.rate_limits` has a window (QUOTAS 3), within 8 days.
 struct EstimateLine {
     std::string agentId;
     std::int64_t ts = 0;
@@ -138,12 +139,15 @@ struct EstimateLine {
     bool operator==(const EstimateLine&) const = default;
 };
 struct EstimateFile {
-    // Files of another version are analysed again while recent. 2: token counts (QUOTAS 10.3).
-    static constexpr int kVersion = 2;
+    // Files of another version are analysed again while recent. 2: token counts (QUOTAS 10.3); 3: the creator of a Codex
+    // rollout (10.1).
+    static constexpr int kVersion = 3;
     // 0: never analysed for the estimate.
     int version = 0;
     std::vector<EstimateResponse> responses;
     std::vector<EstimateLine> lines;
+    // By agent id, those of rollouts that name one and still have a line here.
+    std::map<std::string, quota::CodexCreator> creators;
     bool operator==(const EstimateFile&) const = default;
 };
 inline constexpr std::int64_t kEstimateKeepMs = 8LL * 24 * 3'600'000;

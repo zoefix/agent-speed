@@ -26,7 +26,7 @@ Response responseOf(const history::EstimateResponse& response, const std::string
 // `table` and its token counts (QUOTAS 10.3).
 Response liveResponseOf(const ParsedResponse& response, const std::string& machine, std::optional<std::int64_t> cost,
                         const pricing::PriceTable& table);
-// A token count line's rate limits, as the history keeps them (compact JSON) or as a parser hands them over.
+// A token count line's rate limits, as the history keeps them (compact JSON) or parsed.
 std::optional<CodexLine> codexLineOf(const std::string& agentId, std::int64_t ts, std::string_view rateLimits);
 std::optional<CodexLine> codexLineOf(const std::string& agentId, std::int64_t ts, const json::Value& rateLimits);
 
@@ -48,7 +48,13 @@ public:
     void putLive(std::vector<std::pair<std::string, Response>> responses);
     // Dropped while Codex's quota is not read (QUOTAS 9.1).
     void addCodexLine(CodexLine line);
+    // The same for a line as a parser hands it on, with its rollout's creator.
+    void observe(const RateLimitLine& line);
     void setCodexEnabled(bool enabled);
+    // QUOTAS 10.1 Codex history: Codex's homes as the monitor finds them, and the account keys the `auth.json` of Orca's
+    // account homes name now. A home belongs to one account for its whole life, so a key stays when either goes away.
+    void setCodexHomes(const CodexHomes& homes);
+    void addCodexHomeKeys(const std::map<std::string, std::string>& keys);
     // QUOTAS 10.1 key timeline: a sign-in as read now (nullopt: signed out, which changes nothing).
     void setCodexAccount(std::int64_t at, const std::optional<SignedInAccount>& account);
     void setClaudeAccount(std::int64_t at, const std::optional<SignedInAccount>& account);
@@ -58,9 +64,10 @@ public:
     void setPriceVersion(int version);
 
     // Builds at `nowMs` and returns, for each shown (machine, source), the entries of the account it spends on, keyed
-    // `<source>` (this computer) or `<source>@<machine>`.
+    // `<source>` (this computer) or `<source>@<machine>`. `codex`: this computer's Codex snapshot on display.
     using Shown = std::map<std::string, std::vector<Entry>>;
-    Shown build(std::int64_t nowMs, const std::set<std::pair<std::string, std::string>>& shown);
+    Shown build(std::int64_t nowMs, const std::set<std::pair<std::string, std::string>>& shown,
+                const std::optional<Snapshot>& codex = std::nullopt);
     // REPORTING-EXTENSIONS 11.2 of the last build for the service of api origin `origin`: the shown sources' accounts,
     // one entry per account and window, in report order, at most 16.
     std::vector<Entry> entries(std::int64_t nowMs, std::string_view origin) const;
@@ -70,9 +77,10 @@ public:
     static std::string shownKey(const std::string& machine, const std::string& source);
 
 private:
-    void prune(std::int64_t nowMs);
     // With the lock held.
+    void prune(std::int64_t nowMs);
     void append(SnapshotEvent snapshot);
+    void addSpendTo(Engine& engine) const;
 
     std::string folder_;
     std::optional<std::string> install_;
@@ -85,6 +93,13 @@ private:
     std::vector<CodexLine> liveLines_;
     bool codexEnabled_ = false;
     std::vector<std::pair<std::int64_t, std::string>> codexKeys_;
+    std::shared_ptr<const CodexHomes> homes_ = std::make_shared<const CodexHomes>();
+    std::map<std::string, std::string> homeKeys_;
+    // By rollout: the history's, and those of the rollouts read live, each with the time of its newest line.
+    std::map<std::string, CodexCreator> historyCreators_;
+    std::map<std::string, std::pair<CodexCreator, std::int64_t>> liveCreators_;
+    // The Codex line every host's relay sent last, which is on display.
+    std::map<std::string, Snapshot> hostCodex_;
     std::vector<ClaudeProfile> profiles_;
     std::optional<std::string> lastCodexKey_;
     std::optional<SignedInAccount> lastClaude_;

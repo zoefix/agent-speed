@@ -24,7 +24,7 @@ public:
     void observe(const RateLimitLine& line);
     // For Monitor::setRateLimitObserver; the collector must outlive the monitor's parsers.
     Observer observer();
-    // Whether Codex has several homes (codex::Homes).
+    // Whether Codex has several homes (CodexHomes).
     void setSeveralHomes(bool several);
 
     // The snapshot to show at `nowMs`.

@@ -15,6 +15,7 @@
 
 namespace agentspeed::quota {
 class CodexCollector;
+class CodexHomeSignIns;
 class RunningSources;
 class SignInMarker;
 class VendorService;
@@ -106,6 +107,7 @@ private:
     std::optional<agentspeed::quota::Snapshot> cliSnapshot_, cliFed_;
     std::unique_ptr<agentspeed::quota::bridge::Bridge> bridge_;
     std::unique_ptr<agentspeed::quota::SignInMarker> codexMarker_, claudeMarker_;
+    std::unique_ptr<agentspeed::quota::CodexHomeSignIns> codexHomes_;
     std::unique_ptr<agentspeed::quota::RunningSources> running_;
     std::unique_ptr<agentspeed::traffic::sampler::ProcessReader> processes_;
     std::optional<std::int64_t> listedMs_, cliCheckedMs_, bridgeCheckedMs_;
@@ -119,6 +121,8 @@ private:
     std::shared_ptr<agentspeed::quota::estimate::Estimator> estimator_;
     std::unique_ptr<agentspeed::quota::estimate::AccountFile> codexAccount_, claudeAccount_;
     std::map<agentspeed::SourceKind, std::int64_t> fedMs_;
+    // The last build of the estimate, and what it took.
     std::optional<std::int64_t> estimatedMs_;
+    std::int64_t estimateTookMs_ = 0;
     std::map<QString, std::vector<agentspeed::quota::estimate::Entry>> estimates_;
 };

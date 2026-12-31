@@ -6,6 +6,7 @@
 #include <set>
 #include <tuple>
 
+#include "agentspeed/fs_util.hpp"
 #include "agentspeed/quota/estimate/accounts.hpp"
 #include "agentspeed/quota/estimate/model.hpp"
 
@@ -124,6 +125,24 @@ std::vector<std::size_t> chainsOf(const Named& named, bool several) {
 }
 
 }  // namespace
+
+CodexSignIns::CodexSignIns(const CodexHomes& homes, const std::map<std::string, std::string>& homeKeys) : homes_(homes), homeKeys_(homeKeys) {
+    for (const auto& [name, used] : homes.names) {
+        linked_.insert(name);
+        linked_.insert(used);
+    }
+}
+
+CodexSignIns::Cover CodexSignIns::covering(const std::string& rollout) const {
+    if (!homes_.several) return {By::Default, nullptr};
+    if (linked_.contains(rollout)) return {By::Nobody, nullptr};
+    for (const auto& [home, key] : homeKeys_) {
+        if (fsx::isBelow(rollout, home)) return {By::Home, &key};
+    }
+    const auto& folders = homes_.orcaFolders;
+    const bool isOrcas = std::any_of(folders.begin(), folders.end(), [&](const std::string& folder) { return fsx::isBelow(rollout, folder); });
+    return {isOrcas || homes_.sharedHistory ? By::Nobody : By::Default, nullptr};
+}
 
 std::vector<LineAccount> lineAccounts(const std::vector<ChainLine>& lines, bool several) {
     const auto named = namedInstances(lines);

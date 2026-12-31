@@ -62,7 +62,7 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
         // The default root, then one folder for all of Orca's accounts in it.
         case RootFamily::Codex: {
             std::vector<std::string> folders{SourceLocations::defaultRoot(SourceKind::Codex, environment, home)};
-            const auto orca = codex::OrcaFolders::of(environment, home).homesNow();
+            const auto orca = paths::OrcaCodexFolders::of(environment, home).homesNow();
             folders.insert(folders.end(), orca.accountFolders.begin(), orca.accountFolders.end());
             return folders;
         }

@@ -6,10 +6,12 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "agentspeed/alma_history.hpp"
 #include "agentspeed/devin_history.hpp"
+#include "agentspeed/discovery.hpp"
 #include "agentspeed/minimax_history.hpp"
 #include "agentspeed/openbitfun_history.hpp"
 #include "agentspeed/qoder_history.hpp"
@@ -88,6 +90,9 @@ private:
     void saveBindings();
     void flush(std::vector<std::pair<StoredFile*, std::vector<std::uint64_t>>>& pending);
     struct Work;
+    // Folders with their files.
+    using Listing = std::vector<std::pair<std::string, std::vector<discovery::DiscoveredFile>>>;
+    Listing rollouts(const std::vector<std::string>& roots, const paths::OrcaCodexFolders& orca) const;
     void planFiles(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planOpenCode(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, const std::string& zoneId, Work& work,
                       Report& report);

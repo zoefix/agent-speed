@@ -1,8 +1,8 @@
 #include "agentspeed/rollout_names.hpp"
 
 #include <algorithm>
-#include <map>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 
 namespace agentspeed {
@@ -22,8 +22,7 @@ struct Name {
 }  // namespace
 
 void RolloutNames::update(const std::vector<const Files*>& roots, const std::function<bool(const discovery::DiscoveredFile&)>& inUse) {
-    linked_.clear();
-    skipped_.clear();
+    aliases_.clear();
     std::unordered_set<std::string_view> seen, repeated;
     for (const auto* files : roots) {
         for (const auto& file : *files) {
@@ -51,21 +50,19 @@ void RolloutNames::update(const std::vector<const Files*>& roots, const std::fun
             const auto& path = file->path;
             if (std::none_of(same.begin(), same.end(), [&](const auto* other) { return other->path == path; })) same.push_back(file);
         }
-        for (auto& [identity, same] : files) {
+        for (const auto& [identity, same] : files) {
             if (same.size() < 2) continue;
-            const auto used = std::find_if(same.begin(), same.end(), [&](const auto* file) { return inUse(*file); });
-            if (used != same.end()) std::rotate(same.begin(), used, used + 1);
-            auto& names = linked_.emplace_back();
+            const auto known = std::find_if(same.begin(), same.end(), [&](const auto* file) { return inUse(*file); });
+            const auto* used = known == same.end() ? same.front() : *known;
             for (const auto* file : same) {
-                if (!names.empty()) skipped_.insert(file->path);
-                names.push_back(file->path);
+                if (file != used) aliases_.emplace(file->path, used->path);
             }
         }
     }
 }
 
-void RolloutNames::removeSkipped(Files& files) const {
-    if (!skipped_.empty()) std::erase_if(files, [this](const discovery::DiscoveredFile& file) { return skips(file.path); });
+void RolloutNames::removeAliases(Files& files) const {
+    if (!aliases_.empty()) std::erase_if(files, [this](const discovery::DiscoveredFile& file) { return aliases_.contains(file.path); });
 }
 
 }  // namespace agentspeed

@@ -6,7 +6,7 @@
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/locations.hpp"
 
-namespace agentspeed::codex {
+namespace agentspeed::paths {
 
 namespace {
 
@@ -20,7 +20,7 @@ std::vector<std::string> accountHomes(const std::string& accounts) {
         if (e.stat.directory && e.name.front() != '.') ids.push_back(e.path);
     }
     std::sort(ids.begin(), ids.end());
-    if (ids.size() > kMaxAccounts) ids.resize(kMaxAccounts);
+    if (ids.size() > kMaxOrcaAccounts) ids.resize(kMaxOrcaAccounts);
     std::vector<std::string> homes;
     for (const auto& id : ids) {
         if (auto home = fsx::join(id, kHome); fsx::isPlainDirectory(home)) homes.push_back(std::move(home));
@@ -30,30 +30,41 @@ std::vector<std::string> accountHomes(const std::string& accounts) {
 
 }  // namespace
 
-OrcaFolders OrcaFolders::of(const Environment& environment, const std::string& home) {
-    const auto data = fsx::join(paths::orcaDataFolder(environment, home), "orca");
-    OrcaFolders folders;
-    folders.desktop = paths::normalizeRoot(fsx::join(data, "codex-accounts"));
-    folders.headless = paths::normalizeRoot(fsx::join(home, ".local/share/orca/codex-accounts"));
-    folders.runtime = paths::normalizeRoot(fsx::join(data, "codex-runtime-home/home"));
-    folders.store = paths::normalizeRoot(fsx::join(home, ".codex/sessions"));
-    folders.defaultRoot = paths::normalizeRoot(SourceLocations::defaultRoot(SourceKind::Codex, environment, home));
+OrcaCodexFolders OrcaCodexFolders::of(const Environment& environment, const std::string& home) {
+    const auto data = fsx::join(orcaDataFolder(environment, home), "orca");
+    OrcaCodexFolders folders;
+    folders.desktop = normalizeRoot(fsx::join(data, "codex-accounts"));
+    folders.headless = normalizeRoot(fsx::join(home, ".local/share/orca/codex-accounts"));
+    folders.shared = normalizeRoot(fsx::join(data, "codex-runtime-home"));
+    folders.store = normalizeRoot(fsx::join(home, ".codex/sessions"));
+    folders.defaultRoot = normalizeRoot(SourceLocations::defaultRoot(SourceKind::Codex, environment, home));
     return folders;
 }
 
-OrcaHomes OrcaFolders::homesNow() const {
-    OrcaHomes found;
+std::vector<std::string> OrcaCodexFolders::all() const {
     std::vector<std::string> folders;
-    if (!desktop.empty()) folders.push_back(desktop);
-    if (!headless.empty() && headless != desktop) folders.push_back(headless);
+    for (const auto* folder : {&desktop, &headless, &shared}) {
+        if (!folder->empty()) folders.push_back(*folder);
+    }
+    return folders;
+}
+
+bool OrcaCodexFolders::holds(const std::string& path) const {
+    const auto folders = all();
+    return std::any_of(folders.begin(), folders.end(), [&](const std::string& folder) { return fsx::isBelow(path, folder); });
+}
+
+OrcaCodexHomes OrcaCodexFolders::homesNow() const {
+    OrcaCodexHomes found;
+    if (desktop.empty()) return found;
+    std::vector<std::string> folders{desktop};
+    if (headless != desktop) folders.push_back(headless);
     for (const auto& folder : folders) {
         auto homes = accountHomes(folder);
         if (homes.empty()) continue;
         found.accountFolders.push_back(folder);
         std::move(homes.begin(), homes.end(), std::back_inserter(found.accounts));
     }
-    if (!runtime.empty() && fsx::isPlainDirectory(runtime)) found.runtime = runtime;
-
     for (const auto& account : found.accounts) {
         auto sessions = fsx::join(account, kSessions);
         const auto stat = fsx::statOf(sessions);
@@ -64,21 +75,14 @@ OrcaHomes OrcaFolders::homesNow() const {
             found.sharedHistory = true;
         }
     }
-    if (!found.runtime.empty()) {
-        if (auto sessions = fsx::join(found.runtime, kSessions); fsx::isPlainDirectory(sessions)) found.roots.push_back(std::move(sessions));
+    const auto runtime = fsx::join(shared, kHome);
+    const bool hasRuntime = fsx::isPlainDirectory(runtime);
+    if (auto sessions = fsx::join(runtime, kSessions); hasRuntime && fsx::isPlainDirectory(sessions)) {
+        found.roots.push_back(std::move(sessions));
     }
     // Orca shares history through `~/.codex`, whatever `$CODEX_HOME` says.
-    const bool keepsHome = !found.accounts.empty() || !found.runtime.empty();
-    if (keepsHome && defaultRoot != store) found.roots.insert(found.roots.begin(), store);
+    if ((!found.accounts.empty() || hasRuntime) && defaultRoot != store) found.roots.insert(found.roots.begin(), store);
     return found;
 }
 
-const std::string* Homes::homeOf(const std::string& rollout) const {
-    for (const auto& home : orca) {
-        if (rollout.size() > home.size() && rollout[home.size()] == '/' && rollout.starts_with(home)) return &home;
-    }
-    const auto other = linked.find(rollout);
-    return other == linked.end() ? nullptr : &other->second;
-}
-
-}  // namespace agentspeed::codex
+}  // namespace agentspeed::paths

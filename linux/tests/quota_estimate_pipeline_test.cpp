@@ -121,6 +121,7 @@ Run run(const Value& input) {
     r.salt = saltFromHex(*input["salt"].string());
     r.origin = *input["origin"].string();
     r.engine = std::make_unique<est::Engine>(r.salt, 8, *input["install"].string());
+    setCodexHomes(*r.engine, r.salt, input["events"]);
     for (const auto& e : input["events"].elements()) addEvent(*r.engine, r.salt, e);
     if (input["store"].valid()) {
         const auto parsed = est::parseStore(fixtures::compactJson(input["store"]));
@@ -207,6 +208,15 @@ TEST(QuotaEstimatePipeline, LivePercent) { checkGroup("live"); }
 TEST(QuotaEstimatePipeline, Store) { checkGroup("store"); }
 TEST(QuotaEstimatePipeline, ReportEntries) { checkGroup("report"); }
 TEST(QuotaEstimatePipeline, TokenUsage) { checkGroup("tokens"); }
+
+// Several accounts at work in several Codex homes, and one home (codex_accounts.py), in the shape of the pipeline cases.
+TEST(QuotaEstimatePipeline, CodexAccounts) {
+    static const fixtures::JsonFile file(fixtures::fixtureDir() / "codex-accounts-cases.json");
+    ASSERT_TRUE(file.ok);
+    const auto list = file.root()["accounts"];
+    ASSERT_EQ(list.size(), 9u);
+    for (const auto& c : list.elements()) check(c);
+}
 
 Value pipelineCase(const char* group, const std::string& name) {
     for (const auto& c : cases().root()["pipeline"][group].elements()) {

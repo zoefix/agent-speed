@@ -44,6 +44,8 @@ std::string parentOf(std::string_view path);
 std::string trimTrailing(std::string_view path);
 // `.` and `..` resolved lexically, duplicate separators and the trailing one removed.
 std::string normalize(std::string_view path);
+// The normalized path lies in the normalized folder, at any depth.
+bool isBelow(std::string_view path, std::string_view folder);
 // The components of `path` below `root`; nullopt when it is not inside it (or is the root itself).
 std::optional<std::vector<std::string>> partsBelow(const std::string& root, const std::string& path);
 // No link on the path itself or on any folder between `root` and it.

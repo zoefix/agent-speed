@@ -383,10 +383,8 @@ TEST(PiDesktopFixture, AReplacedTranscript) {
         for (const auto& [key, count] : sink.completions) EXPECT_EQ(count, 1) << key << ": a row read again is an update";
         EXPECT_EQ(actions.actions().size(), held) << "the same tool rows";
         EXPECT_EQ(results, delivered) << "a result read again is not delivered twice";
-        if (c["actions"].isArray()) expectActions(actions, c["actions"]);
-        if (c["toolResults"].valid()) {
-            EXPECT_EQ(results, *c["toolResults"].truncated());
-        }
+        expectActions(actions, c["actions"]);
+        EXPECT_EQ(results, *c["toolResults"].truncated());
     }
 }
 

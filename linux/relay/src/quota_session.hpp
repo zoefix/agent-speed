@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 
+#include "agentspeed/codex_homes.hpp"
 #include "agentspeed/quota/codex.hpp"
 #include "agentspeed/quota/paths.hpp"
 #include "agentspeed/quota/routes/antigravity.hpp"
@@ -18,6 +19,7 @@
 #include "protocol.hpp"
 
 namespace agentspeed::quota {
+class CodexHomeSignIns;
 class RunningSources;
 class SignInMarker;
 class VendorService;
@@ -42,6 +44,7 @@ namespace agentspeed::relay {
 class RelayTransport;
 class HostBridge;
 class AccountFile;
+class CodexAccounts;
 class CodexPlans;
 
 struct QuotaOptions {
@@ -71,8 +74,9 @@ public:
     QuotaSession(const QuotaSession&) = delete;
     QuotaSession& operator=(const QuotaSession&) = delete;
 
-    // For the monitor's Codex parsers (QUOTAS 3); it keeps the collector alive.
+    // For the monitor's Codex parsers (QUOTAS 3) and what it finds of Codex's homes; both keep the collectors alive.
     quota::CodexCollector::Observer codexObserver() const;
+    std::function<void(const quota::CodexHomes& homes)> codexHomesObserver() const;
     // `start.quota` or a `quota` line: applied in order, so an off-and-on pair runs the bridge's 5.3 then 5.2. Answers
     // with the bridge's state; the next tick sends the reports that changed.
     void setConfig(const QuotaConfig& config);
@@ -94,7 +98,7 @@ private:
     void refresh(std::int64_t nowMs, std::int64_t steady);
     void refreshAccounts(std::int64_t nowMs);
     void report(std::int64_t nowMs);
-    remote::HostQuota reportOf(SourceKind source) const;
+    remote::HostQuota reportOf(SourceKind source, std::int64_t nowMs) const;
     void sendBridge(remote::HostQuotaBridge::State state);
 
     Output& out_;
@@ -104,11 +108,13 @@ private:
     quota::Environment environment_;
     std::shared_ptr<quota::CodexCollector> codex_;
     std::shared_ptr<CodexPlans> codexPlans_;
+    std::shared_ptr<CodexAccounts> codexAccounts_;
     std::unique_ptr<HostBridge> bridge_;
     std::unique_ptr<quota::cli::FileReader> cliFile_;
     std::unique_ptr<quota::cli::CacheReader> cliCache_;
     std::unique_ptr<quota::SignInMarker> codexMarker_, claudeMarker_;
     std::unique_ptr<AccountFile> codexAccount_, claudeAccount_;
+    std::unique_ptr<quota::CodexHomeSignIns> codexHomes_;
     std::unique_ptr<quota::RunningSources> runningSources_;
     std::unique_ptr<traffic::sampler::ProcessReader> processes_;
     std::unique_ptr<RelayTransport> transport_;
