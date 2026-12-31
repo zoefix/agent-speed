@@ -60,7 +60,4 @@ private:
     int discovered_ = 0, unreadable_ = 0;
 };
 
-// The agent id of an OpenBitFun agent entry `<ledger path>#<D>|<agent id>`, and the date's key before it.
-std::optional<std::pair<std::string, std::string>> openBitFunAgentEntry(const std::string& path);
-
 }  // namespace agentspeed::history

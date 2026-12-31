@@ -251,7 +251,8 @@ bool isTranscriptName(std::string_view name, RootFamily family) {
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return false;
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return false;
         case RootFamily::Kimi: return name == "wire.jsonl";
         case RootFamily::GrokBuild: return name == "updates.jsonl";
         case RootFamily::Omp:
@@ -279,7 +280,8 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return {};
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return {};
         case RootFamily::Omp:
         case RootFamily::Pi: {
             const bool flat = family == RootFamily::Pi;
@@ -367,7 +369,8 @@ bool isAcceptablePath(const std::string& root, const std::string& path, RootFami
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return false;
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return false;
         default: break;
     }
     return isTranscriptName(name, family) && insideWithin(root, path, kMaxDepth + 1);

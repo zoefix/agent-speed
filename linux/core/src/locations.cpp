@@ -119,6 +119,7 @@ RootFamily familyOf(SourceKind source) {
         case SourceKind::OpenBitFun: return RootFamily::OpenBitFun;
         case SourceKind::CommandCode: return RootFamily::CommandCode;
         case SourceKind::MiniMaxCode: return RootFamily::MiniMaxCode;
+        case SourceKind::Alma: return RootFamily::Alma;
         default: return RootFamily::Claude;
     }
 }
@@ -386,6 +387,7 @@ std::string SourceLocations::defaultRoot(SourceKind source, const Environment& e
         case RootFamily::OpenBitFun: return openbitfun::automatic(environment, home).ledger;
         case RootFamily::CommandCode: return commandcode::automaticRoot(environment, home);
         case RootFamily::MiniMaxCode: return minimax::dataFolder(environment, home);
+        case RootFamily::Alma: return alma::automaticFolders(environment, home).front();
     }
     return {};
 }

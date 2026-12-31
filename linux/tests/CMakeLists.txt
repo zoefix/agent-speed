@@ -5,6 +5,8 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(agentspeed_tests
+    alma_fixture_test.cpp
+    alma_source_test.cpp
     antigravity_skim_test.cpp
     board_resting_test.cpp
     board_test.cpp
@@ -141,6 +143,7 @@ gtest_discover_tests(agentspeed_character_alloc_tests)
 if(AGENTSPEED_BUILD_APP)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Network Qml Widgets)
     add_executable(agentspeed_app_tests
+        app/alma_settings_test.cpp
         app/board_fade_test.cpp
         app/board_resting_test.cpp
         app/board_tuck_test.cpp

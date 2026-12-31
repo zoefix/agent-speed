@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "agentspeed/alma_history.hpp"
 #include "agentspeed/devin_history.hpp"
 #include "agentspeed/minimax_history.hpp"
 #include "agentspeed/openbitfun_history.hpp"
@@ -73,6 +74,17 @@ private:
         std::int64_t size, writeNs, identity;
         const StoredFile* previous;
     };
+    // One date of an OpenBitFun ledger or an Alma database.
+    struct DatedWork {
+        // The entry's store key: `<path>#<D>`.
+        std::string key;
+        std::vector<ParsedResponse> responses;
+        std::int64_t size = 0, modified = 0;
+        // The date's agent entries as stored.
+        std::vector<std::string> agents;
+    };
+    // The stored agent entries of a source's dates, by the date's key.
+    using DatedAgents = std::map<std::string, std::vector<const StoredFile*>>;
     void saveBindings();
     void flush(std::vector<std::pair<StoredFile*, std::vector<std::uint64_t>>>& pending);
     struct Work;
@@ -87,6 +99,13 @@ private:
     void planQoder(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planOpenBitFun(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planMiniMax(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
+    void planAlma(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
+    DatedAgents datedAgents(SourceKind source) const;
+    // The new price table may price responses of the date that have no cost.
+    bool repricesDate(const DatedAgents& agents, const std::string& key) const;
+    // The date's work; `replaced` gains the entries it had.
+    DatedWork datedWork(std::string key, std::vector<ParsedResponse> responses, std::int64_t size, std::int64_t modified, const DatedAgents& agents,
+                        std::set<std::int64_t>& replaced) const;
     void analyzeFiles(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report, const std::function<bool()>& cancelled);
     void analyzeOpenClaw(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeHermes(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
@@ -94,9 +113,9 @@ private:
     void analyzeOpenCode(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeDevin(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeQoder(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
-    // One marker entry per ledger date that owns its keys, and one entry per agent of the date with its contributions, so
-    // a day counts an agent once across dates (METRICS 4.21 History).
-    void analyzeOpenBitFun(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
+    // One marker entry per date that owns its keys, and one entry per agent of the date with its contributions, so a day
+    // counts an agent once across dates (METRICS 4.21, 4.25 History).
+    void analyzeDates(std::vector<DatedWork>& dates, SourceKind source, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeMiniMax(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     // One entry per database session (Devin, Qoder IDE); each database owns its calls' keys.
     void analyzeSessions(std::vector<DevinSession>& sessions, const char* family, SourceKind source, KeyLedger& ledger,
@@ -116,6 +135,7 @@ private:
     QoderPlanner qoderPlanner_;
     OpenBitFunPlanner openBitFunPlanner_;
     MiniMaxPlanner miniMaxPlanner_;
+    AlmaPlanner almaPlanner_;
 
     Store& store_;
     std::shared_ptr<pricing::PriceBook> prices_;

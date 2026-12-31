@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <memory>
 
+#include "agentspeed/alma.hpp"
 #include "agentspeed/devin.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
@@ -36,6 +37,8 @@ std::string namedRoot(const std::string& path, RootFamily list) {
         case RootFamily::Qoder: return qoder::databaseOf(path).value_or(qoder::expectedDatabaseOf(path));
         // A MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder name one `runtime-state.sqlite`.
         case RootFamily::MiniMaxCode: return minimax::expectedDatabaseOf(path);
+        // An Alma data folder names its `chat_threads.db`.
+        case RootFamily::Alma: return alma::databaseOf(path);
         default: return userRoot(path, list);
     }
 }
