@@ -43,21 +43,35 @@ struct HistoryTooltip: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                row(l10n("history.table.output"), "0")
+                row(l10n(chart.metric == .total ? "history.table.total" : "history.table.output"), "0")
             }
         }
         .padding(12)
         .modifier(TooltipSurface(dark: dark, increasedContrast: contrast == .increased))
     }
 
+    /// The metric first, with its split by source, then the day's other figures; the total is followed by its two parts.
     @ViewBuilder
     private func rows(_ summary: DaySummary) -> some View {
         let costFirst = chart.metric == .cost
+        let output = HistoryText.fullNumber(summary.output, l10n)
+        let input = HistoryText.fullNumber(summary.input, l10n)
         VStack(alignment: .leading, spacing: 4) {
-            if costFirst { costRow(summary, emphasized: true) }
-            row(l10n("history.table.output"), HistoryText.fullNumber(summary.output, l10n), emphasized: !costFirst)
-            if !costFirst { shareBar(summary) }
-            row(l10n("history.table.input"), HistoryText.fullNumber(summary.input, l10n))
+            switch chart.metric {
+            case .output, .traffic:
+                row(l10n("history.table.output"), output, emphasized: true)
+                shareBar(summary)
+                row(l10n("history.table.input"), input)
+            case .total:
+                row(l10n("history.table.total"), HistoryText.fullNumber(summary.tokens, l10n), emphasized: true)
+                shareBar(summary)
+                row(l10n("history.table.input"), input)
+                row(l10n("history.table.output"), output)
+            case .cost:
+                costRow(summary, emphasized: true)
+                row(l10n("history.table.output"), output)
+                row(l10n("history.table.input"), input)
+            }
             row(l10n("history.table.requests"), HistoryText.fullNumber(summary.requests, l10n))
             row(l10n("history.table.speed"), HistoryText.speed(summary.averageSpeed, l10n))
             if let peak = summary.peak {
@@ -107,7 +121,7 @@ struct HistoryTooltip: View {
     }
 
     private func value(_ source: SourceOutput) -> Double {
-        chart.metric == .cost ? Double(source.cost.microUsd) : Double(source.output)
+        Double(source.value(chart.metric))
     }
 
     /// The day's cost: always present (DESIGN 9), with `≥` and the unpriced count, `–` when nothing is priced.
@@ -188,7 +202,7 @@ struct HistoryTooltip: View {
     }
 }
 
-/// The day's output (or cost) split by source, in stacking order, as one thin bar.
+/// The day's metric split by source, in stacking order, as one thin bar.
 private struct SourceShareBar: View {
     let summary: DaySummary
     let stack: [SourceKind]

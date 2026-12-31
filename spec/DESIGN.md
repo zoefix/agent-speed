@@ -2407,10 +2407,10 @@ Layout, top to bottom, 24 pt outer padding, 20 pt section spacing:
    compares with the day before (`history.summary.vsPreviousDay`), shows card sparklines over the 7 days ending on that
    day with the selected day's point highlighted, replaces the daily chart with a breakdown of that day
    (`history.chart.bySource` with 全部來源: one horizontal bar per source in its colour, sorted by output, with output,
-   share and average speed; with one source, `history.chart.byModel`: the same per model), and today's figures update
-   live (marked 進行中). The toolbar narrows the labels before it ever wraps. 自訂 opens a
-   compact popover with two date pickers (`從` / `到`, clamped to the available data, the end never before the start)
-   and `套用`. The resolved range is always spelled out under the title in the locale's date format (e.g.
+   share and average speed; with one source, `history.chart.byModel`: the same per model; both follow the chart's
+   metric, item 3), and today's figures update live (marked 進行中). The toolbar narrows the labels before it ever
+   wraps. 自訂 opens a compact popover with two date pickers (`從` / `到`, clamped to the available data, the end never
+   before the start) and `套用`. The resolved range is always spelled out under the title in the locale's date format (e.g.
    "2026/9/22 – 10/21 · 30 天"). Trailing: `匯出 CSV…` (the rows currently shown, locale-independent columns).
 2. **Summary** — four cards in a row (two rows when narrow; a fifth, 費用, in section 9): 輸出 token, 輸入 token（含快取）, 請求, 平均速度 (Σ measured
    output ÷ Σ measured time over the range, never an average of daily averages). Each card: large tabular value,
@@ -2428,6 +2428,31 @@ Layout, top to bottom, 24 pt outer padding, 20 pt section spacing:
    speed, peak (if recorded; all-sources view only, METRICS 8) and the top 3 models with share bars. Clicking a bar scrolls the table to that day and
    highlights it for 1.2 s. Transitions between ranges/sources animate bar heights with a spring (≤ 0.45 s);
    Reduce Motion → crossfade.
+   - **Metric control**: a small segmented control in the chart's header, also over a single day's breakdown, chooses
+     what the bars measure, in this order: `history.chart.output` (每日輸出, described above and the default) ·
+     `history.chart.total` (每日總量) · `history.chart.cost` (section 9) · `history.chart.traffic` (section 10). The
+     choice belongs to the window, not to the settings: it is never stored, so every launch starts on 每日輸出, and an
+     unknown value means 每日輸出.
+   - **Total** (`history.chart.total`): each day's `total` of METRICS 3.2, the figure of the 輸入 token（含快取） card
+     (cache reads and writes included) plus the output; the share cards count tokens the same way (SHARE 2). It is added
+     up when shown, never stored. The bars stack by source, the largest total of the range at the bottom, on an axis of
+     their own: a day's total is often 100 to 1000 times its output, so the labels run to billions, in the form of
+     METRICS 7. The speed line, its key and the right axis are hidden, as with 費用: the average speed is that of the
+     output alone, and over bars that are nearly all input it would read as the speed of the whole.
+     - Tooltip card: `history.table.total` first (emphasized, with the split by source), then input (incl. cache) and
+       output, then the other lines as with the output. The top 3 models keep their share of the output, without speeds,
+       as with 費用.
+     - Single day, by source: sorted by total, the bar and the share are of the total, and the row's figure is the total
+       with the output beside it in secondary text. By model: the history keeps no input per model (METRICS 8), so the
+       bars, shares and figures stay those of the output, as with the traffic metric, and `history.chart.total.byModel`
+       under the rows says so.
+     - The summary cards, the daily table and the CSV do not change: they carry input and output already.
+   - **Room**: the control never wraps, truncates or shortens its labels, down to the minimum window width in every
+     language. What shares its line gives way instead: the legend moves to a line of its own under the control, and so do
+     the title and the column captions of a single day's breakdown.
+   - **Accessibility**: `history.chart.total.hint` (每日總 token（輸入含快取 + 輸出）) is the segment's accessible name and
+     tooltip, and the name of the chart while the total is shown. A day, and a source of the breakdown, reads
+     `history.table.total` first, then input and output.
 3b. **Effort and speed** (`modes.history.title`) — between the chart and the table, a section whose header carries
    a two-segment control (`effort.label` / `speed.label`, remembered) and the trailing `mode.exportCsv` button (the
    mode CSV of EXECUTION-MODES, every kind including `effort` and `speed`). One row per value over the selected range
@@ -2502,7 +2527,7 @@ Empty state (the range has neither token usage nor agent traffic, section 10): c
 the window opens instantly with whatever is cached and fills in as the analysis progresses — never a blocking
 spinner. All numbers and dates follow the selected language; weeks start per locale.
 
-Network traffic adds a third chart metric, a table column, tooltip lines and CSV columns, from the day measuring began
+Network traffic adds a fourth chart metric, a table column, tooltip lines and CSV columns, from the day measuring began
 (section 10).
 
 ## 4c. Hero vehicle
@@ -3385,7 +3410,7 @@ instead, like an amount: `$0.0042`.
 - **Summary**: a fifth card `history.summary.cost` (費用（API 等值）): the range's cost (amount format), secondary line
   `history.summary.costPerDay` (日均 over active days) or the delta vs the previous period (same rules as the other
   cards), and a sparkline of daily cost. Five cards share one row from 860 pt of content width (the default window), else 3 + 2.
-- **Chart**: a two-segment control in the chart header, `history.chart.output` | `history.chart.cost`. With 費用 the
+- **Chart**: the third choice of the metric control (section 4b, item 3), `history.chart.cost`. With 費用 the
   bars show daily cost stacked by source in source colors (single source: one bar in its color), the right axis and the
   speed line are hidden, and today's bar is hatched as usual. The tooltip card always carries a cost line
   (`history.table.cost`: `US$4.20`, with `≥` and `history.unpricedDay` when some responses are unpriced) and the top 3
@@ -3848,11 +3873,12 @@ traffic could only be assigned to their source show nothing.
 
 ### Usage history
 
-- **Chart**: the metric control gains a third segment, `history.chart.traffic`. Daily bars are mirrored: download above
-  the axis, stacked by source in source colors (one source: its color), upload below the axis in the same colors at
-  55 %. With all sources, a hairline outline bar behind each day shows this computer's total, so the agents' share of
-  all traffic is visible. The speed line and right axis are hidden; the left axis uses METRICS 10.11. Days before
-  `trafficSince` show a faint hatched band labelled `history.traffic.notRecorded`; today is hatched as usual.
+- **Chart**: the metric control's last choice (section 4b, item 3), `history.chart.traffic`. Daily bars are mirrored:
+  download above the axis, stacked by source in source colors (one source: its color), upload below the axis in the
+  same colors at 55 %. With all sources, a hairline outline bar behind each day shows this computer's total, so the
+  agents' share of all traffic is visible. The speed line and right axis are hidden; the left axis uses METRICS 10.11.
+  Days before `trafficSince` show a faint hatched band labelled `history.traffic.notRecorded`; today is hatched as
+  usual.
 - **Tooltip card**: a traffic line (`traffic.pair`), `history.traffic.tools` when tools are included,
   `history.traffic.machine`, and `history.traffic.partial` with the recorded time when the day is partial (whole
   minutes, at least one: `time.minutes` below an hour, else `time.hours` or `time.hoursMinutes`).
@@ -3867,10 +3893,10 @@ traffic could only be assigned to their source show nothing.
   window's empty state appears only when a range has neither. The summary cards keep counting tokens only (活躍 N 天
   and 單日最高 count days with token usage). A single day of one source without token usage breaks down into that
   source's one bar when the traffic metric is selected.
-- **Opening on traffic**: when the window opens or its source or range changes while the chart shows output or cost,
-  and the range has agent traffic but no token usage, the chart switches to `history.chart.traffic`, so a source that
-  only used the network (or the dashboard's Network row of one) never opens on an empty chart. It never switches back
-  by itself; the user can still choose output or cost.
+- **Opening on traffic**: when the window opens or its source or range changes while the chart shows another metric
+  (output, total or cost), and the range has agent traffic but no token usage, the chart switches to
+  `history.chart.traffic`, so a source that only used the network (or the dashboard's Network row of one) never opens on
+  an empty chart. It never switches back by itself; the user can still choose the other metrics.
 - **Footer**: when the range starts before `trafficSince`, the left side adds `history.traffic.since`.
 - **CSV**: every source row adds `traffic_rx_bytes`, `traffic_tx_bytes`, `traffic_rx_tools_bytes`,
   `traffic_tx_tools_bytes` (empty before measuring began); each date adds a row with `source = machine` carrying only

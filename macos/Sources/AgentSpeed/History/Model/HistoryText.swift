@@ -204,17 +204,18 @@ enum HistoryText {
         parts.filter { !$0.isEmpty }.joined(separator: l10n("mac.history.a11y.join"))
     }
 
-    /// Everything a day holds, as one sentence for screen readers; `traffic` when the table shows its column.
-    static func accessible(_ day: DaySummary, today: DayKey, money: HistoryMoney? = nil, traffic: Bool = false, _ l10n: Localizer) -> String {
-        var parts = [
-            labelled(l10n("history.table.output"), fullNumber(day.output, l10n), l10n),
-            labelled(l10n("history.table.input"), fullNumber(day.input, l10n), l10n),
+    /// Everything a day holds, as one sentence for screen readers; `traffic` when the table shows its column, `total` when
+    /// the chart shows the total, which then comes first.
+    static func accessible(_ day: DaySummary, today: DayKey, money: HistoryMoney? = nil, traffic: Bool = false, total: Bool = false,
+                           _ l10n: Localizer) -> String {
+        let details: [String] = [
             money.map { labelled(l10n("history.table.cost"), spokenCost(day.cost, money: $0, l10n), l10n) } ?? "",
             traffic ? labelled(l10n("history.table.traffic"), spokenTraffic(day.traffic, l10n), l10n) : "",
             labelled(l10n("history.table.requests"), fullNumber(day.requests, l10n), l10n),
             labelled(l10n("history.table.cacheHit"), percent(day.cacheHitRatio), l10n),
             labelled(l10n("history.table.speed"), speed(day.averageSpeed, l10n), l10n),
         ]
+        var parts = tokenParts(output: day.output, input: day.input, total: total, l10n) + details
         if let peak = day.peak {
             parts.append(labelled(l10n("history.table.peak"), speed(peak, l10n), l10n))
         }
@@ -243,16 +244,26 @@ enum HistoryText {
         return "\(model.model) · \(self.speed(speed, l10n))"
     }
 
-    /// One breakdown bar for screen readers: `輸出：312,345，費用：4.20 美元，佔比：38%，平均速度：88.2 tok/s，請求：151`.
-    static func accessible(_ item: BreakdownItem, money: HistoryMoney? = nil, _ l10n: Localizer) -> String {
-        join([
-            labelled(l10n("history.table.output"), fullNumber(item.output, l10n), l10n),
+    /// `輸出：312,345`, `輸入（含快取）：…`; with `total`, `總量：…` first, then the input and the output it adds up.
+    private static func tokenParts(output: Int, input: Int, total: Bool, _ l10n: Localizer) -> [String] {
+        let outputPart = labelled(l10n("history.table.output"), fullNumber(output, l10n), l10n)
+        let inputPart = labelled(l10n("history.table.input"), fullNumber(input, l10n), l10n)
+        guard total else { return [outputPart, inputPart] }
+        return [labelled(l10n("history.table.total"), fullNumber(input + output, l10n), l10n), inputPart, outputPart]
+    }
+
+    /// One breakdown bar for screen readers: `輸出：312,345，費用：4.20 美元，佔比：38%，平均速度：88.2 tok/s，請求：151`; with
+    /// `total`, a source's total and input come before the output.
+    static func accessible(_ item: BreakdownItem, money: HistoryMoney? = nil, total: Bool = false, _ l10n: Localizer) -> String {
+        let tokens = total ? item.input.map { tokenParts(output: item.output, input: $0, total: true, l10n) } : nil
+        let details: [String] = [
             money.map { labelled(l10n("history.table.cost"), spokenCost(item.cost, money: $0, l10n), l10n) } ?? "",
             item.traffic.map { labelled(l10n("history.table.traffic"), TrafficText(l10n: l10n, bits: false).spokenPair($0), l10n) } ?? "",
             labelled(l10n("mac.history.breakdown.share"), percent(item.share), l10n),
             labelled(l10n("history.table.speed"), fullSpeed(item.averageSpeed, l10n), l10n),
             labelled(l10n("history.table.requests"), fullNumber(item.requests, l10n), l10n),
-        ], l10n)
+        ]
+        return join((tokens ?? [labelled(l10n("history.table.output"), fullNumber(item.output, l10n), l10n)]) + details, l10n)
     }
 
     /// The secondary line under a cost: unpriced requests, no cost data, or the excluded subscription sources.

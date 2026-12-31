@@ -6,12 +6,15 @@ using AgentSpeed.Presentation.Cost;
 namespace AgentSpeed.Presentation.History;
 
 /// <summary>
-/// What the daily chart and the single-day breakdown measure (DESIGN 9, Usage history: <c>history.chart.output</c> |
-/// <c>history.chart.cost</c>).
+/// What the daily chart and the single-day breakdown measure (DESIGN 4b, item 3), in the order the control offers them.
 /// </summary>
 public enum HistoryChartMetric
 {
     Output,
+
+    /// <summary>Input (cache reads and writes included) plus output, <c>total</c> of METRICS 3.2.</summary>
+    Total,
+
     Cost,
 
     /// <summary>Observed network traffic (DESIGN 10, Usage history): mirrored daily bars.</summary>
@@ -22,10 +25,19 @@ public static class HistoryChartMetrics
 {
     public static string TitleKey(HistoryChartMetric metric) => metric switch
     {
+        HistoryChartMetric.Total => "history.chart.total",
         HistoryChartMetric.Cost => "history.chart.cost",
         HistoryChartMetric.Traffic => "history.chart.traffic",
         _ => "history.chart.output",
     };
+
+    /// <summary>What accessibility calls the choice, and the chart while it is shown: the total says what it adds up.</summary>
+    public static string NameKey(HistoryChartMetric metric) =>
+        metric == HistoryChartMetric.Total ? "history.chart.total.hint" : TitleKey(metric);
+
+    /// <summary>The choice a control's tag names; the output for a name the app does not know.</summary>
+    public static HistoryChartMetric Parse(string? name) =>
+        Enum.TryParse<HistoryChartMetric>(name, out var metric) && Enum.IsDefined(metric) ? metric : HistoryChartMetric.Output;
 }
 
 /// <summary>How costs count in the window (METRICS 9.4, DESIGN 9): the sources left out as subscriptions and the chart metric.</summary>

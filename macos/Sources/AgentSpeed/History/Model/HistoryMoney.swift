@@ -1,17 +1,33 @@
 import AgentSpeedCore
 import Foundation
 
-/// What the daily chart and the single-day breakdown measure (DESIGN 9, Usage history: `history.chart.output` |
-/// `history.chart.cost`).
+/// What the daily chart and the single-day breakdown measure (DESIGN 4b, item 3), in the order the control offers them.
 enum HistoryChartMetric: String, CaseIterable, Identifiable, Sendable {
-    case output, cost, traffic
+    case output, total, cost, traffic
 
     var id: String { rawValue }
     var titleKey: String {
         switch self {
         case .output: "history.chart.output"
+        case .total: "history.chart.total"
         case .cost: "history.chart.cost"
         case .traffic: "history.chart.traffic"
+        }
+    }
+
+    /// The tooltip of a choice whose title does not say everything: what the total adds up.
+    var hintKey: String? { self == .total ? "history.chart.total.hint" : nil }
+
+    /// What accessibility calls the choice, and the chart while it is shown.
+    var nameKey: String { hintKey ?? titleKey }
+
+    /// The name of one day's figure, in the tooltip and for accessibility.
+    var valueKey: String {
+        switch self {
+        case .output: "history.table.output"
+        case .total: "history.table.total"
+        case .cost: "history.table.cost"
+        case .traffic: "history.table.traffic"
         }
     }
 }

@@ -172,6 +172,8 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
     private Color _barColor = Colors.Gray;
     private bool _hatched;
     private double _fraction;
+    private BreakdownColumns _columns = BreakdownColumns.Standard;
+    private string _totalText = string.Empty;
     private string _outputText = string.Empty;
     private string _costPrefix = string.Empty;
     private string _costText = string.Empty;
@@ -204,6 +206,12 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
     /// <summary>Length relative to the largest bar.</summary>
     public double Fraction { get => _fraction; private set => Set(ref _fraction, value); }
 
+    /// <summary>The widths of the row's columns: with the total's while the bars measure it.</summary>
+    public BreakdownColumns Columns { get => _columns; private set => Set(ref _columns, value); }
+
+    /// <summary>Input and output of a source while the bars measure the total, else empty.</summary>
+    public string TotalText { get => _totalText; private set => Set(ref _totalText, value); }
+
     public string OutputText { get => _outputText; private set => Set(ref _outputText, value); }
 
     /// <summary><c>≥</c> when part of the cost is unpriced, drawn small in front of <see cref="CostText"/>.</summary>
@@ -230,7 +238,9 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
     public string AccessibleName { get => _accessibleName; private set => Set(ref _accessibleName, value); }
 
     /// <param name="traffic">The traffic metric: the bar's tooltip leads with its traffic (DESIGN 10).</param>
-    public void Apply(BreakdownRow row, BreakdownKind kind, bool inProgress, Localizer loc, HistoryMoney money, bool traffic = false)
+    /// <param name="total">The bars measure the total tokens: it stands before the output (DESIGN 4b, item 3).</param>
+    public void Apply(BreakdownRow row, BreakdownKind kind, bool inProgress, Localizer loc, HistoryMoney money, bool traffic = false,
+        bool total = false)
     {
         OpensSkydive = kind == BreakdownKind.Models && row is
             { Source: SourceKind.Codex, Model: SkydiveUsage.ModelName, Requests: 0, Output: 0 };
@@ -247,6 +257,8 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
 
         Hatched = inProgress;
         Fraction = row.Fraction;
+        Columns = total ? BreakdownColumns.WithTotal : BreakdownColumns.Standard;
+        TotalText = total ? SpeedFormat.Tokens(row.Tokens ?? row.Output) : string.Empty;
         OutputText = SpeedFormat.Tokens(row.Output);
         var cost = money.Text(row.Cost, loc["cost.subscription.tag"]);
         var partial = row.Cost.IsPartial;
@@ -256,7 +268,7 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
         CostToolTip = HistoryTable.CostTooltip(row.Cost, money, loc) ?? cost;
         ShareText = HistoryText.Percent(row.Share);
         SpeedText = HistoryText.Speed(row.Speed, loc);
-        var value = HistoryText.BreakdownValue(row, loc);
+        var value = HistoryText.BreakdownValue(row, loc, total: total);
         if (traffic && row.Traffic is { } bytes)
         {
             value = $"{HistoryTrafficText.Pair(bytes, loc)}{Environment.NewLine}{value}";
@@ -266,6 +278,6 @@ internal sealed class BreakdownRowView(string key) : ObservableObject
             CanOpen ? loc["win.history.breakdown.sourceHint"] : string.Empty;
         HelpText = HistoryText.JoinParts([HistoryText.CostNote(row.Cost, loc) ?? string.Empty, hint], loc);
         ToolTip = CanOpen ? $"{value}{Environment.NewLine}{hint}" : value;
-        AccessibleName = HistoryText.Accessible(row, loc, money);
+        AccessibleName = HistoryText.Accessible(row, loc, money, total);
     }
 }

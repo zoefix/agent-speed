@@ -139,7 +139,7 @@ public static class HistoryChartMath
         return (upper, new AxisTicks(lowerStep, intervals));
     }
 
-    /// <summary>Stacking order: the source with the most output (or cost) in the range first (drawn at the bottom).</summary>
+    /// <summary>Stacking order: the source with the most of the metric in the range first (drawn at the bottom).</summary>
     public static IReadOnlyList<SourceKind> StackOrder(IEnumerable<DaySummary> days, HistoryChartMetric metric = HistoryChartMetric.Output)
     {
         ArgumentNullException.ThrowIfNull(days);
@@ -148,8 +148,7 @@ public static class HistoryChartMath
         {
             foreach (var entry in day.Sources)
             {
-                totals[entry.Source] = totals.GetValueOrDefault(entry.Source)
-                    + (metric == HistoryChartMetric.Cost ? entry.Cost.MicroUsd : entry.Output);
+                totals[entry.Source] = totals.GetValueOrDefault(entry.Source) + entry.Value(metric);
             }
         }
 

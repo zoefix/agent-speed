@@ -38,7 +38,7 @@ Window {
                                                  ? prefs.includeSubscriptions : remembered.includeSubscriptions === true
     readonly property var subscribed: prefs.subscriptions
     readonly property var excluded: includeSubscriptions ? [] : subscribed
-    // DESIGN 9 / 10 Usage history: the chart shows output, cost or traffic.
+    // DESIGN 4b, item 3: what the chart and a single day measure (H.metrics).
     property string metric: "output"
     // Agent traffic is this computer's own (REMOTE 7): a remote host has none.
     readonly property bool remoteHost: host.length > 0 && host !== "local"
@@ -51,18 +51,19 @@ Window {
     }
     // Opening on traffic: a range with agent traffic but no token usage never opens on an empty chart.
     function openOnTraffic() {
-        if (metric !== "traffic" && total.output <= 0 && trafficTotal.rx + trafficTotal.tx > 0) metric = "traffic"
+        const tokens = metric === "total" ? H.metricValue(total, metric) : total.output
+        if (metric !== "traffic" && tokens <= 0 && trafficTotal.rx + trafficTotal.tx > 0) metric = "traffic"
     }
     onSourceChanged: openOnTraffic()
     onHostChanged: openOnTraffic()
     onHostPickerShownChanged: if (!hostPickerShown) host = ""
     onRangeChanged: openOnTraffic()
     Component.onCompleted: {
-        // Development aids: --history-metric=<output|cost|traffic>, --history-range=<today|…|all>, --history-popover (the
-        // unknown-prices popover), --history-hover (the chart's tooltip on the day before today).
+        // Development aids: --history-metric=<output|total|cost|traffic>, --history-range=<today|…|all>, --history-popover
+        // (the unknown-prices popover), --history-hover (the chart's tooltip on the day before today).
         for (var i = 0; i < Qt.application.arguments.length; ++i) {
             var arg = Qt.application.arguments[i]
-            if (arg.indexOf("--history-metric=") === 0) metric = arg.substr(17)
+            if (arg.indexOf("--history-metric=") === 0) metric = H.metricOf(arg.substr(17))
             if (arg.indexOf("--history-range=") === 0) range = arg.substr(16)
             if (arg === "--history-popover") devPopover = true
             if (arg === "--history-hover") devHover = true
@@ -139,6 +140,13 @@ Window {
         return change.length > 0 ? Format.fill(S.tr2(S.rev, singleDay ? "history.summary.vsPreviousDay" : "history.summary.vsPrevious"), [change]) : ""
     }
     readonly property bool singleDay: span[0] === span[1]
+    // DESIGN 4b, item 1: the bars of a single day, sorted and sized by the metric.
+    readonly property var dayBreakdown: singleDay && dayList.length > 0 ? H.breakdown(dayList[0], source, metric, trafficDays[span[0]])
+                                                                        : { measure: metric, bySource: source === "all", rows: [] }
+    function breakdownFigure(value) {
+        return value === null ? "–" : dayBreakdown.measure === "cost" ? money(value)
+             : dayBreakdown.measure === "traffic" ? history.bytes(value) : H.compact(value)
+    }
     readonly property var sourcesWithHistory: {
         var seen = {}
         var all = history.rows
@@ -424,19 +432,19 @@ Window {
                     text: win.singleDay ? (win.source === "all" ? S.tr2(S.rev, "history.chart.bySource") : S.tr2(S.rev, "history.chart.byModel"))
                         : win.metric === "traffic" ? S.tr2(S.rev, "history.chart.traffic") + "  ·  "
                                                      + Format.fill(S.tr2(S.rev, "traffic.pair"), [history.bytes(win.trafficTotal.rx), history.bytes(win.trafficTotal.tx)])
-                        : win.metric === "cost" ? S.tr2(S.rev, "history.chart.cost") : S.tr2(S.rev, "history.chart.output")
+                        : S.tr2(S.rev, "history.chart." + win.metric)
                     color: Theme.ink2
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                 }
                 Segmented {
-                    visible: !win.singleDay
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     y: 8
                     value: win.metric
                     options: [
                         { value: "output", label: S.tr2(S.rev, "history.chart.output") },
+                        { value: "total", label: S.tr2(S.rev, "history.chart.total"), hint: S.tr2(S.rev, "history.chart.total.hint") },
                         { value: "cost", label: S.tr2(S.rev, "history.chart.cost") },
                         { value: "traffic", label: S.tr2(S.rev, "history.chart.traffic") }
                     ]
@@ -457,10 +465,7 @@ Window {
                     formatMoney: function(v) { return win.money(v) }
                     formatBytes: function(v) { return history.bytes(v) }
                     today: win.today
-                    sourceOrder: {
-                        var totals = win.total.bySource
-                        return Object.keys(totals).sort(function(a, b) { return totals[b] - totals[a] })
-                    }
+                    sourceOrder: H.sourceOrder(win.total, win.metric)
                     onPicked: (date) => table.highlight(date)
                 }
                 Column {
@@ -471,24 +476,23 @@ Window {
                     anchors.rightMargin: 16
                     spacing: 8
                     Repeater {
-                        model: {
-                            var t = win.total
-                            var list = []
-                            if (win.source === "all") {
-                                for (var s in t.bySource) list.push({ name: S.tr2(S.rev, "source." + s), color: Theme.sourceColor(s), output: t.bySource[s] })
-                            } else {
-                                for (var m in t.models) list.push({ name: m, color: Theme.sourceColor(win.source), output: t.models[m].output })
-                            }
-                            list.sort(function(a, b) { return b.output - a.output })
-                            return list.slice(0, 8)
-                        }
+                        model: win.dayBreakdown.rows.slice(0, 8)
                         RowLayout {
+                            id: bar
                             required property var modelData
+                            readonly property bool showsTotal: win.dayBreakdown.measure === "total"
+                            readonly property string name: win.dayBreakdown.bySource ? S.tr2(S.rev, "source." + modelData.source) : modelData.name
+                            readonly property string figure: win.breakdownFigure(modelData.value)
+                            readonly property string share: Math.round(modelData.share * 100) + "%"
+                            readonly property string output: S.tr2(S.rev, "history.table.output") + " " + H.compact(modelData.output)
                             width: parent.width
                             spacing: 10
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: [name, S.tr2(S.rev, "history.table." + win.dayBreakdown.measure) + " " + figure,
+                                              showsTotal ? output : "", share].filter(t => t.length > 0).join(", ")
                             Text {
                                 Layout.preferredWidth: 150
-                                text: modelData.name
+                                text: bar.name
                                 color: Theme.ink
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
@@ -499,22 +503,41 @@ Window {
                                 radius: 4
                                 color: Theme.field
                                 Rectangle {
-                                    width: parent.width * (win.total.output > 0 ? modelData.output / win.total.output : 0)
+                                    width: parent.width * bar.modelData.share
                                     height: parent.height
                                     radius: 4
-                                    color: modelData.color
+                                    color: Theme.sourceColor(bar.modelData.source)
                                     Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
                                 }
                             }
                             Text {
                                 Layout.preferredWidth: 110
                                 horizontalAlignment: Text.AlignRight
-                                text: H.compact(modelData.output) + " · " + (win.total.output > 0 ? Math.round(modelData.output / win.total.output * 100) : 0) + "%"
+                                text: bar.figure + " · " + bar.share
                                 color: Theme.ink2
                                 font.pixelSize: 12
                                 font.features: Theme.tabular
                             }
+                            // The output stays readable beside the total.
+                            Text {
+                                visible: bar.showsTotal
+                                Layout.preferredWidth: 96
+                                horizontalAlignment: Text.AlignRight
+                                text: bar.output
+                                color: Theme.ink3
+                                font.pixelSize: 11
+                                font.features: Theme.tabular
+                            }
                         }
+                    }
+                    // The history has no input per model: with the total, models stay sized by output.
+                    Text {
+                        visible: win.metric === "total" && !win.dayBreakdown.bySource
+                        width: parent.width
+                        text: S.tr2(S.rev, "history.chart.total.byModel")
+                        color: Theme.ink3
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
                     }
                 }
                 Column {

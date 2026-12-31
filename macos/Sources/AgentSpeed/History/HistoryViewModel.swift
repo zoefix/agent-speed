@@ -134,14 +134,14 @@ final class HistoryViewModel {
         followTraffic()
     }
 
-    /// DESIGN 10, Opening on traffic: a range with agent traffic but no token usage would chart nothing as output or
-    /// cost, so the chart switches to traffic; it never switches back by itself.
+    /// DESIGN 10, Opening on traffic: a range with agent traffic but no token usage would chart nothing as output, total
+    /// or cost, so the chart switches to traffic; it never switches back by itself.
     private func followTraffic() {
         guard chartMetric != .traffic, offersTraffic, content.showsOnlyTraffic else { return }
         select(metric: .traffic)
     }
 
-    /// The chart's (and a single day's breakdown's) metric: output or cost.
+    /// The chart's (and a single day's breakdown's) metric.
     func select(metric: HistoryChartMetric) {
         guard metric != chartMetric else { return }
         chartMetric = metric
@@ -228,6 +228,9 @@ final class HistoryViewModel {
 
     /// The metric control offers traffic while measuring is on or traffic history exists (DESIGN 10).
     var offersTraffic: Bool { cost.settings.trafficEnabled || !traffic.days.isEmpty }
+
+    /// The choices of the metric control over the daily chart, in order.
+    var chartMetrics: [HistoryChartMetric] { HistoryChartMetric.allCases.filter { $0 != .traffic || offersTraffic } }
 }
 
 /// Hover, keyboard focus day, row selection and the reveal flash.

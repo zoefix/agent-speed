@@ -15,7 +15,7 @@ struct HistoryChartCard: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             ChartLegend(chart: chart, l10n: l10n, dark: colorScheme == .dark, increasedContrast: contrast == .increased,
                         metric: Binding(get: { model.chartMetric }, set: { model.select(metric: $0) }),
-                        metrics: model.offersTraffic ? HistoryChartMetric.allCases : [.output, .cost],
+                        metrics: model.chartMetrics,
                         trafficTotal: model.content.trafficTotal.map { TrafficText(l10n: l10n, bits: false).pair($0) })
             HistoryChartView(
                 chart: chart,
@@ -33,15 +33,15 @@ struct HistoryChartCard: View {
     }
 }
 
-/// The metric control (`每日輸出` | `費用`, DESIGN 9) with the source swatches in stacking order, and the speed line key on
-/// the right (output only). When the swatches do not fit on the title line they wrap onto their own lines below it.
+/// The metric control with the source swatches in stacking order, and the speed line key on the right (output only).
+/// When the swatches do not fit on the title line they wrap onto their own lines below it.
 private struct ChartLegend: View {
     let chart: HistoryChartModel
     let l10n: Localizer
     let dark: Bool
     let increasedContrast: Bool
     @Binding var metric: HistoryChartMetric
-    var metrics: [HistoryChartMetric] = HistoryChartMetric.allCases
+    let metrics: [HistoryChartMetric]
     /// The range's traffic total (`traffic.pair`) on the right of the traffic chart's header.
     var trafficTotal: String?
 
@@ -73,16 +73,7 @@ private struct ChartLegend: View {
     }
 
     private var title: some View {
-        Picker(l10n(chart.metric.titleKey), selection: $metric) {
-            ForEach(metrics) { metric in
-                Text(l10n(metric.titleKey)).tag(metric)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
-        .fixedSize()
-        .accessibilityLabel(l10n(chart.metric.titleKey))
+        HistoryMetricPicker(metric: $metric, metrics: metrics, l10n: l10n)
     }
 
     @ViewBuilder
@@ -251,7 +242,7 @@ struct HistoryChartView: View {
         .onKeyPress(.return) { revealKeyboardDay() }
         .onKeyPress(.space) { revealKeyboardDay() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(l10n(chart.metric.titleKey))
+        .accessibilityLabel(l10n(chart.metric.nameKey))
         .accessibilityHint(l10n("mac.history.chart.hint"))
         .accessibilityChartDescriptor(HistoryChartDescriptor(chart: chart, l10n: l10n))
         .accessibilityChildren {
@@ -267,7 +258,8 @@ struct HistoryChartView: View {
                 ForEach(chart.days.values.sorted { $0.day < $1.day }) { day in
                     Rectangle()
                         .accessibilityLabel(HistoryText.dayTitle(day.day, today: chart.today, l10n))
-                        .accessibilityValue(HistoryText.accessible(day, today: chart.today, money: chart.money, l10n))
+                        .accessibilityValue(HistoryText.accessible(day, today: chart.today, money: chart.money,
+                                                                   total: chart.metric == .total, l10n))
                         .accessibilityAction { interaction.revealInTable(day.day) }
                 }
             }
@@ -390,7 +382,7 @@ private struct HistoryChartAxes: ViewModifier {
                         }
                     }
                 }
-                // The cost metric has no speed line, so no right axis (DESIGN 9).
+                // Only the output has a speed line, so only it has a right axis (DESIGN 4b, item 3).
                 AxisMarks(position: .trailing, values: chart.metric == .output ? chart.outputTicks.values : []) { value in
                     AxisValueLabel {
                         if let output = value.as(Double.self) {

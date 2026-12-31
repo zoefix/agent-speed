@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Controls
 
-// A pill-shaped segmented control: `options` is a list of {value, label}.
+// A pill-shaped segmented control: `options` is a list of {value, label, hint}. A segment's optional hint is its tooltip
+// and its accessible name.
 Item {
     id: control
     property var options: []
@@ -52,13 +54,19 @@ Item {
         Repeater {
             model: control.options
             Item {
+                id: segment
                 required property var modelData
                 required property int index
+                readonly property string hint: modelData.hint || ""
                 width: control.fixedWidth > 0 ? (control.fixedWidth - 4) / control.options.length
                                               : Math.max(control.segmentPadding * 2, caption.implicitWidth + control.segmentPadding)
                 height: strip.height
                 Accessible.role: Accessible.PageTab
-                Accessible.name: modelData.label
+                Accessible.name: hint.length > 0 ? hint : modelData.label
+                HoverHandler { id: segmentHover; enabled: segment.hint.length > 0 }
+                ToolTip.visible: segmentHover.hovered && hint.length > 0
+                ToolTip.delay: 600
+                ToolTip.text: hint
                 Text {
                     id: caption
                     anchors.centerIn: parent
