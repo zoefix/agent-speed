@@ -2,9 +2,9 @@ import QtQuick
 import "History.js" as H
 import "Format.js" as Format
 
-// DESIGN 4b daily chart: output or cost per day (stacked by source for all sources), the average speed line on a
-// secondary axis (output only), or the mirrored traffic bars of DESIGN 10 (download above the axis, upload below at 55 %,
-// this computer's total as an outline), today hatched, a crosshair with a tooltip card on hover.
+// DESIGN 4b daily chart: output, total tokens or cost per day (stacked by source for all sources), the average speed line
+// on a secondary axis (output only), or the mirrored traffic bars of DESIGN 10 (download above the axis, upload below at
+// 55 %, this computer's total as an outline), today hatched, a crosshair with a tooltip card on hover.
 Item {
     id: chart
     property var series: []          // [{date, output, bySource, measuredOutput, measuredMs, requests, input, cost}]
@@ -21,6 +21,8 @@ Item {
     property var formatBytes: function(v) { return String(v) }
     signal picked(string date)
     implicitHeight: 260
+    Accessible.role: Accessible.Graphic
+    Accessible.name: S.tr2(S.rev, H.metricName(metric))
 
     function barRect(i) {
         var n = Math.max(1, series.length)
@@ -44,7 +46,7 @@ Item {
         var weekday = H.parse(date).toLocaleDateString(locale, "ddd")
         return Format.fill(S.tr2(S.rev, "history.weekdayDate"), [date.replace(/-/g, "/"), weekday])
     }
-    // The day's top three models by the chart's metric, with their share and cost.
+    // The day's top three models, with their share of the output and their cost.
     function topModels(day) {
         var list = Object.keys(day.models).map(function(k) { return day.models[k] })
         var total = list.reduce(function(a, m) { return a + m.output }, 0)
@@ -152,7 +154,7 @@ Item {
                 var cost = chart.metric === "cost"
                 var max = 0, maxSpeed = 0
                 for (var i = 0; i < s.length; ++i) {
-                    max = Math.max(max, cost ? (s[i].cost || 0) : s[i].output)
+                    max = Math.max(max, H.metricValue(s[i], chart.metric))
                     var sp = H.speed(s[i].measuredOutput, s[i].measuredMs)
                     if (sp > maxSpeed) maxSpeed = sp
                 }
@@ -165,11 +167,10 @@ Item {
                     var r = chart.barRect(j)
                     var base = plotBottom
                     ctx.globalAlpha = faded(j)
-                    var bySource = cost ? (d.costBySource || {}) : d.bySource
                     if (chart.source === "all") {
                         for (var k = 0; k < chart.sourceOrder.length; ++k) {
                             var src = chart.sourceOrder[k]
-                            var v = bySource[src] || 0
+                            var v = H.sourceValue(d, chart.metric, src)
                             if (v <= 0) continue
                             var h = v / max * plotH
                             ctx.fillStyle = Theme.sourceColor(src)
@@ -177,7 +178,7 @@ Item {
                             base -= h
                         }
                     } else {
-                        var hh = (cost ? (d.cost || 0) : d.output) / max * plotH
+                        var hh = H.metricValue(d, chart.metric) / max * plotH
                         var col = Theme.sourceColor(chart.source)
                         var grad = ctx.createLinearGradient(0, plotBottom - hh, 0, plotBottom)
                         grad.addColorStop(0, col)
@@ -188,7 +189,8 @@ Item {
                     ctx.globalAlpha = 1
                     dateLabels(j, r)
                 }
-                if (!cost && maxSpeed > 0) {
+                // The line is the speed of the output alone, so only the output has it (DESIGN 4b, item 3).
+                if (chart.metric === "output" && maxSpeed > 0) {
                     ctx.strokeStyle = Theme.ink2
                     ctx.fillStyle = Theme.ink2
                     ctx.lineWidth = 1.5
@@ -241,6 +243,7 @@ Item {
     Rectangle {
         id: tip
         readonly property var day: chart.hover >= 0 && chart.hover < chart.series.length ? chart.series[chart.hover] : null
+        readonly property string costText: day && day.hasCost ? (day.unpriced > 0 ? "≥" : "") + chart.formatMoney(day.cost) : "–"
         visible: day !== null
         width: 264
         height: tipColumn.implicitHeight + 20
@@ -276,16 +279,23 @@ Item {
                     if (chart.includeTools) rows.push(["", Format.fill(S.tr2(S.rev, "history.traffic.tools"), [chart.formatBytes(t.rxTools + t.txTools)])])
                     if (chart.source === "all") rows.push(["", Format.fill(S.tr2(S.rev, "history.traffic.machine"), [chart.formatBytes(t.machineRx + t.machineTx)])])
                     return rows
-                })() : [
-                    [S.tr2(S.rev, "history.table.cost"), tip.day.hasCost ? (tip.day.unpriced > 0 ? "≥" : "") + chart.formatMoney(tip.day.cost) : "–"],
-                    [S.tr2(S.rev, "history.table.output"), H.grouped(tip.day.output)],
+                })() : (chart.metric === "total" ? [
+                    [S.tr2(S.rev, "history.table.total"), H.grouped(H.metricValue(tip.day, "total"))],
                     [S.tr2(S.rev, "history.table.input"), H.grouped(tip.day.input)],
+                    [S.tr2(S.rev, "history.table.output"), H.grouped(tip.day.output)],
+                    [S.tr2(S.rev, "history.table.cost"), tip.costText]
+                ] : [
+                    [S.tr2(S.rev, "history.table.cost"), tip.costText],
+                    [S.tr2(S.rev, "history.table.output"), H.grouped(tip.day.output)],
+                    [S.tr2(S.rev, "history.table.input"), H.grouped(tip.day.input)]
+                ]).concat([
                     [S.tr2(S.rev, "history.table.requests"), H.grouped(tip.day.requests)],
                     [S.tr2(S.rev, "history.table.speed"), H.speed(tip.day.measuredOutput, tip.day.measuredMs) >= 0
                         ? Format.speed(H.speed(tip.day.measuredOutput, tip.day.measuredMs)) + " tok/s" : S.tr2(S.rev, "history.noSpeed")]
-                ].concat(chart.source === "all" && tip.day.peak ? [[S.tr2(S.rev, "history.table.peak"), Format.speed(tip.day.peak) + " tok/s"]] : [])
+                ]).concat(chart.source === "all" && tip.day.peak ? [[S.tr2(S.rev, "history.table.peak"), Format.speed(tip.day.peak) + " tok/s"]] : [])
                 Row {
                     required property var modelData
+                    required property int index
                     width: tipColumn.width
                     Text { width: parent.width * 0.55; text: modelData[0]; color: Theme.ink2; font.pixelSize: 11 }
                     Text {
@@ -294,6 +304,7 @@ Item {
                         text: modelData[1]
                         color: Theme.ink
                         font.pixelSize: 11
+                        font.weight: index === 0 && chart.metric === "total" ? Font.DemiBold : Font.Normal
                         font.features: Theme.tabular
                     }
                 }

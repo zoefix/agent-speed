@@ -138,7 +138,7 @@ gtest_discover_tests(agentspeed_character_alloc_tests)
 
 # The app's settings side (DESIGN 5 Storage, METRICS 2.1 Editing) needs Qt: built only with the app.
 if(AGENTSPEED_BUILD_APP)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Network Widgets)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Network Qml Widgets)
     add_executable(agentspeed_app_tests
         app/board_fade_test.cpp
         app/board_resting_test.cpp
@@ -149,6 +149,7 @@ if(AGENTSPEED_BUILD_APP)
         app/codebuddy_settings_test.cpp
         app/commandcode_settings_test.cpp
         app/devin_settings_test.cpp
+        app/history_metric_test.cpp
         app/lan_loopback_test.cpp
         app/minimax_settings_test.cpp
         app/openbitfun_settings_test.cpp
@@ -212,7 +213,7 @@ if(AGENTSPEED_BUILD_APP)
         BASE "${CMAKE_CURRENT_SOURCE_DIR}/../app"
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/../app/strings.linux.json")
     target_include_directories(agentspeed_app_tests PRIVATE ../app/src)
-    target_link_libraries(agentspeed_app_tests PRIVATE agentspeed_core Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Widgets GTest::gtest_main PkgConfig::TEST_ZLIB)
+    target_link_libraries(agentspeed_app_tests PRIVATE agentspeed_core Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Qml Qt6::Widgets GTest::gtest_main PkgConfig::TEST_ZLIB)
     target_compile_definitions(agentspeed_app_tests PRIVATE
         AGENTSPEED_VERSION="${AGENTSPEED_VERSION}"
         AGENTSPEED_SPEC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../spec"

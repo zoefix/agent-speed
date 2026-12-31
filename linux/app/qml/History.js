@@ -24,9 +24,16 @@ function bounds(range, first) {
 
 function dayCount(from, to) { return Math.round((parse(to) - parse(from)) / 86400000) + 1 }
 
+// DESIGN 4b, item 3: what the chart and a single day measure, in the order the control offers it, with the string that
+// names the chart. A name the app does not know is the output.
+var metrics = ["output", "total", "cost", "traffic"]
+function metricOf(name) { return metrics.indexOf(name) >= 0 ? name : "output" }
+function metricName(metric) { return metric === "total" ? "history.chart.total.hint" : "history.chart." + metricOf(metric) }
+
 function emptyDay(date) {
     return { date: date, requests: 0, input: 0, cachedInput: 0, cacheWriteInput: 0, output: 0, reasoning: 0, measuredOutput: 0,
-             measuredMs: 0, unfinalized: 0, agents: 0, cost: null, unpriced: 0, hasCost: false, peak: null, models: {}, bySource: {} }
+             measuredMs: 0, unfinalized: 0, agents: 0, cost: null, unpriced: 0, hasCost: false, peak: null, models: {},
+             bySource: {}, inputBySource: {}, costBySource: {} }
 }
 
 // Per-day totals between `from` and `to` (inclusive), for one source or all. A day with agent traffic of the selection
@@ -55,10 +62,8 @@ function days(rows, source, from, to, traffic, disabled, includeTools, excluded)
         if (!free && r.unpriced) d.unpriced += r.unpriced
         if (source === "all" && r.peak !== undefined && r.peak !== null) d.peak = Math.max(d.peak || 0, r.peak)
         d.bySource[r.source] = (d.bySource[r.source] || 0) + r.output
-        if (!free && r.cost !== undefined && r.cost !== null) {
-            if (!d.costBySource) d.costBySource = {}
-            d.costBySource[r.source] = (d.costBySource[r.source] || 0) + r.cost
-        }
+        d.inputBySource[r.source] = (d.inputBySource[r.source] || 0) + r.input
+        if (!free && r.cost !== undefined && r.cost !== null) d.costBySource[r.source] = (d.costBySource[r.source] || 0) + r.cost
         for (var m = 0; m < r.models.length; ++m) {
             var model = r.models[m]
             var key = model.name || "?"
@@ -74,6 +79,8 @@ function days(rows, source, from, to, traffic, disabled, includeTools, excluded)
     return out
 }
 
+function addTo(sum, part) { for (var key in part) sum[key] = (sum[key] || 0) + part[key] }
+
 function totals(list) {
     var t = emptyDay("")
     var best = null
@@ -82,7 +89,7 @@ function totals(list) {
         t.requests += d.requests; t.input += d.input; t.cachedInput += d.cachedInput; t.output += d.output
         t.measuredOutput += d.measuredOutput; t.measuredMs += d.measuredMs; t.unpriced += d.unpriced; t.agents += d.agents
         if (d.hasCost) { t.cost = (t.cost || 0) + d.cost; t.hasCost = true }
-        for (var s in d.bySource) t.bySource[s] = (t.bySource[s] || 0) + d.bySource[s]
+        addTo(t.bySource, d.bySource); addTo(t.inputBySource, d.inputBySource); addTo(t.costBySource, d.costBySource)
         for (var m in d.models) {
             var x = d.models[m]
             var y = t.models[m] || (t.models[m] = { name: m, requests: 0, output: 0, measuredOutput: 0, measuredMs: 0 })
@@ -96,13 +103,67 @@ function totals(list) {
     return t
 }
 
+// A day's (or a range's) value of a metric, and a source's part of it: tokens, or known micro-USD. The total is the input
+// (cache reads and writes included) plus the output, `total` of METRICS 3.2, as the share cards count tokens. Traffic has
+// days of its own (trafficByDate).
+function metricValue(day, metric) {
+    return metric === "total" ? day.input + day.output : metric === "cost" ? day.cost || 0 : day.output
+}
+function sourceValue(day, metric, source) {
+    if (metric === "total") return (day.inputBySource[source] || 0) + (day.bySource[source] || 0)
+    return (metric === "cost" ? day.costBySource : day.bySource)[source] || 0
+}
+
+// Stacking order of a range: the source with the most of the metric first (drawn at the bottom).
+function sourceOrder(total, metric) {
+    return Object.keys(total.bySource).sort(function(a, b) {
+        return sourceValue(total, metric, b) - sourceValue(total, metric, a) || (a < b ? -1 : 1)
+    })
+}
+
+// The bars of one day (DESIGN 4b, item 1), most of the metric first: every source, or the models of the chosen one.
+// `value` is null without a known cost; `share` is the part of the day's metric. The history has no input and no traffic
+// per model, so models keep the output for those metrics (`measure`). `traffic` is the day of trafficByDate.
+function breakdown(day, source, metric, traffic) {
+    var bytes = metric === "traffic" && traffic ? traffic.bySource : {}
+    // One source with traffic but no token usage has no models: it shows the source's one bar (DESIGN 10).
+    var bySource = source === "all" || (source in bytes && day.requests + day.input + day.output === 0)
+    var measure = bySource || metric === "cost" ? metric : "output"
+    var rows = []
+    if (bySource) {
+        var keys = Object.keys(day.bySource)
+        for (var b in bytes) if (keys.indexOf(b) < 0 && bytes[b].rx + bytes[b].tx > 0) keys.push(b)
+        for (var k = 0; k < keys.length; ++k) {
+            var s = keys[k]
+            var value = measure === "traffic" ? (s in bytes ? bytes[s].rx + bytes[s].tx : 0)
+                      : measure === "cost" && !(s in day.costBySource) ? null : sourceValue(day, measure, s)
+            rows.push({ source: s, name: "", output: day.bySource[s] || 0, value: value })
+        }
+    } else {
+        for (var m in day.models) {
+            var x = day.models[m]
+            rows.push({ source: source, name: m, output: x.output, value: measure === "output" ? x.output : x.unknown ? null : x.cost })
+        }
+    }
+    var whole = rows.reduce(function(a, r) { return a + (r.value || 0) }, 0)
+    for (var i = 0; i < rows.length; ++i) rows[i].share = whole > 0 ? (rows[i].value || 0) / whole : 0
+    rows.sort(function(a, b) { return (b.value || 0) - (a.value || 0) || b.output - a.output })
+    return { measure: measure, bySource: bySource, rows: rows }
+}
+
 function speed(output, ms) { return ms > 0 ? output * 1000 / ms : -1 }
 
+// METRICS 7: three significant digits; a value that rounds up to the next unit uses it (999 700 → 1.00M).
 function compact(n) {
-    if (n < 1000) return String(Math.round(n))
-    if (n < 1e6) return (n / 1e3).toFixed(n < 1e4 ? 2 : 1) + "k"
-    if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 2 : 1) + "M"
-    return (n / 1e9).toFixed(2) + "B"
+    var whole = Math.round(n)
+    if (whole < 1000) return String(whole)
+    var units = ["k", "M", "B"]
+    for (var i = 0; i < units.length; ++i) {
+        var scaled = whole / Math.pow(1000, i + 1)
+        if (Math.round(scaled * 100) < 1000) return scaled.toFixed(2) + units[i]
+        if (Math.round(scaled * 10) < 1000) return scaled.toFixed(1) + units[i]
+        if (Math.round(scaled) < 1000 || i === units.length - 1) return Math.round(scaled) + units[i]
+    }
 }
 
 function grouped(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") }
