@@ -165,7 +165,7 @@ public sealed class QuotaTokenUsageTests
     [Fact]
     public void TheStoredFormKeepsTheCountsAndOldRowsStayUnmeasured()
     {
-        Assert.Equal(2, EstimateFileShare.Version);
+        Assert.Equal(3, EstimateFileShare.Version);
         var counts = new QuotaTokenCounts(900, 90, 800, null, 9);
         var share = new EstimateFileShare(
         [

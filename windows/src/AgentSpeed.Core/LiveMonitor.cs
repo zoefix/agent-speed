@@ -68,7 +68,7 @@ public sealed class LiveMonitor : IDisposable
 
     public PriceBook? Pricing { get; }
 
-    /// <summary>The newest Codex limits seen in this computer's rollouts (QUOTAS 3), kept across monitor restarts.</summary>
+    /// <summary>The Codex limits seen in this computer's rollouts (QUOTAS 3), kept across monitor restarts.</summary>
     public Quota.CodexQuotaCollector CodexQuota { get; } = new();
 
     /// <summary>The quota estimate (QUOTAS 10): every response the engine holds and every Codex token count line; set before <c>Start</c>.</summary>

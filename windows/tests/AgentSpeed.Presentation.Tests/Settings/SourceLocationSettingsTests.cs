@@ -112,7 +112,7 @@ public sealed class SourceLocationSettingsTests
         var settings = AppSettings.Default.AddLocation(LocationFolder.Codex, existing).Settings.AddLocation(LocationFolder.Codex, missing).Settings;
         var entries = LocationEntries.Of(LocationFolder.Codex, settings.Locations);
         Assert.Equal([true, false, false], entries.Select(e => e.IsAutomatic));
-        Assert.Equal([LiveMonitor.DefaultCodexRoot], entries[0].Lines.Select(l => l.Path));
+        Assert.Equal([LiveMonitor.DefaultCodexRoot, .. OrcaCodexHomes.Current().AccountFolders], entries[0].Lines.Select(l => l.Path));
         Assert.True(entries[1].Exists);
         Assert.Equal(existing, entries[1].RevealPath);
         Assert.False(entries[2].Exists);

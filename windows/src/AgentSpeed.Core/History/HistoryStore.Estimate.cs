@@ -7,7 +7,7 @@ internal sealed partial class HistoryStore
     /// <summary>
     /// The quota estimate's share of every stored file (QUOTAS 10.3): its spend within 8 days per minute and its Codex token
     /// count lines, written with the file's contributions. Created whenever the store is opened, like <c>perf_records</c>;
-    /// older builds ignore it. Numbers, model ids and plan names only.
+    /// older builds ignore it. Numbers, model ids, plan names and account keys only.
     /// </summary>
     private const string EstimateSchema = """
         CREATE TABLE IF NOT EXISTS estimate_files (file_id INTEGER PRIMARY KEY, version INTEGER NOT NULL, data BLOB NOT NULL);

@@ -14,6 +14,12 @@ internal sealed partial record SourceLocations
 
     public IReadOnlyList<string> MoreCodexRoots { get; init; } = [];
 
+    /// <summary>
+    /// The Codex homes Orca keeps, found when the locations were resolved (METRICS 4.2); null without the automatic entry, and nobody
+    /// looks for them then.
+    /// </summary>
+    public OrcaCodexHomes? OrcaHomes { get; init; }
+
     public IReadOnlyList<string> MoreClaudeRoots { get; init; } = [];
 
     public IReadOnlyList<string> MoreDshRoots { get; init; } = [];

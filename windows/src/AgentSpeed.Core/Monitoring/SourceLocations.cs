@@ -23,8 +23,8 @@ namespace AgentSpeed.Core.Monitoring;
 /// <param name="OpenClawRoots">OpenClaw state folders (every automatic one), then the user locations (folders or databases).</param>
 /// <param name="OpenClawAutomatic">The list has the automatic entry, so new profiles join later.</param>
 /// <param name="CodexAutomatic">
-/// The Codex list has the automatic entry: the agent-scoped Codex home next to every OpenClaw agent database is a Codex root too
-/// (METRICS 2, 4.14).
+/// The Codex list has the automatic entry: the agent-scoped Codex home next to every OpenClaw agent database (METRICS 2, 4.14) and
+/// every Codex home of Orca (4.2) is a Codex root too.
 /// </param>
 /// <param name="HermesRoot">The first Hermes root: the automatic home, or a user location (a home or a log folder).</param>
 /// <param name="HermesChosen">The first Hermes root is a user location (METRICS 4.15).</param>
@@ -97,6 +97,7 @@ internal sealed partial record SourceLocations(
             DroidRoot: First(droid))
         {
             MoreCodexRoots = Rest(codex),
+            OrcaHomes = HasAutomatic(LocationFolder.Codex) ? OrcaCodexHomes.Current() : null,
             MoreClaudeRoots = Rest(claude),
             MoreDshRoots = Rest(dsh),
             MoreOpenCodeRoots = Rest(openCode),
@@ -145,8 +146,23 @@ internal sealed partial record SourceLocations(
     }
 
     /// <summary>
-    /// The Codex roots OpenClaw adds while the Codex list has its automatic entry: <c>&lt;agent folder&gt;/codex-home/sessions</c>
-    /// of every agent database found now (METRICS 2, 4.14), without a root the list names already.
+    /// The <c>archived_sessions</c> folder that belongs to a Codex root in the daily history; empty where it is a link in one of Orca's
+    /// homes, whose rollouts are read under <c>~/.codex</c> (METRICS 4.2 <i>Shared history</i>).
+    /// </summary>
+    public string ArchiveOf(string codexRoot)
+    {
+        var archive = ArchiveRootOf(codexRoot);
+        return OrcaHomes?.Holds(archive) == true && !LocationPaths.IsRealFolder(archive) ? string.Empty : archive;
+    }
+
+    /// <summary>Codex's roots in list order, each once: the automatic one with the homes that belong to it, then the user locations.</summary>
+    public IReadOnlyList<string> CodexRoots() =>
+        [.. Once(Of(RootFamily.Codex, [CodexRoot, .. CodexHomeRoots(), .. MoreCodexRoots]).Roots).Select(root => root.Path)];
+
+    /// <summary>
+    /// The Codex roots that join the default one while the Codex list has its automatic entry: <c>&lt;agent folder&gt;/codex-home/sessions</c>
+    /// of every OpenClaw agent database found now (METRICS 2, 4.14), then those of Orca's homes (4.2), without a root the list names
+    /// already.
     /// </summary>
     public IReadOnlyList<string> CodexHomeRoots()
     {
@@ -156,12 +172,13 @@ internal sealed partial record SourceLocations(
         }
 
         var listed = new HashSet<string>(MoreCodexRoots.Prepend(CodexRoot).Select(LocationPaths.Normalized), LocationPaths.Comparer);
-        return [.. CodexHomesOf(OpenClawRoots ?? []).Select(Normalize).Where(root => !listed.Contains(LocationPaths.Normalized(root)))];
+        return [.. CodexHomesOf(OpenClawRoots ?? []).Concat(OrcaHomes?.Roots ?? []).Select(Normalize)
+            .Where(root => !listed.Contains(LocationPaths.Normalized(root)))];
     }
 
     /// <summary>
     /// Transcript roots in family order, each family's in list order, with the layout of their files (METRICS 2.1): Codex (with
-    /// OpenClaw's agent-scoped Codex homes after the automatic root), Gemini, omp, Pi and Qoder CLI may have several, Antigravity one
+    /// OpenClaw's agent-scoped Codex homes and Orca's after the automatic root), Gemini, omp, Pi and Qoder CLI may have several, Antigravity one
     /// <c>conversations</c> folder per store and each Orca session folder, WorkBuddy, CodeBuddy Code and Command Code their
     /// <c>projects</c> folders. A root named twice, or resolving to the folder of an earlier root of its family, is returned once; an
     /// omp root that is a Pi root or lies inside one is Pi's only (METRICS 4.7).
@@ -217,7 +234,7 @@ internal sealed partial record SourceLocations(
         [.. roots.Select(Normalize).Where(r => r.Length > 0)];
 
     /// <summary>A family's roots, each with the layout of the family's files.</summary>
-    private static (RootFamily, IEnumerable<(string, TranscriptNaming)>) Of(RootFamily family, IEnumerable<string> roots) =>
+    private static (RootFamily Family, IEnumerable<(string, TranscriptNaming)> Roots) Of(RootFamily family, IEnumerable<string> roots) =>
         (family, roots.Select(root => (root, Families.Naming(family))));
 
     private static IEnumerable<string> Distinct(IEnumerable<string> paths)

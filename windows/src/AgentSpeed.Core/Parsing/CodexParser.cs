@@ -27,6 +27,13 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
     private bool _sawModernUsage;
     private CodexUsage? _previousLegacyTotals;
 
+    /// <summary>The rollout's creator by the first <c>session_meta</c> and its first token count line with a window (QUOTAS 10.1).</summary>
+    private string? _creatorKey;
+    private long? _firstLimitsMs;
+
+    /// <summary>The latest turn start, else the first line read (QUOTAS 3 <i>Several accounts</i>).</summary>
+    private long? _turnMs;
+
     /// <summary>Facts that apply from their time on (EXECUTION-MODES, Codex); also the agent's current facts.</summary>
     private ExecutionModes _context = ExecutionModes.Empty;
 
@@ -42,6 +49,10 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
 
     /// <summary>Collects every token count line with a window for the quota estimate (QUOTAS 10.4); null while nobody does.</summary>
     internal List<Quota.Estimate.CodexTokenLine>? EstimateLines { get; set; }
+
+    /// <summary>The account that created the rollout; null while its first line names none or no token count line with a window was read.</summary>
+    internal Quota.Estimate.CodexCreator? Creator =>
+        _creatorKey is { } key && _firstLimitsMs is { } first ? new Quota.Estimate.CodexCreator(key, first) : null;
 
     /// <summary>Time of the first <c>session_meta</c>, i.e. when the rollout was created.</summary>
     public long? CreatedMs => _fileCreatedMs;
@@ -66,6 +77,9 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
         _firstOutputMs = null;
         _sawModernUsage = false;
         _previousLegacyTotals = null;
+        _creatorKey = null;
+        _firstLimitsMs = null;
+        _turnMs = null;
         _context = ExecutionModes.Empty;
         SetSubagent(_pathIsSubagent);
     }
@@ -101,6 +115,7 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
         }
 
         Touch(ts);
+        _turnMs ??= ts;
         RecordTools(in line.Tools, ts);
         switch (line.Kind)
         {
@@ -133,6 +148,8 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
 
         _fileCreatedMs = ts;
         _subagentStartOrdinal = line.SubagentStartOrdinal;
+        _creatorKey = line.CreatorKey;
+        _turnMs ??= ts;
         Touch(ts);
         SetProjectFromCwd(line.Cwd);
         _myAgentPath = line.AgentPath ?? RootAgentPath;
@@ -185,19 +202,19 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
 
     private void ApplyEvent(in CodexLine line, long ts, IResponseSink sink)
     {
-        if (line.PayloadKind == CodexPayloadKind.TokenCount && line.RateLimits is { } limits)
+        if (line.PayloadKind == CodexPayloadKind.TokenCount && line.RateLimits is { } limits
+            && limits.Windows(ts) is { Count: > 0 } windows)
         {
-            var windows = limits.Windows(ts);
-            Quota?.Observe(windows, ts, AgentId, limits.PlanType);
-            if (EstimateLines is { } lines && windows.Count > 0)
-            {
-                lines.Add(new Quota.Estimate.CodexTokenLine(AgentId, ts, windows, limits.PlanType));
-            }
+            _firstLimitsMs ??= ts;
+            var count = new Quota.Estimate.CodexTokenLine(AgentId, ts, windows, limits.PlanType);
+            Quota?.Observe(count, IsSubagent ? null : _turnMs, Creator);
+            EstimateLines?.Add(count);
         }
 
         switch (line.PayloadKind)
         {
             case CodexPayloadKind.TaskStarted or CodexPayloadKind.UserMessage:
+                _turnMs = ts;
                 OnInput(ts);
                 break;
             case CodexPayloadKind.TokenCount when _sawModernUsage && _streaming:

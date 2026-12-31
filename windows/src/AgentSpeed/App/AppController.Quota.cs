@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using AgentSpeed.Controls;
 using AgentSpeed.Core;
+using AgentSpeed.Core.Locations;
 using AgentSpeed.Core.Quota;
 using AgentSpeed.Core.Quota.Estimate;
 using AgentSpeed.Core.Quota.Network;
@@ -35,7 +36,7 @@ internal sealed partial class AppController
     {
         try
         {
-            _estimator ??= new QuotaEstimator(AppPaths.DataDirectory, _cost.Book, QuotaSignIn.Files()) { Log = AppLog.Info };
+            _estimator ??= new QuotaEstimator(AppPaths.DataDirectory, _cost.Book, QuotaSignIn.Files(), orca: OrcaCodexHomes.Current) { Log = AppLog.Info };
         }
         catch (Exception ex)
         {
@@ -47,7 +48,7 @@ internal sealed partial class AppController
     {
         try
         {
-            _quota = new QuotaService(_ui, () => _monitor?.CodexQuota.Snapshot, sandboxed: _launch.CaptureDir is not null, estimator: _estimator);
+            _quota = new QuotaService(_ui, now => _monitor?.CodexQuota.Shown(now), sandboxed: _launch.CaptureDir is not null, estimator: _estimator);
             _quota.Changed += OnQuotaChanged;
             _quota.Apply(Settings);
             UpdateQuotaDemand();

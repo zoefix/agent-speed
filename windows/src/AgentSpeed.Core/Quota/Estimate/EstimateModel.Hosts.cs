@@ -24,9 +24,10 @@ public sealed partial class EstimateModel
     private void BuildHosts(IReadOnlyList<CodexLineState> lines)
     {
         var raw = new Dictionary<(string, SourceKind), List<KeyEntry>>();
+        var keyed = _input.HostSnapshots.Where(s => AccountKeys.IsKey(s.Account)).ToList();
         foreach (var s in _input.HostSnapshots)
         {
-            if (s.Account is { } key && AccountKeys.IsKey(key))
+            if ((AccountKeys.IsKey(s.Account) ? s.Account : KeyByWindow(s, keyed)) is { } key)
             {
                 if (!raw.TryGetValue((s.Host, s.Source), out var list))
                 {
@@ -50,6 +51,12 @@ public sealed partial class EstimateModel
             _hostTimelines[(host, source)] = KeyTimeline.Normalized(entries);
             foreach (var key in entries.Select(e => e.Key).Distinct(StringComparer.Ordinal))
             {
+                if (key.Length == 0)
+                {
+                    _hostAccounts[(host, source, key)] = HostPair(host, source);
+                    continue;
+                }
+
                 var mine = _input.HostSnapshots.Where(s => s.Host == host && s.Source == source && s.Account == key).ToList();
                 var points = new WindowPointSet(mine.SelectMany(s => Points(s.ObservedMs, s.Windows)));
                 var at = mine.Max(s => s.ObservedMs);
@@ -59,6 +66,25 @@ public sealed partial class EstimateModel
                     : AccountKeys.Key(_salt, AccountKeys.HostVendor, host + ":" + EstimateNames.Source(source) + ":" + key);
             }
         }
+
+        _codexWindows.AddRange(_input.HostSnapshots.Where(s => s.Source == SourceKind.Codex && s.Windows.Count > 0)
+            .Select(s => ((string?)s.Host, CodexTokenLine.Longest(s.Windows), s.ObservedMs, HostAccountOf(s.Host, s.Source, s.ObservedMs))));
+    }
+
+    /// <summary>
+    /// A host's Codex line whose account the relay could not tell while it could for others (several accounts, REMOTE 11.1): that of the
+    /// host's lines with the same longest window (QUOTAS 3), else empty, the (host, source) account. Null for any other line.
+    /// </summary>
+    private static string? KeyByWindow(HostSnapshot line, List<HostSnapshot> keyed)
+    {
+        if (line.Source != SourceKind.Codex || line.Windows.Count == 0 || !keyed.Exists(k => k.Host == line.Host && k.Source == line.Source))
+        {
+            return null;
+        }
+
+        var longest = CodexTokenLine.Longest(line.Windows);
+        return keyed.FindLast(k => k.Host == line.Host && k.Source == line.Source && k.Windows.Count > 0
+            && CodexTokenLine.SameWindow(CodexTokenLine.Longest(k.Windows), longest))?.Account ?? string.Empty;
     }
 
     private Dictionary<string, List<WindowPoint>> LocalPointsByKey()

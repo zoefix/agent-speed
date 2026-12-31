@@ -2,14 +2,19 @@ namespace AgentSpeed.Core.Quota.Estimate;
 
 public sealed partial class EstimateModel
 {
-    /// <summary>A token count line with its windows that have a reset, its instance tags, account, plan and <c>tLo</c>.</summary>
+    /// <summary>The newest line of each longest window instance (QUOTAS 3), of this computer (host null) and of its hosts, with its account.</summary>
+    private readonly List<(string? Host, QuotaWindow Longest, long Ts, string Account)> _codexWindows = [];
+
+    /// <summary>A token count line with its windows that have a reset, their instances, its account, plan and <c>tLo</c>.</summary>
     private sealed class CodexLineState(CodexTokenLine raw, List<QuotaWindow> windows)
     {
         public CodexTokenLine Raw { get; } = raw;
 
         public List<QuotaWindow> Windows { get; } = windows;
 
-        public string[] Tags { get; set; } = [];
+        public QuotaWindow Longest { get; } = CodexTokenLine.Longest(windows);
+
+        public CodexLineWindows Instances { get; set; }
 
         public long TLo { get; set; } = raw.Ts;
 
@@ -19,9 +24,29 @@ public sealed partial class EstimateModel
     }
 
     /// <summary>
-    /// QUOTAS 10.1 Codex history: each line takes the response it follows (same file, at most 5 s after its end), lines that
-    /// name a common window instance are one account, a chain seen while <c>auth.json</c> gave a key takes that key, others
-    /// are keyed by their smallest instance tag; a null plan takes the account's nearest earlier plan, else its first later.
+    /// The account Codex spends on now (QUOTAS 10.1), on this computer (<paramref name="host"/> null) or a host: that of the line whose
+    /// windows are shown, found by its longest one, since the newest line may be another account's; when no line has it, the newest
+    /// line's here and the one in force on a host.
+    /// </summary>
+    public string? CodexAccountOf(string? host, IReadOnlyList<QuotaWindow>? shown, long atMs)
+    {
+        if (shown is { Count: > 0 } && CodexTokenLine.Longest(shown) is { ResetsAtMs: { } reset } longest)
+        {
+            long Apart(QuotaWindow window) => Math.Abs(window.ResetsAtMs!.Value - reset);
+            var same = _codexWindows.Where(w => w.Host == host && CodexTokenLine.SameWindow(w.Longest, longest))
+                .OrderBy(w => Apart(w.Longest)).ThenByDescending(w => w.Ts).Select(w => w.Account).FirstOrDefault();
+            if (same is not null)
+            {
+                return same;
+            }
+        }
+
+        return host is null ? CodexAccount : HostAccountOf(host, SourceKind.Codex, atMs);
+    }
+
+    /// <summary>
+    /// QUOTAS 10.1 Codex history: each line takes the response it follows (same file, at most 5 s after its end); its longest window's
+    /// chain is its account; a null plan takes the account's nearest earlier plan, else its first later.
     /// </summary>
     private List<CodexLineState> ResolveCodex(out int[] lineOf)
     {
@@ -54,7 +79,7 @@ public sealed partial class EstimateModel
             }
         }
 
-        var tagOf = new Dictionary<(string Window, long R), string>();
+        var instanceOf = new Dictionary<(string Window, long R), (string Tag, long First)>();
         foreach (var (id, resets) in clusters)
         {
             long? first = null;
@@ -65,21 +90,26 @@ public sealed partial class EstimateModel
                     first = r;
                 }
 
-                tagOf[(id, r)] = id + "@" + first.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                instanceOf[(id, r)] = (id + "@" + first.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), first.Value);
             }
         }
 
-        var chains = new CodexChains();
+        (string Tag, long First) Instance(QuotaWindow w) => instanceOf[(EstimateNames.WindowId(w), w.ResetsAtMs!.Value)];
         foreach (var line in lines)
         {
-            line.Tags = [.. line.Windows.Select(w => tagOf[(EstimateNames.WindowId(w), w.ResetsAtMs!.Value)])];
-            chains.Link(line.Tags);
+            var (own, end) = Instance(line.Longest);
+            line.Instances = new CodexLineWindows([.. line.Windows.Select(w => Instance(w).Tag)], own,
+                (end - line.Longest.Minutes!.Value * EstimateLimits.Minute, end));
         }
 
+        var chains = new CodexChains();
+        chains.LinkLines(lines.Select(l => l.Instances));
         MatchResponses(lines, lineOf);
-        AssignAccounts(lines, chains, tagOf.Values);
+        AssignAccounts(lines, chains);
         AssignPlans(lines);
         CodexAccount = lines.Count > 0 ? lines.OrderBy(l => l.Raw.Ts).Last().Account : null;
+        _codexWindows.AddRange(lines.GroupBy(l => l.Instances.Own, StringComparer.Ordinal).Select(l => l.OrderBy(x => x.Raw.Ts).Last())
+            .Select(l => ((string?)null, l.Longest, l.Raw.Ts, l.Account)));
         return lines;
     }
 
@@ -118,32 +148,68 @@ public sealed partial class EstimateModel
         }
     }
 
-    private void AssignAccounts(List<CodexLineState> lines, CodexChains chains, IEnumerable<string> tags)
+    /// <summary>
+    /// The key of each chain (QUOTAS 10.1 <i>Keys</i>): the creator of a rollout that began in it, else the sign-in at its newest line
+    /// that has one, else its own smallest instance tag that no other chain's lines name. Of two creators, accounts whose windows began
+    /// together, a line takes its own rollout's, else the newest.
+    /// </summary>
+    private void AssignAccounts(List<CodexLineState> lines, CodexChains chains)
     {
-        var codexKeys = Timeline(SourceKind.Codex);
-        var keyed = new Dictionary<string, string>(StringComparer.Ordinal);
+        var signIns = Timeline(SourceKind.Codex);
+        var homes = _input.CodexHomes;
+        var homeOf = lines.Select(l => l.Raw.File).Distinct(StringComparer.Ordinal)
+            .ToDictionary(file => file, file => (Known: homes.TryGet(file, out var key), Key: key), StringComparer.Ordinal);
+        var creators = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
+        var signedIn = new Dictionary<string, string>(StringComparer.Ordinal);
+        var chainsOf = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (var line in lines.OrderBy(l => l.Raw.Ts))
         {
-            if (codexKeys.Count > 0 && line.Raw.Ts >= codexKeys[0].At && KeyTimeline.InForce(codexKeys, line.Raw.Ts) is { } e)
+            var (chain, ts) = (chains.Find(line.Instances.Own), line.Raw.Ts);
+            if (_input.CodexCreators.TryGetValue(line.Raw.File, out var creator) && creator.FirstMs == ts)
             {
-                keyed[chains.Find(line.Tags[0])] = e.Key;
+                if (!creators.TryGetValue(chain, out var made))
+                {
+                    creators.Add(chain, made = new Dictionary<string, long>(StringComparer.Ordinal));
+                }
+
+                made[creator.Key] = ts;
+            }
+
+            var home = homeOf[line.Raw.File];
+            if (home.Known)
+            {
+                if (home.Key is { } key)
+                {
+                    signedIn[chain] = key;
+                }
+            }
+            else if (!homes.SharesHistory && signIns.Count > 0 && ts >= signIns[0].At && KeyTimeline.InForce(signIns, ts) is { } signIn)
+            {
+                signedIn[chain] = signIn.Key;
+            }
+
+            foreach (var tag in line.Instances.Tags)
+            {
+                if (!chainsOf.TryGetValue(tag, out var naming))
+                {
+                    chainsOf.Add(tag, naming = new HashSet<string>(StringComparer.Ordinal));
+                }
+
+                naming.Add(chain);
             }
         }
 
-        var smallest = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tag in tags.Distinct(StringComparer.Ordinal))
-        {
-            var root = chains.Find(tag);
-            if (!smallest.TryGetValue(root, out var min) || string.CompareOrdinal(tag, min) < 0)
-            {
-                smallest[root] = tag;
-            }
-        }
-
+        var tagOf = chainsOf.SelectMany(t => t.Value.Select(chain => (Chain: chain, Tag: t.Key, Shared: t.Value.Count > 1)))
+            .GroupBy(t => t.Chain, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(t => t.Shared).ThenBy(t => t.Tag, StringComparer.Ordinal).First().Tag, StringComparer.Ordinal);
         foreach (var line in lines)
         {
-            var root = chains.Find(line.Tags[0]);
-            line.Account = keyed.TryGetValue(root, out var key) ? key : AccountKeys.Key(_salt, AccountKeys.CodexChainVendor, smallest[root]);
+            var chain = chains.Find(line.Instances.Own);
+            line.Account = creators.TryGetValue(chain, out var made)
+                ? _input.CodexCreators.TryGetValue(line.Raw.File, out var own) && made.ContainsKey(own.Key)
+                    ? own.Key
+                    : made.OrderByDescending(m => m.Value).ThenBy(m => m.Key, StringComparer.Ordinal).First().Key
+                : signedIn.GetValueOrDefault(chain) ?? AccountKeys.Key(_salt, AccountKeys.CodexChainVendor, tagOf[chain]);
         }
     }
 

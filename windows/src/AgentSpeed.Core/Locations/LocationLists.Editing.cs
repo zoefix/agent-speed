@@ -97,7 +97,7 @@ public sealed partial class LocationLists
 
     /// <summary>
     /// The keys of what a folder's automatic entry reads now, the default location's first; Codex's include the agent-scoped
-    /// Codex home of every OpenClaw agent database these lists read (METRICS 2, 4.14).
+    /// Codex home of every OpenClaw agent database these lists read (METRICS 2, 4.14) and Orca's Codex homes (4.2).
     /// </summary>
     public IReadOnlyList<string> AutomaticKeys(LocationFolder folder)
     {
@@ -112,7 +112,7 @@ public sealed partial class LocationLists
         };
         if (folder == LocationFolder.Codex)
         {
-            roots = roots.Concat(Monitoring.SourceLocations.CodexHomesOf(OpenClawRoots()));
+            roots = roots.Concat(Monitoring.SourceLocations.CodexHomesOf(OpenClawRoots())).Concat(OrcaCodexHomes.Current().Roots);
         }
 
         var seen = new HashSet<string>(LocationPaths.Comparer);

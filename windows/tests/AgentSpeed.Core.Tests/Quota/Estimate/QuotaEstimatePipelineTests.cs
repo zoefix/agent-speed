@@ -232,6 +232,8 @@ public sealed class QuotaEstimatePipelineTests
             Add(input, salt, e);
         }
 
+        input.CodexHomes = AccountHomes([.. inp.GetProperty("events").EnumerateArray()], salt);
+
         if (inp.TryGetProperty("store", out var store))
         {
             input.Stored = EstimateStore.Parse(store);
@@ -347,6 +349,12 @@ public sealed class QuotaEstimatePipelineTests
         return result;
     }
 
+    /// <summary>The account homes of codex-accounts-cases.json: the folder of a file with a <c>home</c>, whose account that names.</summary>
+    private static CodexHomeKeys AccountHomes(List<JsonElement> events, byte[] salt) => new(
+        [.. events.Where(e => e.TryGetProperty("home", out _)).Select(e => (e.GetProperty("file").GetString()!.Split('/')[0],
+            OptionalString(e, "home") is { } id ? AccountKeys.Key(salt, AccountKeys.CodexVendor, id) : null)).Distinct()],
+        events.Any(e => OptionalBool(e, "sharedHistory") == true));
+
     private static void Add(EstimateInput input, byte[] salt, JsonElement e)
     {
         switch (e.GetProperty("type").GetString())
@@ -362,7 +370,15 @@ public sealed class QuotaEstimatePipelineTests
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(e.GetProperty("rateLimits").GetRawText()));
                 reader.Read();
                 var limits = CodexRateLimits.Read(ref reader)!;
-                input.CodexLines.Add(new CodexTokenLine(e.GetProperty("file").GetString()!, ts, limits.Windows(ts), limits.PlanType));
+                var file = e.GetProperty("file").GetString()!;
+                input.CodexLines.Add(new CodexTokenLine(file, ts, limits.Windows(ts), limits.PlanType));
+                if (OptionalBool(e, "first") == true && OptionalString(e, "creatorId") is { } creator)
+                {
+                    input.CodexCreators[file] = new CodexCreator(AccountKeys.Key(salt, AccountKeys.CodexVendor, creator), ts);
+                }
+
+                break;
+            case "codexHomes":
                 break;
             case "codexAuth":
                 input.CodexKeys.Add((e.GetProperty("at").GetInt64(), AccountKeys.Key(salt, AccountKeys.CodexVendor, e.GetProperty("accountId").GetString()!)));

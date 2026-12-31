@@ -51,7 +51,8 @@ public sealed class QuotaFixtureTests
             Feed.Lines(parser, sink, line.ToJsonString());
         }
 
-        AssertSnapshot(c.GetProperty("expected"), collector.Snapshot);
+        var expected = c.GetProperty("expected");
+        AssertSnapshot(expected, collector.Shown(expected.GetProperty("observedMs").GetInt64()));
     }
 
     [Fact]

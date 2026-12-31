@@ -29,6 +29,13 @@ public sealed partial class QuotaEstimator
     private readonly Func<long> _clock;
     private EstimateEvaluation? _latest;
     private EstimateEvaluation? _localCodex;
+
+    /// <summary>
+    /// The windows Codex shows on each host, this computer's under the empty name: they tell whose they are (QUOTAS 10.1). Under the
+    /// latest gate.
+    /// </summary>
+    private readonly Dictionary<string, IReadOnlyList<QuotaWindow>> _shownCodex = new(StringComparer.Ordinal);
+
     private IReadOnlyList<SkydiveMinute> _skydive = [];
     private SkydivePricing _skydivePricing;
 
@@ -55,7 +62,9 @@ public sealed partial class QuotaEstimator
     /// <param name="dataDirectory">The app's data folder (<c>quota/estimate-salt</c> with the install id, <c>quota/estimate.json</c>);
     /// null, or an install id that cannot be written, keeps everything in memory.</param>
     /// <param name="signIn">Where the sign-in files are (<see cref="QuotaSignIn.Files"/>); null reads none.</param>
-    public QuotaEstimator(string? dataDirectory, PriceBook? pricing, (string CodexAuth, string ClaudeState)? signIn = null, Func<long>? clock = null)
+    /// <param name="orca">Finds the Codex homes Orca keeps, whose sign-ins name the accounts of the rollouts in them; null looks for none.</param>
+    public QuotaEstimator(string? dataDirectory, PriceBook? pricing, (string CodexAuth, string ClaudeState)? signIn = null, Func<long>? clock = null,
+        Func<Locations.OrcaCodexHomes>? orca = null)
     {
         _pricing = pricing;
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -74,7 +83,7 @@ public sealed partial class QuotaEstimator
         }
 
         _install = install ?? EstimateInstallId.Ephemeral();
-        _signIn = signIn is { } files ? new EstimateSignIn(AccountKeys.Salt, files.CodexAuth, files.ClaudeState) : null;
+        _signIn = signIn is { } files ? new EstimateSignIn(AccountKeys.Salt, files.CodexAuth, files.ClaudeState, orca) : null;
     }
 
     /// <summary>The account salt as the hosts' quota config carries it (REMOTE 11.1): the same in every install.</summary>
@@ -135,7 +144,7 @@ public sealed partial class QuotaEstimator
             var model = EstimateModel.Build(input, AccountKeys.Salt, _install, _pricing?.CurrentVersion ?? PriceBook.Bundled.Version);
             var evaluation = EstimateEvaluation.Of(model, now);
             EstimateEvaluation? local = null;
-            if (skydive.Count > 0 && model.CodexAccount is { } account)
+            if (skydive.Count > 0 && model.CodexAccountOf(null, ShownCodex(), now) is { } account)
             {
                 // Avoid attributing usage across an observed account switch.
                 var keys = model.Timeline(SourceKind.Codex);
@@ -186,6 +195,22 @@ public sealed partial class QuotaEstimator
         }
     }
 
+    private IReadOnlyList<QuotaWindow>? ShownCodex()
+    {
+        lock (_latestGate)
+        {
+            return _shownCodex.GetValueOrDefault(string.Empty);
+        }
+    }
+
+    private void ShowCodex(string? host, IReadOnlyList<QuotaWindow> windows)
+    {
+        lock (_latestGate)
+        {
+            _shownCodex[host ?? string.Empty] = windows;
+        }
+    }
+
     /// <summary>
     /// What a window of this computer's source (<paramref name="host"/> null) or of a host's shows (QUOTAS 10.7, 10.8): the
     /// newest instance of the account the source spends on now; null without one.
@@ -202,7 +227,8 @@ public sealed partial class QuotaEstimator
                 return null;
             }
 
-            var account = host is null ? latest.Model.AccountOf(source, nowMs) : latest.Model.HostAccountOf(host, source, nowMs);
+            var account = source == SourceKind.Codex ? latest.Model.CodexAccountOf(host, _shownCodex.GetValueOrDefault(host ?? string.Empty), nowMs)
+                : host is null ? latest.Model.AccountOf(source, nowMs) : latest.Model.HostAccountOf(host, source, nowMs);
             if (account is null || latest.EntryFor(account, windowId, nowMs) is not { } entry)
             {
                 return null;

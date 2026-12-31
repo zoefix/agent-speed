@@ -101,6 +101,12 @@ internal struct CodexLine
     /// <summary><c>payload.model_provider</c> of a <c>session_meta</c> (METRICS 3.2).</summary>
     public string? ModelProvider;
 
+    /// <summary>
+    /// <c>payload.creator_account_id</c> of a <c>session_meta</c> as the account's key (QUOTAS 10.1 <i>Codex history</i>): the id is
+    /// hashed as it is read, never kept.
+    /// </summary>
+    public string? CreatorKey;
+
     /// <summary><c>turn_context</c>: <c>payload.effort</c>, else <c>payload.collaboration_mode.settings.reasoning_effort</c>.</summary>
     public string? Effort;
     public string? CollaborationEffort;
@@ -257,6 +263,11 @@ internal static class CodexLineReader
             {
                 reader.Read();
                 result.ModelProvider = JsonScan.ReadString(ref reader);
+            }
+            else if (hints.Meta && reader.ValueTextEquals("creator_account_id"u8))
+            {
+                reader.Read();
+                result.CreatorKey = Quota.Estimate.AccountKeys.CodexKey(JsonScan.ReadString(ref reader));
             }
             else if (hints.Meta && reader.ValueTextEquals("subagent_history_start_ordinal"u8))
             {

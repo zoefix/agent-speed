@@ -15,7 +15,24 @@ public sealed record EstimateResponse(
     bool PublicModel = true);
 
 /// <summary>A Codex token count line with rate limits (QUOTAS 3): its file, time, windows and raw <c>plan_type</c>.</summary>
-public sealed record CodexTokenLine(string File, long Ts, IReadOnlyList<QuotaWindow> Windows, string? PlanType);
+public sealed record CodexTokenLine(string File, long Ts, IReadOnlyList<QuotaWindow> Windows, string? PlanType)
+{
+    /// <summary>
+    /// The window that stands for the account of a line's <paramref name="windows"/> (QUOTAS 3 <i>Several accounts</i>): the longest,
+    /// the first of two equal ones; an account has one such window at a time.
+    /// </summary>
+    internal static QuotaWindow Longest(IReadOnlyList<QuotaWindow> windows) => windows.MaxBy(w => w.Minutes ?? 0)!;
+
+    /// <summary>Two such windows are one: of the same kind and length, with resets within 2 minutes or both unknown.</summary>
+    internal static bool SameWindow(QuotaWindow a, QuotaWindow b) => a.Kind == b.Kind && a.Minutes == b.Minutes
+        && (a.ResetsAtMs is { } x && b.ResetsAtMs is { } y ? Math.Abs(x - y) <= EstimateLimits.InstanceJoinMs : a.ResetsAtMs is null && b.ResetsAtMs is null);
+}
+
+/// <summary>
+/// The account that created a rollout (QUOTAS 10.1 <i>Codex history</i>): its key, and the time of the rollout's first usable token
+/// count line, the only one that is certain to be that account's.
+/// </summary>
+public readonly record struct CodexCreator(string Key, long FirstMs);
 
 /// <summary>An entry of a source's key timeline (QUOTAS 10.1).</summary>
 public readonly record struct KeyEntry(long At, string Key, string? Plan, string? Tier);
@@ -35,6 +52,12 @@ public sealed class EstimateInput
     public List<EstimateResponse> Responses { get; } = [];
 
     public List<CodexTokenLine> CodexLines { get; } = [];
+
+    /// <summary>The creator of each rollout that names one, by file.</summary>
+    public Dictionary<string, CodexCreator> CodexCreators { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The sign-ins of Orca's account homes.</summary>
+    public CodexHomeKeys CodexHomes { get; set; } = CodexHomeKeys.None;
 
     /// <summary>Codex sign-in keys as they changed (<c>auth.json</c> <c>tokens.account_id</c>).</summary>
     public List<(long At, string Key)> CodexKeys { get; } = [];
