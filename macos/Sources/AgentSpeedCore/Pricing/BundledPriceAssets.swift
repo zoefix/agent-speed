@@ -7,8 +7,8 @@ enum BundledPriceAssets {
 {
   "_comment": "API list prices for API-equivalent costs (METRICS 9). USD per million tokens. Edit by hand: raise version by one, set updated and each changed entry's checked date, add tests for new id forms, run python3 spec/tools/prices.py --write-legacy, then python3 spec/tools/prices.py. Apps sync this file from main daily; builds before schema 2 sync prices.json, generated from it (spec/NETWORK.md 3).",
   "schema": 2,
-  "version": 20,
-  "updated": "2026-12-21",
+  "version": 21,
+  "updated": "2026-12-29",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -2129,10 +2129,11 @@ enum BundledPriceAssets {
         "gemini 4 neon (xhigh)",
         "gemini 4 neon",
         "gemini-pro-orchestrator-neon",
-        "orchestrator (neon)"
+        "orchestrator (neon)",
+        "gemini-4-neon-b"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-18",
+      "checked": "2026-12-29",
       "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
     },
     {
@@ -2161,10 +2162,11 @@ enum BundledPriceAssets {
         "gemini helium (medium)",
         "gemini helium (high)",
         "gemini helium (xhigh)",
-        "gemini helium"
+        "gemini helium",
+        "gemini-4-helium"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-18",
+      "checked": "2026-12-29",
       "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only."
     },
     {
@@ -5575,6 +5577,10 @@ enum BundledPriceAssets {
       "expect": "gemini-4-neon"
     },
     {
+      "model": "gemini-4-neon-b",
+      "expect": "gemini-4-neon"
+    },
+    {
       "model": "gemini-4-hydrogen",
       "expect": "gemini-4-hydrogen"
     },
@@ -5644,6 +5650,10 @@ enum BundledPriceAssets {
     },
     {
       "model": "Gemini Helium (Low)",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-4-helium",
       "expect": "gemini-helium"
     },
     {

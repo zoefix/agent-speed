@@ -1,8 +1,8 @@
 {
   "_comment": "Generated from prices-schema-2.json by python3 spec/tools/prices.py --write-legacy: never edit by hand. The same table in schema 1, for builds before schema 2, which sync this file from main daily (spec/NETWORK.md 3).",
   "schema": 1,
-  "version": 20,
-  "updated": "2026-12-21",
+  "version": 21,
+  "updated": "2026-12-29",
   "currency": "USD",
   "unit": "perMillionTokens",
   "providers": {
@@ -2012,10 +2012,11 @@
         "gemini 4 neon (xhigh)",
         "gemini 4 neon",
         "gemini-pro-orchestrator-neon",
-        "orchestrator (neon)"
+        "orchestrator (neon)",
+        "gemini-4-neon-b"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-18",
+      "checked": "2026-12-29",
       "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only. Antigravity's Orchestrator (Neon) planner records gemini-pro-orchestrator-neon, display name Orchestrator (Neon) (issue #89)."
     },
     {
@@ -2044,10 +2045,11 @@
         "gemini helium (medium)",
         "gemini helium (high)",
         "gemini helium (xhigh)",
-        "gemini helium"
+        "gemini helium",
+        "gemini-4-helium"
       ],
       "source": "https://aistudio.google.com/docs/pricing",
-      "checked": "2026-12-18",
+      "checked": "2026-12-29",
       "note": "Announced cache-write price (1.25x input) on 2027-01-12. Implicit caching only."
     },
     {
@@ -5442,6 +5444,10 @@
       "expect": "gemini-4-neon"
     },
     {
+      "model": "gemini-4-neon-b",
+      "expect": "gemini-4-neon"
+    },
+    {
       "model": "gemini-4-hydrogen",
       "expect": "gemini-4-hydrogen"
     },
@@ -5511,6 +5517,10 @@
     },
     {
       "model": "Gemini Helium (Low)",
+      "expect": "gemini-helium"
+    },
+    {
+      "model": "gemini-4-helium",
       "expect": "gemini-helium"
     },
     {
