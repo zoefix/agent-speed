@@ -1,7 +1,10 @@
 #include "agentspeed/codex_parser.hpp"
 
+#include <string.h>
+
 #include "agentspeed/json.hpp"
 #include "agentspeed/path_text.hpp"
+#include "agentspeed/quota/estimate/accounts.hpp"
 #include "agentspeed/rfc3339.hpp"
 
 namespace agentspeed {
@@ -23,6 +26,16 @@ CodexParser::Usage readUsage(const json::Value& usage) {
     u.reasoning = usage["reasoning_output_tokens"].count();
     u.totalTokens = usage["total_tokens"].count();
     return u;
+}
+
+// QUOTAS 10.1: the key of `creator_account_id`. The id itself is neither kept nor logged.
+std::optional<std::string> creatorKeyOf(const json::Value& accountId) {
+    auto id = accountId.nonEmptyString();
+    if (!id) return std::nullopt;
+    auto key = quota::estimate::accountKey(quota::estimate::accountSalt(), "codex", *id);
+    ::explicit_bzero(id->data(), id->size());
+    if (key.empty()) return std::nullopt;
+    return key;
 }
 
 std::optional<std::string> token(const json::Value& value) { return value.isString() ? value.string() : std::nullopt; }
@@ -69,7 +82,20 @@ void CodexParser::reset() {
     sawModernUsage_ = false;
     previousLegacyTotals_.reset();
     context_ = ExecutionModes();
+    turnMs_.reset();
+    creatorKey_.reset();
+    firstLimitsMs_.reset();
     setSubagent(pathIsSubagent_);
+}
+
+void CodexParser::observeRateLimits(const json::Value& limits, std::int64_t ts) {
+    if (!rateLimitObserver_) return;
+    auto line = quota::rateLimitLineOf(agentId(), ts, limits);
+    if (!line) return;
+    if (!isSubagent()) line->turnMs = turnMs_;
+    if (!firstLimitsMs_) firstLimitsMs_ = ts;
+    if (creatorKey_) line->creator = quota::CodexCreator{*creatorKey_, *firstLimitsMs_};
+    rateLimitObserver_(*line);
 }
 
 void CodexParser::onInput(std::int64_t ts) {
@@ -133,6 +159,9 @@ void CodexParser::handle(const json::Value& root, std::string_view text, Respons
     if (type.equals("session_meta")) {
         if (fileCreatedMs_) return;
         fileCreatedMs_ = ts;
+        // Only a rollout read from its beginning shows its first token count.
+        if (!turnMs_ && rateLimitObserver_) creatorKey_ = creatorKeyOf(payload["creator_account_id"]);
+        if (!turnMs_) turnMs_ = ts;
         subagentStartOrdinal_ = payload["subagent_history_start_ordinal"].ordinal();
         touch(ts);
         setProjectFromCwd(payload["cwd"].nonEmptyString());
@@ -154,6 +183,7 @@ void CodexParser::handle(const json::Value& root, std::string_view text, Respons
         if (auto ordinal = root["ordinal"].ordinal(); ordinal && *ordinal < *subagentStartOrdinal_) return;
     }
     touch(ts);
+    if (!turnMs_) turnMs_ = ts;
 
     const auto payloadType = payload["type"];
     const std::string kind = payloadType.isString() ? *payloadType.string() : std::string();
@@ -186,11 +216,10 @@ void CodexParser::handle(const json::Value& root, std::string_view text, Respons
         }
     } else if (type.equals("event_msg")) {
         if (kind == "task_started" || kind == "user_message") {
+            turnMs_ = ts;
             onInput(ts);
         } else if (kind == "token_count") {
-            if (rateLimitObserver_) {
-                if (const auto limits = payload["rate_limits"]; limits.isObject()) rateLimitObserver_(limits, ts);
-            }
+            observeRateLimits(payload["rate_limits"], ts);
             if (sawModernUsage_ && streaming_) {
                 afterUsage(ts);
                 return;

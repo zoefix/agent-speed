@@ -57,9 +57,9 @@ std::string locationKey(const std::string& path, RootFamily list) {
 }
 
 bool automaticIsWiderThanDefault(RootFamily list) {
-    // MiniMax Code's automatic entry also reads every profile folder.
-    return list == RootFamily::Omp || list == RootFamily::Antigravity || list == RootFamily::Pi || list == RootFamily::OpenClaw ||
-           list == RootFamily::MiniMaxCode;
+    // Codex's automatic entry also reads the homes of OpenClaw and Orca, MiniMax Code's every profile folder.
+    return list == RootFamily::Codex || list == RootFamily::Omp || list == RootFamily::Antigravity || list == RootFamily::Pi ||
+           list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode;
 }
 
 bool acceptsDatabaseFile(RootFamily list) { return list == RootFamily::OpenClaw; }

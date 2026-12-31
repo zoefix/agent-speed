@@ -7,7 +7,6 @@
 #include <exception>
 #include <random>
 
-#include "agentspeed/quota/codex.hpp"
 #include "agentspeed/quota/presence.hpp"
 
 namespace agentspeed::relay {
@@ -145,19 +144,14 @@ void AccountFile::refresh(std::int64_t nowMs, bool enabled, const std::optional<
     wipe(read.bytes);
 }
 
-void CodexPlans::observe(const json::Value& rateLimits, std::int64_t timestampMs) {
-    if (quota::codexWindows(rateLimits, timestampMs).empty()) return;
-    auto plan = cleanPlan(rateLimits["plan_type"]);
+void CodexPlans::observe(const quota::RateLimitLine& line) {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (!enabled_) return;
-    if (!newest_ || timestampMs > newest_->observedMs) newest_ = Seen{timestampMs, plan};
-    if (!plan) return;
-    const auto latest = latest_.find(account_);
-    if (latest == latest_.end()) {
-        latest_.emplace(account_, Seen{timestampMs, std::move(plan)});
-    } else if (timestampMs >= latest->second.observedMs) {
-        latest->second = Seen{timestampMs, std::move(plan)};
-    }
+    const Seen seen{line.ts, line.plan};
+    if (!newest_ || line.ts > newest_->observedMs) newest_ = seen;
+    if (!line.plan) return;
+    const auto [latest, added] = latest_.try_emplace(account_, seen);
+    if (!added && line.ts >= latest->second.observedMs) latest->second = seen;
 }
 
 void CodexPlans::setAccount(const std::optional<std::string>& identity) {

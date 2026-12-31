@@ -1,91 +1,82 @@
 #include "agentspeed/quota/codex.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
+#include <tuple>
+
+#include "agentspeed/quota/estimate/model.hpp"
 
 namespace agentspeed::quota {
 
-namespace {
+using estimate::kInstanceJoinMs;
+using estimate::kKeepMs;
 
-constexpr double kInt64Edge = 9223372036854775808.0;  // 2^63
-
-// Python's int() of a finite double, saturated.
-std::int64_t truncated(double value) {
-    if (value >= kInt64Edge) return std::numeric_limits<std::int64_t>::max();
-    if (value < -kInt64Edge) return std::numeric_limits<std::int64_t>::min();
-    return static_cast<std::int64_t>(std::trunc(value));
-}
-
-std::int64_t saturatedProduct(std::int64_t value, std::int64_t factor) {
-    std::int64_t out = 0;
-    if (__builtin_mul_overflow(value, factor, &out)) {
-        return (value < 0) != (factor < 0) ? std::numeric_limits<std::int64_t>::min() : std::numeric_limits<std::int64_t>::max();
-    }
-    return out;
-}
-
-std::int64_t saturatedSum(std::int64_t a, std::int64_t b) {
-    std::int64_t out = 0;
-    if (__builtin_add_overflow(a, b, &out)) return b < 0 ? std::numeric_limits<std::int64_t>::min() : std::numeric_limits<std::int64_t>::max();
-    return out;
-}
-
-// 290–310 minutes is the 5-hour window (older versions wrote 299), 10000–10160 the weekly one.
-Kind kindOf(std::int64_t minutes) {
-    if (minutes >= 290 && minutes <= 310) return Kind::FiveHour;
-    if (minutes >= 10000 && minutes <= 10160) return Kind::SevenDay;
-    return Kind::Other;
-}
-
-}  // namespace
-
-std::vector<Window> codexWindows(const json::Value& rateLimits, std::int64_t lineMs) {
-    std::vector<Window> found;
-    if (!rateLimits.isObject()) return found;
-    const auto limitId = rateLimits["limit_id"];
-    if (limitId.valid() && !limitId.isNull() && !limitId.equals("codex")) return found;
-    for (const auto slotName : {"primary", "secondary"}) {
-        const auto slot = rateLimits[slotName];
-        if (!slot.isObject()) continue;
-        const auto used = slot["used_percent"].finiteNumber();
-        const auto length = slot["window_minutes"].finiteNumber();
-        if (!used || !length) continue;
-        const std::int64_t minutes = truncated(*length);
-        if (minutes <= 0) continue;
-        const Kind kind = kindOf(minutes);
-        std::optional<std::int64_t> resets;
-        if (const auto at = slot["resets_at"].finiteNumber()) {
-            resets = saturatedProduct(truncated(*at), 1000);
-        } else if (const auto after = slot["resets_in_seconds"].finiteNumber()) {
-            resets = saturatedSum(lineMs, truncated(*after * 1000));
-        }
-        const bool taken = std::any_of(found.begin(), found.end(), [&](const Window& w) {
-            return w.kind == kind && (kind != Kind::Other || w.minutes == minutes);
-        });
-        if (taken) continue;
-        found.push_back(makeWindow(kind, *used, resets, std::nullopt,
-                                   kind == Kind::Other ? std::optional<std::int64_t>(minutes) : std::nullopt));
-    }
-    return found;
-}
-
-void CodexCollector::observe(const json::Value& rateLimits, std::int64_t timestampMs) {
-    auto windows = codexWindows(rateLimits, timestampMs);
-    if (windows.empty()) return;
+void CodexCollector::observe(const RateLimitLine& line) {
+    if (line.windows.empty()) return;
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (!enabled_ || (snapshot_ && timestampMs <= snapshot_->observedMs)) return;
-    snapshot_ = Snapshot{SourceKind::Codex, timestampMs, std::move(windows)};
+    if (!enabled_) return;
+    const Snapshot read{SourceKind::Codex, line.ts, line.windows};
+    const auto& longest = line.windows[longestOf(line.windows)];
+    bool changed = false;
+    if (!newest_ || line.ts > newest_->observedMs) {
+        newest_ = read;
+        changed = true;
+    }
+    auto group = std::find_if(groups_.begin(), groups_.end(), [&](const Group& g) { return isSameInstance(g.longest, longest); });
+    if (group == groups_.end()) {
+        group = groups_.insert(groups_.end(), Group{longest, read, std::nullopt});
+        changed = true;
+    } else if (line.ts > group->snapshot.observedMs) {
+        group->snapshot = read;
+        changed = true;
+    }
+    if (line.turnMs && (!group->activityMs || *line.turnMs > *group->activityMs)) {
+        group->activityMs = line.turnMs;
+        changed = true;
+    }
+    if (!changed) return;
     ++version_;
+    // A group not observed for 8 days goes; the newest one stays, however old.
+    std::erase_if(groups_, [&](const Group& g) { return g.snapshot.observedMs < newest_->observedMs - kKeepMs; });
 }
 
 CodexCollector::Observer CodexCollector::observer() {
-    return [this](const json::Value& rateLimits, std::int64_t timestampMs) { observe(rateLimits, timestampMs); };
+    return [this](const RateLimitLine& line) { observe(line); };
 }
 
-std::optional<Snapshot> CodexCollector::snapshot() const {
+void CodexCollector::setSeveralHomes(bool several) {
     const std::lock_guard<std::mutex> lock(mutex_);
-    return snapshot_;
+    if (several_ == several) return;
+    several_ = several;
+    ++version_;
+}
+
+// The longest window has reset: by the clock or, before that, once one of the same length began after the group's newest
+// line; a response under way still writes the old values. The vendor sometimes resets a week early, for everyone.
+bool CodexCollector::hasStartedOver(const Group& group, const std::vector<const Group*>& groups, std::int64_t nowMs) {
+    const auto& window = group.longest;
+    if (!window.resetsAtMs) return false;
+    if (nowMs >= *window.resetsAtMs) return true;
+    return std::any_of(groups.begin(), groups.end(), [&](const Group* other) {
+        const auto& next = other->longest;
+        if (other == &group || next.kind != window.kind || next.minutes != window.minutes || !next.resetsAtMs) return false;
+        return startOf(*next.resetsAtMs, next.minutes.value_or(0)) >= group.snapshot.observedMs - kInstanceJoinMs;
+    });
+}
+
+std::optional<Snapshot> CodexCollector::snapshot(std::int64_t nowMs) const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!several_ || !newest_) return newest_;
+    const auto keep = std::min(newest_->observedMs, nowMs - kKeepMs);
+    std::vector<const Group*> groups;
+    for (const auto& g : groups_) {
+        if (g.snapshot.observedMs >= keep) groups.push_back(&g);
+    }
+    // Before those that started over, by the latest turn (none last), then by the newest line.
+    const auto rank = [&](const Group* g) {
+        return std::make_tuple(hasStartedOver(*g, groups, nowMs), !g->activityMs, -g->activityMs.value_or(0), -g->snapshot.observedMs);
+    };
+    const auto first = std::min_element(groups.begin(), groups.end(), [&](const Group* a, const Group* b) { return rank(a) < rank(b); });
+    return first == groups.end() ? newest_ : std::optional<Snapshot>((*first)->snapshot);
 }
 
 std::uint64_t CodexCollector::version() const {
@@ -96,18 +87,19 @@ std::uint64_t CodexCollector::version() const {
 void CodexCollector::setEnabled(bool enabled) {
     const std::lock_guard<std::mutex> lock(mutex_);
     enabled_ = enabled;
-    if (!enabled && snapshot_) {
-        snapshot_.reset();
-        ++version_;
-    }
+    if (!enabled) forget();
 }
 
 void CodexCollector::clear() {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (snapshot_) {
-        snapshot_.reset();
-        ++version_;
-    }
+    forget();
+}
+
+void CodexCollector::forget() {
+    if (!newest_) return;
+    newest_.reset();
+    groups_.clear();
+    ++version_;
 }
 
 }  // namespace agentspeed::quota

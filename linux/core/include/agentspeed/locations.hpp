@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "agentspeed/alma.hpp"
+#include "agentspeed/codex_homes.hpp"
 #include "agentspeed/devin.hpp"
 #include "agentspeed/hermes.hpp"
 #include "agentspeed/location_lists.hpp"
@@ -107,6 +108,8 @@ using HermesRoot = hermes::Root;
 struct SourceLocations {
     std::vector<std::string> codexRoots, claudeRoots, dshRoots, geminiRoots, ompRoots, antigravityRoots, workBuddyRoots,
         workBuddyAiRoots, kimiRoots, grokBuildRoots, piRoots, droidRoots, qoderCliRoots, codeBuddyCodeRoots, commandCodeRoots;
+    // Where Orca keeps its Codex homes (METRICS 4.2), whatever Codex's list says; `codexRoots` leaves them out.
+    paths::OrcaCodexFolders orcaCodex;
     // One root per database: a root naming the database file of an earlier root is left out.
     std::vector<std::string> openCodeRoots, zcodeRoots;
     // PI-Desktop's home while Pi's list holds the automatic entry, and the place of its folder among `piRoots`, which leaves
@@ -143,9 +146,15 @@ struct SourceLocations {
     static std::string defaultRoot(SourceKind source, const Environment& environment, const std::string& home);
 
     // Transcript roots in family order and list order, each path once per family; an omp root under a Pi root is Pi's.
-    // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now, Pi's the folder
-    // PI-Desktop uses now.
-    std::vector<std::pair<RootFamily, std::string>> fileRoots() const;
+    // Codex's automatic entry adds the agent-scoped Codex home of every OpenClaw agent database found now and Orca's homes
+    // (those there now, or `orca` as found before), Pi's the folder PI-Desktop uses now.
+    std::vector<std::pair<RootFamily, std::string>> fileRoots() const { return fileRoots(orcaCodex.homesNow()); }
+    std::vector<std::pair<RootFamily, std::string>> fileRoots(const paths::OrcaCodexHomes& orca) const;
+    // Codex's roots in list order, each once: the automatic entry's — the default root, the agent-scoped home of every agent
+    // database under `openClaw`, Orca's —, then the user locations.
+    std::vector<std::string> codexRootsWith(const std::vector<std::string>& openClaw, const paths::OrcaCodexHomes& orca) const;
+    // Whether Orca alone names this Codex root: it leaves the list when that home is gone.
+    bool isOrcaOnly(const std::string& root, const paths::OrcaCodexHomes& orca) const;
     // Whether PI-Desktop alone names this Pi root: only the folder in force is read, the one its data left is a backup.
     bool isPiDesktopOnly(const std::string& root) const;
     // How a root of fileRoots() holds its files: Orca's session folder as stores, one per slot.
@@ -157,7 +166,8 @@ struct SourceLocations {
     bool readsSame(const SourceLocations& other) const;
 };
 
-// The automatic entry's roots of a list (METRICS 2.1 Entries); Codex's include OpenClaw's agent-scoped Codex homes.
+// The automatic entry's roots of a list (METRICS 2.1 Entries); Codex's include OpenClaw's agent-scoped Codex homes and
+// Orca's.
 std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& lists, const Environment& environment,
                                         const std::string& home);
 // The keys of what a list's automatic entry reads now (Editing 3 and 4).

@@ -93,7 +93,7 @@ private:
 std::string locationKey(const std::string& path, RootFamily list);
 // The real path of an existing file or folder (symbolic links resolved), else the normalized path.
 std::string resolvedPath(const std::string& path);
-// omp, Antigravity, Pi, OpenClaw and MiniMax Code: one chosen folder is narrower than the automatic set (Editing 4).
+// Codex, omp, Antigravity, Pi, OpenClaw and MiniMax Code: one chosen folder is narrower than the automatic set (Editing 4).
 bool automaticIsWiderThanDefault(RootFamily list);
 // OpenClaw's picker also accepts `openclaw-agent.sqlite` (DESIGN 5).
 bool acceptsDatabaseFile(RootFamily list);

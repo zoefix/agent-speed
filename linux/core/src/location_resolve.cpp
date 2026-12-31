@@ -130,6 +130,8 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClawRootsOf(lists, environment, home)))) {
                 roots.push_back(std::move(root));
             }
+            const auto orca = paths::OrcaCodexFolders::of(environment, home).homesNow();
+            roots.insert(roots.end(), orca.roots.begin(), orca.roots.end());
             return roots;
         }
         case RootFamily::Omp: return paths::ompRoots(environment, home);
@@ -189,12 +191,13 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         return unique(entriesRoots(family, lists, environment, home, user));
     };
     SourceLocations l;
-    // The agent-scoped Codex homes are added where the automatic entry stands by fileRoots(), as OpenClaw finds them.
-    std::vector<std::string> codex;
+    // The Codex homes of OpenClaw and Orca are added where the automatic entry stands by codexRootsWith(), as they are found.
+    std::vector<std::string> codexEntries;
     for (const auto& entry : lists[RootFamily::Codex]) {
-        codex.push_back(entry.automatic ? defaultRoot(SourceKind::Codex, environment, home) : entry.path);
+        codexEntries.push_back(entry.automatic ? defaultRoot(SourceKind::Codex, environment, home) : entry.path);
     }
-    l.codexRoots = unique(codex);
+    l.codexRoots = unique(codexEntries);
+    l.orcaCodex = paths::OrcaCodexFolders::of(environment, home);
     l.claudeRoots = rootsOf(RootFamily::Claude, itself);
     l.dshRoots = rootsOf(RootFamily::DeepSeek, itself);
     l.geminiRoots = rootsOf(RootFamily::Gemini, itself);
@@ -325,7 +328,21 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     return l;
 }
 
-std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() const {
+std::vector<std::string> SourceLocations::codexRootsWith(const std::vector<std::string>& openClaw, const paths::OrcaCodexHomes& orca) const {
+    if (!codexAutomatic || codexRoots.empty()) return unique(codexRoots);
+    std::vector<std::string> roots{codexRoots.front()};
+    for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClaw))) roots.push_back(std::move(root));
+    roots.insert(roots.end(), orca.roots.begin(), orca.roots.end());
+    roots.insert(roots.end(), codexRoots.begin() + 1, codexRoots.end());
+    return unique(roots);
+}
+
+bool SourceLocations::isOrcaOnly(const std::string& root, const paths::OrcaCodexHomes& orca) const {
+    const auto isIn = [&](const std::vector<std::string>& roots) { return std::find(roots.begin(), roots.end(), root) != roots.end(); };
+    return isIn(orca.roots) && !isIn(codexRoots);
+}
+
+std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots(const paths::OrcaCodexHomes& orca) const {
     std::vector<std::pair<RootFamily, std::string>> roots;
     const auto add = [&](RootFamily family, const std::vector<std::string>& paths) {
         for (const auto& path : unique(paths)) roots.emplace_back(family, path);
@@ -333,12 +350,7 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     auto pi = piRoots;
     if (piDesktop) pi.insert(pi.begin() + static_cast<std::ptrdiff_t>(std::min(piDesktopPlace, pi.size())), piDesktop->sessionsNow());
     const auto pis = unique(pi);
-    auto codex = codexRoots;
-    if (codexAutomatic && !codex.empty()) {
-        const auto homes = paths::openClawCodexRoots(paths::openClawDatabases(openClawRoots));
-        codex.insert(codex.begin() + 1, homes.begin(), homes.end());
-    }
-    add(RootFamily::Codex, codex);
+    add(RootFamily::Codex, codexRootsWith(openClawRoots, orca));
     add(RootFamily::Claude, claudeRoots);
     add(RootFamily::DeepSeek, dshRoots);
     add(RootFamily::Gemini, geminiRoots);

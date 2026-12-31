@@ -10,6 +10,7 @@ add_executable(agentspeed_relay_tests
     serve_test.cpp
     zone_test.cpp
     # Quotas (REMOTE 11)
+    codex_accounts_test.cpp
     http_wire_test.cpp
     https_client_test.cpp
     net_stub.cpp

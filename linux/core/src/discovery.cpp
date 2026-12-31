@@ -16,7 +16,7 @@ namespace {
 
 constexpr std::size_t kMaxScanned = 200'000;
 
-DiscoveredFile fileOf(const fsx::Entry& e) { return {e.path, e.stat.length, e.stat.writeNs}; }
+DiscoveredFile fileOf(const fsx::Entry& e) { return {e.path, e.stat.length, e.stat.writeNs, e.stat.device, e.stat.inode}; }
 
 void keepNewest(std::vector<DiscoveredFile>& files, std::size_t limit) {
     if (files.size() <= limit) return;

@@ -2,6 +2,7 @@
 
 #include <functional>
 
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/transcript_parser.hpp"
 
 namespace agentspeed {
@@ -26,9 +27,9 @@ public:
 
     CopyFacts copyFacts() const override { return {fileCreatedMs_, subagentStartOrdinal_, false}; }
 
-    // QUOTAS 3: every `event_msg` `token_count` line whose `payload.rate_limits` is an object, after the copied-history
-    // checks (METRICS 3.5), with the line's timestamp. The value lives only during the call.
-    using RateLimitObserver = std::function<void(const json::Value& rateLimits, std::int64_t timestampMs)>;
+    // QUOTAS 3: every `event_msg` `token_count` line whose `payload.rate_limits` has a window, after the copied-history
+    // checks (METRICS 3.5). Set before the first line: the first of them is told with the rollout's creator.
+    using RateLimitObserver = std::function<void(const quota::RateLimitLine& line)>;
     void setRateLimitObserver(RateLimitObserver observer) { rateLimitObserver_ = std::move(observer); }
 
 private:
@@ -38,6 +39,7 @@ private:
     void emitResponse(const std::string& key, const TokenCounts& tokens, std::int64_t ts, ResponseSink& sink,
                       const ExecutionModes& modes);
     void setContext(const ExecutionModes& context);
+    void observeRateLimits(const json::Value& limits, std::int64_t ts);
     std::string threadId() const { return metaThreadId_ ? *metaThreadId_ : agentId(); }
 
     bool pathIsSubagent_;
@@ -55,6 +57,11 @@ private:
     // Facts that apply from their time on (EXECUTION-MODES, Codex); also the agent's current facts.
     ExecutionModes context_;
     RateLimitObserver rateLimitObserver_;
+    // The latest turn start (`task_started`, `user_message`), else the first line read.
+    std::optional<std::int64_t> turnMs_;
+    // The key of the rollout's creator, and the time of its first line with a window.
+    std::optional<std::string> creatorKey_;
+    std::optional<std::int64_t> firstLimitsMs_;
 };
 
 }  // namespace agentspeed

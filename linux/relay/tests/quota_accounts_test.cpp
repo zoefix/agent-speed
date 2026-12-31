@@ -42,6 +42,11 @@ std::string rateLimits(const std::string& plan) {
     return R"({"limit_id":"codex","plan_type":)" + plan + R"(,"primary":{"used_percent":23.0,"window_minutes":10080,"resets_at":1794897479}})";
 }
 
+// As the Codex parser hands lines over: none without a window.
+void observe(CodexPlans& plans, const Parsed& limits, std::int64_t ts) {
+    if (const auto line = quota::rateLimitLineOf("/h/rollout.jsonl", ts, limits.root())) plans.observe(*line);
+}
+
 }  // namespace
 
 TEST(RelayQuotaAccounts, KeysEqualTheFixtures) {
@@ -169,34 +174,34 @@ TEST(RelayQuotaAccounts, CodexPlanOfTheSnapshotElseTheAccountsLatest) {
     const Parsed premium(R"({"limit_id":"premium","plan_type":"team","primary":{"used_percent":1,"window_minutes":300}})");
 
     // Off (the source's switch): nothing counts.
-    plans.observe(pro.root(), 1000);
+    observe(plans, pro, 1000);
     EXPECT_FALSE(plans.plan(1000));
     plans.setEnabled(true);
     plans.setAccount("aaaaaaaaaaaaaaaa");
-    plans.observe(pro.root(), 2000);
+    observe(plans, pro, 2000);
     EXPECT_EQ(plans.plan(2000), "pro");
     // Newer Codex builds write null: the account's latest plan stays.
-    plans.observe(none.root(), 3000);
+    observe(plans, none, 3000);
     EXPECT_EQ(plans.plan(3000), "pro");
     // A line without a window or of another bucket says nothing.
-    plans.observe(windowless.root(), 4000);
-    plans.observe(premium.root(), 4000);
+    observe(plans, windowless, 4000);
+    observe(plans, premium, 4000);
     EXPECT_EQ(plans.plan(3000), "pro");
     // An older line read later (another rollout) is not the snapshot, but it is the account's nearest earlier plan.
-    plans.observe(plus.root(), 2500);
+    observe(plans, plus, 2500);
     EXPECT_EQ(plans.plan(3000), "plus");
-    plans.observe(odd.root(), 2800);
+    observe(plans, odd, 2800);
     EXPECT_EQ(plans.plan(3000), "plus");
-    plans.observe(pro.root(), 2200);
+    observe(plans, pro, 2200);
     EXPECT_EQ(plans.plan(3000), "plus");
     // Another account has no plan of its own yet.
     plans.setAccount("bbbbbbbbbbbbbbbb");
-    plans.observe(none.root(), 5000);
+    observe(plans, none, 5000);
     EXPECT_FALSE(plans.plan(5000));
     plans.setAccount("aaaaaaaaaaaaaaaa");
     EXPECT_EQ(plans.plan(5000), "plus");
     plans.setEnabled(false);
-    plans.observe(pro.root(), 6000);
+    observe(plans, pro, 6000);
     plans.setEnabled(true);
     plans.setAccount("bbbbbbbbbbbbbbbb");
     EXPECT_FALSE(plans.plan(6000));

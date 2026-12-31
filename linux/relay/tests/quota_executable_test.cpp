@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "agentspeed/quota/cli_quota.hpp"
+#include "agentspeed/quota/estimate/accounts.hpp"
 #include "agentspeed/quota/ordered_json.hpp"
 #include "agentspeed/remote_protocol.hpp"
 #include "agentspeed/rfc3339.hpp"
@@ -500,4 +501,60 @@ TEST(RelayCodexQuota, LinesCarryTheAccountKeysAndPlansButNeverTheSalt) {
             EXPECT_EQ(bytes.find(secret), std::string::npos) << entry.path();
         }
     }
+}
+
+// METRICS 4.2 and REMOTE 11.1: the homes of Orca's headless runtime are Codex roots like `~/.codex`, a rollout with a name in
+// two of them is one agent, and the quota line is of the account in which a turn began last.
+TEST(RelayCodexQuota, OrcasAccountsAreReadAndToldApart) {
+    const fixtures::JsonFile estimates(fixtures::fixtureDir() / "quota-estimate-cases.json");
+    const auto salt = *estimates.root()["accounts"]["salt"].string();
+    Host host;
+    const auto now = nowMs() / 1000 * 1000;
+    constexpr std::int64_t kMinute = 60'000, kDay = 86'400'000;
+    const std::string orca = ".local/share/orca/codex-accounts/", rollout = "2026/12/01/rollout-2026-12-01T08-00-00-";
+    const auto write = [&](const std::string& name, const std::string& id, std::int64_t turn, std::int64_t at, int percent, std::int64_t resets) {
+        writeFile(host.home / name,
+                  sessionMeta(isoOf(turn - kMinute), id) + "\n" + R"({"timestamp":")" + isoOf(turn) +
+                      R"(","type":"event_msg","payload":{"type":"task_started"}})" + "\n" + R"({"timestamp":")" + isoOf(at) +
+                      R"(","type":"token_usage_record","payload":{"response_id":"resp-)" + id +
+                      R"(","usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":50,"reasoning_output_tokens":0}}})" + "\n" +
+                      R"({"timestamp":")" + isoOf(at + 1000) + R"(","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":)" +
+                      R"({"limit_id":"codex","plan_type":"pro","primary":null,"secondary":{"used_percent":)" + std::to_string(percent) +
+                      R"(,"window_minutes":10080,"resets_at":)" + std::to_string(resets / 1000) + "}}}}\n");
+    };
+    const auto own = ".codex/sessions/" + rollout + "a.jsonl", linked = orca + "one/home/sessions/" + rollout + "a.jsonl";
+    const auto second = orca + "two/home/sessions/" + rollout + "b.jsonl";
+    write(own, "a", now - 20 * kMinute, now - 5 * kMinute, 20, now + 2 * kDay);
+    fs::create_directories((host.home / linked).parent_path());
+    fs::create_hard_link(host.home / own, host.home / linked);
+    write(second, "b", now - 10 * kMinute, now - 8 * kMinute, 60, now + 5 * kDay);
+    writeFile(host.home / orca / "one/home/auth.json", R"({"auth_mode":"chatgpt","tokens":{"account_id":"acct-1"}})");
+    writeFile(host.home / orca / "two/home/auth.json", R"({"auth_mode":"chatgpt","tokens":{"account_id":"acct-2"}})");
+
+    host.start(R"({"sources":["codex"],"network":false,"grokLive":false,"claudeBridge":false,"salt":")" + salt + R"("})", R"(["codex"])");
+    std::map<std::string, int> agents;
+    std::optional<remote::HostQuota> codex;
+    std::string written;
+    const auto deadline = std::chrono::steady_clock::now() + kWait;
+    while (!codex && std::chrono::steady_clock::now() < deadline) {
+        const auto text = host.relay->readLine(std::chrono::milliseconds(500));
+        if (!text) continue;
+        written += *text;
+        const Line line(*text);
+        if (line.type() == "agent") ++agents[*line.doc.root()["a"]["id"].string()];
+        if (const auto* q = quotaOf(line)) codex = *q;
+    }
+    ASSERT_TRUE(codex);
+    EXPECT_EQ(agents.size(), 2u);
+    EXPECT_TRUE(agents.contains((host.home / own).string()));
+    EXPECT_TRUE(agents.contains((host.home / second).string()));
+    // The other account wrote last, but the turn here began later.
+    EXPECT_EQ(codex->snapshot.observedMs, now - 8 * kMinute + 1000);
+    ASSERT_EQ(codex->snapshot.windows.size(), 1u);
+    EXPECT_DOUBLE_EQ(codex->snapshot.windows.front().usedPercent, 60);
+    EXPECT_EQ(codex->account, quota::estimate::accountKey(quota::estimate::accountSalt(), "codex", "acct-2"));
+    EXPECT_EQ(codex->plan, "pro");
+    EXPECT_TRUE(codex->signedIn);
+    host.stop();
+    for (const auto* secret : {"acct-1", "acct-2"}) EXPECT_EQ(written.find(secret), std::string::npos) << secret;
 }

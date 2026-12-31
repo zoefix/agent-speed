@@ -1,6 +1,7 @@
 #include "quota/quota_worker.hpp"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <algorithm>
 #include <QMetaObject>
 
@@ -8,6 +9,7 @@
 #include "agentspeed/quota/cli_cache.hpp"
 #include "agentspeed/quota/cli_quota.hpp"
 #include "agentspeed/quota/codex.hpp"
+#include "agentspeed/quota/codex_sign_in.hpp"
 #include "agentspeed/quota/desktop_reader.hpp"
 #include "agentspeed/quota/estimate/estimator.hpp"
 #include "agentspeed/quota/estimate/sign_in.hpp"
@@ -25,6 +27,9 @@ using agentspeed::SourceKind;
 namespace {
 
 constexpr std::int64_t kBridgeCheckMs = 60'000;
+// QUOTAS 10.3: the estimate is built at most this often, and no sooner than so many times what the last build took.
+constexpr std::int64_t kEstimateIntervalMs = 5'000;
+constexpr std::int64_t kEstimateRestFactor = 20;
 
 // The home as the readers see it, with the user's own environment.
 agentspeed::traffic::Env linuxEnv() {
@@ -76,6 +81,7 @@ void QuotaWorker::start() {
     bridge_ = std::make_unique<quota::bridge::Bridge>(paths);
     codexMarker_ = std::make_unique<quota::SignInMarker>(quota::SignInKind::Codex, quota::codexAuthFile(environment));
     claudeMarker_ = std::make_unique<quota::SignInMarker>(quota::SignInKind::ClaudeCode, quota::claudeAccountFile(environment));
+    codexHomes_ = std::make_unique<quota::CodexHomeSignIns>(agentspeed::paths::OrcaCodexFolders::of(environment, quota::homeFolder(environment)));
     codexAccount_ = std::make_unique<quota::estimate::AccountFile>(quota::estimate::AccountSource::Codex, quota::codexAuthFile(environment));
     claudeAccount_ = std::make_unique<quota::estimate::AccountFile>(quota::estimate::AccountSource::ClaudeCode, quota::claudeAccountFile(environment));
     running_ = std::make_unique<quota::RunningSources>(linuxEnv());
@@ -209,6 +215,7 @@ void QuotaWorker::tick() {
     }
     codexMarker_->refresh(nowMs, codexOn);
     claudeMarker_->refresh(nowMs, cliOn);
+    codexHomes_->refresh(nowMs, codexOn, estimator_ && estimator_->available() ? &estimator_->salt() : nullptr);
 
     quota::VendorInputs inputs;
     inputs.nowMs = nowMs;
@@ -234,6 +241,7 @@ void QuotaWorker::feedEstimate(std::int64_t nowMs, bool codexOn, bool cliOn, boo
     estimator_->setCodexEnabled(codexOn);
     codexAccount_->refresh(nowMs, codexOn, salt);
     estimator_->setCodexAccount(nowMs, codexAccount_->account());
+    estimator_->addCodexHomeKeys(codexHomes_->keys());
     // Desktop shares the CLI's account only by the CLI's organization (QUOTAS 10.1).
     claudeAccount_->refresh(nowMs, cliOn || (desktopOn && enabled(SourceKind::ClaudeCode)), salt);
     estimator_->setClaudeAccount(nowMs, claudeAccount_->account());
@@ -277,8 +285,9 @@ void QuotaWorker::publish(std::int64_t nowMs) {
     QuotaPublication out;
     const auto& readings = vendors_->readings();
     const auto runs = [&](SourceKind source) { return running_->runs(source) || readings.runs(source); };
+    const auto codexShown = codex_->snapshot(nowMs);
     if (enabled(SourceKind::Codex) && on("quotaCodex")) {
-        out.sources.push_back({SourceKind::Codex, codex_->snapshot(), runs(SourceKind::Codex), codexMarker_->signedIn()});
+        out.sources.push_back({SourceKind::Codex, codexShown, runs(SourceKind::Codex), codexMarker_->signedIn() || codexHomes_->signedIn()});
     }
     if (enabled(SourceKind::ClaudeCode) && on("quotaClaudeCli")) {
         out.sources.push_back({SourceKind::ClaudeCode, cliSnapshot_, runs(SourceKind::ClaudeCode), claudeMarker_->signedIn()});
@@ -312,15 +321,19 @@ void QuotaWorker::publish(std::int64_t nowMs) {
         out.statuses[QStringLiteral("quotaClaudeCli")] = {cliState_, {}, snapshot ? snapshot->observedMs : 0};
     }
     out.zcodeKeySaved = zcodeKeySaved_;
-    // QUOTAS 10: the estimates of the shown sources, built every 5 s.
-    if (estimator_ && estimator_->available() && (!estimatedMs_ || nowMs - *estimatedMs_ >= 5'000)) {
+    // QUOTAS 10: the estimates of the shown sources.
+    if (estimator_ && estimator_->available() &&
+        (!estimatedMs_ || nowMs - *estimatedMs_ >= std::max(kEstimateIntervalMs, kEstimateRestFactor * estimateTookMs_))) {
         estimatedMs_ = nowMs;
+        QElapsedTimer clock;
+        clock.start();
         std::set<std::pair<std::string, std::string>> shown = settings_.hostShown;
         for (const auto& s : out.sources) {
             if (s.snapshot && !s.snapshot->windows.empty()) shown.emplace(std::string(quota::estimate::kLocal), std::string(agentspeed::sourceId(s.source)));
         }
         estimates_.clear();
-        for (auto& [key, entries] : estimator_->build(nowMs, shown)) estimates_[QString::fromStdString(key)] = std::move(entries);
+        for (auto& [key, entries] : estimator_->build(nowMs, shown, codexShown)) estimates_[QString::fromStdString(key)] = std::move(entries);
+        estimateTookMs_ = clock.elapsed();
         estimator_->save(nowMs);
     }
     out.estimates = estimates_;

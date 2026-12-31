@@ -34,6 +34,8 @@ public:
 
     const std::string& path() const { return path_; }
     std::int64_t offset() const { return offset_; }
+    // The path was this file when it was last read; also while it has not been read yet.
+    bool reads(std::int64_t device, std::int64_t inode) const { return !identity_ || *identity_ == Identity{device, inode}; }
     virtual std::int64_t oversizedLines() const { return 0; }
     virtual void startAt(std::int64_t offset, Alignment alignment = Alignment::None) = 0;
     // An older file, observed at this size and time: nothing is read until either changes.

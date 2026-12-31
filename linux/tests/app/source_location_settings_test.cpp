@@ -121,8 +121,10 @@ TEST_F(SourceLocationSettings, EditingThroughTheSettings) {
     EXPECT_FALSE(view.canRemove(QStringLiteral("codex")));
     view.remove(QStringLiteral("codex"), 0);
     EXPECT_EQ(codex(), LocationList{at("/w/a")}) << "the only entry stays";
-    view.add(QStringLiteral("codex"), QtEnvironment::home() + QStringLiteral("/.codex/sessions"));
-    EXPECT_EQ(codex(), (LocationList{kAutomatic, at("/w/a")})) << "the default location brings the automatic entry back";
+    // Codex's automatic entry also reads the homes of OpenClaw and Orca, so one chosen folder does not bring it back.
+    const auto standard = QtEnvironment::home() + QStringLiteral("/.codex/sessions");
+    view.add(QStringLiteral("codex"), standard);
+    EXPECT_EQ(codex(), (LocationList{at("/w/a"), at(standard.toStdString())}));
     for (int i = 0; i < 6; ++i) view.add(QStringLiteral("codex"), QStringLiteral("/w/more/%1").arg(i));
     EXPECT_EQ(codex().size(), 8u);
     EXPECT_FALSE(view.canAdd(QStringLiteral("codex")));

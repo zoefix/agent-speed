@@ -2,8 +2,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -180,6 +182,25 @@ inline agentspeed::quota::Window windowOf(const Value& w) {
     return out;
 }
 
+// What the events say of Codex's homes: a `codexHomes` event, and for each line with a `home` that its folder is one of
+// Orca's, with the key of the id its `auth.json` names.
+inline void setCodexHomes(est::Engine& engine, const est::Salt& salt, const Value& events) {
+    agentspeed::quota::CodexHomes homes;
+    std::map<std::string, std::string> keys;
+    for (const auto& e : events.elements()) {
+        if (e["type"].equals("codexHomes")) {
+            homes.several = e["several"].isTrue();
+            homes.sharedHistory = e["sharedHistory"].isTrue();
+        } else if (e["home"].valid()) {
+            const auto file = *e["file"].string();
+            const auto home = file.substr(0, file.find_last_of('/'));
+            if (std::find(homes.orcaFolders.begin(), homes.orcaFolders.end(), home) == homes.orcaFolders.end()) homes.orcaFolders.push_back(home);
+            if (const auto id = textOf(e["home"])) keys[home] = est::accountKey(salt, "codex", *id);
+        }
+    }
+    engine.setCodexHomes(std::make_shared<const agentspeed::quota::CodexHomes>(std::move(homes)), std::move(keys));
+}
+
 // One pipeline event (quota_estimate_pipeline.py Engine.add) given to the port's engine.
 inline void addEvent(est::Engine& engine, const est::Salt& salt, const Value& e) {
     const auto type = *e["type"].string();
@@ -203,7 +224,12 @@ inline void addEvent(est::Engine& engine, const est::Salt& salt, const Value& e)
         line.ts = integer(e["ts"]);
         line.windows = agentspeed::quota::codexWindows(e["rateLimits"], line.ts);
         line.plan = est::cleanPlan(e["rateLimits"]["plan_type"]);
+        if (const auto creator = textOf(e["creatorId"]); creator && e["first"].isTrue()) {
+            engine.addCodexCreator(line.file, {est::accountKey(salt, "codex", *creator), line.ts});
+        }
         engine.add(std::move(line));
+    } else if (type == "codexHomes") {
+        // Taken together with the lines' homes (setCodexHomes).
     } else if (type == "codexAuth") {
         engine.addCodexKey(integer(e["at"]), est::accountKey(salt, "codex", *e["accountId"].string()));
     } else if (type == "claudeProfile") {

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "agentspeed/alma_source.hpp"
+#include "agentspeed/codex_homes.hpp"
 #include "agentspeed/dedupe.hpp"
 #include "agentspeed/devin_source.hpp"
 #include "agentspeed/discovery.hpp"
@@ -21,7 +22,9 @@
 #include "agentspeed/mode_context.hpp"
 #include "agentspeed/openbitfun_source.hpp"
 #include "agentspeed/qoder_source.hpp"
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/remote_feed.hpp"
+#include "agentspeed/rollout_names.hpp"
 #include "agentspeed/snapshot.hpp"
 #include "agentspeed/tailer.hpp"
 #include "agentspeed/report_perf.hpp"
@@ -152,11 +155,12 @@ public:
         toolObserver_ = std::move(observer);
     }
     void setSeedProgress(std::function<void(std::size_t done, std::size_t total)> progress) { seedProgress_ = std::move(progress); }
-    // QUOTAS 3: installed on every Codex parser, those tracked already and later ones, so seeding feeds it too. Called
-    // on the monitor's thread; copied history never reaches it.
-    void setRateLimitObserver(std::function<void(const json::Value& rateLimits, std::int64_t timestampMs)> observer);
-    // QUOTAS 10.1 Codex history: the same lines with the agent (rollout) they belong to.
-    void setRateLimitLineObserver(std::function<void(const std::string& agentId, const json::Value& rateLimits, std::int64_t timestampMs)> observer);
+    // QUOTAS 3 and 10.1: every token count line with a window, of every Codex parser, those tracked already and later ones,
+    // so seeding feeds it too. Called on the monitor's thread; copied history never reaches it.
+    void setRateLimitObserver(std::function<void(const quota::RateLimitLine& line)> observer);
+    // What the quota needs to know of Codex's homes: at the start, before their rollouts are read, and whenever a
+    // rediscovery finds it changed.
+    void setCodexHomesObserver(std::function<void(const quota::CodexHomes& homes)> observer) { codexHomesObserver_ = std::move(observer); }
     // QUOTAS 10.3: every response held (today and the retention window) with its host and its cost.
     void forEachPriced(const std::function<void(const ParsedResponse&, const std::string& host, std::optional<std::int64_t> costMicroUsd)>& visit) const;
     // An agent's actions (METRICS 6.10 Storage) and working directory (10.6), when it has them.
@@ -179,10 +183,13 @@ private:
         bool seeded = false;
         // Resolves to the folder of an earlier root of the same family: read once, under that root (METRICS 2.1).
         bool duplicate = false;
-        // PI-Desktop's folder of the automatic entry, whose data can move while the app runs (METRICS 4.13).
-        bool piDesktop = false;
-        // No longer named by the automatic entry: not read, its files are dropped.
+        // Named by the automatic entry only while it finds the folder there: PI-Desktop's, whose data can move while the app
+        // runs (METRICS 4.13), and those of Orca's Codex homes (4.2).
+        bool whileFound = false;
+        // No longer named by it: not read, its files are dropped.
         bool retired = false;
+        // Its place in the list, for Codex: of a rollout with several names the first root's is read.
+        std::size_t rank = 0;
     };
     struct Tracked {
         std::size_t root = 0;
@@ -225,7 +232,14 @@ private:
     std::optional<std::pair<std::int64_t, std::int64_t>> stampOf(const Tracked& file) const;
     void addNewOmpRoots();
     void addNewPiRoots();
-    void addNewCodexHomeRoots();
+    // Codex's homes (monitor_codex.cpp): OpenClaw's and Orca's come while the monitor runs, Orca's go too.
+    void followCodexHomes();
+    // The rollouts of every Codex root from one discovery, each under one of its names, by root.
+    using Rollouts = std::map<std::size_t, std::vector<discovery::DiscoveredFile>>;
+    Rollouts discoverRollouts();
+    // The files of a root now; a Codex root's are taken from `rollouts`.
+    std::vector<discovery::DiscoveredFile> filesOf(std::size_t root, Rollouts& rollouts) const;
+    void noteCodexHomes(std::size_t roots);
     // Detection and the duplicate rule for every root; true when any changed.
     bool refreshAvailability();
 
@@ -276,6 +290,10 @@ private:
     Deduper deduper_;
     std::unique_ptr<Store> store_;
     std::vector<Root> roots_;
+    paths::OrcaCodexHomes orcaHomes_;
+    RolloutNames rolloutNames_;
+    // As the observer was told last.
+    std::optional<quota::CodexHomes> codexHomes_;
     std::map<std::string, std::unique_ptr<Tracked>> files_;
     std::map<std::string, AgentInfo> agents_;
     std::map<std::string, AgentLink> links_;
@@ -343,8 +361,8 @@ private:
     engine::Thinking lastThinking_;
     std::function<void(const std::string&, SourceKind, const work::Action&)> toolObserver_;
     std::function<void(std::size_t, std::size_t)> seedProgress_;
-    std::function<void(const json::Value&, std::int64_t)> rateLimitObserver_;
-    std::function<void(const std::string&, const json::Value&, std::int64_t)> rateLimitLineObserver_;
+    std::function<void(const quota::RateLimitLine&)> rateLimitObserver_;
+    std::function<void(const quota::CodexHomes&)> codexHomesObserver_;
     void observeRateLimits(Tracked& file);
 };
 

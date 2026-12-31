@@ -137,6 +137,10 @@ std::string normalize(std::string_view path) {
     return out.empty() ? std::string(".") : out;
 }
 
+bool isBelow(std::string_view path, std::string_view folder) {
+    return !folder.empty() && path.size() > folder.size() && path[folder.size()] == '/' && path.starts_with(folder);
+}
+
 std::optional<std::vector<std::string>> partsBelow(const std::string& root, const std::string& path) {
     const auto r = normalize(root), p = normalize(path);
     const auto prefix = r == "/" ? r : r + "/";

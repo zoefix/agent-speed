@@ -43,6 +43,15 @@ std::string tokenCount(const std::string& timestamp, double used) {
            std::to_string(used) + ",\"window_minutes\":10080,\"resets_at\":1794897479},\"secondary\":null}}}";
 }
 
+// With one home the newest line, whenever that is asked.
+std::optional<quota::Snapshot> shownBy(const CodexCollector& collector) { return collector.snapshot(0); }
+
+void observe(CodexCollector& collector, const json::Value& limits, std::int64_t ts) {
+    const auto line = rateLimitLineOf("/s/rollout-a.jsonl", ts, limits);
+    ASSERT_TRUE(line);
+    collector.observe(*line);
+}
+
 void expectSnapshot(const std::optional<quota::Snapshot>& got, const json::Value& want) {
     if (want.isNull()) {
         EXPECT_FALSE(got.has_value());
@@ -79,7 +88,7 @@ TEST(QuotaFixtures, CodexLinesThroughTheParser) {
                 main.feed(text, sink);
             }
         }
-        expectSnapshot(collector.snapshot(), c["expected"]);
+        expectSnapshot(shownBy(collector), c["expected"]);
     }
 }
 
@@ -94,12 +103,12 @@ TEST(QuotaCodex, InheritedOrdinalsAreCopiedHistory) {
     auto inherited = tokenCount("2026-11-10T19:10:00Z", 99);
     inherited.insert(1, "\"ordinal\":2,");
     parser.feed(inherited, sink);
-    EXPECT_FALSE(collector.snapshot().has_value());
+    EXPECT_FALSE(shownBy(collector).has_value());
     auto own = tokenCount("2026-11-10T19:05:00Z", 12);
     own.insert(1, "\"ordinal\":6,");
     parser.feed(own, sink);
-    ASSERT_TRUE(collector.snapshot().has_value());
-    EXPECT_DOUBLE_EQ(collector.snapshot()->windows.at(0).usedPercent, 12);
+    ASSERT_TRUE(shownBy(collector).has_value());
+    EXPECT_DOUBLE_EQ(shownBy(collector)->windows.at(0).usedPercent, 12);
 }
 
 TEST(QuotaCodex, WindowRules) {
@@ -125,18 +134,18 @@ TEST(QuotaCodex, DisabledCollectorKeepsNothing) {
     json::Document doc;
     ASSERT_TRUE(doc.parse(R"({"primary": {"used_percent": 5, "window_minutes": 10080, "resets_at": 1794897479}})"));
     CodexCollector collector;
-    collector.observe(doc.root(), 1000);
-    ASSERT_TRUE(collector.snapshot().has_value());
+    observe(collector, doc.root(), 1000);
+    ASSERT_TRUE(shownBy(collector).has_value());
     const auto before = collector.version();
     collector.setEnabled(false);
-    EXPECT_FALSE(collector.snapshot().has_value());
+    EXPECT_FALSE(shownBy(collector).has_value());
     EXPECT_GT(collector.version(), before);
-    collector.observe(doc.root(), 2000);
-    EXPECT_FALSE(collector.snapshot().has_value());
+    observe(collector, doc.root(), 2000);
+    EXPECT_FALSE(shownBy(collector).has_value());
     collector.setEnabled(true);
-    collector.observe(doc.root(), 3000);
-    ASSERT_TRUE(collector.snapshot().has_value());
-    EXPECT_EQ(collector.snapshot()->observedMs, 3000);
+    observe(collector, doc.root(), 3000);
+    ASSERT_TRUE(shownBy(collector).has_value());
+    EXPECT_EQ(shownBy(collector)->observedMs, 3000);
 }
 
 namespace {
@@ -174,13 +183,13 @@ TEST(QuotaCodex, MonitorFeedsTheCollectorFromSeedingAndLiveLines) {
     Monitor monitor(codexOnly(sessions.string()));
     monitor.setRateLimitObserver(collector.observer());
     monitor.start(now, now - 3'600'000);
-    ASSERT_TRUE(collector.snapshot().has_value());
-    EXPECT_DOUBLE_EQ(collector.snapshot()->windows.at(0).usedPercent, 23);
+    ASSERT_TRUE(shownBy(collector).has_value());
+    EXPECT_DOUBLE_EQ(shownBy(collector)->windows.at(0).usedPercent, 23);
 
     append(rollout, tokenCount("2026-11-10T19:02:00Z", 24));
     monitor.poll(now + 2000, now - 3'600'000);
-    ASSERT_TRUE(collector.snapshot().has_value());
-    EXPECT_DOUBLE_EQ(collector.snapshot()->windows.at(0).usedPercent, 24);
+    ASSERT_TRUE(shownBy(collector).has_value());
+    EXPECT_DOUBLE_EQ(shownBy(collector)->windows.at(0).usedPercent, 24);
 }
 
 TEST(QuotaCodex, ObserverSetAfterStartReachesTrackedParsers) {
@@ -196,6 +205,6 @@ TEST(QuotaCodex, ObserverSetAfterStartReachesTrackedParsers) {
     monitor.setRateLimitObserver(collector.observer());
     append(rollout, tokenCount("2026-11-10T19:03:00Z", 31));
     monitor.poll(now + 2000, now - 3'600'000);
-    ASSERT_TRUE(collector.snapshot().has_value());
-    EXPECT_EQ(collector.snapshot()->observedMs, *parseTimestamp("2026-11-10T19:03:00Z"));
+    ASSERT_TRUE(shownBy(collector).has_value());
+    EXPECT_EQ(shownBy(collector)->observedMs, *parseTimestamp("2026-11-10T19:03:00Z"));
 }
