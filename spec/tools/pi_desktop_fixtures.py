@@ -552,7 +552,8 @@ def main():
     rewrite = {"file": REWRITTEN, "before": BEFORE}
     rewrite.update(desktop.rewrite(root, ORDER, rewrite))
     if [r["key"][len("pi-desktop:"):] for r in rewrite["responses"]] != ["w-1", "w-2", "w-3", "w-4", "w-5"] or \
-            (rewrite["phaseBefore"], rewrite["phase"]) != ("tools", "idle"):
+            (rewrite["phaseBefore"], rewrite["phase"]) != ("tools", "idle") or \
+            ([a["tool"] for a in rewrite["actions"]], rewrite["toolResults"]) != (["Task"], 1):
         sys.exit("rewrite: %r" % rewrite)
     tail = dict({"file": FORK, "offset": offset}, **desktop.tail(root, ORDER, FORK, offset))
     if tail["responseKeys"] != ["pi-desktop:f-1"] or tail["phase"] != "idle":
@@ -569,7 +570,8 @@ def main():
                     "for PI-Desktop's format, null before the first change), its responses in emission order, its "
                     "actions (METRICS 6.10) and each response's modes. `traces`: the state after the first n lines. "
                     "`tailReads`: a file first read from a byte offset. `rewrites`: a file read as `before` and then "
-                    "replaced: `responses` are those of both versions, the later values winning.",
+                    "replaced: `responses` are those of both versions, the later values winning, `actions` the "
+                    "file's after both, `toolResults` how many results the two reads delivered.",
         "version": 1,
         "dataFolders": data_folders(),
         "locations": {DATA: SESSIONS[:-1], SESSIONS[:-1]: SESSIONS[:-1], "pi/agent/sessions": "pi/agent/sessions"},

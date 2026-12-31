@@ -40,7 +40,8 @@ extension MonitorConfiguration {
 
     /// The root a user location names for a file-based family: an Antigravity store's `conversations` folder, a
     /// WorkBuddy data folder's or CodeBuddy Code or Command Code config folder's `projects`, a Kimi Code CLI or Grok
-    /// Build data directory's `sessions`, a `.factory` folder's `sessions`; any other location is the root itself.
+    /// Build data directory's `sessions`, a `.factory` folder's `sessions`, a PI-Desktop data folder's `sessions`; any
+    /// other location is the root itself.
     static func userRoot(_ path: String, family: TranscriptFamily) -> URL {
         let url = URL(fileURLWithPath: path, isDirectory: true)
         switch family {
@@ -49,13 +50,15 @@ extension MonitorConfiguration {
         case .kimi, .grokBuild: return TranscriptLocations.sessionsFolder(url)
         case .droid: return DroidPaths.sessionsFolder(url)
         case .qoderCli: return QoderPaths.cliProjectsFolder(url)
-        case .codex, .claude, .dsh, .gemini, .omp, .pi, .qianwenGo: return url
+        case .pi: return PiHome.locationRoot(url)
+        case .codex, .claude, .dsh, .gemini, .omp, .qianwenGo: return url
         }
     }
 
     /// The automatic roots of a file-based family (METRICS 2). Codex's include the agent-scoped Codex home next to every
-    /// OpenClaw agent database, so a list without the automatic entry reads none of them.
-    func automaticRoots(of family: TranscriptFamily) -> [URL] {
+    /// OpenClaw agent database and the homes Orca keeps, so a list without the automatic entry reads none of them.
+    /// `orca`: Orca's homes when they are known already; nil looks for them.
+    func automaticRoots(of family: TranscriptFamily, orca: OrcaCodexHomes? = nil) -> [URL] {
         let replaced = automaticRoots[family].map { urls in
             switch family {
             case .antigravity: urls.map(TranscriptLocations.antigravityRoot)
@@ -65,23 +68,32 @@ extension MonitorConfiguration {
             default: urls
             }
         }
-        let fallback = family == .pi ? piHome?.roots : nil
+        let fallback = family == .pi ? piHome?.allRoots : nil
         var urls = replaced ?? fallback ?? TranscriptLocations.defaultRoots(for: family)
-        if family == .codex { urls += openclawCodexRoots.map { URL(fileURLWithPath: $0, isDirectory: true) } }
+        if family == .codex {
+            urls += (openclawCodexRoots + (orca ?? orcaCodexHomes).roots).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        }
         return urls
     }
 
+    /// The Codex homes Orca keeps now (METRICS 4.2), whatever Codex's list says: their sign-ins name their files' accounts.
+    var orcaCodexHomes: OrcaCodexHomes {
+        let replaced = automaticRoots[.codex]
+        guard let home = orcaHome ?? (replaced == nil ? FileManager.default.homeDirectoryForCurrentUser : nil) else { return .none }
+        return .resolve(home: home, defaultRoot: (replaced?.first ?? TranscriptLocations.defaultCodexRoot).path)
+    }
+
     /// The roots one entry of a family's list names.
-    func roots(of location: DataLocation, family: TranscriptFamily) -> [URL] {
+    func roots(of location: DataLocation, family: TranscriptFamily, orca: OrcaCodexHomes? = nil) -> [URL] {
         switch location {
-        case .automatic: automaticRoots(of: family)
+        case .automatic: automaticRoots(of: family, orca: orca)
         case .path(let path): [Self.userRoot(path, family: family)]
         }
     }
 
     /// Every root of a family: the union of its entries' roots in list order, normalized, each once.
-    func resolvedRoots(for family: TranscriptFamily) -> [String] {
-        LocationPaths.unique(locations[family.folder].flatMap { roots(of: $0, family: family) }.map(\.path))
+    func resolvedRoots(for family: TranscriptFamily, orca: OrcaCodexHomes? = nil) -> [String] {
+        LocationPaths.unique(locations[family.folder].flatMap { roots(of: $0, family: family, orca: orca) }.map(\.path))
     }
 
     /// Whether a resolved root may be read at all: an Antigravity `*-backup` store never is (METRICS 4.8).
@@ -91,10 +103,10 @@ extension MonitorConfiguration {
 
     /// Every resolved root of every family, and whether it is read: never an Antigravity `*-backup` store, and never an
     /// omp root that is a Pi root or lies inside one, which holds Pi's files (METRICS 4.7), also while Pi is off.
-    func allRoots() -> [(family: TranscriptFamily, path: String, readable: Bool)] {
+    func allRoots(orca: OrcaCodexHomes? = nil) -> [(family: TranscriptFamily, path: String, readable: Bool)] {
         let pi = resolvedRoots(for: .pi)
         return TranscriptFamily.allCases.flatMap { family in
-            (family == .pi ? pi : resolvedRoots(for: family)).map { root in
+            (family == .pi ? pi : resolvedRoots(for: family, orca: orca)).map { root in
                 (family, root, Self.isReadable(root: root, family: family, piRoots: pi))
             }
         }

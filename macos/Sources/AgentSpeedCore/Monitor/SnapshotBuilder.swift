@@ -27,7 +27,7 @@ struct SnapshotContext: Sendable {
         self.todayStartMs = todayStartMs
     }
 
-    init(session: TranscriptSession, todayStartMs: Int64) {
+    init(session: TranscriptSession, todayStartMs: Int64, nowMs: Int64 = Clock.milliseconds(Date())) {
         let counts = session.sessionCounts(todayStartMs: todayStartMs)
         var sources: [SourceKind: SourceInfo] = [:]
         for kind in SourceKind.allCases {
@@ -69,7 +69,7 @@ struct SnapshotContext: Sendable {
         }
         localSources = sources
         remote = session.remote
-        codexQuota = session.codexQuota
+        codexQuota = session.codexQuota(nowMs: nowMs)
         for host in remote.hosts where remote.isConnected(host.id) {
             for state in remote.reports[host.id]?.sources ?? [] where sources[state.source]?.enabled == true {
                 if state.available { sources[state.source]?.available = true }

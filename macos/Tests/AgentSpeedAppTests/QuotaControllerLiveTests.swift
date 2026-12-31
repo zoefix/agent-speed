@@ -145,6 +145,27 @@ struct QuotaControllerLiveTests {
         #expect(!settings.quotaClaudeCli && quota.cli == nil)
     }
 
+    /// Codex counts as signed in through one of Orca's account homes (QUOTAS 6), and each home's key reaches the estimate.
+    @Test func theSignInsOfOrcasHomesCount() async throws {
+        let folders = try Folders()
+        let homes = ["acct-1", "acct-2"].map { folders.url("home/orca/\($0)/home") }
+        for home in homes { try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true) }
+        try Data(#"{"auth_mode":"chatgpt","tokens":{"account_id":"a-2"}}"#.utf8).write(to: homes[1].appendingPathComponent("auth.json"))
+        let paths = homes.map(\.path)
+        let worker = QuotaWorker(bridge: ClaudeStatusLineBridge(settings: folders.url("claude/settings.json"), data: folders.url("data")),
+                                 desktopFolder: folders.url("cache"), qianwenFolder: folders.url("qianwen"),
+                                 signInFiles: (folders.url("home/.codex/auth.json"), folders.url("home/.claude.json")),
+                                 orcaHomes: { paths })
+        worker.setKeys(QuotaAccountKeys())
+        let request = QuotaWorker.Request(nowMs: QuotaController.nowMs(), desktop: false, desktopRunning: false, desktopStarted: false,
+                                          cli: false, bridgeStatus: false, codexSignIn: true, claudeSignIn: false, scanProcesses: false)
+        let result = await withCheckedContinuation { (continuation: CheckedContinuation<QuotaWorker.Result, Never>) in
+            worker.run(request) { continuation.resume(returning: $0) }
+        }
+        #expect(result.signedIn == [.codex] && result.codexKey == nil)
+        #expect(result.codexHomeKeys == [paths[1]: QuotaAccountKeys().codex(accountId: "a-2")])
+    }
+
     @Test func anUnreadableSettingsFileKeepsTheSwitchOff() async throws {
         let folders = try Folders()
         try Data("#!/bin/sh\n".utf8).write(to: folders.url("app/agent-speed-statusline"))

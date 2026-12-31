@@ -68,7 +68,7 @@ public enum TranscriptScan {
             perfRows: perfRows,
             perfAgents: max(0, perfRows.count - 1),
             perfNowMs: evaluatedAt,
-            codexQuota: session.codexQuota
+            codexQuota: session.codexQuota(nowMs: nowMs)
         )
     }
 }

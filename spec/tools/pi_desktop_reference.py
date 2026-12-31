@@ -369,10 +369,13 @@ def compare(failures, label, want, got):
         failures.append("pi-desktop %s: expected %s got %s" % (label, json.dumps(want)[:400], json.dumps(got)[:400]))
 
 
-def read_file(root, name, dedupe, source=None, **how):
-    """The parser state of the file `name`, its lines taken from `source` when that is another file."""
+def read_file(root, name, dedupe, source=None, tools=None, **how):
+    """The parser state of the file `name`, its lines taken from `source` when that is another file. `tools`: the
+    actions read before the file was replaced."""
     ref = engine()
     state = ref.FileState(os.path.join(root, name), SOURCE)
+    if tools is not None:
+        state.tools = tools
     if source is None:
         ref.process_file(state, dedupe, **how)
         if hasattr(state, "pi_desktop"):
@@ -424,14 +427,16 @@ def tail(root, order, name, offset):
 
 
 def rewrite(root, order, case):
-    """A transcript replaced while the app runs: a fresh parser over the new lines, the same dedupe set, and every
-    response either version gave (METRICS 4.4, 5)."""
+    """A transcript replaced while the app runs: a fresh parser over the new lines, the same dedupe set, every response
+    either version gave (METRICS 4.4, 5) and the actions carried on, so a result read twice counts once (4.13)."""
     _, dedupe = read_order(root, order, case["file"])
     before = read_file(root, case["file"], dedupe, case["before"])
-    after = read_file(root, case["file"], dedupe)
+    after = read_file(root, case["file"], dedupe, tools=before.tools)
     merged = OrderedDict(before.responses)
     merged.update(after.responses)
-    return {"phaseBefore": before.phase, "phase": after.phase, "model": after.model, "responses": list(merged.values())}
+    results = sum(kind == "action" for kind, _ in before.completions)
+    return {"phaseBefore": before.phase, "phase": after.phase, "model": after.model, "responses": list(merged.values()),
+            "actions": after.tools.actions, "toolResults": results}
 
 
 def check_fixtures(root):

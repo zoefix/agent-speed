@@ -28,7 +28,8 @@ enum TranscriptNames: Sendable {
     case workbuddySession
     case kimiSession
     case grokBuildSession
-    /// `*.jsonl` in the root or any folder below it; names starting with `.` are skipped, files and folders (Pi).
+    /// `*.jsonl` in the root or any folder below it, except PI-Desktop's `*.revisions.jsonl` (answers it retired); names
+    /// starting with `.` are skipped, files and folders (Pi).
     case piSession
     /// `*.jsonl` not starting with `.`, directly in the root or in a folder directly in it that does not start with `.`
     /// (Factory Droid).
@@ -54,8 +55,10 @@ enum TranscriptNames: Sendable {
             return name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst")
         case .geminiSession:
             return name.hasSuffix(".jsonl") || name.hasSuffix(".json")
-        case .ompSession, .workbuddySession, .piSession, .droidSession:
+        case .ompSession, .workbuddySession, .droidSession:
             return name.hasSuffix(".jsonl") && !name.hasPrefix(".")
+        case .piSession:
+            return name.hasSuffix(".jsonl") && !name.hasPrefix(".") && !name.hasSuffix(".revisions.jsonl")
         case .commandCodeSession:
             guard name.hasSuffix(".jsonl") else { return false }
             let base = name.dropLast(".jsonl".count)

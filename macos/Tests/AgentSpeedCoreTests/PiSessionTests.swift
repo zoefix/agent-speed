@@ -52,7 +52,8 @@ struct PiSessionTests {
         try home.directory.write(".pi/agent/sessions/.trash/old.jsonl", Self.header(Self.base, cwd: "/w/halo")
             + Self.assistant("a1", start: Self.base + 1005, duration: 2000, output: 120))
 
-        #expect(home.configuration.resolvedRoots(for: .pi) == [home.path(".pi/agent/sessions"), home.path("pi-flat")])
+        #expect(home.configuration.resolvedRoots(for: .pi)
+            == [home.path(".pi/agent/sessions"), home.path("pi-flat"), home.path(".pi-desktop/sessions")])
         let session = TranscriptSession(configuration: home.configuration, clock: { Self.base + 10_000 })
         let summary = session.seed(todayStartMs: Self.base)
         #expect(summary.filesDiscovered == 3, "dot folders are skipped")

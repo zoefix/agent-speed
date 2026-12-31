@@ -33,6 +33,12 @@ enum ToolEventExtractor {
         return scan(bytes) { (scanner: inout JSONScanner) throws(JSONScanError) in try piFamilyLine(&scanner, reading) }
     }
 
+    /// A line of a PI-Desktop transcript, whose files are of the Pi family (METRICS 4.13).
+    static func piDesktopEvents(_ bytes: UnsafeRawBufferPointer, hashes: Bool = true) -> [ToolEvent] {
+        let reading = Reading(hashes: hashes)
+        return scan(bytes) { (scanner: inout JSONScanner) throws(JSONScanError) in try piDesktopLine(&scanner, reading) }
+    }
+
     private typealias Line = (inout JSONScanner, Reading) throws(JSONScanError) -> [ToolEvent]
 
     private static func blocks(_ reading: Reading) -> (inout JSONScanner) throws(JSONScanError) -> ToolEvent? {
@@ -320,6 +326,69 @@ enum ToolEventExtractor {
             }
         }
         return isToolCall ? call(id: id, tool: name, digest: digest) : nil
+    }
+
+    // MARK: - PI-Desktop
+
+    /// A `tool` row holds the call and its result: the first `tool_call` block (`args`), with the error flags of the row
+    /// and the block. Whether the row counts, and its two times, are the parser's.
+    private static func piDesktopLine(_ scanner: inout JSONScanner, _ reading: Reading) throws(JSONScanError) -> [ToolEvent] {
+        var isMessage = false
+        var isTool = false
+        var hasFailed = false
+        var block: PiDesktopBlock?
+        while let key = try scanner.nextMember() {
+            if scanner.key(key, is: "type") {
+                isMessage = try scanner.readStringMatch(["message"]) == 0
+            } else if scanner.key(key, is: "role") {
+                isTool = try scanner.readStringMatch(["tool"]) == 0
+            } else if scanner.key(key, is: "isError") {
+                hasFailed = try scanner.readBool() == true
+            } else if scanner.key(key, is: "blocks") {
+                block = try objects(of: &scanner) { (inner: inout JSONScanner) throws(JSONScanError) in
+                    try piDesktopBlock(&inner, reading)
+                }.first
+            } else {
+                try scanner.skipValue()
+            }
+        }
+        guard isMessage, isTool, let block, let id = block.id,
+              let event = call(id: id, tool: block.name, digest: block.digest) else { return [] }
+        return [event, .result(id: id, failed: hasFailed || block.hasFailed)]
+    }
+
+    private struct PiDesktopBlock {
+        var id: String?
+        var name: String?
+        var digest = ToolDigest.empty
+        var isError = false
+        var hasFailedStatus = false
+
+        var hasFailed: Bool { isError || hasFailedStatus }
+    }
+
+    /// A `tool_call` block; nil for any other block.
+    private static func piDesktopBlock(_ scanner: inout JSONScanner, _ reading: Reading) throws(JSONScanError) -> PiDesktopBlock? {
+        var isToolCall = false
+        var block = PiDesktopBlock()
+        while let key = try scanner.nextMember() {
+            if scanner.key(key, is: "type") {
+                isToolCall = try scanner.readStringMatch(["tool_call"]) == 0
+            } else if scanner.key(key, is: "callId") {
+                block.id = try scanner.readString()
+            } else if scanner.key(key, is: "name") {
+                block.name = try scanner.readString()
+            } else if scanner.key(key, is: "args") {
+                block.digest = try reading.digest(&scanner)
+            } else if scanner.key(key, is: "isError") {
+                block.isError = try scanner.readBool() == true
+            } else if scanner.key(key, is: "status") {
+                block.hasFailedStatus = try (scanner.readStringMatch(["error", "denied"]) ?? -1) >= 0
+            } else {
+                try scanner.skipValue()
+            }
+        }
+        return isToolCall ? block : nil
     }
 
     // MARK: - Scanning
