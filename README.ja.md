@@ -118,6 +118,7 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
 | 千問 Go!（デスクトップ版のローカルタスク、Windows と macOS） | アプリのデータフォルダ内の `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`、macOS `~/Library/Application Support/Qianwen`）または単一アカウントの `projects` フォルダ |
 | MiniMax Code（`mcode` CLI とデスクトップ版のローカルモード） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows は `%USERPROFILE%\.minimax`。または `$MINIMAX_DATA_DIR`・`$MAVIS_DATA_DIR`）と各プロファイルフォルダー `~/.minimax-<プロファイル>` |
+| Alma（デスクトップアプリと `alma-server`） | `~/Library/Application Support/alma/chat_threads.db`（Windows は `%APPDATA%\alma`、Linux は `~/.config/alma`、`alma-server` 単体では `~/.local/share/alma`。または `$ALMA_DATA_DIR`） |
 
 **OpenAI Skydive（Windows）** はソースの Codex の下に表示されます。Skydive を選ぶと、コマンド数、稼働時間、推定費用のグラフを切り替えられます。日付を選んで時間別または分ごとの明細を並べ替え、CSV に出力できます。ローカルの記録が期限切れになっても日別の合計は残ります。[ローカル履歴](spec/METRICS.md#13-skydive-commands-windows)からの推定費用は Codex の今日の費用、利用履歴、ローカルの週間利用枠の推定に反映されます。タスクバー、オーブ、ボード、共有カードの費用にも含まれます。「設定 → データソース → Codex · Skydive」で速度とクレジット単価を変更できます。無操作での聴取時間が記録されず、請求額と異なる場合があります。
 
@@ -131,7 +132,7 @@ Grok Build のターン別・モデル別バッチに保存されたトークン
 
 テスト可能な完全な仕様は [`spec/METRICS.md`](spec/METRICS.md) にあります。3 つのプラットフォームのアプリはすべて同じテストデータと独立した[リファレンス実装](spec/tools/reference.py)で相互検証されています。
 
-Claude Desktop の通常のチャット会話はローカルに保存されないため、計測できません。WorkBuddy でクラウド実行された会話や、MiniMax Code デスクトップ版のクラウドタスク・Web 版も集計されません。
+Claude Desktop の通常のチャット会話はローカルに保存されないため、計測できません。WorkBuddy でクラウド実行された会話や、MiniMax Code デスクトップ版のクラウドタスク・Web 版も集計されません。Alma が Claude Code や Codex など別の agent に任せたチャットは、その agent 側の集計に入ります。
 
 Qoder CLI と Qoder デスクトップアプリは、Qoder 独自のモデルではトークン使用量をローカルに保存しません（記録の数値はすべて 0）。そのためセッションと状態だけが表示されます。`QODER_EXPOSE_TOKEN_USAGE=1`（中国版は `QODERCN_EXPOSE_TOKEN_USAGE=1`）を付けて `qodercli` を起動すると、トークンと速度が表示されます。デスクトップアプリでは、この環境変数をアプリ自体に設定してから開き直してください。Mac はターミナルで `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` を実行（ログアウトや再起動のたびに再実行）、Windows は同じ名前のユーザー環境変数を追加します。
 

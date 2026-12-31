@@ -123,6 +123,7 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
 | Qianwen Go (千问 Go!, the desktop app's local tasks; Windows and macOS) | `qwen-agent` in the app's data folder (Windows `%LOCALAPPDATA%\Qianwen\User Data`, macOS `~/Library/Application Support/Qianwen`), or one account's `projects` folder |
 | MiniMax Code (`mcode` CLI and the desktop app's local mode) | `~/.minimax/v2/sqlite/runtime-state.sqlite` (Windows `%USERPROFILE%\.minimax`; or `$MINIMAX_DATA_DIR`, `$MAVIS_DATA_DIR`) and every profile folder `~/.minimax-<profile>` |
+| Alma (desktop app and `alma-server`) | `~/Library/Application Support/alma/chat_threads.db` (Windows `%APPDATA%\alma`; Linux `~/.config/alma` and, for `alma-server` on its own, `~/.local/share/alma`; or `$ALMA_DATA_DIR`) |
 
 **OpenAI Skydive on Windows** appears under Codex in Sources. Select Skydive to chart commands, active time and estimated cost. Choose a day to view, sort and export hourly or minute details as CSV. Daily totals remain after the local events expire. Estimates from [local events](spec/METRICS.md#13-skydive-commands-windows) contribute to Codex costs today, in Usage History and in the local weekly quota estimate. The taskbar, orbs, boards and share cards also include these costs. Choose the speed and price per 1,000 credits in **Settings → Data Sources → Codex · Skydive**. Silent listening may be missing. Actual charges depend on your plan and credits.
 
@@ -136,7 +137,7 @@ Grok Build supplies native per-turn model batches: token counts, API duration an
 
 The full, testable specification lives in [`spec/METRICS.md`](spec/METRICS.md). All three apps are verified against the same fixtures and an independent [reference implementation](spec/tools/reference.py).
 
-Ordinary Claude Desktop chat conversations are not stored on your computer, so they cannot be measured; WorkBuddy conversations that run in the cloud, as well as MiniMax Code's desktop cloud tasks and web version, are not counted either.
+Ordinary Claude Desktop chat conversations are not stored on your computer, so they cannot be measured; WorkBuddy conversations that run in the cloud, as well as MiniMax Code's desktop cloud tasks and web version, are not counted either. A chat that Alma hands to another agent, such as Claude Code or Codex, counts under that agent.
 
 With Qoder's own models, Qoder CLI and the Qoder desktop app keep no token usage on your computer (every count in their records is 0), so only sessions and status show. Start `qodercli` with `QODER_EXPOSE_TOKEN_USAGE=1` (China edition: `QODERCN_EXPOSE_TOKEN_USAGE=1`) to get tokens and speed; for the desktop app, set the variable for the app itself and reopen it: on a Mac run `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1` in Terminal (again after each logout or restart), on Windows add a user environment variable of that name.
 

@@ -1279,6 +1279,59 @@
         "node",
         "/Users/dev/src/minimax-code/dist/cli.js"
        ]
+      },
+      {
+       "pid": 2100,
+       "ppid": 1,
+       "start": 12000,
+       "exe": "/Applications/Alma.app/Contents/MacOS/Alma",
+       "args": [
+        "/Applications/Alma.app/Contents/MacOS/Alma"
+       ],
+       "bundle": "com.yetone.alma"
+      },
+      {
+       "pid": 2101,
+       "ppid": 2100,
+       "start": 12010,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/go/alma-server",
+       "args": [
+        "/Applications/Alma.app/Contents/Resources/alma-server/go/alma-server",
+        "--port",
+        "23001"
+       ]
+      },
+      {
+       "pid": 2102,
+       "ppid": 2101,
+       "start": 12020,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/runtime/alma-server",
+       "args": [
+        "/Applications/Alma.app/Contents/Resources/alma-server/runtime/alma-server",
+        "/Applications/Alma.app/Contents/Resources/alma-server/server.mjs"
+       ]
+      },
+      {
+       "pid": 2103,
+       "ppid": 2102,
+       "start": 12030,
+       "exe": "/bin/zsh",
+       "args": [
+        "/bin/zsh",
+        "-c",
+        "pnpm test"
+       ]
+      },
+      {
+       "pid": 2104,
+       "ppid": 2102,
+       "start": 12040,
+       "exe": "/Users/dev/.local/share/claude/versions/2.1.308",
+       "args": [
+        "claude",
+        "--output-format",
+        "stream-json"
+       ]
       }
      ]
     }
@@ -1407,7 +1460,11 @@
      "2000": "minimaxCode/agent",
      "2001": "minimaxCode/tool",
      "2002": "minimaxCode/agent",
-     "2003": null
+     "2003": null,
+     "2101": "alma/agent",
+     "2102": "alma/self",
+     "2103": "alma/tool",
+     "2104": "claudeCode/agent"
     }
    }
   },
@@ -1943,6 +2000,35 @@
         "-Command",
         "npm test"
        ]
+      },
+      {
+       "pid": 2100,
+       "ppid": 4,
+       "start": 12000,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Alma\\Alma.exe",
+       "args": [
+        "Alma.exe"
+       ]
+      },
+      {
+       "pid": 2101,
+       "ppid": 2100,
+       "start": 12010,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Alma\\alma-server\\go\\alma-server.exe",
+       "args": [
+        "alma-server.exe"
+       ]
+      },
+      {
+       "pid": 2102,
+       "ppid": 2101,
+       "start": 12020,
+       "exe": "C:\\Windows\\System32\\cmd.exe",
+       "args": [
+        "cmd.exe",
+        "/c",
+        "npm test"
+       ]
       }
      ]
     }
@@ -2005,7 +2091,9 @@
      "1900": "commandCode/agent",
      "1901": "commandCode/tool",
      "2000": "minimaxCode/agent",
-     "2001": "minimaxCode/tool"
+     "2001": "minimaxCode/tool",
+     "2101": "alma/agent",
+     "2102": "alma/tool"
     }
    }
   },
@@ -2786,6 +2874,37 @@
         "-c",
         "make"
        ]
+      },
+      {
+       "pid": 300,
+       "ppid": 1,
+       "start": 12000,
+       "exe": "/opt/alma-server/go/alma-server",
+       "args": [
+        "/opt/alma-server/go/alma-server",
+        "--host",
+        "0.0.0.0"
+       ]
+      },
+      {
+       "pid": 301,
+       "ppid": 300,
+       "start": 12010,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "/usr/bin/bash",
+        "-c",
+        "make"
+       ]
+      },
+      {
+       "pid": 302,
+       "ppid": 1,
+       "start": 12020,
+       "exe": "/usr/bin/alma",
+       "args": [
+        "alma"
+       ]
       }
      ]
     }
@@ -2802,7 +2921,9 @@
      "111": "openbitfun/tool",
      "120": null,
      "200": "minimaxCode/agent",
-     "201": "minimaxCode/tool"
+     "201": "minimaxCode/tool",
+     "300": "alma/agent",
+     "301": "alma/tool"
     }
    }
   },

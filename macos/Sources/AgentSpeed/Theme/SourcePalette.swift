@@ -29,6 +29,7 @@ extension SourceKind {
         case .commandCode: RGBColor(hex: 0xB675C6)
         case .qianwenGo: RGBColor(hex: 0x793AFA)
         case .minimaxCode: RGBColor(hex: 0xD10065)
+        case .alma: RGBColor(hex: 0x00766A)
         }
     }
 

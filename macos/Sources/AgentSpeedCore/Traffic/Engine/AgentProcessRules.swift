@@ -34,7 +34,7 @@ struct AgentProcessRules: Sendable {
             : ["/Applications/Claude.app/Contents/MacOS/Claude", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
                "/Applications/Codex.app/Contents/MacOS/Codex", "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
                "/Applications/Antigravity.app/Contents/MacOS/Antigravity", "/Applications/Devin.app/Contents/MacOS/Devin",
-               "/Applications/Qoder IDE.app/Contents/MacOS/Qoder"]
+               "/Applications/Qoder IDE.app/Contents/MacOS/Qoder", "/Applications/Alma.app/Contents/MacOS/Alma"]
     }
 
     private static let desktopPackages = ["claude_", "openai.codex_", "openai.chatgpt"]
@@ -201,6 +201,8 @@ struct AgentProcessRules: Sendable {
         // MiniMax Code's npm package `cli.js` (the `mcode` link, also the installer's copy under `~/.minimax-code`);
         // a source checkout's `dist/cli.js` is not the agent.
         if script.contains("/@minimax-ai/code/") { return .minimaxCode }
+        // Alma's backend and its Node child of the same name; the app's window (`Alma`) makes no model requests.
+        if name == "alma-server" { return .alma }
         // Only the embedded CodeBuddy Code CLI is the agent; the app, its helpers and its daemon are not.
         if let edition = workbuddyEdition(executable: executable, bundleIdentifier: bundleIdentifier),
            (arguments() ?? []).dropFirst().contains(where: { platform.normalize($0).contains(Self.workbuddyCLI) }) {

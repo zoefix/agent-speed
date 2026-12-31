@@ -22,8 +22,8 @@ struct MinimaxCodeSettingsTests {
         let settings = AppSettings(defaults: defaults)
         #expect(settings.isEnabled(.minimaxCode) && !settings.isEnabled(.devin))
         #expect(settings.sourceLocations[.minimaxCode] == [.automatic])
-        #expect(TranscriptFolder.allCases.suffix(2) == [.qianwenGo, .minimaxCode]
-            && SourceKind.allCases.suffix(2) == [.qianwenGo, .minimaxCode])
+        #expect(TranscriptFolder.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma]
+            && SourceKind.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma])
     }
 
     @Test func theAutomaticEntryNamesTheDataFolderOnly() {
