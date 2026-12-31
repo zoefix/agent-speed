@@ -393,9 +393,15 @@ internal sealed partial class HistoryAnalyzer
             .Select(root => (root.Family, root.Path, Files: TranscriptDiscovery.Enumerate(root.Path, root.Naming, cancellationToken, int.MaxValue)))
             .ToList();
 
-        // What is stored under a name that is not read any more stays and still owns its keys, like a deleted file's (METRICS 4.2).
+        // The name with stored contributions is the one in use. What is stored under a name that is gone stays and still owns its keys,
+        // like a deleted file's (METRICS 4.2 Same file). An archive is no home of its own.
         var codexNames = new CodexFileNames(_options.CodexIdentity);
-        codexNames.Update([.. found.Where(root => root.Family == RootFamily.Codex).Select(root => root.Files)]);
+        if (locations.CodexRoots().Count(SafeDirectoryExists) > 1)
+        {
+            codexNames.Update([.. found.Where(root => root.Family == RootFamily.Codex).Select(root => root.Files)],
+                (path, _) => _entries.ContainsKey(path));
+        }
+
         foreach (var (family, root, files) in found)
         {
             var familyName = family.ToString();

@@ -50,7 +50,10 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
     /// <summary>Collects every token count line with a window for the quota estimate (QUOTAS 10.4); null while nobody does.</summary>
     internal List<Quota.Estimate.CodexTokenLine>? EstimateLines { get; set; }
 
-    /// <summary>The account that created the rollout; null while its first line names none or no token count line with a window was read.</summary>
+    /// <summary>
+    /// The account that created the rollout; null while its first line names none or no token count line with a window was read, and for a
+    /// rollout read from its middle, whose first such line may be another account's.
+    /// </summary>
     internal Quota.Estimate.CodexCreator? Creator =>
         _creatorKey is { } key && _firstLimitsMs is { } first ? new Quota.Estimate.CodexCreator(key, first) : null;
 
@@ -148,7 +151,7 @@ internal sealed class CodexParser : TranscriptParser<CodexLine>
 
         _fileCreatedMs = ts;
         _subagentStartOrdinal = line.SubagentStartOrdinal;
-        _creatorKey = line.CreatorKey;
+        _creatorKey = _turnMs is null ? line.CreatorKey : null;
         _turnMs ??= ts;
         Touch(ts);
         SetProjectFromCwd(line.Cwd);

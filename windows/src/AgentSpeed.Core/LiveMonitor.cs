@@ -79,6 +79,7 @@ public sealed class LiveMonitor : IDisposable
         {
             _estimator = value;
             CodexQuota.LineRead = value is null ? null : value.CodexLine;
+            CodexQuota.HomesChanged = value is null ? null : value.CodexHomesChanged;
         }
     }
 
