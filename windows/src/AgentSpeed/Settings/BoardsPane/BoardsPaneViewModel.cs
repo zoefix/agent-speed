@@ -298,6 +298,18 @@ internal sealed class BoardsPaneViewModel : ObservableObject
 
     public string FadeHint => _loc["win.settings.fadeIdle.description"];
 
+    public bool TuckAtEdge
+    {
+        get => Board?.TuckAtEdge ?? false;
+        set
+        {
+            if (SelectedId is { } id && !_syncing)
+            {
+                Update(d => BoardEditing.SetTuckAtEdge(d, id, value));
+            }
+        }
+    }
+
     /// <summary>The selected board's live metrics switches (the style cards' thumbnails show them).</summary>
     public BoardReadouts Readouts => Board?.Readouts ?? BoardReadouts.All;
 
@@ -464,6 +476,7 @@ internal sealed class BoardsPaneViewModel : ObservableObject
         OnPropertyChanged(nameof(AlwaysOnTop));
         OnPropertyChanged(nameof(ClickThrough));
         OnPropertyChanged(nameof(FadeWhenIdle));
+        OnPropertyChanged(nameof(TuckAtEdge));
         OnPropertyChanged(nameof(Readouts));
         OnPropertyChanged(nameof(ReadoutIntelligence));
         OnPropertyChanged(nameof(ReadoutThinking));

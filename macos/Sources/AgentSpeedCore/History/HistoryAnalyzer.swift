@@ -2,9 +2,9 @@ import Foundation
 
 /// Computes the daily history (METRICS 8): every transcript of the enabled sources (plus Codex `archived_sessions`,
 /// every omp and Pi root, every Antigravity conversation database, every Hermes Agent log of every profile, every
-/// Factory Droid session with its sidecar, every OpenBitFun ledger file and every MiniMax Code session) and every
-/// OpenCode session, parsed completely with the live rules, in startup order, incrementally against a
-/// `HistoryDatabase`.
+/// Factory Droid session with its sidecar, every OpenBitFun ledger file, every MiniMax Code session and every date of
+/// Alma's databases) and every OpenCode session, parsed completely with the live rules, in startup order,
+/// incrementally against a `HistoryDatabase`.
 ///
 /// Not thread-safe: one owner (a serial queue) drives it.
 final class HistoryAnalyzer {
@@ -31,6 +31,7 @@ final class HistoryAnalyzer {
     static let qoderFamily = "qoder"
     static let openbitfunFamily = "openbitfun"
     static let minimaxFamily = "minimaxCode"
+    static let almaFamily = "alma"
     static let maxWorkers = 4
 
     struct Options: Sendable {
@@ -112,6 +113,8 @@ final class HistoryAnalyzer {
     private let openbitfunPlanner = OpenBitFunHistoryPlanner()
     /// MiniMax Code's databases as last read by this analyser (METRICS 4.24 *History*).
     private let minimaxPlanner = MinimaxHistoryPlanner()
+    /// Alma's databases as last read by this analyser (METRICS 4.25 *History*).
+    private let almaPlanner = AlmaHistoryPlanner()
     /// Bumped whenever performance records are written.
     private(set) var perfVersion = 0
     /// Every file's share of the quota estimate's ledger (QUOTAS 10.3), by path, with the version it was made with.
@@ -239,6 +242,7 @@ final class HistoryAnalyzer {
         var qoder: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var openbitfun: [(entry: OpenBitFunHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var minimax: [MinimaxHistoryDatabase] = []
+        var alma: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
 
         var minimaxSessions: Int { minimax.reduce(0) { $0 + $1.sessions.count } }
 
@@ -333,6 +337,19 @@ final class HistoryAnalyzer {
                     && previous.modified == modified
             }
             plan.discovered += minimaxPlanner.discovered
+        }
+        if configuration.readsAlma {
+            let version = options.analysisVersion
+            let reprices = repricing && entries.values.contains { $0.family == Self.almaFamily && $0.hasUnpriced }
+            let planned = almaPlanner.plan(roots: configuration.resolvedAlmaRoots) { key, size, modified in
+                guard let previous = entries[key], previous.family == Self.almaFamily else { return false }
+                // Alma deletes old steps: a date with fewer rows than before keeps what was read from them.
+                if size < previous.size { return true }
+                return !zoneChanged && !reprices && previous.version == version && previous.size == size
+                    && previous.modified == modified
+            }
+            plan.discovered += almaPlanner.discovered
+            plan.alma = planned.map { ($0, entries[$0.key]) }
         }
         return plan
     }
@@ -575,13 +592,14 @@ final class HistoryAnalyzer {
         let sessions = plan.opencode.flatMap(\.sessions)
         var state = Progress(filesTotal: plan.files.count + sessions.count + plan.zcode.count + plan.openclawWindows
                                 + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count
-                                + plan.minimaxSessions,
+                                + plan.minimaxSessions + plan.alma.count,
                              bytesTotal: plan.bytes)
         progress(state)
         func elapsedMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
 
         if plan.files.isEmpty && sessions.isEmpty && plan.zcode.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
-            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty {
+            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty
+            && plan.alma.isEmpty {
             try finish(plan: plan, zone: zone, priceVersion: priceVersion)
             report.durationMs = elapsedMs()
             return report
@@ -591,7 +609,7 @@ final class HistoryAnalyzer {
         let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
             + plan.openclaw.flatMap { $0.windows.compactMap(\.previous?.id) } + plan.hermes.compactMap(\.previous?.id)
             + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id)
-            + plan.openbitfun.compactMap(\.previous?.id)
+            + plan.openbitfun.compactMap(\.previous?.id) + plan.alma.compactMap(\.previous?.id)
             + plan.minimax.flatMap { database in database.sessions.compactMap { entries[database.path + "#" + $0.id]?.id } })
         try database.loadKeys(excluding: replaced, into: &deduper)
         var labeler = DayLabeler(timeZone: options.timeZone)
@@ -918,14 +936,8 @@ final class HistoryAnalyzer {
             if isCancelled() { report.cancelled = true; break }
             let records = planned.records.filter { deduper.claim($0.key, for: planned.fileID) != .otherFile }
             var days = DayAggregate.contributions(of: records, source: .openbitfun, labeler: &labeler, pricing: pricing)
-            var agents: [String: Int] = [:]
-            var claimed: Set<String> = []
-            for record in records where DayLabeler.hasDay(record.endMs) {
-                let day = labeler.label(forMs: record.endMs)
-                let marker = "openbitfun-agent-day:" + day + ":" + record.agentId
-                guard claimed.insert(marker).inserted else { continue }
-                if deduper.claim(marker, for: planned.fileID) == .new { agents[day, default: 0] += 1 }
-            }
+            let agents = Self.newAgents(in: records, marker: "openbitfun-agent-day:", fileID: planned.fileID, deduper: &deduper,
+                                        labeler: &labeler)
             for key in days.keys { days[key]?.agents = agents[key.day] ?? 0 }
             let keys = deduper.finishFile()
             pendingPerf[planned.key] = Self.perfRecords(responses: records, source: .openbitfun, timeZone: options.timeZone)
@@ -936,6 +948,27 @@ final class HistoryAnalyzer {
             pending.append((planned.key, entry, keys))
             report.filesAnalyzed += 1
             report.bytesAnalyzed += planned.size
+            state.filesDone += 1
+            try flush(force: false)
+            progress(state)
+        }
+
+        // Alma: one entry per UTC date of a database (METRICS 4.25 *History*); an agent counts once per day across dates.
+        for (planned, previous) in plan.alma where !report.cancelled {
+            if isCancelled() { report.cancelled = true; break }
+            let records = planned.records.filter { deduper.claim($0.key, for: planned.fileID) != .otherFile }
+            var days = DayAggregate.contributions(of: records, source: .alma, labeler: &labeler, pricing: pricing)
+            let agents = Self.newAgents(in: records.filter(AlmaCalls.hasAgent), marker: "alma-agent-day:",
+                                        fileID: planned.fileID, deduper: &deduper, labeler: &labeler)
+            for key in days.keys { days[key]?.agents = agents[key.day] ?? 0 }
+            let keys = deduper.finishFile()
+            pendingPerf[planned.key] = Self.perfRecords(responses: records, source: .alma, timeZone: options.timeZone)
+            noteEstimate(planned.key, records)
+            let entry = HistoryDatabase.Entry(id: previous?.id, family: Self.almaFamily, size: planned.size,
+                                              modified: planned.modified, version: options.analysisVersion, days: days)
+            entries[planned.key] = entry
+            pending.append((planned.key, entry, keys))
+            report.sessionsAnalyzed += 1
             state.filesDone += 1
             try flush(force: false)
             progress(state)
@@ -980,19 +1013,28 @@ final class HistoryAnalyzer {
             return nil
         }
         var days = DayAggregate.contributions(of: records, source: .hermes, labeler: &labeler, pricing: pricing)
-        var agents: [String: Int] = [:]
-        var claimed: Set<String> = []
-        for record in records where DayLabeler.hasDay(record.endMs) {
-            let day = labeler.label(forMs: record.endMs)
-            let marker = "hermes-agent-day:" + day + ":" + record.agentId
-            guard claimed.insert(marker).inserted else { continue }
-            if deduper.claim(marker, for: fileID) == .new { agents[day, default: 0] += 1 }
-        }
+        let agents = Self.newAgents(in: records, marker: "hermes-agent-day:", fileID: fileID, deduper: &deduper,
+                                    labeler: &labeler)
         for key in days.keys { days[key]?.agents = agents[key.day] ?? 0 }
         // Each Hermes agent covers its own time (METRICS 6.11 *Online union rule*); the log adds up its agents.
         var recorder = PerfRecorder(timeZone: timeZone)
         order.record(into: &recorder, latest: latest)
         return (days, stat.size, stat.modifiedNs, recorder.rows)
+    }
+
+    /// The agents of each day that no other entry has claimed: one spread over several entries (rotated logs, the dates of
+    /// a ledger or a database) is one agent of the day (METRICS 8).
+    private static func newAgents(in records: [ResponseRecord], marker prefix: String, fileID: FileID,
+                                  deduper: inout Deduper, labeler: inout DayLabeler) -> [String: Int] {
+        var agents: [String: Int] = [:]
+        var claimed: Set<String> = []
+        for record in records where DayLabeler.hasDay(record.endMs) {
+            let day = labeler.label(forMs: record.endMs)
+            let marker = prefix + day + ":" + record.agentId
+            guard claimed.insert(marker).inserted else { continue }
+            if deduper.claim(marker, for: fileID) == .new { agents[day, default: 0] += 1 }
+        }
+        return agents
     }
 
     /// `completeOpencode`: the OpenCode databases whose every planned session was read; nil when the run had nothing to

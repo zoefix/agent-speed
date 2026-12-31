@@ -85,24 +85,27 @@ final class OrbChipPanel {
         panel.ignoresMouseEvents = !interactive
         panel.becomesKeyOnlyIfNeeded = true
         panel.animationBehavior = .none
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+        panel.collectionBehavior = FloatingWindowSpaces.behavior(allSpaces: true)
         panel.alphaValue = 0
         hosting = interactive ? FirstMouseHostingView(rootView: AnyView(EmptyView())) : NSHostingView(rootView: AnyView(EmptyView()))
         panel.contentView = hosting
     }
 
-    /// Shows `view` with its natural size placed by `frame(size)` (screen coordinates).
-    func show<V: View>(_ view: V, level: NSWindow.Level, appearance: NSAppearance?, place: (CGSize) -> CGRect) {
+    /// Shows `view` with its natural size placed by `frame(size)` (screen coordinates), on the Spaces of the window it
+    /// belongs to.
+    func show<V: View>(_ view: V, level: NSWindow.Level, allSpaces: Bool, appearance: NSAppearance?,
+                       place: (CGSize) -> CGRect) {
         hosting.rootView = AnyView(view)
         hosting.appearance = appearance
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
         panel.setFrame(place(size), display: true)
         panel.level = level
+        panel.collectionBehavior = FloatingWindowSpaces.behavior(allSpaces: allSpaces)
         generation &+= 1
         if !isShown {
             isShown = true
-            panel.orderFrontRegardless()
+            FloatingWindowSpaces.orderFront(panel)
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
                 panel.animator().alphaValue = 1

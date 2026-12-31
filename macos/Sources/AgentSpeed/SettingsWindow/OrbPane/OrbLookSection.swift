@@ -116,6 +116,9 @@ struct OrbSwitchesSection: View {
             SettingToggle(title: l10n("settings.orb.hideIdle"), subtitle: l10n("settings.orb.hideIdleHint"), isOn: Binding(
                 get: { orb.hideWhenIdle }, set: { orbs.setHideWhenIdle($0, of: id) }
             ))
+            SettingToggle(title: l10n("settings.orb.tuck"), subtitle: l10n("settings.orb.tuckHint"), isOn: Binding(
+                get: { orb.tuckAtEdge }, set: { orbs.setTuckAtEdge($0, of: id) }
+            ))
             SettingToggle(title: l10n("settings.orb.allSpaces"), isOn: Binding(
                 get: { orb.allSpaces }, set: { orbs.setAllSpaces($0, of: id) }
             ))

@@ -27,6 +27,7 @@ public enum TranscriptFolder: String, CaseIterable, Sendable {
     case commandCode
     case qianwenGo
     case minimaxCode
+    case alma
 
     /// The sources read through this folder's list, in source order.
     public var sources: [SourceKind] { SourceKind.allCases.filter { $0.transcriptFolder == self } }
@@ -70,6 +71,7 @@ extension SourceKind {
         case .commandCode: .commandCode
         case .qianwenGo: .qianwenGo
         case .minimaxCode: .minimaxCode
+        case .alma: .alma
         }
     }
 }

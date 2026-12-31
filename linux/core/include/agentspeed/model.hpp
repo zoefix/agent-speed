@@ -14,7 +14,7 @@ namespace agentspeed {
 enum class SourceKind : std::uint8_t {
     Codex, ClaudeCode, ClaudeDesktop, Deepseek, OpenCode, Gemini, Omp, Antigravity, WorkBuddy, WorkBuddyAi, ZCode,
     Kimi, GrokBuild, Pi, OpenClaw, Hermes, Droid, Devin, Qoder, QoderCli, CodeBuddyCode, OpenBitFun, CommandCode,
-    MiniMaxCode,
+    MiniMaxCode, Alma,
 };
 
 std::string_view sourceId(SourceKind source);

@@ -166,6 +166,17 @@ public final class LiveMonitor {
         MinimaxRoot.location(TranscriptDiscovery.normalizedRoot(url.path)).database != nil
     }
 
+    /// Alma's data folder: `$ALMA_DATA_DIR`, else `~/Library/Application Support/alma` (the automatic entry of its
+    /// location list, METRICS 4.25).
+    public nonisolated static var defaultAlmaRoot: URL {
+        URL(fileURLWithPath: TranscriptLocations.defaultAlmaRoots[0], isDirectory: true)
+    }
+
+    /// Whether a folder has an Alma database now.
+    public nonisolated static func almaLocationExists(_ url: URL) -> Bool {
+        AlmaPaths.database(in: TranscriptDiscovery.normalizedRoot(url.path)) != nil
+    }
+
     /// Qoder CLI's `projects` folders: `$QODER_CONFIG_DIR` or `~/.qoder`, then `$QODERCN_CONFIG_DIR` or `~/.qoder-cn`
     /// (the automatic entry of its location list).
     public nonisolated static var defaultQoderCliRoots: [URL] { TranscriptLocations.defaultQoderCliRoots }

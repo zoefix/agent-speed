@@ -6,6 +6,8 @@
 #include <QVariantMap>
 #include <optional>
 
+#include "tuck/edge_tuck_geometry.hpp"
+
 // DESIGN 2c Data model: 0–4 boards persisted as one JSON value (`boards`), written on every change.
 class BoardStore : public QObject {
     Q_OBJECT
@@ -22,6 +24,8 @@ public:
     bool anyVisible() const;
     QVariantMap board(const QString& id) const;
     std::optional<QPoint> position(const QString& id) const;
+    // The edge the last drag chose, stored with the position (DESIGN 2, *Tuck into the edge*).
+    std::optional<tuck::Edge> tuckEdge(const QString& id) const;
 
     // A new board: the last used style (else neon), M, every source, every readout on.
     Q_INVOKABLE QString add();
@@ -32,7 +36,7 @@ public:
     // DESIGN 13: "all" or a list of host ids.
     Q_INVOKABLE void setHosts(const QString& id, const QVariant& hosts);
     Q_INVOKABLE void setAllVisible(bool visible);
-    void setPosition(const QString& id, QPoint topLeft);
+    void setPosition(const QString& id, QPoint topLeft, std::optional<tuck::Edge> tuckEdge = std::nullopt);
 
 signals:
     void changed();

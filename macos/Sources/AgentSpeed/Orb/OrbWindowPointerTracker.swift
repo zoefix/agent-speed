@@ -1,8 +1,8 @@
 import AppKit
 
-/// Event-driven pointer tracking for the orb: global monitors see the pointer while the panel ignores the mouse
-/// (events go to other apps), local monitors while it is over our own windows. No timers, no polling. Presses count
-/// too: a press another app received on the disc means a move went unseen, and fixes the routing for the next one.
+/// Event-driven pointer tracking for a floating window: global monitors see the pointer while the panel ignores the
+/// mouse (events go to other apps), local monitors while it is over our own windows. No timers, no polling. Presses
+/// count too: a press another app received on the window means a move went unseen, and fixes the routing for the next.
 @MainActor
 final class OrbWindowPointerTracker {
     /// Pointer location in screen coordinates, and whether the event was a plain move (no button held).
@@ -61,5 +61,28 @@ final class OrbWindowPointerTracker {
     /// it; with the button still down it is no sign of a lost mouse-up, so it must not end the drag that press began.
     nonisolated static func isPlainMove(_ type: NSEvent.EventType, pressedButtons: Int) -> Bool {
         type == .mouseMoved && pressedButtons == 0
+    }
+}
+
+/// Calls back when a stretch ends in which the floating windows saw no pointer move. While any menu of the app tracks
+/// (an orb's or a board's context menu, the menu bar menu) it takes every mouse event, and the click that closes it is
+/// used up; a closing window may end a modal session (the remove confirmation) that hid the moves the same way. The
+/// windows re-read the pointer then, so the next click on one the pointer now rests on reaches it.
+@MainActor
+final class PointerBlackoutMonitor {
+    nonisolated(unsafe) private var tokens: [NSObjectProtocol] = []
+
+    init(onEnd: @escaping @MainActor () -> Void) {
+        let center = NotificationCenter.default
+        tokens.append(center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { onEnd() }
+        })
+        tokens.append(center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { onEnd() } }
+        })
+    }
+
+    deinit {
+        tokens.forEach(NotificationCenter.default.removeObserver)
     }
 }

@@ -90,6 +90,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - MiniMax Code: no effort and no speed are recorded with a call (METRICS 4.24). A session's thinking selection
   (`effectiveModelThinking`) is kept in the session's own settings, not with its steps, and `-highspeed` model ids are
   models of their own.
+- Alma: no effort and no speed are recorded with a request (METRICS 4.25). `chat_threads.reasoning_effort` is the
+  thread's setting at the moment, `medium` until someone changes it, so it says neither what a past request used nor
+  whether it was chosen; fast mode is stored nowhere.
 
 ## Reasoning effort and speed
 
@@ -280,6 +283,8 @@ facts, and one that names no effort has no effort facts.
   the app keeps its settings in its own profile, which is not read.
 - **MiniMax Code** (METRICS 4.24): no facts and no current or configured values. Its message and token rows name no
   effort or tier; the session's thinking selection is a setting of the session row, which is read for the model only.
+- **Alma** (METRICS 4.25): no facts and no current or configured values. Its trace and usage rows name no effort or tier,
+  and the thread's `reasoning_effort` setting is not read.
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -429,6 +434,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Command Code | selected, recorded per request | no local data | yes |
 | Qianwen Go | selected session effort from `session_meta` in effect at the call | no local data | Windows: no (5.4.2.326 logs); macOS: the 5.4.5.332 bundle writes the same events |
 | MiniMax Code | no local data | no local data | no (`mcode exec` with a BYOK provider) |
+| Alma | no local data | no local data | no (read from its source) |
 
 What would settle the rules checked only against shipped code:
 

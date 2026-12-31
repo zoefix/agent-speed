@@ -67,6 +67,10 @@ public extension BoardsDocument {
         edit(id) { $0.fadeWhenIdle = value }
     }
 
+    mutating func setTuckAtEdge(_ value: Bool, of id: String) {
+        edit(id) { $0.tuckAtEdge = value }
+    }
+
     mutating func setAllSpaces(_ value: Bool, of id: String) {
         edit(id) { $0.allSpaces = value }
     }

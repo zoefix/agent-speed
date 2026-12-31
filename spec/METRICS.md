@@ -8,8 +8,8 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23), `minimaxCode` (MiniMax Code: the `mcode` CLI and the desktop app's local mode, 4.24). This is the append-only *source order*. |
-| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (PI-Desktop's sub-agents share their session's file and are part of its agent, 4.13; OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21; MiniMax Code: one per session of a runtime database, 4.24.) |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23), `minimaxCode` (MiniMax Code: the `mcode` CLI and the desktop app's local mode, 4.24), `alma` (Alma, 4.25). This is the append-only *source order*. |
+| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (PI-Desktop's sub-agents share their session's file and are part of its agent, 4.13; OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21; MiniMax Code: one per session of a runtime database, 4.24; Alma: one per thread and per sub-agent run of a database, 4.25.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
 
@@ -46,6 +46,7 @@ from cumulative session counters (4.16).
 | Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
 | Qianwen Go (千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS) | the data root `qwen-agent` in the app's Chromium user data folder: Windows `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`, macOS `~/Library/Application Support/Qianwen/qwen-agent` (no `User Data` level); no variable moves it. Linux has no Qianwen app and no such source (4.23) | a folder named `projects` (compared case-insensitively): one account's `projects` folder; any other folder: a data root (4.23) |
 | MiniMax Code (`mcode`: interactive, `exec`, `acp`; the desktop app's local mode) | the database `<data>/v2/sqlite/runtime-state.sqlite` of the data folder `$MINIMAX_DATA_DIR`, else `$MAVIS_DATA_DIR`, else `~/.minimax`, and of every profile folder `~/.minimax-<profile>` (4.24) | a data folder, its `v2` folder or its `v2/sqlite` folder: one database (4.24) |
+| Alma (the desktop app; its server `alma-server`, also on its own) | the database `chat_threads.db` of the data folder `$ALMA_DATA_DIR`, else macOS `~/Library/Application Support/alma`, Windows `%APPDATA%\alma`, Linux `$XDG_CONFIG_HOME/alma`, else `~/.config/alma`, and `$XDG_DATA_HOME/alma`, else `~/.local/share/alma` (4.25) | a data folder: one database (4.25) |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -58,7 +59,7 @@ CodeBuddy Code: fixed depths, see 4.9 and 4.20; OpenClaw: agent databases, see 4
 SQLite database, see 4.17; Qoder IDE: one SQLite database per edition, see 4.18; OpenBitFun: ledger files and session
 folders at fixed depths, see 4.21; Command Code: one level below the root, see 4.22; Qianwen Go:
 `<account>/projects/<project>/sessions/<session>/thread-events.jsonl` at fixed depths, see 4.23; MiniMax Code: one
-SQLite database per data folder, see 4.24),
+SQLite database per data folder, see 4.24; Alma: likewise, see 4.25),
 maximum depth 6, never follow symlinks, at most 20 000 files per root.
 A source is *detected* when any of its roots (Antigravity: any store; WorkBuddy: the data folder) exists or it has data
 today; what an undetected source shows is DESIGN 2b (unavailable sources), 4 and 5.
@@ -70,8 +71,8 @@ For OpenClaw, a source is detected when a state folder (or a user location) exis
 number of transcript windows that are not sub-agents (4.14).
 For Devin, a source is detected when a CLI database exists; its session count is the number of sessions with a row
 today (4.17). Qoder IDE likewise counts the chat sessions with a row today (4.18), OpenBitFun its sessions with a
-response today, sub-agents not counted (4.21), and MiniMax Code its sessions with a row today, sub-agents not counted
-(4.24).
+response today, sub-agents not counted (4.21), MiniMax Code its sessions with a row today, sub-agents not counted
+(4.24), and Alma its threads with a turn or a step today, sub-agents not counted (4.25).
 
 ### 2.1 Location lists
 
@@ -79,7 +80,7 @@ Every source group of the settings (DESIGN 5) has a *location list* (issue #45):
 one, every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
 `devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode`, on Windows and macOS `qianwenGo`
-(Linux has no Qianwen Go, so its app has no such list), and `minimaxCode`.
+(Linux has no Qianwen Go, so its app has no such list), `minimaxCode` and `alma`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root, the agent-scoped Codex home
@@ -89,7 +90,8 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
   Hermes Agent: the home; Devin: the CLI database; Qoder IDE: the database of each edition; Qoder CLI: both config
   folders; CodeBuddy Code: its config folder's `projects`; OpenBitFun: its ledger and its home; Command Code: the
   `.commandcode/projects` folder of its home; Qianwen Go: the app's `qwen-agent` data root; MiniMax Code: the database
-  of its data folder and of every profile folder) — or a *user location*: one absolute path, read as the table's
+  of its data folder and of every profile folder; Alma: the database of its data folder, on Linux of the desktop app's
+  and of the server's) — or a *user location*: one absolute path, read as the table's
   last column says.
 - **Shape.** 1 to 8 entries, each at most once. A user location is absolute and normalized (no `.` or `..` segment, no
   trailing separator). `automatic` appears at most once and, when present, first; user locations keep the order in which
@@ -112,7 +114,8 @@ one, every other source has its own. The lists are named `codex`, `claude`, `dsh
   another. A copied or backed-up database therefore adds no agents, sessions or tokens. OpenClaw reads the agent
   databases of every root, each database once (4.14); Hermes Agent the log folders of every root, each folder once
   (4.15). Devin reads one CLI database per root, like OpenCode and ZCode (4.17), Qoder IDE one `local.db` per root
-  (4.18), and MiniMax Code one `runtime-state.sqlite` per data folder (4.24).
+  (4.18), MiniMax Code one `runtime-state.sqlite` per data folder (4.24), and Alma one `chat_threads.db` per data folder
+  (4.25).
 - **Detected, counted, named.** A source is detected when any of its roots exists (OpenCode, ZCode: any database file;
   WorkBuddy: any data folder). Its session count covers every root, each file, database session and log session once.
   The path a source reports (DESIGN 4, the dashboard's source rows) is its first detected root in list order, else its
@@ -210,8 +213,8 @@ Pi: `message.provider` (assistant) or the entry's `provider` (`usage` entries); 
 OpenClaw: `message.provider` (assistant).
 Hermes Agent: the `provider=` field of the API-call line (4.15; `unknown` counts as null).
 Factory Droid: `custom` for a model id that starts with `custom:` (the user's own model, 4.16).
-WorkBuddy: `custom` for a model of the user's own provider (`custom:` / `custom-local:` ids, 4.9). Every other
-source: null. Empty strings count as null.
+WorkBuddy: `custom` for a model of the user's own provider (`custom:` / `custom-local:` ids, 4.9).
+Alma: the type of the provider in Alma's settings (4.25). Every other source: null. Empty strings count as null.
 
 Every response also carries `fast` (boolean): the request ran in a provider's fast mode, which has its own prices
 (9.3). Claude: `message.usage.speed == "fast"` on any of the message's lines (merged with `or`). Every other source:
@@ -3420,6 +3423,237 @@ earlier version analyzed is read once more, and no other source is.
   whose measured speed and first-token latency matched the app's own within 3 %). The advisor's `details` were read
   from the code (`advisor-tool.ts`, `advisor-review-display.ts`) and from that reporter's desktop sample.
 
+### 4.25 Alma
+
+Alma (`yetone/alma`) is an open-source AI desktop app for macOS, Windows and Linux: chats and side chats with models
+of any provider, coding threads with tools and sub-agents, chat bots, scheduled tasks. Its backend, `alma-server`,
+also runs without the app (a headless Linux server, Docker). Everything it knows is in one unencrypted SQLite database
+per data folder, `chat_threads.db`, whose trace tables hold one row per model request. The source `alma` reads that
+database: token counts, times, model and provider ids and the folders of threads, never messages, titles, text
+previews, tool names, error texts, settings or the keys in the `providers` table. Evidence: `spec/research/alma.md`
+(the source at commit `6cfdd3ed`, 2026-12-31, version 0.4.3220; Alma itself was not run); fixtures:
+`spec/tools/alma_fixtures.py` (`spec/fixtures/alma`, `spec/fixtures/alma-expected.json`, checked by
+`spec/tools/alma_reference.py`).
+
+#### Roots and discovery
+
+- **Data folders** (the automatic entry, section 2): `$ALMA_DATA_DIR` when it is not empty, exactly as it is, and no
+  other folder. Without it: macOS `~/Library/Application Support/alma`; Windows `%APPDATA%\alma` (`APPDATA` empty:
+  `%USERPROFILE%\AppData\Roaming\alma`); Linux two folders, in this order: the desktop app's `$XDG_CONFIG_HOME/alma`
+  (empty: `~/.config/alma`) and the headless server's `$XDG_DATA_HOME/alma` (empty: `~/.local/share/alma`), the one a
+  remote host has. The name is lowercase on every platform, `Alma` is another folder where names are case-sensitive.
+- **User location**: a folder; its database is `<folder>/chat_threads.db`, looked up again at every rediscovery. It
+  covers what Agent Speed cannot see: a server started with `--data-dir`, a container's volume, an `$ALMA_DATA_DIR`
+  that Agent Speed's own environment lacks.
+- **Database**: a regular file named exactly `chat_threads.db`, never a symbolic link (a data folder may be one). Two
+  roots naming the same file (resolved) are one database. A thread, or a sub-agent's run, belongs to the first
+  database of the list that reads a row of it; a later one skips its rows (2.1 *Databases*). Nothing else in the
+  folder is opened.
+- **Detected**: a database exists.
+
+#### Opening and rows
+
+- **Opening**: read-only with the WAL and immutable safeguards of 4.5, every read one short transaction; it never
+  creates `-wal` or `-shm` and never writes. Alma keeps the database in WAL mode, so recent rows can exist only in the
+  `-wal`. The file can reach a gigabyte (Alma's own performance baseline: 988 MB; chats and its activity recorder
+  share it), so every read goes by `rowid`, by id or by one of the times below, and no other table is touched.
+- **Required**: `agent_op_traces(id, message_id, thread_id, surface, model, provider_id, status, step_count,
+  input_tokens, output_tokens, cached_input_tokens, cache_write_input_tokens, reasoning_tokens, started_at, ended_at,
+  updated_at)` and `agent_op_trace_steps(id, op_id, step_type, input_tokens, output_tokens, cached_input_tokens,
+  cache_write_input_tokens, reasoning_tokens, duration_ms, created_at)`. A database without them (Alma before June
+  2026) is unsupported (warning `unsupportedFormat`) and contributes nothing. Each of these is read when it is present
+  with the columns named, and is otherwise empty: `aux_usage_records(id, purpose, model, thread_id, <the five counts>,
+  timestamp)`, `usage_records(id, message_id, thread_id, model, <the five counts>, timestamp, created_at)`,
+  `providers(id, type)`, `chat_threads(id, workspace_id, metadata)`, `workspaces(id, path, is_temporary)` (and its
+  `is_session` when it has one).
+- **Values**: ids, models and times are text (another type: missing), trimmed only where said. Times are ISO 8601 text
+  (3.1; Alma writes UTC with milliseconds). The five counts are `input_tokens`, `output_tokens`,
+  `cached_input_tokens`, `cache_write_input_tokens` and `reasoning_tokens`, each a token value (3.2). A row without an
+  id, or without a valid time where its time is needed, is skipped; an op (its `started_at`) or a step (its
+  `created_at`) then counts as malformed for its agent.
+- **Ops** (`agent_op_traces`): one per turn of a thread (`surface` `chat`) and one per run of a sub-agent (`subagent`;
+  any other value is read like `chat`), id `op_<message id>`. The row is inserted with `status` `running` before the
+  turn's first request; its counts and `step_count` are running totals of its steps; at the end `status` becomes
+  `completed`, `aborted` or `error` and `ended_at` is set. A sub-agent op's `thread_id` is the thread that started it,
+  or empty.
+- **Steps** (`agent_op_trace_steps`): one per finished model request of an op, inserted once and never changed, id
+  `<op id>__<n>`. `step_type` is `call_tool` when the model called a tool, else `call_llm`. Alma writes the row when
+  the request has ended **and the tools it called have run**: `created_at` is that moment, and `duration_ms` is the
+  time since the op's previous step (the first: since the op started). A request stopped or failed before its end
+  writes no row. A step whose op is missing is skipped.
+- **Usage rows** (`usage_records`): one per reply, id `usage_<message id>`, `timestamp` the reply's time, `created_at`
+  the time of writing. Since version 0.4.3005 (2026-12-24) it holds all requests of the reply's turn, before that only
+  the last one.
+- **Aux rows** (`aux_usage_records`): usage without a reply of its own, told apart by `purpose`; `timestamp` is the
+  time of writing.
+- Alma deletes steps after 30 days, aux rows after 90 and a thread's usage rows with the thread. It never deletes ops.
+
+#### Calls
+
+Every model request Alma makes itself counts once. The steps are the record; the other rows add what the steps lack.
+
+| Row | Counts |
+| --- | --- |
+| step, whatever its op's `surface`, its `step_type` and `finish_reason` | one call |
+| aux row, `purpose` `subagent` | nothing: the total of a sub-agent run, whose requests are steps |
+| aux row, `purpose` `turn` (since 0.4.3005) | a *turn total*, below |
+| aux row, any other `purpose` (`tool`: titles, compaction, memory, tool search and the like; `vision`; `channel`; later ones) | one call: Alma writes one row per request |
+| usage row whose message has an op (`op_<message_id>`) | nothing: its requests are steps |
+| usage row whose message has none | a *turn total*, below |
+| op with fewer step rows than `step_count` | in the history only, what its steps lack (*History*) |
+
+A row whose `input` and `output` (below) are both 0 is no call. A call's key is `"alma:"` + the row's id. The same key
+again in the same database updates the response (4.4) and counts no request (only a database read again, *Reading*,
+does that); a key another database owns (3.4) adds nothing.
+
+- **Other agents' requests are left out.** A chat can hand its turns to another coding agent over the Agent Client
+  Protocol (Claude Code, Codex, Gemini CLI, Command Code, DeepSeek Harness, Antigravity, or one the user adds). That
+  agent runs with the user's own configuration and writes its own transcripts, which its own source reads; the steps
+  Alma traces for it are rounds without counts and a last row that holds the size of the context. Its provider has the
+  `providers.type` `acp`; the entries Alma offers itself have ids that end in `-acp` (`codex-acp`, `antigravity-acp`),
+  which tell also after the provider was deleted. So an op with its steps, an aux row or a usage row adds nothing (no
+  call, no agent, no phase) when its provider id is `acp`, ends in `-acp`, or names a `providers` row whose `type` is
+  `acp`. The provider id is an op's `provider_id`, another row's the provider part of its `model` (*Model*). Sign-ins
+  and plugins through which Alma sends the requests itself (a Claude or Copilot subscription,
+  `plugin:openai-codex-auth:openai-codex`) have other types and count. A sub-agent that Alma starts as a run of Claude
+  Code or of an ACP agent, and the coding agents it shows in terminals (`herdr`), write no row at all.
+- **Turn totals** fill a gap in the steps. A message sent into a running turn (*steering*) moves the turn on to a new
+  reply; the trace belongs to the first one, so the requests after it write no steps, the op stays `running`, and the
+  turn's total lands on the new reply, which has no op. Such a total counts against that op: `O` = the op of the row's
+  thread with a `surface` other than `subagent` and the latest `started_at` that is not later than the row's
+  `timestamp`, both compared as text (ties: the higher `rowid`).
+  1. Without `O` the total counts whole (replies older than the traces).
+  2. A usage row counts whole when `O`'s own message has a usage row (`O` is another turn).
+  3. When none of the row's five counts is below `O`'s, the total counts as the difference, count by count. It is 0
+     for a turn that was stopped or failed with all its steps traced.
+  4. Otherwise a usage row counts whole (before 0.4.3005 it held one request) and a `turn` row nothing (its op went on
+     with the turn's next attempt).
+- **Tokens**, from the five counts: `input = input_tokens`, which includes both caches on every path (when
+  `cached_input_tokens + cache_write_input_tokens` is above it, as very old rows may have it, their sum is added,
+  saturating at the cap of 3.2), `cachedInput = min(cached_input_tokens, input)`, `cacheWriteInput =
+  min(cache_write_input_tokens, input − cachedInput)`, `cacheWrite1hInput = 0`, `output = output_tokens` (includes the
+  reasoning), `reasoning = min(reasoning_tokens, output)`.
+- **Timing**: `endMs` = a step's `created_at`, another row's `timestamp`. `startMs = endMs − duration_ms` for a step
+  whose `step_type` is `call_llm` and whose `duration_ms` is above 0 (a finite number, truncated); for every other
+  call null: the interval of a `call_tool` step contains the run time of its tools, waiting for approvals and whole
+  sub-agents included, and the other rows have no duration. Such calls count their tokens and never a speed. `firstMs`
+  null: Alma stores no first-token time per request. `final` true, `fast` false, one request.
+- **Model**: `model`, trimmed; blank → none. A sub-agent op's is the model id as it is (`gpt-oss:20b`). Any other
+  row's is `<provider id>:<model id>`: the provider id is the part before the first colon, or, when the value starts
+  with `plugin:`, its first three colon-separated parts (`plugin:openai-codex-auth:openai-codex`); the model id is
+  everything after the colon that follows, further colons included (`home-gpu:gpt-oss:20b` → `gpt-oss:20b`). A value
+  without two such parts, neither empty, is the model id itself, without a provider id. The `provider_id` of usage and
+  aux rows is not read: Alma cuts it at the first colon, so every plugin's is `plugin`.
+- **Provider** (3.2): the `type` of the `providers` row with the provider id (`openai`, `anthropic`, `ollama`,
+  `custom`, …); without such a row a sub-agent op's `provider_id` itself, which is the AI SDK's name of the provider
+  (`openai`, `anthropic`, `ollama`, …), any other row's null.
+
+#### Agents and phase
+
+- One agent per thread with an op read, agent id `<database path>#<thread id>`; one per sub-agent op, agent id
+  `<database path>#<op id>`, a sub-agent whose parent is its thread's agent when that is tracked. An op without a
+  thread id has the agent `<database path>#<op id>` too. A step belongs to its op's agent.
+- Aux and usage rows carry the agent id of their `thread_id`, tracked or not, but never make an agent. Those without a
+  thread id (blank) carry `<database path>#background`, which is no agent: these calls count in every total and in no
+  list or count of agents.
+- `project` = the last component (split on `/` and `\`) of the `path` of the thread's workspace
+  (`chat_threads.workspace_id`) and `cwdPath` = that path, when the workspace is a project: a path that is not blank,
+  `is_temporary` 0 and `is_session` 0 (the other kinds are scratch folders Alma makes for a chat). Otherwise `project`
+  is the text `Alma`, never the thread's title, and `cwdPath` null. A sub-agent has its thread's. A deleted thread has
+  neither row and keeps its calls.
+- `model` = the model of the agent's latest op that names one (`started_at`, ties the higher `rowid`).
+- A **side chat** is a thread like any other and counts as a session. When the `metadata` of its thread (JSON text of
+  at most 1 MiB) has an object `side` whose `parent` is a non-blank string, its parent is `<database path>#<parent>`
+  when that is a tracked agent (`agent:…` names a session of another program: no parent).
+- **Phase**. Within a read, events are applied in time order; ties: op starts, steps, usage rows, op ends, each by
+  `rowid`. An event earlier than the one that last set the agent's phase changes nothing.
+  - an op read for the first time → `generating` from its `started_at` (`inFlightStartMs` = that time);
+  - a `call_tool` step → `generating` from its `created_at`: its tools have run and the next request follows;
+  - any other step → `idle` from its `created_at`;
+  - an op whose `status` is not `running` → `idle` from its `ended_at`, else its `updated_at`;
+  - a usage row whose message has no op → `idle` from its `created_at` (the end of a steered turn, whose op stays
+    `running`), when its thread's agent is tracked.
+
+  Alma marks an op left `running` by a crash or a quit only when it starts again, with the time of its last write, so
+  until then the 300 seconds of 6.7 end the phase. There is no `tools` phase: a step is written after its tools ran,
+  so running tools and the next request are not told apart.
+- `lastLineMs` = the latest time of the events above, those that changed nothing included.
+- Settings (DESIGN 5) count today's sessions: agents that are no sub-agents with an op or a step today.
+
+#### Reading
+
+- **Startup**, per database, with `S = todayStartMs − 15 min`: the steps with `created_at`, the ops with `started_at`
+  and the aux and usage rows with `timestamp` at `S` or later, and the ops of those steps. The query compares the text
+  with `S`'s UTC date (`YYYY-MM-DD`, below every time of that day; Alma has an index on each of these columns but
+  `started_at`), the reader then the parsed time. With an op come the `chat_threads` and `workspaces` rows of its
+  thread, with every read the `providers` table.
+- **While running**, a change of the size or time of `chat_threads.db` or its `-wal` (the 1-second fallback,
+  rediscovery) reads the rows above the highest `rowid` seen in each of the four tables, the ops of the new steps, and
+  again the op that last set the phase of every agent that is not `idle`. The data folder is not watched: Alma's logs,
+  caches and recordings change in it all the time.
+- **Moved rows**: the ids are text, so `rowid` is SQLite's own, and a `VACUUM`, which Alma runs now and then, may
+  renumber it. Each read therefore checks first that the highest `rowid` seen of each table still has the id seen
+  there. When one does not (also: the newest row was deleted), and when the file is another one (identity), the
+  database is read again like at startup: its keys update their responses, new ones are seeded (5). A file that
+  shrinks is not read again: Alma returns free pages to the disk whenever it is idle.
+- A read that fails (locked beyond the busy timeout of 4.5, damaged) changes nothing and is tried again by the next
+  check.
+
+#### History
+
+The analysis (8) reads every database with the same rules, databases in list order. Contributions are kept per
+database and UTC date `D` (key `<database path>#<D>`, `D` = the first ten characters of the time, `YYYY-MM-DD`): the
+ops whose `started_at` is on `D` with **all** their steps, and the aux and usage rows whose `timestamp` is on `D`.
+Rows without a valid time belong to no date. Here a row's key alone decides which database has it (3.4), not its
+thread.
+
+- **Deleted steps**: for an op with fewer step rows than its `step_count`, the five counts of the op minus the sums of
+  its step rows (each at least 0) are one more response: key `"alma:"` + the op's id, `endMs` = `ended_at`, else
+  `updated_at`, no `startMs`, `requestCount` = the missing steps (at most 100 000). While running the rule does not
+  apply: no step of today is deleted.
+- **Identity**: the number of the date's rows (step rows of its ops, aux rows, usage rows whose message has no op) and
+  a hash over the count of its ops, the sum of their `step_count` and the three row counts. A date whose identity
+  changed is read again, an unchanged one is not.
+- **Fewer rows**: a stored date that now has fewer rows than when it was analyzed lost them to Alma's clean-up or to a
+  deleted thread. It keeps its stored contributions like a deleted file (8), also when the analysis version, the time
+  zone or the price table changes.
+- A local day overlaps two UTC dates and a thread goes on over many, so a day's `agents` counts every agent once
+  across a database's dates, as for OpenBitFun (4.21). `background` is not counted. Adding the source needs no
+  analysis version.
+
+#### Effort, actions, traffic
+
+- Effort and speed (EXECUTION-MODES): none. A thread's `reasoning_effort` is its setting now, `medium` by default and
+  not told apart from a choice; no row says what a request used. Fast mode is not recorded.
+- Actions (6.10): none. A step holds only the names of its tools.
+- Quota: none. Traffic (10.5): the executable `alma-server`.
+
+#### Known approximations
+
+- Speed comes only from requests that called no tool, usually a turn's last. It is the output over the whole step,
+  time to first token included, and also what Alma did between the previous step and the request (assembling the
+  prompt, compacting the context, waiting to retry).
+- A step reaches Agent Speed only after its tools ran; until then the agent shows `generating`, for at most 300
+  seconds.
+- Not counted, because Alma writes no row: requests stopped or failed before their end, the few background calls that
+  skip its usage tracking (a yes/no check of its chat bots) and the requests it forwards for other programs
+  (`/api/chat/completions`, its LLM proxy).
+- An agent that Alma runs over ACP is counted nowhere when Agent Speed does not know it or it runs on an SSH host.
+  When the provider of such a chat is one the user added and is deleted in Alma, its rows can no longer be told apart
+  and count from then on wherever they are read again.
+- From 2026-06-02 to 2026-06-20 Alma sent the requests of a Claude subscription through the `claude` command line,
+  which writes transcripts of its own: the history of those days can hold such turns twice, once under Claude Code.
+- Turn totals and the counts of deleted steps are sums over several requests, so 9.3 can price them in a higher tier
+  than the single requests had. A steered turn from before 0.4.3005 lacks the requests between the steering and its
+  last one.
+- Before the traces existed (June 2026) the usage rows are the only record, with one request per reply.
+- Derived from the source of commit `6cfdd3ed`. An audit of a real database of version 0.4.3206 on macOS (pull request
+  #141, by its author) agrees with the tables, the provider ids of other agents, the inclusive counts and the rule
+  that only requests without tools have a time; the totals were not compared with Alma's own yet. Verification target
+  (by hand): for a day of version 0.4.3005 or later without ACP chats, the sums of the source against the day
+  in Alma's Usage page, which adds `usage_records` and `aux_usage_records`; and one thread's steps against its turns'
+  trace in Alma.
+
 ## 5. Reading files
 
 - Startup reading order (it decides which file owns a duplicated key): files sorted by modification time ascending,
@@ -3605,6 +3839,8 @@ Parent links (`parentId`, an agent id or null):
 - Qianwen Go: none. Each session's thread log is an agent of its own, and the log names no parent session (4.23).
 - MiniMax Code: a session whose `parent_session_id` is not blank has the parent `<database path>#<parent_session_id>`
   when that session is a tracked agent (4.24).
+- Alma: a sub-agent run has the parent `<database path>#<thread id>` of the thread that started it, a side chat that of
+  the thread it is beside (`side.parent`), when that thread is a tracked agent (4.25).
 - Self references and cycles resolve to null.
 
 List:
@@ -4037,7 +4273,7 @@ performance records of 6.11 — are stored, never requests, keys in plain text, 
 Scope: every discovered file of every enabled source with no date filter and no file-count limit (Codex `.jsonl.zst`,
 all Gemini roots with legacy `.json`, every omp root including profiles, every Antigravity conversation database
 of every store, both WorkBuddy roots, CodeBuddy Code's, Command Code's and every Qianwen Go account's sessions, the rotated logs of every Hermes Agent profile, every Factory Droid session
-with its sidecar, every row of Devin's, Qoder IDE's and MiniMax Code's databases and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of every Codex root) and the whole OpenCode
+with its sidecar, every row of Devin's, Qoder IDE's and MiniMax Code's databases, the usage rows of Alma's and every ledger file of OpenBitFun included), plus Codex `archived_sessions` (the sibling of every Codex root) and the whole OpenCode
 database. Parsing uses exactly the rules of section 4 (same state machines, dedupe, copied-history rules) over whole
 files and complete database reads, in startup order (5; an Antigravity database's time is the newer of its `.db` and
 `-wal`, 5.4).
@@ -4102,6 +4338,10 @@ PI-Desktop (4.13): per file, like Pi, whose family the files keep; the project a
 the history. Version 13 is for the files a user location already named. Orca's Codex homes (4.2) need none: their
 rollouts are Codex files under more roots, and a rollout an earlier build stored under one name keeps its contributions
 when another name of it is read from now on (*Same file*).
+
+Alma (4.25): contributions are kept per database and UTC date, with the identity of 4.25 *History*. A stored date that
+lost rows (Alma deletes steps after 30 days) keeps its contributions like a deleted file. Adding the source needs no new
+analysis version.
 
 Cost (9.7): every row also has `costMicroUsd` and `unpricedRequests`, every model `costMicroUsd` and
 `unpricedRequests`, and every date a `priceVersion`. The cost feature bumps the store version; days kept from an
@@ -4691,9 +4931,10 @@ run their agents on the app's own executable, so their rows need the argument li
 | `commandCode` | A script host whose arguments contain `/node_modules/command-code/dist/`: the npm package's `dist/index.mjs`, which the `cmd`, `cmdc`, `command-code` and `commandcode` links start (npm, pnpm, bun, Volta, `npx`; Windows: npm's shims run `node.exe` on the same path) and which loads `dist/cli.mjs` into the same process; `/reload` starts the same script again as a child, which counts as part of it. A source checkout (`…/command-code/dist/` outside `node_modules`) is not a row. The VS Code extension runs the agent inside the editor's extension host, a process shared with other extensions, so its traffic is not attributed. Read from the npm package (4.22); not verified with a running CLI. |
 | `qianwenGo` | Windows and macOS only (Linux has no Qianwen app): the dedicated agent host of the Qianwen desktop app's local agent tasks (4.23). Windows: `name` `agent_host` or `agent_node_launcher` whose path (`/` separators, compared case-insensitively) has a `QianwenApp` folder and ends `/agent_host/<name>.exe` — the app's versioned `QianwenApp\<version>\agent_host\` folder, wherever the app is installed (observed with 5.4.2.326). macOS: `name == agent_host` whose path ends `/Qianwen Framework.framework/Versions/<version>/Helpers/agent_host.app/Contents/MacOS/agent_host` or, through the framework's `Helpers` link, `/Qianwen Framework.framework/Helpers/agent_host.app/Contents/MacOS/agent_host`, wherever `Qianwen.app` is (bundle id `com.alibaba.tongyi.agent-host`, an unmodified Node; there is no `agent_node_launcher`: the app's `node` and `npx` scripts `exec` agent_host, so such a script under the agent counts as part of it). The app's own processes — the browser (`QianwenApp\Qianwen.exe` and its versioned `Qianwen.exe` helpers on Windows, `Qianwen.app/Contents/MacOS/Qianwen` and its `Qianwen Helper` apps on macOS) and its proxy — also serve ordinary Qianwen chats and are never rows. The Windows rule is from a running 5.4.2.326; the macOS rule from the 5.4.5.332 bundle, not run. Not verified on either: the engine that calls the model may run in a shared `Qianwen Helper` utility process (5.4.5's `quantum_peer` host, 10.12) rather than in agent_host, which would leave the model traffic unattributed. |
 | `minimaxCode` | A script host whose arguments contain `/@minimax-ai/code/`: the npm package's `cli.js`, which the `mcode` link starts (npm, pnpm; Windows: npm's shims run `node.exe` on the same path) and which the install scripts also install, with their own Node.js, under `~/.minimax-code` (`%USERPROFILE%\.minimax-code`). The CLI runs its runtime in the same process (`exec` and `acp` too); a source checkout's `dist/cli.js` is not a row. The desktop app's processes are not rows: which of them makes the local mode's model calls is not known (4.24). Read from the source and the npm package layout; not verified with a running CLI. |
+| `alma` | `name == alma-server`: Alma's backend, which makes the model requests, and its Node child of the same name (macOS `Alma.app/Contents/Resources/alma-server/go/alma-server` and `…/alma-server/runtime/alma-server`, Windows `%LOCALAPPDATA%\Programs\Alma\alma-server\go\alma-server.exe` likewise, a headless Linux server `/opt/alma-server/go/alma-server` or `<data folder>/server/versions/<version>/go/alma-server`). The whole tree counts, tools included, but for the coding agents Alma starts over ACP or in terminals, which match their own rows. Alma's window (`Alma`) and its helpers are app processes. Read from the source (4.25); not verified with a running Alma. |
 
 The desktop apps' own processes are **not** agent processes, nor are their Electron or Tauri helpers: macOS
-`/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE}.app/Contents/MacOS/<name>`; Windows executables directly in
+`/Applications/{Claude,ChatGPT,Codex,OpenCode,Antigravity,Devin,Qoder IDE,Alma}.app/Contents/MacOS/<name>`; Windows executables directly in
 the `app` folder of the `WindowsApps\Claude_*`, `WindowsApps\OpenAI.Codex_*` and `WindowsApps\OpenAI.ChatGPT*`
 packages (`app\claude.exe`, `app\Codex.exe`; the tools a package bundles deeper follow the rows, so
 `app\resources\codex.exe` is a Codex agent), everything under `%LOCALAPPDATA%\AnthropicClaude\` and
@@ -4760,7 +5001,8 @@ parent's process). Each tick, for every root agent process `P` of source `s` wit
 latest `cwd`; Pi, OpenClaw and Command Code: header `cwd` (PI-Desktop: null, 4.13); Factory Droid:
 `session_start.cwd`; Devin: `sessions.working_directory`; Qoder IDE: the path of `chat_session.project_uri`; Qoder CLI
 and CodeBuddy Code: the latest `cwd`; OpenBitFun: the session's `workspacePath`; Qianwen Go: the latest `session_meta`
-`payload.session.cwd` (4.23); MiniMax Code: `local_runtime_sessions.workspace_dir` (4.24).
+`payload.session.cwd` (4.23); MiniMax Code: `local_runtime_sessions.workspace_dir` (4.24); Alma: the path of the
+thread's workspace when it is a project (4.25).
 Null when absent.
 It is metadata only (no effect on tokens or history).
 

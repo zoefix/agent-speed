@@ -139,15 +139,15 @@ TEST(CommandCodeRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
 
 TEST(CommandCodeRoots, TheSourceAndItsListComeAfterOpenBitFun) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 23u);
-    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::CommandCode);
+    EXPECT_EQ(order.size(), 24u);
+    EXPECT_EQ(*std::next(order.rbegin(), 2), RootFamily::CommandCode);
     EXPECT_EQ(listName(RootFamily::CommandCode), "commandCode");
     EXPECT_EQ(listNamed("commandCode"), RootFamily::CommandCode);
     EXPECT_EQ(familyOf(SourceKind::CommandCode), RootFamily::CommandCode);
     EXPECT_EQ(sourceId(SourceKind::CommandCode), "commandCode");
     EXPECT_EQ(sourceFromId("commandCode"), SourceKind::CommandCode);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::CommandCode) << "before MiniMax Code in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 2), SourceKind::CommandCode) << "before MiniMax Code in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 25u);
 }
 
 // METRICS 6.9: no first token, reasoning inside the output like DeepSeek Harness, tool actions like Claude's.

@@ -35,11 +35,7 @@ final class OrbPanel: NSPanel {
     }
 
     func apply(alwaysOnTop: Bool, allSpaces: Bool) {
-        let nextLevel: NSWindow.Level = alwaysOnTop ? .floating : .normal
-        if level != nextLevel { level = nextLevel }
-        var behavior: NSWindow.CollectionBehavior = [.fullScreenAuxiliary, .ignoresCycle, .transient]
-        behavior.insert(allSpaces ? .canJoinAllSpaces : .moveToActiveSpace)
-        if collectionBehavior != behavior { collectionBehavior = behavior }
+        FloatingWindowSpaces.apply(to: self, alwaysOnTop: alwaysOnTop, allSpaces: allSpaces)
     }
 
     override var canBecomeKey: Bool { false }

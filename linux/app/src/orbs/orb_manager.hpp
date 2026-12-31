@@ -9,10 +9,12 @@
 #include <QVariantMap>
 #include <map>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "orbs/orb_views.hpp"
 #include "orbs/orbs_store.hpp"
+#include "tuck/screen_watch.hpp"
 
 class CharacterLibrary;
 class Preferences;
@@ -47,6 +49,8 @@ class OrbManager : public QObject {
     Q_PROPERTY(QString selected READ selected WRITE select NOTIFY selectedChanged)
     Q_PROPERTY(QString banner READ banner NOTIFY bannerChanged)
     Q_PROPERTY(bool canSplitAll READ canSplitAll NOTIFY sourcesChanged)
+    // Whether orbs and boards can tuck into the screen edge here (DESIGN 2; not under Wayland).
+    Q_PROPERTY(bool canTuck READ canTuck CONSTANT)
 
 public:
     OrbManager(const Strings& strings, const Preferences& prefs, OrbsStore& store, QObject* parent = nullptr);
@@ -81,6 +85,7 @@ public:
     void select(const QString& id);
     QString banner() const { return banner_; }
     bool canSplitAll() const { return detected().size() >= 2; }
+    bool canTuck() const;
     // Development aids.
     orb::OrbWindow* first() const;
     // Development aid: the first orb's id and its name plate's picture.
@@ -150,10 +155,11 @@ private:
     void syncWindow(const OrbConfig& config, Orb& orb);
     void placeAll();
     void place(const QString& id);
+    void redock();
     void savePosition(const QString& id);
     void layoutPlates();
     QPointF centerOf(const OrbPosition& position, double size) const;
-    OrbPosition recordOf(QPointF center, double size) const;
+    OrbPosition recordOf(QPointF center, double size, std::optional<tuck::Edge> tuckEdge = std::nullopt) const;
     QString arrangement() const;
     QPointF defaultCenter(double size) const;
     QPointF freeSpot(QPointF from, double fromRadius, double radius, const QString& except) const;
@@ -196,5 +202,6 @@ private:
     QString banner_;
     QTimer bannerTimer_;
     QTimer plateTimer_;
+    tuck::ScreenWatch screens_;
     std::vector<OrbSpec> appliedSpecs_;
 };

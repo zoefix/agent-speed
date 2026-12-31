@@ -463,8 +463,8 @@ struct QianwenGoTests {
     }
 
     @Test func sourceOrderAndRegistrations() {
-        #expect(SourceKind.allCases.suffix(2) == [.qianwenGo, .minimaxCode]
-            && TranscriptFolder.allCases.suffix(2) == [.qianwenGo, .minimaxCode])
+        #expect(SourceKind.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma]
+            && TranscriptFolder.allCases.suffix(3) == [.qianwenGo, .minimaxCode, .alma])
         #expect(SourceSet(.qianwenGo).rawValue == 1 << 23)
         #expect(TranscriptFamily(.qianwenGo) == .qianwenGo && TranscriptFamily.qianwenGo.sources == [.qianwenGo]
             && TranscriptFamily.qianwenGo.folder == .qianwenGo && SourceKind.qianwenGo.transcriptFolder == .qianwenGo)

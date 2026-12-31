@@ -41,6 +41,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::OpenBitFun: return SourceKind::OpenBitFun;
         case RootFamily::CommandCode: return SourceKind::CommandCode;
         case RootFamily::MiniMaxCode: return SourceKind::MiniMaxCode;
+        case RootFamily::Alma: return SourceKind::Alma;
     }
     return SourceKind::Codex;
 }
@@ -160,6 +161,8 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (const auto& folder : minimax::automaticFolders(environment, home)) roots.push_back(paths::normalizeRoot(folder));
             return roots;
         }
+        // The desktop app's data folder, then the server's.
+        case RootFamily::Alma: return unique(alma::automaticFolders(environment, home));
         default: return {main};
     }
 }
@@ -171,7 +174,7 @@ AutomaticKeys automaticKeys(RootFamily list, const LocationLists& lists, const E
         std::string named = root;
         if (list == RootFamily::OpenCode) named = opencode::Database::databasePath(root);
         if (list == RootFamily::ZCode) named = harness::zcodeDatabase(root);
-        if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode) named = locationKey(root, list);
+        if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode || list == RootFamily::Alma) named = locationKey(root, list);
         auto key = list == RootFamily::Devin   ? devin::Root::database(root).locationKey()
                    : list == RootFamily::Qoder ? qoder::Root::database(root).locationKey()
                                                : resolvedPath(named);
@@ -204,6 +207,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.qoderCliRoots = rootsOf(RootFamily::QoderCli, qoder::cliProjectsOf);
     l.codeBuddyCodeRoots = rootsOf(RootFamily::CodeBuddyCode, codebuddy::projectsOf);
     l.commandCodeRoots = rootsOf(RootFamily::CommandCode, codebuddy::projectsOf);
+    l.almaRoots = rootsOf(RootFamily::Alma, itself);
 
     std::vector<std::string> antigravity;
     for (const auto& entry : lists[RootFamily::Antigravity]) {
@@ -363,7 +367,7 @@ bool SourceLocations::readsSame(const SourceLocations& other) const {
     return fileRoots() == other.fileRoots() && geminiSettings == other.geminiSettings && openCodeRoots == other.openCodeRoots &&
            zcodeRoots == other.zcodeRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
-           openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots &&
+           openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots && almaRoots == other.almaRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&
            piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic;
 }

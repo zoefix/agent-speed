@@ -52,6 +52,7 @@
 #include "system/system_usage_service.hpp"
 #include "title_themes.hpp"
 #include "tray_icon.hpp"
+#include "tuck/edge_handle_accessible.hpp"
 
 namespace {
 
@@ -125,8 +126,10 @@ int main(int argc, char* argv[]) {
         qputenv("QT_QPA_PLATFORM", "xcb");
     }
     QApplication app(argc, argv);
-    // DESIGN 2b Accessibility: each orb window is one element with its label, hint and actions.
+    // DESIGN 2b Accessibility: each orb window is one element with its label, hint and actions; DESIGN 7: an edge handle
+    // is a button.
     QAccessible::installFactory(&orb::OrbAccessible::factory);
+    QAccessible::installFactory(&tuck::HandleAccessible::factory);
     QApplication::setApplicationName(QStringLiteral("Agent Speed"));
     QApplication::setApplicationVersion(QStringLiteral(AGENTSPEED_VERSION));
     QApplication::setOrganizationName(QStringLiteral("zoefix"));
@@ -351,7 +354,7 @@ int main(int argc, char* argv[]) {
         remote.setWatch(on);
     });
     // DESIGN 2c: the boards, their windows fed by every snapshot.
-    BoardWindows boardWindows(boardStore, engine);
+    BoardWindows boardWindows(boardStore, engine, strings);
     engine.rootContext()->setContextProperty(QStringLiteral("boardWindows"), &boardWindows);
     QObject::connect(&boardStore, &BoardStore::changed, &app, [=] { pushOptions(false); });
     QObject::connect(&state, &AppState::snapshotChanged, &boardWindows, [&] { boardWindows.apply(state.snapshot().value(QStringLiteral("boards")).toMap()); });

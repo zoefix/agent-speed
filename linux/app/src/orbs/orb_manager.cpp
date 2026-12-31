@@ -50,7 +50,7 @@ QString fill(QString text, const QStringList& args) {
 // METRICS 1 source order.
 QStringList sourceOrder() {
     QStringList keys;
-    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::MiniMaxCode); ++k) {
+    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::Alma); ++k) {
         keys.push_back(QString::fromUtf8(agentspeed::sourceId(static_cast<agentspeed::SourceKind>(k))));
     }
     return keys;
@@ -90,6 +90,7 @@ OrbManager::OrbManager(const Strings& strings, const Preferences& prefs, OrbsSto
     // Display changes: every orb takes its record from the new arrangement.
     connect(qApp, &QGuiApplication::screenAdded, this, [this] { QTimer::singleShot(500, this, &OrbManager::placeAll); });
     connect(qApp, &QGuiApplication::screenRemoved, this, [this] { QTimer::singleShot(500, this, &OrbManager::placeAll); });
+    connect(&screens_, &tuck::ScreenWatch::changed, this, &OrbManager::redock);
     connect(&Appearance::instance(), &Appearance::changed, this, &OrbManager::layoutPlates);
     connect(&prefs_, &Preferences::redlineChanged, this, &OrbManager::sync);
     connect(&prefs_, &Preferences::metricChanged, this, &OrbManager::sync);
@@ -275,6 +276,7 @@ QVariantList OrbManager::list() const {
         m.insert(QStringLiteral("clickThrough"), c.clickThrough);
         m.insert(QStringLiteral("fadeWhenIdle"), c.fadeWhenIdle);
         m.insert(QStringLiteral("hideWhenIdle"), c.hideWhenIdle);
+        m.insert(QStringLiteral("tuckAtEdge"), c.tuckAtEdge);
         m.insert(QStringLiteral("traffic"), c.traffic);
         m.insert(QStringLiteral("unit"), c.unit);
         m.insert(QStringLiteral("showName"), c.showName ? QVariant(*c.showName) : QVariant());
@@ -364,8 +366,9 @@ void OrbManager::sync() {
             });
             connect(window, &QWindow::xChanged, this, [this] { plateTimer_.start(0); });
             connect(window, &QWindow::yChanged, this, [this] { plateTimer_.start(0); });
-            // Hide when idle (DESIGN 2): the name plate and the source chip go and come back with the orb.
+            // Hide when idle, tuck into the edge (DESIGN 2): the name plate and the source chip go and come back with the orb.
             connect(window, &orb::OrbWindow::idleHiddenChanged, this, [this] { plateTimer_.start(0); });
+            connect(window, &orb::OrbWindow::tuckedChanged, this, [this] { plateTimer_.start(0); });
             created.push_back(c.id);
         }
         syncWindow(c, orb);
@@ -498,6 +501,8 @@ void OrbManager::set(const QString& id, const QString& key, const QVariant& valu
         c.fadeWhenIdle = value.toBool();
     } else if (key == QLatin1String("hideWhenIdle")) {
         c.hideWhenIdle = value.toBool();
+    } else if (key == QLatin1String("tuckAtEdge")) {
+        c.tuckAtEdge = value.toBool();
     } else if (key == QLatin1String("visible")) {
         c.visible = value.toBool();
     } else if (key == QLatin1String("traffic")) {
@@ -773,13 +778,14 @@ QPointF OrbManager::defaultCenter(double size) const {
 }
 
 // A record per axis: the distance from an edge the disc is docked to, else the fraction of the usable area.
-OrbPosition OrbManager::recordOf(QPointF c, double size) const {
+OrbPosition OrbManager::recordOf(QPointF c, double size, std::optional<tuck::Edge> tuckEdge) const {
     QScreen* screen = QGuiApplication::screenAt(c.toPoint());
     if (!screen) screen = QGuiApplication::primaryScreen();
     const QRectF avail = screen->availableGeometry();
     const double r = size / 2;
     OrbPosition p;
     p.display = screen->name();
+    p.tuckEdge = tuckEdge;
     const double left = c.x() - r - avail.left(), right = avail.right() + 1 - c.x() - r;
     const double top = c.y() - r - avail.top(), bottom = avail.bottom() + 1 - c.y() - r;
     if (left <= kSnapMargin + 2) p.xAnchor = QStringLiteral("low"), p.x = left;
@@ -814,7 +820,8 @@ void OrbManager::savePosition(const QString& id) {
     const auto it = orbs_.find(id);
     const auto* c = store_.find(id);
     if (it == orbs_.end() || !c) return;
-    store_.setPosition(arrangement(), id, recordOf(it->second.window->discCenter(), c->footprintDiameter()));
+    const auto& window = it->second.window;
+    store_.setPosition(arrangement(), id, recordOf(window->discCenter(), c->footprintDiameter(), window->tuckEdge()));
 }
 
 // An orb's place in this arrangement; else its record from the last arrangement when its display is still connected
@@ -824,17 +831,20 @@ void OrbManager::place(const QString& id) {
     auto it = orbs_.find(id);
     if (!c || it == orbs_.end()) return;
     QPointF center;
+    std::optional<tuck::Edge> tuckEdge;
     if (auto p = store_.position(arrangement(), id)) {
         center = centerOf(*p, c->footprintDiameter());
+        tuckEdge = p->tuckEdge;
     } else if (auto last = store_.lastPosition(id, arrangement())) {
         center = centerOf(*last, c->footprintDiameter());
+        tuckEdge = last->tuckEdge;
     } else if (store_.indexOf(id) == 0 && store_.legacyCenter() && QGuiApplication::screenAt(store_.legacyCenter()->toPoint())) {
         center = *store_.legacyCenter();
     } else {
         center = store_.indexOf(id) == 0 ? defaultCenter(c->footprintDiameter()) : freeSpot(defaultCenter(c->footprintDiameter()), c->footprintDiameter() / 2, c->footprintDiameter() / 2, id);
     }
-    it->second.window->placeAt(center);
-    store_.setPosition(arrangement(), id, recordOf(center, c->footprintDiameter()));
+    it->second.window->placeAt(center, tuckEdge);
+    store_.setPosition(arrangement(), id, recordOf(center, c->footprintDiameter(), tuckEdge));
 }
 
 // Every orb from the layout of the current arrangement; overlaps are resolved in list order.
@@ -846,21 +856,37 @@ void OrbManager::placeAll() {
         const QPointF center = window->discCenter();
         if (!fits(center, c.footprintDiameter() / 2, c.id)) {
             const QPointF free = freeSpot(center, c.footprintDiameter() / 2, c.footprintDiameter() / 2, c.id);
-            window->placeAt(free);
-            store_.setPosition(arrangement(), c.id, recordOf(free, c.footprintDiameter()));
+            window->placeAt(free, window->tuckEdge());
+            store_.setPosition(arrangement(), c.id, recordOf(free, c.footprintDiameter(), window->tuckEdge()));
         }
         window->setShown(shown_ && c.visible);
     }
     layoutPlates();
 }
 
-// The discs on the screen, and those of orbs hidden when idle: they keep their place (DESIGN 2).
+// A display got another size or its panels another room: the orbs that tuck stay docked to its edges, their handles with
+// them, and none is left where the display ended before.
+void OrbManager::redock() {
+    if (!started_) return;
+    for (const auto& c : store_.orbs()) {
+        const auto it = orbs_.find(c.id);
+        if (!c.tuckAtEdge || it == orbs_.end() || it->second.window->dragging()) continue;
+        const auto record = store_.position(arrangement(), c.id);
+        const QLatin1String undocked("fraction");
+        if (record && (record->xAnchor != undocked || record->yAnchor != undocked)) place(c.id);
+    }
+    layoutPlates();
+}
+
+bool OrbManager::canTuck() const { return tuck::EdgeTuck::available(); }
+
+// The discs on the screen, and those of orbs hidden when idle or in their edge handles: they keep their place (DESIGN 2).
 std::vector<orb::Disc> OrbManager::discs(const QString& except) const {
     std::vector<orb::Disc> out;
     for (const auto& c : store_.orbs()) {
         if (c.id == except) continue;
         const auto it = orbs_.find(c.id);
-        if (it == orbs_.end() || !(it->second.window->isVisible() || it->second.window->away())) continue;
+        if (it == orbs_.end() || !it->second.window->holdsPlace()) continue;
         out.push_back({it->second.window->discCenter(), c.footprintDiameter() / 2});
     }
     return out;
@@ -956,10 +982,11 @@ void OrbManager::layoutPlates() {
         if (it == orbs_.end()) continue;
         auto& orb = it->second;
         auto* window = orb.window.get();
-        const bool visible = window->isVisible() && !window->idleHidden();
+        const bool visible = window->isVisible() && !window->idleHidden() && !window->tucked();
         const bool plate = platesShown(c.id);
         const bool chipWanted = visible && (window->hovered() || window->dragging() || now < orb.chipUntil);
         const bool chip = chipWanted && (count() > 1 || !c.tracksAll() || !c.tracksAllHosts());
+        window->setChipShown(chip);
         if (!visible || (!plate && !chip)) {
             orb.plate->disappear();
             continue;
@@ -1060,7 +1087,15 @@ void OrbManager::layoutPlates() {
 // DESIGN 2b Context menu: header, share (SHARE 7), style, sources, unit, traffic, name plate, size, effects, window
 // toggles, add, duplicate, split, merge, hide, remove, settings, dashboard, quit.
 void OrbManager::showMenu(const QString& id, QPoint global) {
-    if (auto* menu = buildMenu(id)) menu->popup(global);
+    auto* menu = buildMenu(id);
+    if (!menu) return;
+    // Under its menu the orb stays out of its edge handle.
+    const auto hold = [this, id](bool open) {
+        if (const auto it = orbs_.find(id); it != orbs_.end()) it->second.window->setMenuOpen(open);
+    };
+    connect(menu, &QMenu::aboutToHide, this, [hold] { hold(false); });
+    hold(true);
+    menu->popup(global);
 }
 
 QList<std::pair<QString, QImage>> OrbManager::menuPictures(const QString& id) {
@@ -1194,6 +1229,12 @@ QMenu* OrbManager::buildMenu(const QString& id) {
     through->setCheckable(true);
     through->setChecked(c.clickThrough);
     connect(through, &QAction::toggled, this, [this, id](bool on) { set(id, QStringLiteral("clickThrough"), on); });
+    if (canTuck()) {
+        auto* tucks = menu->addAction(strings_.t(QStringLiteral("menu.tuck")));
+        tucks->setCheckable(true);
+        tucks->setChecked(c.tuckAtEdge);
+        connect(tucks, &QAction::toggled, this, [this, id](bool on) { set(id, QStringLiteral("tuckAtEdge"), on); });
+    }
 
     menu->addSeparator();
     const bool full = count() >= OrbsStore::kMaxOrbs;

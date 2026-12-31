@@ -42,6 +42,12 @@ add_library(agentspeed_base STATIC
     "${AGENTSPEED_PRICES_CPP}"
     "${AGENTSPEED_CURRENCIES_CPP}"
     src/actions.cpp
+    src/alma_calls.cpp
+    src/alma_database.cpp
+    src/alma_history.cpp
+    src/alma_paths.cpp
+    src/alma_source.cpp
+    src/alma_state.cpp
     src/antigravity.cpp
     src/board.cpp
     src/claude_parser.cpp
@@ -90,6 +96,7 @@ add_library(agentspeed_base STATIC
     src/monitor_qoder.cpp
     src/monitor_openbitfun.cpp
     src/monitor_minimax.cpp
+    src/monitor_alma.cpp
     src/monitor_hosts.cpp
     src/monitor_remote.cpp
     src/monitor_snapshot.cpp

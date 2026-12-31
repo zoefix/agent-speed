@@ -43,6 +43,9 @@ enum OrbMenus {
         menu.addItem(ActionMenuItem(l10n("menu.clickThrough"), state: orb.clickThrough ? .on : .off) { [weak orbs] in
             orbs?.setClickThrough(!orb.clickThrough, of: id)
         })
+        menu.addItem(ActionMenuItem(l10n("menu.tuck"), state: orb.tuckAtEdge ? .on : .off) { [weak orbs] in
+            orbs?.setTuckAtEdge(!orb.tuckAtEdge, of: id)
+        })
 
         menu.addItem(.separator())
         let limit = l10n("orbs.limit", OrbsDocument.maxOrbs)

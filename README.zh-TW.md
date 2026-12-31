@@ -58,14 +58,14 @@ curl -fsSL https://raw.githubusercontent.com/zoefix/agent-speed/main/install.sh 
 
 - **懸浮窗**——煙燻玻璃質感的儀表，36 格 LED 錶盤。速度一路攀升時，稱號也跟著升級——從「步行」「自行車」到「高鐵」「戰鬥機」，衝到紅線就是「火箭」；錶盤沿著熱度光譜點亮、彗星繞圈疾馳、火花四濺、餘燼升騰，每完成一次回應就釋放一道衝擊波；打破今日紀錄還會慶祝。
 - **六種懸浮窗樣式，想開幾個就開幾個**——「LED 儀表」「指針轉速錶」「能量液球」「反應爐」「極簡圓環」，以及「角色」：下載的 AI 娘會跟著最快模型的速度舞動。每個懸浮窗都能自由組合來源（全部、單一工具，或 Claude Code＋Codex），下方的玻璃名牌在任何桌布上都清楚好讀。
-- **選單列／工作列**——精簡的儀表與數字，寬度固定不跳動；可顯示 tok/s、金額，或 tok/s 加上即時花費與今日總額，也能加上網路速度。Windows 版直接嵌在工作列裡、時鐘旁邊。
+- **選單列／工作列**——精簡的儀表與數字，寬度固定不跳動；可顯示 tok/s、金額，或 tok/s 加上即時花費與今日總額，也能加上網路速度。Windows 版直接嵌在工作列裡、時鐘旁邊，有三種大小可選。
 - **面板**——圓形儀表裡有一台跟著速度稱號變化的發光線條載具：從步行、蹬著自行車出發，一路換到紅線時的火箭；另有即時曲線、各來源速度、所有正在工作的 agent（含子 agent）與其狀態、今日統計。點一下來源就能打開它的用量歷史。
 - **性能分數**——為每個 agent 當下的組合跑分：1000 是參考水準，沒有上限，越高越快。綜合輸出吞吐、首段延遲、思考速度、工具節奏、工具耗時、工具成功率和快取命中，並和同一個模型在你電腦上前 14 天的表現相比，告訴你現在比平常快還是慢。懸浮窗、排行看板、選單列／工作列和面板都看得到（滑鼠移上去就有完整分析），用量歷史還有每個模型的每日趨勢。
 - **費用**——以各模型官方 API 牌價估算 agent 的工作值多少錢：tok/s 旁的每秒即時花費、面板上的今日費用，以及用量歷史裡每天的費用。預設美元，也能選 38 種貨幣中的任一種（每天更新匯率）；月費訂閱的來源可以排除。價格表每天從本專案自動更新。
 - **網路流量**——各 agent 或整台電腦的上傳／下載速度，以兩行小字顯示在懸浮窗上，選單列／工作列與面板也看得到，用量歷史記錄每天的流量。Windows 若要看各 agent 的流量，需要安裝一次選用的小型輔助服務（需系統管理員同意）。
 - **系統使用率**——整台電腦的 CPU 與記憶體使用率：面板以兩欄顯示百分比和最近一分鐘的走勢，選單列／工作列也能在網路速度旁顯示（Linux 只在面板）。只在畫面顯示時才讀取。
 - **稱號主題**——九套速度稱號：「交通工具」「動物」「蒲福風級」「宇宙」「修真境界」「武學境界」「魔法位階」「遊戲段位」「工程師職涯」，也能自訂最多 8 組。選交通工具以外的主題時，面板圓圈會顯示發光的稱號徽章。
-- **用量歷史**——從最早的紀錄開始，每天的輸出與輸入 token、請求數、平均速度與峰值、費用與網路流量，可依來源，以今天、昨天或任意日期區間繪成圖表，並看各模型的速度、匯出 CSV。只保存每日彙總，即使工具刪除了舊紀錄，歷史也不會消失。
+- **用量歷史**——從最早的紀錄開始，每天的輸出、輸入與總 token、請求數、平均速度與峰值、費用與網路流量，可依來源，以今天、昨天或任意日期區間繪成圖表，並看各模型的速度、匯出 CSV。只保存每日彙總，即使工具刪除了舊紀錄，歷史也不會消失。
 - **分享戰績**——一鍵將日報、週報、月報、年報或生涯紀錄做成 1080×1350 圖片（也能往前翻看過去區間），附上可按「換個稱號」重抽的 MVP 稱號與座右銘，以及費用最高模型廠商的 AI 娘原圖立繪。可勾掉「顯示費用」，以「複製圖片」、「儲存…」成 PNG 或「分享…」（macOS 與 Windows 系統分享選單）輸出；全程本機計算與繪製，不含專案名稱或對話內容。
 - **遠端主機（選用）**——在本機同時看見透過 SSH 在遠端 Linux 伺服器上工作的 agent：沿用你自己的 SSH 設定與金鑰，自動在遠端放一個唯讀的小程式，只傳回 token 數、時間和模型，從不傳送對話內容；Windows 上的 WSL 發行版也可以加入；懸浮窗、看板、面板和用量歷史都能依主機分開看或合併看。
 - **區域網路（選用）**——把即時速度顯示在自製的桌面螢幕、智慧家庭或腳本上：區網裝置帶上存取碼，就能用 HTTP、WebSocket 或 TCP 讀取；也可以讓 app 用 UDP（含廣播）或 HTTP POST 主動送到你加入的裝置。只有速度數字，只在區網內；詳見[開發者說明](spec/LAN.md)。
@@ -74,6 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/zoefix/agent-speed/main/install.sh 
 - **頭像與多設備（選用 API 擴充）**——預覽、更換、移除頭像，以一次性配對碼經原設備核准後合併身分；每台設備保留自己的金鑰，解除不影響已入帳歷史。接收端須支援[新版 API 結構](spec/report-schema.json)。
 - **全原生**——macOS 使用 SwiftUI + AppKit，Windows 使用 WPF 與 Fluent／Mica，Linux 使用 Qt 6。淺色、深色、自動主題；繁體中文、简体中文、English、日本語。
 - **人性化**——特效強度從「關閉」到「熱血全開」，遵循「減少動態效果」與高對比設定，支援滑鼠穿透、邊緣磁吸、記住每個螢幕上的位置、登入時自動啟動。
+- **貼邊收起**——開啟「貼邊時收起」後，停靠在螢幕邊緣的懸浮窗或看板會收成一個細長的小把手，上面仍看得到即時速度；指標移過去就展開。
 - **永遠最新**——背景檢查 GitHub Releases，有新版一鍵更新，並以 SHA-256 驗證。
 
 <p align="center"><img src="docs/images/orb-styles.png" width="760" alt="五種懸浮窗樣式：LED 儀表、指針轉速錶、能量液球、反應爐、極簡圓環"></p>
@@ -117,6 +118,7 @@ Agent Speed 只讀取 agent 本來就寫在你電腦上的紀錄：
 | Command Code（`cmd`、`cmdc`；CLI 與 VS Code 擴充功能） | `~/.commandcode/projects`（有設定 `HOME` 時為 `$HOME/.commandcode/projects`，Windows 也一樣） |
 | 千問 Go!（桌面版的本機任務，Windows 與 macOS） | 應用程式資料夾中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可以選擇單一帳號的 `projects` 資料夾 |
 | MiniMax Code（`mcode` 命令列與桌面版的本機模式） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows 為 `%USERPROFILE%\.minimax`；或 `$MINIMAX_DATA_DIR`、`$MAVIS_DATA_DIR`），以及每個設定檔資料夾 `~/.minimax-<設定檔>` |
+| Alma（桌面版與 `alma-server`） | `~/Library/Application Support/alma/chat_threads.db`（Windows 為 `%APPDATA%\alma`；Linux 為 `~/.config/alma`，單獨執行的 `alma-server` 為 `~/.local/share/alma`；或 `$ALMA_DATA_DIR`） |
 
 **OpenAI Skydive（Windows）** 在「來源 → Codex」下顯示今日指令數與最近 5 秒的平均速度。點選 Skydive 可切換指令、活動時間和費用圖表。點選日期長條可按小時或分鐘檢視、排序並匯出 CSV。本機明細到期後保留每日彙總。依[本機紀錄](spec/METRICS.md#13-skydive-commands-windows)估算的費用計入 Codex 的今日費用、用量歷史與本機每週額度估算。工作列、懸浮球、看板和分享卡的費用也包含這部分用量。可在「設定 → 資料來源 → Codex · Skydive」調整速度與積分單價。靜默聆聽可能沒有紀錄，實際扣款以帳單為準。
 
@@ -130,7 +132,7 @@ Grok Build 提供每回合、每模型的原生批次紀錄：Token、API 耗時
 
 完整且可測試的規格見 [`spec/METRICS.md`](spec/METRICS.md)。三個平台的程式都以同一份測試資料，以及一份獨立的[參考實作](spec/tools/reference.py)交叉驗證。
 
-Claude Desktop 一般聊天對話不會存在本機，因此無法統計；WorkBuddy 在雲端執行的對話，以及 MiniMax Code 桌面版的雲端任務與網頁版也不會計入。
+Claude Desktop 一般聊天對話不會存在本機，因此無法統計；WorkBuddy 在雲端執行的對話，以及 MiniMax Code 桌面版的雲端任務與網頁版也不會計入。Alma 交給 Claude Code、Codex 等其他 agent 執行的聊天，會算在那個 agent 底下。
 
 Qoder CLI 與 Qoder 桌面 App 使用 Qoder 自家的模型時，Qoder 不會把 token 用量存到本機（記錄裡的數字都是 0），只看得到工作階段和狀態。以 `QODER_EXPOSE_TOKEN_USAGE=1`（國內版 `QODERCN_EXPOSE_TOKEN_USAGE=1`）啟動 `qodercli` 就會有 token 和速度；桌面 App 要把這個環境變數設給 App 本身再重新開啟：Mac 在終端機執行 `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1`（登出或重新開機後要再執行一次），Windows 新增同名的使用者環境變數。
 

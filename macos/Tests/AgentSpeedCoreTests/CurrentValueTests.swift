@@ -228,7 +228,7 @@ struct CurrentValueTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let line = #"{"id":"m1","type":"message","role":"user","timestamp":1792497600000,"cwd":"/w/p","content":[{"type":"input_text","text":"x"}]}"#
         try (line + "\n").write(to: folder.appendingPathComponent("s-1.jsonl"), atomically: true, encoding: .utf8)
-        let configuration = MonitorConfiguration(enabledSources: enabled, workbuddyRoot: data)
+        let configuration = MonitorConfiguration(enabledSources: enabled, codexRoot: directory.file("codex"), workbuddyRoot: data)
         return (TranscriptSession(configuration: configuration, clock: { 1_792_497_700_000 }), folder.appendingPathComponent("s-1.jsonl").path)
     }
 

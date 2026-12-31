@@ -20,7 +20,7 @@ CASES = os.path.join(SPEC, "fixtures", "unpriced-cases.json")
 FORMAT = 1
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode", "alma")
 REASONS = ("noModel", "notInTable", "noFastPrice", "unpriceable", "noDate")
 MAX_SCALARS = 120
 ELLIPSIS = "…"

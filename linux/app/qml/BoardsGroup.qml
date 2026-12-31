@@ -16,7 +16,8 @@ ColumnLayout {
     }
     readonly property var sourceIds: ["codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity",
                                       "workbuddy", "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid",
-                                      "devin", "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "minimaxCode"]
+                                      "devin", "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "minimaxCode",
+                                      "alma"]
 
     SettingsGroup {
         title: S.tr2(S.rev, "boards.title")
@@ -208,11 +209,22 @@ ColumnLayout {
         }
         SettingsRow {
             label: S.tr2(S.rev, "settings.orb.fadeIdle")
-            divider: false
+            divider: orbs.canTuck
             ToggleSwitch {
                 label: S.tr2(S.rev, "settings.orb.fadeIdle")
                 checked: group.current ? group.current.fadeWhenIdle : false
                 onToggled: (on) => boardStore.set(group.current.id, "fadeWhenIdle", on)
+            }
+        }
+        SettingsRow {
+            visible: orbs.canTuck
+            label: S.tr2(S.rev, "settings.orb.tuck")
+            caption: S.tr2(S.rev, "settings.orb.tuckHint")
+            divider: false
+            ToggleSwitch {
+                label: S.tr2(S.rev, "settings.orb.tuck")
+                checked: group.current ? group.current.tuckAtEdge : false
+                onToggled: (on) => boardStore.set(group.current.id, "tuckAtEdge", on)
             }
         }
     }

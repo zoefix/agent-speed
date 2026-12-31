@@ -66,7 +66,8 @@ struct OrbHideWhenIdleWindowTests {
 
     static let away = CGPoint(x: -10_000, y: -10_000)
 
-    static func stage(_ configure: (OrbsController, String) -> Void = { orbs, id in orbs.setHideWhenIdle(true, of: id) }) -> Stage {
+    static func stage(tuckClock: EdgeTuckClock = EdgeTuckSystemClock(),
+                      _ configure: (OrbsController, String) -> Void = { orbs, id in orbs.setHideWhenIdle(true, of: id) }) -> Stage {
         _ = NSApplication.shared
         let suite = "AgentSpeedOrbHideWhenIdleTests"
         UserDefaults.standard.removePersistentDomain(forName: suite)
@@ -79,7 +80,8 @@ struct OrbHideWhenIdleWindowTests {
         configure(model.orbs, id)
         let clock = FakeClock()
         let manager = Manager()
-        let window = OrbWindowController(model: model, runtime: model.orbs.runtime(id)!, manager: manager, idleNow: { clock.now })
+        let window = OrbWindowController(model: model, runtime: model.orbs.runtime(id)!, manager: manager, idleNow: { clock.now },
+                                         tuckClock: tuckClock)
         window.update(config: model.orbs.orb(id)!)
         window.jump(to: away)
         window.setShown(true)

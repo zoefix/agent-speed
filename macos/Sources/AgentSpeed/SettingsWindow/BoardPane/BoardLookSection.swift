@@ -67,6 +67,9 @@ struct BoardLookSection: View {
             SettingToggle(title: l10n("settings.orb.fadeIdle"), isOn: Binding(
                 get: { board.fadeWhenIdle }, set: { boards.setFadeWhenIdle($0, of: id) }
             ))
+            SettingToggle(title: l10n("settings.orb.tuck"), subtitle: l10n("settings.orb.tuckHint"), isOn: Binding(
+                get: { board.tuckAtEdge }, set: { boards.setTuckAtEdge($0, of: id) }
+            ))
             SettingToggle(title: l10n("settings.orb.allSpaces"), isOn: Binding(
                 get: { board.allSpaces }, set: { boards.setAllSpaces($0, of: id) }
             ))

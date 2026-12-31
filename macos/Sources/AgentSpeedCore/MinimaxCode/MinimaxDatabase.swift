@@ -85,7 +85,7 @@ final class MinimaxDatabase {
         hasIngress = Self.ingressColumns.isSubset(of: try Self.columns(of: "local_runtime_turn_ingress", in: connection))
     }
 
-    private static func columns(of table: String, in connection: SQLiteConnection) throws -> Set<String> {
+    static func columns(of table: String, in connection: SQLiteConnection) throws -> Set<String> {
         let query = try connection.prepare("SELECT name FROM pragma_table_info(?1)")
         query.bind(1, table)
         var names: Set<String> = []
@@ -321,7 +321,7 @@ final class MinimaxDatabase {
         return try query.step() ? query.optionalInt64(0) ?? 0 : 0
     }
 
-    private static func text(_ row: SQLiteStatement, _ column: Int32) -> String? {
+    static func text(_ row: SQLiteStatement, _ column: Int32) -> String? {
         row.type(column) == SQLITE_TEXT ? row.string(column) : nil
     }
 
@@ -351,7 +351,7 @@ final class MinimaxDatabase {
     }
 
     /// A token value (METRICS 3.2): a number truncated and clamped, anything else 0.
-    private static func count(_ row: SQLiteStatement, _ column: Int32) -> Int {
+    static func count(_ row: SQLiteStatement, _ column: Int32) -> Int {
         switch row.type(column) {
         case SQLITE_INTEGER: return TokenCount.clamp(row.int64(column))
         case SQLITE_FLOAT:

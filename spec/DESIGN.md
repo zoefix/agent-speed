@@ -306,6 +306,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Command Code | `#B675C6` mauve |
 | Qianwen Go | `#793AFA` electric violet |
 | MiniMax Code | `#D10065` raspberry |
+| Alma | `#00766A` deep teal |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -385,6 +386,13 @@ least 0.10 from every other source color and from the slate `#7C8798` (closest: 
 lobster red 0.104, Antigravity pink 0.108, Kimi rose 0.150) and reads on both appearances (contrast against `#1E1E1E`:
 3.1; against white: 5.4). Like every source it has no icon and no short name: its dot and `source.minimaxCode`
 "MiniMax Code", in source order (METRICS 1) after Qianwen Go (on Linux, which has no Qianwen Go, after Command Code).
+
+Alma takes deep teal `#00766A` (OKLCH L 0.51, C 0.09, h 183°). Alma's own mark is black-and-white line art, so there is no
+brand hue to keep. With twenty-five colors taken, deep teal lies in the widest gap left among the colors that read on both
+appearances: at least 0.11 (OKLab) from every other source color and from the slate `#7C8798` (closest: Devin's fern
+0.116, WorkBuddy AI's ocean 0.117, the slate 0.143, WorkBuddy's jade 0.144); contrast against `#1E1E1E`: 3.0; against
+white: 5.5. Like every source it has no icon and no short name: its dot and `source.alma` "Alma" in every language, in
+source order (METRICS 1) after MiniMax Code.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -490,9 +498,77 @@ Interaction:
 - Drag anywhere on the disc to move. On release within 24 pt of a screen edge, snap to a 12 pt margin (spring); other
   orbs attract it magnetically (2b). Position (per orb, per display arrangement, 2b) persists.
 - Double-click: open the dashboard.
-- Right-click: the orb's context menu (2b) — style, sources, size (S / M / L presets 112 / 148 / 196 and a slider), effects (Off /
-  Soft / Standard / Max), always on top, click-through, add / duplicate / split / merge, hide, remove, settings, quit.
+- Right-click: the orb's context menu (2b) — style, sources, size (S / M / L presets 112 / 148 / 196 and a slider),
+  effects (Off / Soft / Standard / Max), always on top, click-through, tuck away at screen edges, add / duplicate /
+  split / merge, hide, remove, settings, quit.
 - Click-through mode (per orb): the orb ignores all mouse events; it is controlled from the menu bar / taskbar.
+
+**Tuck into the edge** (`tuckAtEdge`; per orb, 2b, and per board, 2c; off by default; PR #129's idea). With the switch
+on, an orb or a board docked at a screen edge folds into a slim handle there while nobody uses it, and comes back when
+the pointer goes to the handle. With the switch off nothing below applies: snapping to an edge never folds anything.
+
+- **When**: the window rests docked, its disc or square within the 24 pt snapping threshold of a usable edge; the
+  pointer has been away from it for 0.5 s; and nothing went on with it in that time: no drag, menu, source chip,
+  widened name plate, undo chip, tooltip, score card, keyboard focus, highlight from Settings or entrance. Each of
+  these and a pointer that returns start the 0.5 s again, and a highlight or an undo chip also brings a tucked window
+  out. The switch turned on while the window is docked folds it by the same rule. A window that is shown (launch,
+  `visible`, the master switch, activity after *hide when idle*) is out on the desktop first and folds after the same
+  0.5 s. A click-through window never folds, because no pointer could bring it back; click-through turned on brings a
+  tucked one out.
+- **Which edge**: the one the last drag chose, that is, of the edges the window was let go at and came to rest docked
+  to, the nearest before it snapped. It is stored with the position whether the switch is on or not (`tuckEdge`, 2b
+  `layouts`). Without one, or once the window is not docked there any more, the position decides: left or right before
+  top or bottom.
+- **Handle**: a pill flush with the edge, 10 × 56 pt at the left or right, 56 × 10 pt at the top or bottom, level with
+  the window's center but never outside the usable area of the window's own display, also where another display
+  adjoins. Only its inner corners are rounded (radius 5, continuous). It is made as the orb is: the body gradient of
+  the token table, the rim highlight, a 0.5 px outer stroke and a soft shadow (the token's black, y 1, blur 6), all
+  multiplied by the window's opacity, but neither by *fade when idle* nor by the dim of an unavailable orb. It lies
+  directly above its window, on the same level and Spaces, so what covers the window covers the handle.
+- **Live bar**: in the middle of the pill and along the edge, 3 pt wide and 28 pt long: a track in the unlit token,
+  filled from its center outwards to `h` of its length (at least a 3 pt dot) in the heat color, on a light body
+  darkened like the title label, from the overdrive tier up with a soft glow of that color. In the idle tier it is a neutral bar, the secondary label at 35 %, without
+  motion. So a tucked window still tells at a glance whether its agents run and how fast. The bar changes at most
+  twice a second, each time by a 0.45 s ease-out tween of the compositor at 30 fps at most; otherwise there are no
+  frames.
+- **Pointer**: the handle answers in an area 16 pt deep from the edge that reaches 6 pt past both of its ends. There
+  it grows to 14 pt within 0.12 s, and then the window comes out; a click brings it out at once, and a pointer that
+  passes by in less time changes nothing. While the pointer is on the window, on the handle's place or between the
+  two, the window stays out, and it counts as hovered for *fade when idle* and *hide when idle*. A handle another
+  window covers does not answer.
+- **Motion**: in, 0.22 s ease-in (the square of the time): the picture of the window shrinks into the handle, never
+  past the edge, and in the last third of the time it fades while the handle appears. Out, a spring (response 0.35 s,
+  damping 0.8) from the handle, with the opacities the other way round. A pointer that comes back during the fold
+  turns it round from where it is. Reduce Motion: a 0.15 s crossfade in place, both ways, and the handle grows at
+  once.
+- **Meanwhile**: a tucked window is off the screen and draws nothing: its renderer pauses, at the latest when the fold
+  ends, its data keeps flowing, and its first frame out shows the current state. Its name plate leaves with it. Its
+  saved position never changes, and for placement, snapping, magnets and plates it still takes its place; a new size
+  keeps it docked. A window that is hidden (`visible`, the master switch, *hide when idle*) has no handle, and the
+  handle of one being hidden goes at once. Two handles never overlap, nor do the areas in which they answer: windows
+  are at least 64 pt wide and keep 12 pt apart, so the centers of two docked at one edge are at least 72 pt from each
+  other along it, and an area is 68 pt long; around a corner they are farther apart still.
+- **Contrast**: Reduce Transparency: a solid body. Increase Contrast: a solid body with a 1 pt outline (white 42 % /
+  black 45 %), track and idle bar in the secondary color (50 % / 100 %), no glow. Windows high contrast: `Window` with
+  a 1 px `WindowText` outline, the bar in `Highlight`, the track in `GrayText` at 60 %, at idle in `GrayText`; the
+  handle ignores the opacity setting there.
+- **Accessibility**: the handle is a button (section 7).
+- **macOS**: the handle is a panel of its own whose layers the render server keeps and animates. The window's content
+  layer is drawn smaller and smaller into it (the window itself does not move), then the window is ordered out; a
+  display link runs only during that motion. While the user is on another Space than the window, nothing folds or
+  comes out.
+- **Windows**: orbs and boards are GPU windows of their own, so the handle is one more small window, exactly the area in
+  which it answers, redrawn only on change; the motion is a scale, an offset and an opacity on the window's
+  DirectComposition visual, and a tucked window is hidden and presents nothing. The pointer comes from the messages of
+  the two windows; between them the cursor is read again every 0.5 s while it rests there. When the work area changes,
+  every orb and board follows at once as long as one of them tucks, and nothing is stored. A window whose handle cannot
+  be shown stays out and tries again after 10 s.
+- **Linux**: with X11 and XWayland only. Under Wayland an app can neither place its windows nor read where they are, so
+  neither `settings.orb.tuck` nor `menu.tuck` is offered there and a stored `true` has no effect. The pointer is known
+  only over the app's own windows, so the handle comes up unseen 0.1 s before the fold and covers the gap up to the
+  window. A board that tucks is dragged by the app and takes the pointer only in its square. Boards and orbs do not
+  keep apart here, so handles that would overlap move along the edge. Without a compositor the handle is an opaque
+  pill without shadow or glow, and only the pill answers.
 
 Layers 1–8 above are the v1.3 base; section 2.1 adds the silk core and the effects that build on these layers, and its
 effects-level table replaces the one that used to stand here. Effects intensity is a setting, default Standard.
@@ -502,7 +578,7 @@ embers and skew; Max 1.6× particle rates and stronger bloom).
 
 Performance: the frame policy and budget of 2a apply to every style, `led` included (idle is static apart from the 6 s
 sweep, active is capped at 60 fps, never the display rate). Particles use a fixed-size pool (≤ 640). The renderer
-pauses entirely while the orb is hidden or fully occluded.
+pauses entirely while the orb is hidden, tucked into an edge or fully occluded.
 
 ## 2.1 `led` effects: silk core, corona and lightning (v1.4)
 
@@ -1185,10 +1261,10 @@ never used above 72.
   scheduled sign of life (a single timer, not polling).
 - When **four or more orbs** are in the 60 fps class at once, all of them drop to 30 fps except the hovered or most
   recently interacted one.
-- Rendering pauses entirely while an orb is hidden, faded below 5 % opacity mid-fade, fully occluded (macOS
-  `occlusionState`; Windows `DwmGetWindowAttribute(DWMWA_CLOAKED)` and monitor-off / session-lock notifications), or on
-  a Space that is not visible. Data keeps flowing; the first frame after resuming shows the current state, never a
-  catch-up animation.
+- Rendering pauses entirely while an orb is hidden, tucked into an edge (section 2), faded below 5 % opacity mid-fade,
+  fully occluded (macOS `occlusionState`; Windows `DwmGetWindowAttribute(DWMWA_CLOAKED)` and monitor-off /
+  session-lock notifications), or on a Space that is not visible. Data keeps flowing; the first frame after resuming
+  shows the current state, never a catch-up animation.
 
 **Budgets** (release build, Standard effects, S = 148 and S = 240, one orb unless stated; CPU = main + render threads,
 % of one core averaged over 10 s; reference machines: an M1/M2 MacBook Air at 2× and the Windows 144 Hz 4K machine at
@@ -1271,6 +1347,7 @@ Persisted as one JSON value in the settings store (key `orbs`), written atomical
       "clickThrough": false,
       "fadeWhenIdle": false,
       "hideWhenIdle": false,
+      "tuckAtEdge": false,
       "allSpaces": true,
       "visible": true,
       "redlineOutput": null,
@@ -1297,15 +1374,16 @@ Persisted as one JSON value in the settings store (key `orbs`), written atomical
 | `character` | `character` style only: a character pack id (CHARACTERS 1), or absent = Auto, following the fastest model vendor (CHARACTERS 7). An id that is not installed counts as Auto. |
 | `characterReadouts` | `character` style only: the cards beside her (2a.6, *Readouts*), an object of booleans `intelligence`, `thinking`, `latency`, `network`, `cost`, `agents`, `models`, `quota` (default true) and `model` (default false). A missing key or a value that is not a boolean takes its default; written only when it differs from the defaults. Copied by Add, Duplicate and Split; Merge keeps the target's. |
 | `opacity` | 0.4–1.0. |
-| `alwaysOnTop`, `clickThrough`, `fadeWhenIdle`, `allSpaces` | As the former global settings, now per orb (`allSpaces` macOS only). |
+| `alwaysOnTop`, `clickThrough`, `fadeWhenIdle`, `allSpaces` | As the former global settings, now per orb (`allSpaces` macOS only; *Spaces*, below). |
 | `hideWhenIdle` | Section 2, *hide when idle*; default `false`. Added without a format change: absent or not a boolean reads `false`, and older builds ignore it. Copied by Add, Duplicate and Split; Merge keeps the target's. |
+| `tuckAtEdge` | Section 2, *Tuck into the edge*; default `false`. Added without a format change: absent or not a boolean reads `false`, and older builds ignore it. Copied by Add, Duplicate and Split; Merge keeps the target's. |
 | `visible` | Hides one orb without removing it. |
 | `redlineOutput`, `redlineTotal` | `null` = the General redline of that metric; otherwise this orb's redline (same ranges). Heat, tiers and titles of the orb use it. |
 | `unit` | `"tokens"` (tok/s, default) or `"cost"` (the money unit of section 9); unknown → `"tokens"`. Copied by Add, Duplicate and Split. Heat, tiers and titles always follow tokens. |
 | `traffic` | What the orb's two-line readout shows (section 10, *Floating orb readout*): `"sources"` (default: the traffic of the orb's own sources), `"machine"` (the whole computer), `"intelligence"` (性能, the highest performance score of the orb's own agents, section 12 and METRICS 6.9) or `"off"`; absent (orbs saved by older builds) → `"sources"`, unknown → `"off"`. Copied by Add, Duplicate and Split; Merge keeps the target's. Older builds ignore it, and read `"intelligence"` as `"off"`. |
 | `showName` | `null` (default) follows the global `orbNames`; `true` / `false` shows or hides this orb's name plate (Name plate, below). Copied by Add, Duplicate and Split; Merge keeps the target's; absent or unknown → `null`. Older builds ignore it. |
 | `titleTheme` | `null` = the General title theme; otherwise a preset id or a custom set id (section 1, Title themes) naming this orb's titles, idle label and accessibility label. Deleting the custom set it names replaces it with that set's base preset (undo restores it); an unknown id counts as `null`. Added in this version without a format change: older builds ignore it. |
-| `layouts` | Positions per **display arrangement**: the key is the sorted list of connected display keys (macOS display UUID; Windows monitor device ID) joined with `+`. Each entry uses today's position record (edge-docked distance or fraction of the usable area, per axis) on the named display. At most 16 arrangements are kept (least recently used dropped). |
+| `layouts` | Positions per **display arrangement**: the key is the sorted list of connected display keys (macOS display UUID; Windows monitor device ID) joined with `+`. Each entry uses today's position record (edge-docked distance or fraction of the usable area, per axis) on the named display. An entry may also hold `tuckEdge`, `left` · `right` · `top` · `bottom`: the edge the last drag chose (section 2, *Tuck into the edge*), left out when it chose none and read as none when unknown. At most 16 arrangements are kept (least recently used dropped). |
 
 Global (unchanged, shared by all orbs): Show floating orbs (master switch), Appearance, Language, metric, General
 redline, title theme (the default of every orb), Effects intensity, Celebrate new peaks, Response pulses, name plates
@@ -1316,6 +1394,18 @@ already sets an orb's character.
 of the new arrangement; if the arrangement is new, an orb keeps its record from the last arrangement when its display is
 still connected, else moves to the main display keeping its anchors. Overlaps are then resolved in list order: a later
 orb slides to the nearest free touching position (below). Nothing is ever placed off-screen.
+
+**Spaces** (macOS, `allSpaces`; the same for a board, 2c). On, the default: the orb shows on every Space and over
+full-screen apps. Off: it belongs to one Space, the one the user is on when it is created or shown again, and stays
+there. It follows the user neither to another Space nor into a full-screen app's Space, no settings change brings it
+to them, and with *always on top* off other windows cover it like any window. In Mission Control it is a window like
+any other, so the user can move it to another Space there. Shown while the user is in a full-screen app's Space, it
+appears on the desktop instead (which one is up to macOS; not verified). What belongs to an orb or a board — name
+plate, source chip, undo chip, edge handle, a board's effects, tooltip and score card — goes with it and is never on
+screen where its orb or board is not (issue #137). Implementation: off is the collection behaviour `managed`, never
+`transient` (it floats in Spaces), `moveToActiveSpace` (anything that orders the window then brings it to the user) or
+`fullScreenAuxiliary`; a window ordered in again joins all Spaces for just that moment, because AppKit may otherwise
+bring it back to the Space it was last on.
 
 **Migration** (first launch of the multi-orb version, when `orbs` is absent): create one orb — new id, `name null`,
 `sources "all"`, `style "led"`, `size` = old `orbSize`, `opacity` = `orbOpacity`, the four toggles from the old keys,
@@ -1357,6 +1447,9 @@ be removed (Remove is disabled; the master switch hides it).
 - **Click-through**, **fade when idle** and **hide when idle** are per orb. Fade and hide use the orb's own idle state
   (its sources idle for 60 s); fade multiplies its opacity (section 2 has both rules; a board's fade is the same, on
   its own sources, 2c; boards do not hide).
+- **Tuck into the edge** is per orb as well (section 2 has the rules, a board's are the same). It folds an orb only
+  where the rules above left it docked, moves no orb, and frees no place: a tucked orb is an obstacle as if it were
+  out.
 - **Master switch**: hides or shows all orbs. Turning it on while every orb is individually hidden makes them all
   visible. The quick menu (menu bar / tray) keeps one item, `menu.showOrb` / `menu.hideOrb` with one orb and
   `menu.showOrbs` / `menu.hideOrbs` with several; with several orbs it adds a `settings.orb` submenu listing each orb
@@ -1381,7 +1474,8 @@ be removed (Remove is disabled; the master switch hides it).
 - **Hover info line** inside the orb: `today.summary` over the orb's sources (today's output of those sources, the
   number of its agents).
 - **Settings highlight**: hovering, selecting or focusing an orb row in Settings rings that orb on the desktop (2 pt
-  accent ring 4 pt outside the disc, 60 %, fading in over 0.15 s), so the user always knows which orb is which.
+  accent ring 4 pt outside the disc, 60 %, fading in over 0.15 s), so the user always knows which orb is which. An orb
+  tucked into an edge comes out for it.
 
 ### Name plate
 
@@ -1406,7 +1500,7 @@ wallpapers, in tight rows, columns and clusters, with Latin, CJK, long and multi
   | `"never"` | on none |
 
   Never drawn below S = 80 (the plate would outweigh the orb's 7 pt title; the source chip still appears on hover),
-  nor while its orb is hidden.
+  nor while its orb is hidden or tucked into an edge.
 - **Content**: colour dots, then the orb's name (custom `name`, else automatic; data model above).
   - Dots: one per tracked source in source order, at most three, each overlapping the previous by a third, the first in
     front, separated by a 1 pt ring in the plate color; source colors as the bezel (light: darkened 10 %). All sources:
@@ -1549,7 +1643,7 @@ column as submenu chevrons, so checked and unchecked items never shift the text:
    its value the `%d pt` text; VoiceOver, Narrator and Orca increment and decrement it by 4 pt. The quick menu's size
    item (one orb) is the same submenu.
 5. `menu.effects` ▸ Off / Soft / Standard / Max (global).
-6. Separator; `menu.alwaysOnTop`, `menu.clickThrough` (this orb).
+6. Separator; `menu.alwaysOnTop`, `menu.clickThrough`, `menu.tuck` (this orb).
 7. Separator; `orbs.add`; `menu.orb.duplicate`; `menu.orb.split` (enabled when the orb tracks two or more available
    sources, or all sources with two or more detected); `menu.orb.mergeAll` (enabled with two or more orbs).
 8. Separator; `menu.orb.hide` (with one visible orb this item is `menu.hideOrb`, the master switch);
@@ -1617,7 +1711,7 @@ Persisted next to the orbs as one JSON value (key `boards`), written atomically 
 ```json
 { "version": 1,
   "boards": [ { "id": "…", "style": "neon", "size": "M", "sources": "all", "opacity": 1.0, "alwaysOnTop": true,
-                "clickThrough": false, "fadeWhenIdle": false, "allSpaces": true, "visible": true,
+                "clickThrough": false, "fadeWhenIdle": false, "tuckAtEdge": false, "allSpaces": true, "visible": true,
                 "readouts": { "intelligence": true, "thinking": true, "cost": true } } ],
   "layouts": { "<arrangement key>": { "<board id>": { "display": "…", "xAnchor": "high", "x": 12, "yAnchor": "fraction", "y": 0.2 } } } }
 ```
@@ -1630,8 +1724,9 @@ Persisted next to the orbs as one JSON value (key `boards`), written atomically 
 | `sources` | As an orb's (2b): `"all"` or METRICS 1 keys; the board counts only those sources (METRICS 6.8). |
 | `opacity`, `alwaysOnTop`, `clickThrough`, `allSpaces`, `visible` | As an orb's. |
 | `fadeWhenIdle` | As an orb's (section 2, *fade when idle*), on the board's own idle state (*Interaction and window*, below); default `false`. Added in this version without a format change: a board saved by an earlier version, or a value that is not a boolean, reads as `false`, and older builds ignore the key. |
+| `tuckAtEdge` | As an orb's (section 2, *Tuck into the edge*); default `false`, and read as `fadeWhenIdle` is. |
 | `readouts` | The live metrics switches (*Live metrics*, below): `intelligence`, `thinking`, `cost`; a missing field or key, or a value that is not a boolean, reads as `true`. A `rowCost` key saved by an earlier version is ignored and no longer written. |
-| `layouts` | As the orbs' (2b, arrangement keys, position records, at most 16 arrangements). |
+| `layouts` | As the orbs' (2b, arrangement keys, position records with `tuckEdge`, at most 16 arrangements). |
 
 Global settings shared with the orbs: Appearance, Language, metric, General redline, title theme, Effects intensity,
 Celebrate new peaks. Limits: 0–4 boards; a fresh install and an upgrade have none. `boards.add` (quick menu,
@@ -2049,7 +2144,8 @@ The board shares the orbs' frame clock and budgets (2a, Frame policy) with these
 no effect alive) — static, no frames; cruise/boost — 30 fps; overdrive/redline or any burst, wave, bolt, celebration,
 row move or digit roll alive — 60 fps until it ends; value flashes and dims run in the current class (30 fps at
 cruise). "60 fps" and "30 fps" are the divisors of the display's refresh rate of 2a (72 and 36 on 144 Hz). Hidden,
-occluded or faded boards render nothing. Budgets per board (M, Standard, release build, measured after start-up and
+tucked, occluded or faded boards render nothing, and a board that stops being seen leaves its effects canvas empty
+rather than holding its last glow. Budgets per board (M, Standard, release build, measured after start-up and
 JIT warm-up): idle ≤ 0.3 % CPU; cruise ≤ 3 % (macOS) / ≤ 5.5 % (Windows, whose presents cost about 0.45 ms of CPU
 each on the reference machine; the user chose to keep digit rolls at 60 fps during cruise, which costs about 1.5 % on
 Windows); redline with bursts ≤ 6 % (macOS) / ≤ 8 % (Windows); GPU ≤ 1.5 ms per frame at 2× / 200 %;
@@ -2062,7 +2158,10 @@ memory the board owns (layer textures, swap chain or drawable surfaces, instance
   allocation, no blur passes, no per-frame text layout.
 - **macOS**: an `NSPanel` (non-activating, like the orbs); rows as Core Animation layers (positions animated by the
   render server), effects in a `CAMetalLayer` overlay driven by the shared display link. The glass backdrop is
-  `NSVisualEffectView` (Liquid Glass on macOS 26).
+  `NSVisualEffectView` (Liquid Glass on macOS 26). Board and effects share one window, 40 pt larger than the board on
+  every side for the effects: as a window of their own they could stay in front after their board was covered or left
+  behind on another Space (issue #137). As an orb's, the window takes the mouse only while the pointer is over the
+  rounded square, so clicks beside the board go to what is behind it.
 - **Windows**: no WPF layered window for animated content (2a). The board draws with Direct2D/DirectWrite and Direct3D
   11 into a composition swap chain hosted by DirectComposition in a `WS_EX_NOREDIRECTIONBITMAP` window, like the GPU
   orbs; rows are cached D2D bitmaps redrawn on data change. Glass on Windows 11 uses an acrylic-like blur of the
@@ -2077,14 +2176,14 @@ memory the board owns (layer textures, swap chain or drawable surfaces, instance
   lines), group speed and its sub-agents' share, today's output of the group, then the live metrics lines (*Live
   metrics*, Tooltip and score card); while `intelligence` is on, these lines are the facts block of the row's score
   card (section 12), which sub rows get too. Hover lifts the row tint only.
-- Context menu: header (style name and the board's sources); `boards.style` ▸ the three styles; `orbs.sources` ▸ as
-  an orb's; `boards.readouts` ▸ the three live metrics switches (*Live metrics*); `menu.size` ▸ S / M / L; `menu.effects` ▸ (global); `menu.alwaysOnTop`, `menu.clickThrough`;
-  `boards.add`, `boards.remove` (asks `boards.remove.confirm`); `menu.dashboard`; `boards.settings` (Settings →
-  懸浮窗, Boards).
+- Context menu: header (style name and the board's sources); `boards.style` ▸ the three styles; `orbs.sources` ▸ as an
+  orb's; `boards.readouts` ▸ the three live metrics switches (*Live metrics*); `menu.size` ▸ S / M / L; `menu.effects`
+  ▸ (global); `menu.alwaysOnTop`, `menu.clickThrough`, `menu.tuck`; `boards.add`, `boards.remove` (asks
+  `boards.remove.confirm`); `menu.dashboard`; `boards.settings` (Settings → 懸浮窗, Boards).
 - Settings → 懸浮窗 gains a Boards list under the orbs: one row per board (style preview thumbnail, style name,
   sources, visible switch) with add / remove, and an editor for style, size, sources, the live metrics switches
   (*Live metrics*), opacity and the window toggles: `menu.alwaysOnTop`, `menu.clickThrough`, `settings.orb.fadeIdle`,
-  `settings.orb.allSpaces` (macOS), in the orb editor's order and with its captions (section 5).
+  `settings.orb.tuck`, `settings.orb.allSpaces` (macOS), in the orb editor's order and with its captions (section 5).
   The quick menu gets `boards.show` / `boards.hide` (all boards) and `boards.add`.
 - **Fade when idle** (`fadeWhenIdle`, off for a new board): section 2's rule on the board's own idle state, its
   `live_A` in the idle tier (the hero shows the idle label) for 60 s. The whole window fades as one, the rounded square
@@ -2092,6 +2191,10 @@ memory the board owns (layer textures, swap chain or drawable surfaces, instance
   pointer on the square (hover, a drag) and switching it off restore the board at once. Like the orb's, the switch is
   in Settings only, not in the context menu. A faded idle board stays static (*Frame policy*): the 0.6 s fade is its
   only motion.
+- **Tuck into the edge** (`tuckAtEdge`, off for a new board): section 2's rules. The square is what docks, folds and
+  is pointed at; the effects around it fold with it. Its handle shows the board's own live value. Its tooltip and
+  score card, a menu and the keyboard focus (section 12, *Keyboard*) keep it out. With the switch on, a new size keeps
+  the board docked to its edge.
 - Accessibility: a board is a list element labelled `a11y.board` (sources, value, title); each group row is an item
   labelled `a11y.board.row` (`第 1 名，tihu，每秒 7.88k 個 token，推理強度 xhigh，加速 Fast，100 個子 agent`); the live
   metrics add their words to both (*Live metrics*, Accessibility).
@@ -2560,6 +2663,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `commandCode` | `command-code` |
 | `qianwenGo` | `qianwen-go` |
 | `minimaxCode` | `minimax-code` |
+| `alma` | `alma` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -3058,9 +3162,13 @@ with Mica). Sections:
     sub-agents not counted (METRICS 4.24; its automatic entry is the database of `~/.minimax` and of every profile
     folder `~/.minimax-<profile>`, named in the list by `~/.minimax`; caption `settings.sources.minimaxCodeHint`, which
     also says that the CLI's and the desktop app's local sessions count but not cloud tasks, that the database is only
-    read, and that a step that runs tools shows its speed once its tools finish). Pi, OpenClaw, Hermes Agent, Factory
-    Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command Code, Qianwen Go and MiniMax Code sit in
-    source order after Grok Build. Devin's
+    read, and that a step that runs tools shows its speed once its tools finish). Alma its threads with a turn or a step
+    today, sub-agents not counted (METRICS 4.25; its automatic entry is the database of its data folder, named in the
+    list by that folder, `~/Library/Application Support/alma`, `%APPDATA%\alma` or, on Linux, both `~/.config/alma` and
+    `~/.local/share/alma`; caption `settings.sources.almaHint`, which also says that chats handed to another agent count
+    under that agent, that the database is only read, and that a step that runs tools counts its tokens but shows no
+    speed). Pi, OpenClaw, Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command
+    Code, Qianwen Go, MiniMax Code and Alma sit in source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder, or PI-Desktop's
@@ -3075,7 +3183,8 @@ with Mica). Sections:
     Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
     Qianwen Go its data folder (`qwen-agent`) or one account's `projects` folder, a folder named `projects` being read
     as one account's (`mac.settings.sources.chooseQianwenGo`); MiniMax Code a data folder (`.minimax`, a profile's
-    `.minimax-<profile>`), its `v2` folder or its `v2/sqlite` folder (`mac.settings.sources.chooseMinimaxCode`);
+    `.minimax-<profile>`), its `v2` folder or its `v2/sqlite` folder (`mac.settings.sources.chooseMinimaxCode`); Alma
+    its data folder, the one that holds `chat_threads.db` (`mac.settings.sources.chooseAlma`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document
@@ -3258,11 +3367,11 @@ accent color for selection, no extra borders. The pane scrolls when taller than 
      a slider (64–240, step 4) with the value in pt. **Opacity** — slider 40–100 % with the value.
    - `orbs.showName` popup — `orbs.showName.auto` with the current automatic result, a separator, `orbs.showName.on`,
      `orbs.showName.off` (2b Name plate); changing it fades the desktop plate in or out live.
-   - Switches: `menu.alwaysOnTop`; `menu.clickThrough` with the platform hint (the orb is then controlled from the menu
-     bar / taskbar orb submenu); `settings.orb.fadeIdle`; `settings.orb.hideIdle` with the caption
-     `settings.orb.hideIdleHint`; `settings.orb.allSpaces` (macOS). Footer: the platform's
-     Reset Position for this orb (it returns to the default corner, or to the creation placement rule when another orb
-     is there).
+   - Switches: `menu.alwaysOnTop`; `menu.clickThrough` with the platform hint (the orb is then controlled from the
+     menu bar / taskbar orb submenu); `settings.orb.fadeIdle`; `settings.orb.hideIdle` with the caption
+     `settings.orb.hideIdleHint`; `settings.orb.tuck` with the caption `settings.orb.tuckHint` (not under Wayland,
+     section 2); `settings.orb.allSpaces` (macOS). Footer: the platform's Reset Position for this orb (it returns to
+     the default corner, or to the creation placement rule when another orb is there).
    - **`orbs.advanced`** disclosure (collapsed; its summary lists `orbs.name`, `titles.theme`, `settings.redline`):
      `orbs.name` text field (placeholder `orbs.name.auto` with the automatic name; empty = automatic); `titles.theme`
      popup — `orbs.titleTheme.global` with the General theme's name, a separator, the nine presets, a separator, the
@@ -3291,6 +3400,12 @@ not.
   section 9), updated at most once per second.
   With several orbs each one is named after its sources and offers custom actions (2b, Accessibility and keyboard).
   The title in it comes from the orb's title theme (section 1); custom titles are read exactly as typed.
+- The handle of an orb or board tucked into an edge (section 2) is a button, `a11y.tuck.handle`: the window's name
+  (the orb's; `app.name` for a single orb of all sources; `boards.title` and the sources for a board) and its speed
+  (`展開 Codex，每秒 128 個 token`). Pressing it brings the window out, offers it to the assistive app as the place to go on
+  from (not verified with VoiceOver) and keeps it out until the focus leaves: another app or window becomes active, or
+  the pointer came to the window and went again. Folding is off by default, and the keyboard alone can turn it off in
+  Settings.
 - Blinking is limited to the needle's shift lights and the reactor's bolt flashes, both ≤ 3 flashes per second.
 - Respect Reduce Motion, Reduce Transparency (solid body instead of blur), Increase Contrast (stronger strokes),
   and high-contrast themes on Windows.

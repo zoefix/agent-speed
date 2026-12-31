@@ -1326,6 +1326,12 @@
     "en": "Click-Through",
     "ja": "クリックを透過"
   },
+  "menu.tuck": {
+    "zh-Hant": "貼邊時收起",
+    "zh-Hans": "贴边时收起",
+    "en": "Tuck Away at Screen Edges",
+    "ja": "画面の端で折りたたむ"
+  },
   "menu.settings": {
     "zh-Hant": "設定…",
     "zh-Hans": "设置…",
@@ -1559,6 +1565,18 @@
     "zh-Hans": "空闲 60 秒后隐藏，agent 一开始工作就回来。",
     "en": "Hides after 60 seconds idle and comes back as soon as an agent starts working.",
     "ja": "待機が 60 秒続くと隠れ、エージェントが動き出すとすぐに戻ります。"
+  },
+  "settings.orb.tuck": {
+    "zh-Hant": "貼邊時收起",
+    "zh-Hans": "贴边时收起",
+    "en": "Tuck away at screen edges",
+    "ja": "画面の端で折りたたむ"
+  },
+  "settings.orb.tuckHint": {
+    "zh-Hant": "拖到螢幕邊緣放開後會收成一個小把手，指標移過去就展開。",
+    "zh-Hans": "拖到屏幕边缘松手后会收成一个小把手，指针移过去就展开。",
+    "en": "Drag it to a screen edge and it folds into a small handle. Point at the handle to bring it back.",
+    "ja": "画面の端にドラッグすると小さなつまみに折りたたまれ、ポインタを合わせると元に戻ります。"
   },
   "settings.orb.allSpaces": {
     "zh-Hant": "在所有桌面顯示",
@@ -3035,6 +3053,12 @@
     "zh-Hans": "移到下一个角落",
     "en": "Move to Next Corner",
     "ja": "次の隅へ移動"
+  },
+  "a11y.tuck.handle": {
+    "zh-Hant": "展開 %@，每秒 %@ 個 token",
+    "zh-Hans": "展开 %@，每秒 %@ 个 token",
+    "en": "Show %@, %@ tokens per second",
+    "ja": "%@ を表示、毎秒 %@ トークン"
   },
   "list.separator": {
     "zh-Hant": "、",
@@ -5951,6 +5975,12 @@
     "en": "MiniMax Code",
     "ja": "MiniMax Code"
   },
+  "source.alma": {
+    "zh-Hant": "Alma",
+    "zh-Hans": "Alma",
+    "en": "Alma",
+    "ja": "Alma"
+  },
 
   "source.commandCode": {
     "zh-Hant": "Command Code",
@@ -6040,6 +6070,12 @@
     "zh-Hans": "MiniMax Code 的数据文件夹，通常位于 ~/.minimax（Windows 为 %USERPROFILE%\\.minimax）；通过 --profile 选项创建的 ~/.minimax-<name> 文件夹也会一并读取，也可以选择其中的 v2/sqlite 文件夹。会计入 mcode 命令行工具和桌面应用本地模式的会话，云端任务不计入。数据库只会以只读方式读取。运行工具的步骤，要等工具运行完才会显示速度。",
     "en": "MiniMax Code's data folder, usually ~/.minimax (Windows: %USERPROFILE%\\.minimax); the ~/.minimax-<name> folders of its --profile option are read too. You can also choose its v2/sqlite folder. Sessions of the mcode command-line tool and of the desktop app's local mode are counted; cloud tasks are not. The database is only read, never written. A step that runs tools shows its speed once its tools finish.",
     "ja": "MiniMax Code のデータフォルダです。通常は ~/.minimax（Windows では %USERPROFILE%\\.minimax）にあり、--profile オプションで作成された ~/.minimax-<name> フォルダも一緒に読み込まれます。その中の v2/sqlite フォルダも選べます。mcode コマンドラインツールと、デスクトップアプリのローカルモードのセッションは集計されますが、クラウドタスクは集計されません。データベースは読み取り専用で読み込みます。ツールを実行するステップでは、ツールの実行が終わってから速度が表示されます。"
+  },
+  "settings.sources.almaHint": {
+    "zh-Hant": "Alma 的資料夾，裡面有 chat_threads.db：~/Library/Application Support/alma（Windows 為 %APPDATA%\\alma，Linux 為 ~/.config/alma，單獨執行的 alma-server 為 ~/.local/share/alma）。聊天、旁聊、子 agent 和 Alma 自己的背景請求都會計入；交給 Claude Code、Codex 等其他 agent 執行的聊天，會算在那個 agent 底下。只會讀取資料庫，不會寫入。有執行工具的步驟只計入用量，不顯示速度。",
+    "zh-Hans": "Alma 的数据文件夹，里面有 chat_threads.db：~/Library/Application Support/alma（Windows 为 %APPDATA%\\alma，Linux 为 ~/.config/alma，单独运行的 alma-server 为 ~/.local/share/alma）。聊天、旁聊、子 agent 和 Alma 自己的后台请求都会计入；交给 Claude Code、Codex 等其他 agent 处理的聊天，会算在对应 agent 下。只读取数据库，不会写入。使用工具的步骤只计入用量，不显示速度。",
+    "en": "Alma's data folder, the one that holds chat_threads.db: ~/Library/Application Support/alma (Windows: %APPDATA%\\alma, Linux: ~/.config/alma, alma-server on its own: ~/.local/share/alma). Chats, side chats, sub-agents, and Alma's own background requests are counted; a chat handed to another agent, such as Claude Code or Codex, counts under that agent. The database is only read, never written to. For steps that run tools, tokens are counted but no speed is shown.",
+    "ja": "chat_threads.db が入っている Alma のデータフォルダは ~/Library/Application Support/alma です（Windows は %APPDATA%\\alma、Linux は ~/.config/alma、alma-server 単体では ~/.local/share/alma）。チャット、サイドチャット、サブ agent、Alma 自身がバックグラウンドで送るリクエストが集計されます。Claude Code や Codex など別の agent に任せたチャットは、その agent 側の集計に入ります。データベースは読み取るだけで、書き込みはしません。ツールを使うステップでは使用量のみ集計され、速度は表示されません。"
   },
 
   "settings.sources.commandCodeHint": {

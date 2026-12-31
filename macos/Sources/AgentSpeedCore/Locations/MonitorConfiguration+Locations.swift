@@ -234,6 +234,16 @@ extension MonitorConfiguration {
         }.filter { seen.insert($0).inserted }
     }
 
+    /// Alma's data folders (METRICS 2, 4.25): the automatic one and every user location, each once.
+    var resolvedAlmaRoots: [String] {
+        LocationPaths.unique(locations[.alma].flatMap { location -> [String] in
+            switch location {
+            case .automatic: almaAutomaticRoots ?? TranscriptLocations.defaultAlmaRoots
+            case .path(let path): [path]
+            }
+        })
+    }
+
     /// The zone Hermes's wall-clock times are read in: this computer's, unless a test sets one.
     var resolvedHermesTimeZone: TimeZone { hermesTimeZone ?? .autoupdatingCurrent }
 
@@ -247,6 +257,7 @@ extension MonitorConfiguration {
     var readsQoder: Bool { enabledSources.contains(.qoder) }
     var readsOpenbitfun: Bool { enabledSources.contains(.openbitfun) }
     var readsMinimax: Bool { enabledSources.contains(.minimaxCode) }
+    var readsAlma: Bool { enabledSources.contains(.alma) }
 
     func reads(_ family: TranscriptFamily) -> Bool {
         family.sources.contains { enabledSources.contains($0) }
@@ -266,6 +277,7 @@ extension MonitorConfiguration {
             || resolvedQoderRoots != other.resolvedQoderRoots
             || resolvedOpenbitfunRoots != other.resolvedOpenbitfunRoots
             || resolvedMinimaxRoots != other.resolvedMinimaxRoots
+            || resolvedAlmaRoots != other.resolvedAlmaRoots
     }
 }
 
