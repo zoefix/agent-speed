@@ -368,6 +368,8 @@ internal sealed partial class MonitorCore : IDisposable
             root.Seeded = true;
         }
 
+        ShareCodexHomes();
+
         // A large backlog allocates fast on several threads for a few seconds: blocking collections that compact keep its
         // short-lived objects from piling up in the background collector's older generations (lower peak memory).
         var latency = System.Runtime.GCSettings.LatencyMode;
@@ -496,12 +498,6 @@ internal sealed partial class MonitorCore : IDisposable
             if (_openBitFun?.IsWatchedPath(path) == true)
             {
                 (openBitFunPaths ??= []).Add(path);
-                continue;
-            }
-
-            if (CodexNames.InUse(path) is { } name && _files.TryGetValue(name, out var used) && SafeFileExists(name))
-            {
-                changed |= ReadLive(used);
                 continue;
             }
 
@@ -803,6 +799,7 @@ internal sealed partial class MonitorCore : IDisposable
             }
         }
 
+        ShareCodexHomes();
         return RefreshAgentContext() || changed;
     }
 

@@ -53,6 +53,12 @@ public sealed class EstimateInput
 
     public List<CodexTokenLine> CodexLines { get; } = [];
 
+    /// <summary>
+    /// Codex has several homes, so several accounts may be at work (QUOTAS 3). With one, all windows of a line link, and neither
+    /// <see cref="CodexCreators"/> nor <see cref="CodexHomes"/> counts.
+    /// </summary>
+    public bool SeveralCodexHomes { get; set; }
+
     /// <summary>The creator of each rollout that names one, by file.</summary>
     public Dictionary<string, CodexCreator> CodexCreators { get; } = new(StringComparer.Ordinal);
 

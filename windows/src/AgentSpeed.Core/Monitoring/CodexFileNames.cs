@@ -6,7 +6,8 @@ namespace AgentSpeed.Core.Monitoring;
 /// <summary>
 /// The names of Codex's rollouts (METRICS 4.2 <i>Same file</i>): two discovered files with the same name and the same identity are one
 /// file, read under the name already in use, else under the first in root order and then in ordinal path order. An identity is read only
-/// for a name found more than once, and again when what its folder says of the file changes. Not thread-safe.
+/// for a name found more than once, and again when what its folder says of the file changes. With a single Codex home nothing is
+/// compared: the callers give no roots then. Not thread-safe.
 /// </summary>
 /// <param name="identity">Reads a file's identity; null, or a file index of 0, equals nothing. Tests replace it.</param>
 internal sealed class CodexFileNames(Func<string, FileIdentity?>? identity = null)
@@ -18,8 +19,11 @@ internal sealed class CodexFileNames(Func<string, FileIdentity?>? identity = nul
     private readonly Dictionary<string, DiscoveredFile> _newest = new(LocationPaths.Comparer);
     private Dictionary<string, (DiscoveredFile File, FileIdentity Identity)> _known = new(LocationPaths.Comparer);
 
+    /// <summary>The further names of the files that are read, each with the name in use.</summary>
+    public IReadOnlyDictionary<string, string> Skipped => _skipped;
+
     /// <summary>Takes a complete discovery: the files of every Codex root, the roots in list order.</summary>
-    /// <param name="isInUse">The path is read now and was this file when it was last read.</param>
+    /// <param name="isInUse">The path is the name in use: read now, being this file when it was last read, or stored in the history.</param>
     public void Update(IReadOnlyList<IReadOnlyList<DiscoveredFile>> roots, Func<string, FileIdentity, bool>? isInUse = null)
     {
         _skipped.Clear();
@@ -48,9 +52,6 @@ internal sealed class CodexFileNames(Func<string, FileIdentity?>? identity = nul
     /// <summary>Of a root's discovered files the ones that are read, with the newest size and time any name of theirs shows.</summary>
     public List<DiscoveredFile> Read(IEnumerable<DiscoveredFile> files) =>
         [.. files.Where(file => !_skipped.ContainsKey(file.Path)).Select(file => _newest.TryGetValue(file.Path, out var newest) ? newest : file)];
-
-    /// <summary>The name in use of the file that <paramref name="path"/> names too; null when it was not skipped.</summary>
-    public string? InUse(string path) => _skipped.GetValueOrDefault(path);
 
     /// <summary>
     /// A path reported while running: the one of <paramref name="read"/> that names the same file, which from now on stands for it; null

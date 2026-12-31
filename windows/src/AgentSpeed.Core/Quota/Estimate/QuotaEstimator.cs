@@ -32,10 +32,10 @@ public sealed partial class QuotaEstimator
     private EstimateEvaluation? _localCodex;
 
     /// <summary>
-    /// The windows Codex shows on each host, this computer's under the empty name: they tell whose they are (QUOTAS 10.1). Under the
+    /// The snapshot Codex shows on each host, this computer's under the empty name: its windows tell whose it is (QUOTAS 10.1). Under the
     /// latest gate.
     /// </summary>
-    private readonly Dictionary<string, IReadOnlyList<QuotaWindow>> _shownCodex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, QuotaSnapshot> _shownCodex = new(StringComparer.Ordinal);
 
     private IReadOnlyList<SkydiveMinute> _skydive = [];
     private SkydivePricing _skydivePricing;
@@ -197,7 +197,7 @@ public sealed partial class QuotaEstimator
         }
     }
 
-    private IReadOnlyList<QuotaWindow>? ShownCodex()
+    private QuotaSnapshot? ShownCodex()
     {
         lock (_latestGate)
         {
@@ -205,11 +205,11 @@ public sealed partial class QuotaEstimator
         }
     }
 
-    private void ShowCodex(string? host, IReadOnlyList<QuotaWindow> windows)
+    private void ShowCodex(string? host, QuotaSnapshot snapshot)
     {
         lock (_latestGate)
         {
-            _shownCodex[host ?? string.Empty] = windows;
+            _shownCodex[host ?? string.Empty] = snapshot;
         }
     }
 

@@ -1,8 +1,9 @@
 namespace AgentSpeed.Core.Quota.Estimate;
 
 /// <summary>
-/// The chains of QUOTAS 10.1 <i>Codex history</i>: the longest window of a line stands for its account, and longest windows that one
-/// shorter window ties together are one account (union-find over window instances, by tag).
+/// The chains of QUOTAS 10.1 <i>Codex history</i> (union-find over window instances, by tag): with one home all instances a line names
+/// are one account. With several the longest window of a line stands for its account, and longest windows that one shorter window ties
+/// together are one account.
 /// </summary>
 public sealed class CodexChains
 {
@@ -34,9 +35,9 @@ public sealed class CodexChains
     }
 
     /// <summary>
-    /// Links the longest windows whose lines name the same shorter one, and that one where it is itself a line's longest window:
-    /// the long window was reset while the short one ran. When two of them run at the same time, two accounts began the short window
-    /// together, and it links nothing.
+    /// With several homes: links the longest windows whose lines name the same shorter one, and that one where it is itself a line's
+    /// longest window: the long window was reset while the short one ran. When two of them run at the same time, two accounts began the
+    /// short window together, and it links nothing.
     /// </summary>
     internal void LinkLines(IEnumerable<CodexLineWindows> lines)
     {

@@ -1,5 +1,6 @@
 using AgentSpeed.Core.IO;
 using AgentSpeed.Core.Locations;
+using AgentSpeed.Core.Quota;
 
 namespace AgentSpeed.Core.Monitoring;
 
@@ -11,6 +12,9 @@ internal sealed partial class MonitorCore
 {
     private readonly List<SourceRoot> _orcaWatchRoots = [];
     private OrcaCodexHomes? _orca;
+
+    /// <summary>More than one Codex root exists, so a rollout may have names in several (METRICS 4.2 <i>Same file</i>).</summary>
+    private bool _severalCodexRoots;
 
     /// <summary>Orca's homes as rediscovery finds them again; tests replace it.</summary>
     internal Func<OrcaCodexHomes> CurrentOrcaHomes { get; set; } = OrcaCodexHomes.Current;
@@ -92,8 +96,19 @@ internal sealed partial class MonitorCore
     {
         var roots = _roots.Where(r => r is { Family: RootFamily.Codex, Enabled: true } && SafeDirectoryExists(r.Path)).ToList();
         var files = roots.ConvertAll(r => TranscriptDiscovery.Enumerate(r.Path, r.Naming, cancellationToken));
-        CodexNames.Update(files, IsReadAs);
+        CodexNames.Update(roots.Count > 1 ? files : [], IsReadAs);
         return roots.Zip(files).ToDictionary(pair => pair.First, pair => CodexNames.Read(pair.Second));
+    }
+
+    /// <summary>
+    /// After every discovery: tells Codex's limits and the quota estimate whether several accounts may be at work (QUOTAS 3 <i>Several
+    /// accounts</i>) and which names are one rollout.
+    /// </summary>
+    private void ShareCodexHomes()
+    {
+        _severalCodexRoots = _roots.Count(r => r is { Family: RootFamily.Codex, Enabled: true, Available: true }) > 1;
+        var several = _severalCodexRoots || (Families.IsEnabled(RootFamily.Codex, _enabled) && _orca?.Accounts.Count > 0);
+        CodexQuota?.Follow(several ? new CodexHomes(true, new Dictionary<string, string>(CodexNames.Skipped, PathComparer)) : CodexHomes.One);
     }
 
     /// <summary>The path is tracked and, as far as its last read tells, still names the file with this identity.</summary>
@@ -114,9 +129,10 @@ internal sealed partial class MonitorCore
                 continue;
             }
 
-            changed |= CodexNames.Join(path, _files.Values.Where(f => f.Root.Family == RootFamily.Codex).Select(f => f.Path)) is { } used
-                ? ReadLive(_files[used])
-                : AddRuntimeFile(root, path, todayStartMs);
+            var used = _severalCodexRoots
+                ? CodexNames.Join(path, _files.Values.Where(f => f.Root.Family == RootFamily.Codex).Select(f => f.Path))
+                : null;
+            changed |= used is not null ? ReadLive(_files[used]) : AddRuntimeFile(root, path, todayStartMs);
         }
 
         return changed;
