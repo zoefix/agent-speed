@@ -104,12 +104,16 @@ internal sealed class FakeProcess(RemoteProcessRequest request, RemoteProcessHan
     private bool _terminated;
     private bool _killed;
     private bool _ended;
+    private readonly Queue<Action> _heldWrites = new();
 
     public RemoteProcessRequest Request { get; } = request;
 
     public Action<FakeProcess>? OnInputClosed { get; set; }
 
     public Action<FakeProcess, byte[]>? OnWrite { get; set; }
+
+    /// <summary>Keeps the completion of every write until <see cref="ReleaseWrite"/> (a slow pipe).</summary>
+    public bool HoldsWrites { get; set; }
 
     /// <summary>The status a terminate ends it with; null leaves it running (it then needs the kill).</summary>
     public int? ExitOnTerminate { get; set; } = 143;
@@ -188,7 +192,30 @@ internal sealed class FakeProcess(RemoteProcessRequest request, RemoteProcessHan
             OnWrite?.Invoke(this, data);
         }
 
+        if (HoldsWrites && completion is not null)
+        {
+            lock (_lock)
+            {
+                _heldWrites.Enqueue(() => completion(accepted));
+            }
+
+            return;
+        }
+
         completion?.Invoke(accepted);
+    }
+
+    /// <summary>Completes the oldest held write; false when none is waiting.</summary>
+    public bool ReleaseWrite()
+    {
+        Action? write;
+        lock (_lock)
+        {
+            _heldWrites.TryDequeue(out write);
+        }
+
+        write?.Invoke();
+        return write is not null;
     }
 
     public void CloseInput()

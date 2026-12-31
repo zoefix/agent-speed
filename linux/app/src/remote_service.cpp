@@ -47,7 +47,7 @@ RemoteService::RemoteService(Preferences& prefs, std::shared_ptr<agentspeed::pri
     const auto environment = remote::ssh::processEnvironment();
     const auto folder = remote::RelayBundle::locate(environment, utf8(QCoreApplication::applicationFilePath()));
     auto bundle = std::make_shared<remote::RelayBundle>(folder, utf8(QCoreApplication::applicationVersion()));
-    relaysBundled_ = bundle->executable(remote::Arch::X86_64) || bundle->executable(remote::Arch::Aarch64);
+    relaysBundled_ = bundle->hasAny();
     if (!relaysBundled_) qWarning("remote: no relay executables found; hosts will show uploadFailed");
     remote::Coordinator::Options options;
     options.feed = feed_;

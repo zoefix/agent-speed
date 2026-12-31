@@ -194,6 +194,9 @@ a `Permission denied` / `cannot execute` message → `notExecutable` (a `noexec`
 - Quitting the app, disabling or removing a host closes the relay's stdin and terminates `ssh` (SIGTERM, SIGKILL after
   2 s).
 - A protocol violation (5.6) ends the connection with `protocolError` and normal back-off.
+- **Stalled steps**: a probe without an answer ends as `unreachable` after 150 s, and so does an upload when `ssh` has
+  taken no further chunk for 150 s. The limit starts again with every chunk, so a slow link that keeps moving is never
+  cut off. The app hashes the bytes it sends and ends with `uploadFailed` when they do not match the relay's digest.
 - **Silence**: the relay writes at least a `clock` reply every 60 s (5.3 `ping`); 150 s without any line ends the
   connection as `unreachable`. The other way round, the relay stops with `error silence` when no line has come from the
   app for 150 s after `start` (the app pings every 30 s, 6), so a relay whose network was cut does not stay behind
