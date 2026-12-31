@@ -8,6 +8,7 @@ qt_add_executable(agent-speed
     src/app_state.cpp
     src/appearance.cpp
     src/board/board_store.cpp
+    src/board/board_tuck.cpp
     src/board/board_view.cpp
     src/board/board_windows.cpp
     src/flyout.cpp
@@ -26,6 +27,7 @@ qt_add_executable(agent-speed
     src/monitor_worker.cpp
     src/network_service.cpp
     src/catalog.cpp
+    src/desktop_accessibility.cpp
     src/characters/character_library.cpp
     src/characters/character_transport.cpp
     src/preferences.cpp
@@ -114,6 +116,14 @@ qt_add_executable(agent-speed
     src/perf_card.cpp
     src/title_themes.cpp
     src/tray_icon.cpp
+    src/tuck/edge_handle_accessible.cpp
+    src/tuck/edge_handle_look.cpp
+    src/tuck/edge_handle_window.cpp
+    src/tuck/edge_tuck.cpp
+    src/tuck/edge_tuck_core.cpp
+    src/tuck/edge_tuck_geometry.cpp
+    src/tuck/edge_tuck_motion.cpp
+    src/tuck/screen_watch.cpp
 )
 
 set(agent_speed_qml

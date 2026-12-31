@@ -54,6 +54,21 @@ Item {
     readonly property string numFont: style === "glass" ? Qt.application.font.family : "monospace"
     readonly property color led: dark ? "#EAF2FF" : "#141A33"
 
+    // On the way into the edge handle and out of it (DESIGN 2, *Tuck into the edge*): the rectangle of the window the
+    // whole board is drawn into; empty: all of it. In the handle the board is not visible, and its animations stop.
+    property rect picture
+    readonly property bool shrunk: picture.width > 0 && picture.height > 0
+    transform: [
+        Scale {
+            xScale: board.shrunk ? board.picture.width / board.width : 1
+            yScale: board.shrunk ? board.picture.height / board.height : 1
+        },
+        Translate {
+            x: board.picture.x
+            y: board.picture.y
+        }
+    ]
+
     // Clips a canvas over the pane to its rounded corners (an Item's clip is rectangular).
     function clipToPane(ctx, w, h) {
         var r = radius
@@ -75,7 +90,11 @@ Item {
     // DESIGN 12 Score card: the tooltip of a group or sub row while 性能 is on, and of the hero's 性能 (its supplying
     // agent). 0.35 s of hover shows it beside the board on the side with more room; it hides 0.15 s after the pointer
     // leaves; another row switches at once.
-    ScoreCard { id: boardCard; visible: false }
+    ScoreCard {
+        id: boardCard
+        visible: false
+        onVisibleChanged: boardWindows.setCardOpen(board.boardId, boardCard.visible)
+    }
     property string cardKey: ""
     property Item cardItem: null
     Timer { id: cardShow; interval: 350; onTriggered: board.showCard() }
@@ -1151,7 +1170,7 @@ Item {
                             visible: rowItem.row.phase !== "tools"
                             color: rowItem.row.phase === "generating" ? badge.tint : board.ink3
                             SequentialAnimation on scale {
-                                running: rowItem.row.phase === "generating" && board.effects !== "off"
+                                running: rowItem.row.phase === "generating" && board.effects !== "off" && board.visible
                                 loops: Animation.Infinite
                                 NumberAnimation { to: 0.65; duration: 500; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutSine }
@@ -1395,7 +1414,7 @@ Item {
             border.color: Qt.lighter(board.heatColor, 1.1)
             opacity: 0.45 + board.heat * 0.55
             SequentialAnimation on opacity {
-                running: board.style === "neon" && board.effects !== "off" && board.hot
+                running: board.style === "neon" && board.effects !== "off" && board.hot && board.visible
                 loops: Animation.Infinite
                 NumberAnimation { to: 0.3 + board.heat * 0.5; duration: Math.max(500, 1600 - board.heat * 1100); easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0.45 + board.heat * 0.55; duration: Math.max(500, 1600 - board.heat * 1100); easing.type: Easing.InOutSine }
@@ -1614,6 +1633,7 @@ Item {
     FontMetrics { id: hostMenuMetrics }
     Menu {
         id: contextMenu
+        onVisibleChanged: boardWindows.setMenuOpen(board.boardId, contextMenu.visible)
         onAboutToShow: {
             const item = contextMenu.itemAt(5)
             if (!item) return
@@ -1739,6 +1759,14 @@ Item {
             checkable: true
             checked: board.spec.clickThrough === true
             onTriggered: boardStore.set(board.boardId, "clickThrough", !(board.spec.clickThrough === true))
+        }
+        MenuItem {
+            visible: orbs.canTuck
+            height: orbs.canTuck ? implicitHeight : 0
+            text: S.tr2(S.rev, "menu.tuck")
+            checkable: true
+            checked: board.spec.tuckAtEdge === true
+            onTriggered: boardStore.set(board.boardId, "tuckAtEdge", !(board.spec.tuckAtEdge === true))
         }
         MenuSeparator {}
         MenuItem {

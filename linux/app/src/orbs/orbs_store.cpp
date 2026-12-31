@@ -54,6 +54,7 @@ OrbConfig OrbConfig::fromJson(const QJsonObject& o) {
     c.clickThrough = o.value(QStringLiteral("clickThrough")).toBool(false);
     c.fadeWhenIdle = o.value(QStringLiteral("fadeWhenIdle")).toBool(false);
     c.hideWhenIdle = o.value(QStringLiteral("hideWhenIdle")).toBool(false);
+    c.tuckAtEdge = o.value(QStringLiteral("tuckAtEdge")).toBool(false);
     c.visible = o.value(QStringLiteral("visible")).toBool(true);
     c.redlineOutput = optionalInt(o.value(QStringLiteral("redlineOutput")));
     c.redlineTotal = optionalInt(o.value(QStringLiteral("redlineTotal")));
@@ -115,6 +116,7 @@ OrbConfig OrbConfig::childOf(const OrbConfig& from, const QString& id) {
     c.clickThrough = from.clickThrough;
     c.fadeWhenIdle = from.fadeWhenIdle;
     c.hideWhenIdle = from.hideWhenIdle;
+    c.tuckAtEdge = from.tuckAtEdge;
     c.titleTheme = from.titleTheme;
     c.unit = from.unit;
     c.traffic = from.traffic;
@@ -141,6 +143,7 @@ QJsonObject OrbConfig::toJson() const {
     o.insert(QStringLiteral("clickThrough"), clickThrough);
     o.insert(QStringLiteral("fadeWhenIdle"), fadeWhenIdle);
     o.insert(QStringLiteral("hideWhenIdle"), hideWhenIdle);
+    o.insert(QStringLiteral("tuckAtEdge"), tuckAtEdge);
     o.insert(QStringLiteral("visible"), visible);
     o.insert(QStringLiteral("redlineOutput"), json(redlineOutput));
     o.insert(QStringLiteral("redlineTotal"), json(redlineTotal));
@@ -183,12 +186,15 @@ OrbPosition OrbPosition::fromJson(const QJsonObject& o) {
     p.yAnchor = o.value(QStringLiteral("yAnchor")).toString(QStringLiteral("fraction"));
     p.x = o.value(QStringLiteral("x")).toDouble(0.5);
     p.y = o.value(QStringLiteral("y")).toDouble(0.32);
+    p.tuckEdge = tuck::edgeNamed(o.value(QStringLiteral("tuckEdge")).toString());
     return p;
 }
 
 QJsonObject OrbPosition::toJson() const {
-    return {{QStringLiteral("display"), display}, {QStringLiteral("xAnchor"), xAnchor}, {QStringLiteral("x"), x},
-            {QStringLiteral("yAnchor"), yAnchor}, {QStringLiteral("y"), y}};
+    QJsonObject o{{QStringLiteral("display"), display}, {QStringLiteral("xAnchor"), xAnchor}, {QStringLiteral("x"), x},
+                  {QStringLiteral("yAnchor"), yAnchor}, {QStringLiteral("y"), y}};
+    if (tuckEdge) o.insert(QStringLiteral("tuckEdge"), tuck::edgeName(*tuckEdge));
+    return o;
 }
 
 OrbsStore::OrbsStore(QObject* parent) : QObject(parent) { load(); }
