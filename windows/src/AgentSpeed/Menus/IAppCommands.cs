@@ -75,6 +75,9 @@ internal interface IAppCommands
 
     void SetOrbClickThrough(string orbId, bool on) => UpdateOrbs(d => OrbEditing.SetClickThrough(d, orbId, on));
 
+    /// <summary>Folds the orb into a handle at the screen edge it is docked to (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    void SetOrbTuckAtEdge(string orbId, bool on) => UpdateOrbs(d => OrbEditing.SetTuckAtEdge(d, orbId, on));
+
     /// <summary>Shows or hides one orb; showing it also turns the master switch on.</summary>
     void SetOrbVisible(string orbId, bool visible) => UpdateSettings(s =>
     {
@@ -135,6 +138,8 @@ internal interface IAppCommands
     void SetBoardAlwaysOnTop(string boardId, bool on) => UpdateBoards(d => BoardEditing.SetAlwaysOnTop(d, boardId, on));
 
     void SetBoardClickThrough(string boardId, bool on) => UpdateBoards(d => BoardEditing.SetClickThrough(d, boardId, on));
+
+    void SetBoardTuckAtEdge(string boardId, bool on) => UpdateBoards(d => BoardEditing.SetTuckAtEdge(d, boardId, on));
 
     /// <summary><c>boards.add</c> next to the window it came from (an orb or board id; null: the main display).</summary>
     void AddBoard(string? fromId)

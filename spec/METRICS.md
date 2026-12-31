@@ -3510,12 +3510,13 @@ does that); a key another database owns (3.4) adds nothing.
   Protocol (Claude Code, Codex, Gemini CLI, Command Code, DeepSeek Harness, Antigravity, or one the user adds). That
   agent runs with the user's own configuration and writes its own transcripts, which its own source reads; the steps
   Alma traces for it are rounds without counts and a last row that holds the size of the context. Its provider has the
-  `providers.type` `acp`. So an op with its steps, an aux row or a usage row adds nothing (no call, no agent, no
-  phase) when its provider id is `acp` or names a `providers` row whose `type` is `acp`. The provider id is an op's
-  `provider_id`, another row's the provider part of its `model` (*Model*). Sign-ins and plugins through which Alma
-  sends the requests itself (a Claude or Copilot subscription, `plugin:openai-codex-auth:openai-codex`) have other
-  types and count. A sub-agent that Alma starts as a run of Claude Code or of an ACP agent, and the coding agents it
-  shows in terminals (`herdr`), write no row at all.
+  `providers.type` `acp`; the entries Alma offers itself have ids that end in `-acp` (`codex-acp`, `antigravity-acp`),
+  which tell also after the provider was deleted. So an op with its steps, an aux row or a usage row adds nothing (no
+  call, no agent, no phase) when its provider id is `acp`, ends in `-acp`, or names a `providers` row whose `type` is
+  `acp`. The provider id is an op's `provider_id`, another row's the provider part of its `model` (*Model*). Sign-ins
+  and plugins through which Alma sends the requests itself (a Claude or Copilot subscription,
+  `plugin:openai-codex-auth:openai-codex`) have other types and count. A sub-agent that Alma starts as a run of Claude
+  Code or of an ACP agent, and the coding agents it shows in terminals (`herdr`), write no row at all.
 - **Turn totals** fill a gap in the steps. A message sent into a running turn (*steering*) moves the turn on to a new
   reply; the trace belongs to the first one, so the requests after it write no steps, the op stays `running`, and the
   turn's total lands on the new reply, which has no op. Such a total counts against that op: `O` = the op of the row's
@@ -3638,16 +3639,18 @@ thread.
   skip its usage tracking (a yes/no check of its chat bots) and the requests it forwards for other programs
   (`/api/chat/completions`, its LLM proxy).
 - An agent that Alma runs over ACP is counted nowhere when Agent Speed does not know it or it runs on an SSH host.
-  When the provider of such a chat is deleted in Alma, its rows can no longer be told apart and count from then on
-  wherever they are read again.
+  When the provider of such a chat is one the user added and is deleted in Alma, its rows can no longer be told apart
+  and count from then on wherever they are read again.
 - From 2026-06-02 to 2026-06-20 Alma sent the requests of a Claude subscription through the `claude` command line,
   which writes transcripts of its own: the history of those days can hold such turns twice, once under Claude Code.
 - Turn totals and the counts of deleted steps are sums over several requests, so 9.3 can price them in a higher tier
   than the single requests had. A steered turn from before 0.4.3005 lacks the requests between the steering and its
   last one.
 - Before the traces existed (June 2026) the usage rows are the only record, with one request per reply.
-- Derived from the source of commit `6cfdd3ed`; not verified against a running Alma or a real database. Verification
-  target (by hand): for a day of version 0.4.3005 or later without ACP chats, the sums of the source against the day
+- Derived from the source of commit `6cfdd3ed`. An audit of a real database of version 0.4.3206 on macOS (pull request
+  #141, by its author) agrees with the tables, the provider ids of other agents, the inclusive counts and the rule
+  that only requests without tools have a time; the totals were not compared with Alma's own yet. Verification target
+  (by hand): for a day of version 0.4.3005 or later without ACP chats, the sums of the source against the day
   in Alma's Usage page, which adds `usage_records` and `aux_usage_records`; and one thread's steps against its turns'
   trace in Alma.
 

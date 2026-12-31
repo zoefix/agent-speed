@@ -9,7 +9,7 @@ struct AlmaProviders: Equatable, Sendable {
     /// Turns that another agent runs over the Agent Client Protocol: its own source reads its transcripts.
     func isOtherAgent(_ id: String?) -> Bool {
         guard let id else { return false }
-        return id == Self.agentProtocol || types[id] == Self.agentProtocol
+        return id == Self.agentProtocol || id.hasSuffix("-" + Self.agentProtocol) || types[id] == Self.agentProtocol
     }
 
     func kind(of id: String?) -> String? { id.flatMap { MinimaxPaths.trimmed(types[$0]) } }

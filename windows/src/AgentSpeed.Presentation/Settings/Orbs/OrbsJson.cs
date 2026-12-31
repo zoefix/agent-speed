@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Orb;
 
 namespace AgentSpeed.Presentation.Settings.Orbs;
@@ -106,6 +107,7 @@ public static class OrbsJson
         writer.WriteBoolean("clickThrough", orb.ClickThrough);
         writer.WriteBoolean("fadeWhenIdle", orb.FadeWhenIdle);
         writer.WriteBoolean("hideWhenIdle", orb.HideWhenIdle);
+        writer.WriteBoolean("tuckAtEdge", orb.TuckAtEdge);
         writer.WriteBoolean("allSpaces", orb.AllSpaces);
         writer.WriteBoolean("visible", orb.Visible);
         WriteNullable(writer, "redlineOutput", orb.RedlineOutput);
@@ -191,6 +193,7 @@ public static class OrbsJson
             ClickThrough = ReadBool(element, "clickThrough", false),
             FadeWhenIdle = ReadBool(element, "fadeWhenIdle", false),
             HideWhenIdle = ReadBool(element, "hideWhenIdle", false),
+            TuckAtEdge = ReadBool(element, "tuckAtEdge", false),
             AllSpaces = ReadBool(element, "allSpaces", true),
             Visible = ReadBool(element, "visible", true),
             RedlineOutput = ReadNumber(element, "redlineOutput"),
@@ -267,7 +270,10 @@ public static class OrbsJson
         return result.ToImmutable();
     }
 
-    /// <summary>One position record (<c>{ "display", "xAnchor", "x", "yAnchor", "y" }</c>), also of the boards.</summary>
+    /// <summary>
+    /// One position record (<c>{ "display", "xAnchor", "x", "yAnchor", "y" }</c> and, once a drag chose an edge,
+    /// <c>tuckEdge</c>), also of the boards.
+    /// </summary>
     internal static void WriteRecord(Utf8JsonWriter writer, string id, OrbPositionRecord record)
     {
         writer.WriteStartObject(id);
@@ -276,6 +282,11 @@ public static class OrbsJson
         writer.WriteNumber("x", record.X.Value);
         writer.WriteString("yAnchor", OrbAxis.KeyOf(record.Y.Anchor));
         writer.WriteNumber("y", record.Y.Value);
+        if (record.TuckEdge is { } edge)
+        {
+            writer.WriteString("tuckEdge", OrbEdges.Key(edge));
+        }
+
         writer.WriteEndObject();
     }
 
@@ -291,7 +302,10 @@ public static class OrbsJson
             return null;
         }
 
-        return new OrbPositionRecord(display, new OrbAxis(xAnchor, x), new OrbAxis(yAnchor, y)).Validated();
+        return new OrbPositionRecord(display, new OrbAxis(xAnchor, x), new OrbAxis(yAnchor, y))
+        {
+            TuckEdge = OrbEdges.Parse(ReadString(element, "tuckEdge", 16)),
+        }.Validated();
     }
 
     internal static string? ReadString(JsonElement element, string name, int maxLength) =>

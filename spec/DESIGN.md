@@ -549,18 +549,26 @@ the pointer goes to the handle. With the switch off nothing below applies: snapp
   are at least 64 pt wide and keep 12 pt apart, so the centers of two docked at one edge are at least 72 pt from each
   other along it, and an area is 68 pt long; around a corner they are farther apart still.
 - **Contrast**: Reduce Transparency: a solid body. Increase Contrast: a solid body with a 1 pt outline (white 42 % /
-  black 45 %), track and idle bar in the secondary color (50 % / 100 %), no glow. Windows high contrast: `ButtonFace`
-  with a 1 px `WindowText` outline, the bar in `Highlight`, at idle in `GrayText`.
+  black 45 %), track and idle bar in the secondary color (50 % / 100 %), no glow. Windows high contrast: `Window` with
+  a 1 px `WindowText` outline, the bar in `Highlight`, the track in `GrayText` at 60 %, at idle in `GrayText`; the
+  handle ignores the opacity setting there.
 - **Accessibility**: the handle is a button (section 7).
 - **macOS**: the handle is a panel of its own whose layers the render server keeps and animates. The window's content
   layer is drawn smaller and smaller into it (the window itself does not move), then the window is ordered out; a
   display link runs only during that motion. While the user is on another Space than the window, nothing folds or
   comes out.
-- **Windows** (not built yet): orbs and boards are GPU windows of their own, so the handle is one more small window,
-  redrawn only on change; the motion is a scale, an offset and an opacity on the window's DirectComposition visual,
-  and a tucked window is hidden and presents nothing.
-- **Linux** (not built yet): with X11 only. Under Wayland an app can neither place its windows nor read where they
-  are, so neither `settings.orb.tuck` nor `menu.tuck` is offered there and a stored `true` has no effect.
+- **Windows**: orbs and boards are GPU windows of their own, so the handle is one more small window, exactly the area in
+  which it answers, redrawn only on change; the motion is a scale, an offset and an opacity on the window's
+  DirectComposition visual, and a tucked window is hidden and presents nothing. The pointer comes from the messages of
+  the two windows; between them the cursor is read again every 0.5 s while it rests there. When the work area changes,
+  every orb and board follows at once as long as one of them tucks, and nothing is stored. A window whose handle cannot
+  be shown stays out and tries again after 10 s.
+- **Linux**: with X11 and XWayland only. Under Wayland an app can neither place its windows nor read where they are, so
+  neither `settings.orb.tuck` nor `menu.tuck` is offered there and a stored `true` has no effect. The pointer is known
+  only over the app's own windows, so the handle comes up unseen 0.1 s before the fold and covers the gap up to the
+  window. A board that tucks is dragged by the app and takes the pointer only in its square. Boards and orbs do not
+  keep apart here, so handles that would overlap move along the edge. Without a compositor the handle is an opaque
+  pill without shadow or glow, and only the pill answers.
 
 Layers 1–8 above are the v1.3 base; section 2.1 adds the silk core and the effects that build on these layers, and its
 effects-level table replaces the one that used to stand here. Effects intensity is a setting, default Standard.

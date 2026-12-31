@@ -199,7 +199,7 @@ struct AlmaSourceTests {
         #expect(update.removedAgents == [path + "#old"] && Set(source.agentStates.keys) == [path + "#new"])
         #expect(Self.keys(update) == ["alma:op_m1__1", "alma:op_m1__2"])
         #expect(update.upserts.map(\.upsert.isCompletion) == [false, true], "a call counted before is only updated")
-        #expect(update.upserts.allSatisfy(\.seeded))
+        #expect(update.upserts.allSatisfy { $0.seeded })
         try FileManager.default.removeItem(atPath: path)
         #expect(source.rediscover(todayStartMs: Self.dayStart, deduper: &deduper).removedAgents == [path + "#new"])
         #expect(!source.detected)

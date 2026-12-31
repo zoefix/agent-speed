@@ -160,7 +160,8 @@ class Snapshot:
 
     def foreign(self, provider):
         """Another agent's requests (METRICS 4.25 *Other agents' requests are left out*)."""
-        return provider == ACP or self.types.get(provider) == ACP
+        return isinstance(provider, str) and (provider == ACP or provider.endswith("-" + ACP)) \
+            or self.types.get(provider) == ACP
 
     def provider_type(self, provider, otherwise=None):
         return text_value(self.types.get(provider)) or text_value(otherwise)

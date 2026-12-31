@@ -146,13 +146,18 @@ if(AGENTSPEED_BUILD_APP)
         app/alma_settings_test.cpp
         app/board_fade_test.cpp
         app/board_resting_test.cpp
+        app/board_tuck_test.cpp
         app/character_library_test.cpp
         app/character_live_test.cpp
         app/character_quota_test.cpp
         app/character_readings_test.cpp
         app/codebuddy_settings_test.cpp
         app/commandcode_settings_test.cpp
+        app/desktop_accessibility_test.cpp
         app/devin_settings_test.cpp
+        app/edge_handle_look_test.cpp
+        app/edge_tuck_core_test.cpp
+        app/edge_tuck_geometry_test.cpp
         app/history_metric_test.cpp
         app/lan_loopback_test.cpp
         app/minimax_settings_test.cpp
@@ -160,6 +165,7 @@ if(AGENTSPEED_BUILD_APP)
         app/orb_character_test.cpp
         app/orb_hide_idle_test.cpp
         app/orb_size_test.cpp
+        app/orb_tuck_test.cpp
         app/qoder_settings_test.cpp
         app/quota_transport_test.cpp
         app/quota_view_test.cpp
@@ -172,6 +178,7 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/board/board_view.cpp
         ../app/src/characters/character_library.cpp
         ../app/src/characters/character_transport.cpp
+        ../app/src/desktop_accessibility.cpp
         ../app/src/lan/lan_connection.cpp
         ../app/src/lan/lan_http_post.cpp
         ../app/src/lan/lan_net.cpp
@@ -183,6 +190,7 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/orb/character/character_live.cpp
         ../app/src/orb/character/character_quota.cpp
         ../app/src/orb/character/character_readings.cpp
+        ../app/src/orb/color.cpp
         ../app/src/orb/idle_fade.cpp
         ../app/src/orb/idle_hide.cpp
         ../app/src/orb/orb_idle.cpp
@@ -205,6 +213,10 @@ if(AGENTSPEED_BUILD_APP)
         ../app/src/strings.cpp
         ../app/src/system/system_usage_preview.cpp
         ../app/src/system/system_usage_service.cpp
+        ../app/src/tuck/edge_handle_look.cpp
+        ../app/src/tuck/edge_tuck_core.cpp
+        ../app/src/tuck/edge_tuck_geometry.cpp
+        ../app/src/tuck/edge_tuck_motion.cpp
     )
     set_target_properties(agentspeed_app_tests PROPERTIES AUTOMOC ON)
     # The app's string tables, as the app embeds them, for the texts in every language.

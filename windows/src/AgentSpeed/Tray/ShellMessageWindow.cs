@@ -43,6 +43,9 @@ internal sealed class ShellMessageWindow : IDisposable
 
     public event EventHandler? DisplayChanged;
 
+    /// <summary>A display's usable area changed (the taskbar moved, grew or hides itself).</summary>
+    public event EventHandler? WorkAreaChanged;
+
     /// <summary>WM_SETTINGCHANGE; the string is the lParam section name when present (for example "ImmersiveColorSet").</summary>
     public event EventHandler<string?>? SettingChanged;
 
@@ -87,6 +90,11 @@ internal sealed class ShellMessageWindow : IDisposable
                     DisplayChanged?.Invoke(this, EventArgs.Empty);
                     break;
                 case WM.SETTINGCHANGE:
+                    if (wParam == SPI.SETWORKAREA)
+                    {
+                        WorkAreaChanged?.Invoke(this, EventArgs.Empty);
+                    }
+
                     SettingChanged?.Invoke(this, lParam != 0 ? Marshal.PtrToStringUni(lParam) : null);
                     break;
                 case WM.THEMECHANGED:

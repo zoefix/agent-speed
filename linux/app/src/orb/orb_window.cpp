@@ -108,6 +108,7 @@ OrbWindow::OrbWindow(const Strings& strings, const QString& id) : QOpenGLWindow(
     });
     connect(&Appearance::instance(), &Appearance::changed, this, [this] {
         bodyDirty_ = true;
+        dressTuck();
         requestFrame();
     });
 }
@@ -121,9 +122,11 @@ OrbWindow::~OrbWindow() {
     }
 }
 
-void OrbWindow::placeAt(QPointF globalCenter) {
+void OrbWindow::placeAt(QPointF globalCenter, std::optional<tuck::Edge> tuckEdge) {
     ++placements_;
     setPosition((globalCenter - center()).toPoint());
+    tuckEdge_ = tuckEdge;
+    refreshTuck();
 }
 
 bool OrbWindow::dark() const {
@@ -155,12 +158,18 @@ QString OrbWindow::networkScope() const {
     return traffic_ == QLatin1String("machine") ? QStringLiteral("machine") : QStringLiteral("sources");
 }
 
-void OrbWindow::resizeToFootprint(QPointF discCenter) {
+void OrbWindow::resizeToFootprint(QPointF discCenter, double footprintBefore) {
+    // An orb that tucks stays docked to its edges, and so level with its handle.
+    if (tuckAtEdge_) {
+        const QRectF usable = usableArea(discCenter);
+        discCenter = tuck::redocked(discCenter, footprintBefore / 2, usable, footprint() / 2, usable);
+    }
     resize(qCeil(side()), qCeil(side()));
     ++placements_;
     setPosition((discCenter - center()).toPoint());
     bodyDirty_ = true;
     applyShape();
+    refreshTuck();
 }
 
 void OrbWindow::applyFlags() {
@@ -212,13 +221,17 @@ void OrbWindow::setShown(bool visible) {
         }
     }
     shown_ = visible;
-    if ((visible && !away_) == isVisible()) return;
-    if (visible && !openGLAvailable()) {
+    // Hidden, it has no edge handle either.
+    refreshTuck();
+    const bool onScreen = visible && !away_ && !tuck_.away();
+    if (onScreen == isVisible()) return;
+    if (onScreen && !openGLAvailable()) {
         qWarning("the floating orb needs OpenGL, which is not available here");
         return;
     }
-    if (visible) {
+    if (onScreen) {
         showInPlace();
+        refreshTuck();
     } else {
         hide();
         frameTimer_.stop();
@@ -256,6 +269,7 @@ void OrbWindow::apply(const OrbConfig& config, const QString& name, int redline)
         applyFlags();
     }
     opacity_ = config.opacity;
+    tuckAtEdge_ = config.tuckAtEdge;
     idle_.configure(config.fadeWhenIdle, config.hideWhenIdle, now());
     const QStringList sources = config.sources.value_or(QStringList());
     const QString theme = config.titleTheme.value_or(QString());
@@ -269,6 +283,8 @@ void OrbWindow::apply(const OrbConfig& config, const QString& name, int redline)
     gauge_.setRedline(redline);
     applyOpacity();
     updateIdle();
+    dressTuck();
+    refreshTuck();
     updateLabel();
     if (unitChanged) announceUnit();
     if (changed || readoutsChanged) requestFrame();
@@ -311,24 +327,40 @@ void OrbWindow::setHighlighted(bool on) {
     if (on == highlighted_) return;
     highlighted_ = on;
     requestFrame();
+    refreshTuck();
 }
 
-// The orb's opacity, × 55 % while every source is unavailable, × the fade or the hide when idle (DESIGN 2, 2b).
+void OrbWindow::setMenuOpen(bool open) {
+    menuOpen_ = open;
+    refreshTuck();
+}
+
+void OrbWindow::setChipShown(bool shown) {
+    if (shown == chipShown_) return;
+    chipShown_ = shown;
+    refreshTuck();
+}
+
+// The orb's opacity, × 55 % while every source is unavailable, × the fade or the hide when idle, × what the way into its
+// edge handle leaves (DESIGN 2, 2b).
 void OrbWindow::applyOpacity() {
-    const double opacity = opacity_ * (unavailable_.isEmpty() ? 1.0 : 0.55) * fadeMotion_.factor() * hideMotion_.factor();
+    const double opacity = opacity_ * (unavailable_.isEmpty() ? 1.0 : 0.55) * fadeMotion_.factor() * hideMotion_.factor() * tuckShare_;
     // Exact, so a fade ends at its value (the 0.12 s return's last step is smaller than any threshold).
     if (QWindow::opacity() != opacity) setOpacity(opacity);
 }
 
-// Fade and hide when idle (DESIGN 2): the orb's tier idle for 60 s. Activity brings it back, and so do hover and a drag
-// while it is on the screen.
+// Fade and hide when idle (DESIGN 2): the orb's tier idle for 60 s. Activity brings it back, and so do hover, the pointer
+// at its edge handle and a drag while it is on the screen.
 void OrbWindow::updateIdle(bool cut) {
     const bool wasHidden = idle_.hidden();
-    if (!idle_.update(gauge_.tier() == Tier::Idle, hovered_ || dragging_, !away_, now())) return;
+    if (!idle_.update(gauge_.tier() == Tier::Idle, hovered_ || dragging_ || tuck_.pointed(), !away_, now())) return;
     fadeMotion_.setFaded(idle_.faded(), cut);
     if (idle_.hidden() == wasHidden) return;
+    // Tucked away there is no orb to fade out: it goes at once, and its handle with it.
+    const bool wasTucked = tuck_.tucked();
     if (!idle_.hidden()) comeBack();
-    hideMotion_.setHidden(idle_.hidden(), cut);
+    refreshTuck();
+    hideMotion_.setHidden(idle_.hidden(), cut || wasTucked);
     emit idleHiddenChanged(id_);
 }
 
@@ -350,12 +382,74 @@ void OrbWindow::comeBack() {
     if (shown_ && openGLAvailable()) showInPlace();
 }
 
+// ---- tuck into the edge (DESIGN 2)
+
+// Where the orb rests, whether it may go into the edge there, what keeps it out, and the pointer.
+void OrbWindow::refreshTuck() {
+    const bool moving = dragging_ || follow_.isActive() || (snap_ && snap_->state() == QAbstractAnimation::Running);
+    std::optional<tuck::Place> place;
+    // A click-through orb takes no pointer, so none could keep it out once it came back.
+    if (tuckAtEdge_ && !clickThrough_ && !moving) place = tuck::restingPlace(tuckEdge_, discCenter(), diameter() / 2);
+    tuck_.update({place, shown_ && !away_ && !idle_.hidden(), moving || menuOpen_ || chipShown_ || highlighted_, pointerInside_ || hovered_});
+}
+
+// The window stays where it is: its picture shrinks into the handle, which lies in the window's margin.
+void OrbWindow::drawTucking(const tuck::Place& place, const tuck::Frame& frame) {
+    const double r = diameter() / 2;
+    const QRectF disc(center().x() - r, center().y() - r, 2 * r, 2 * r);
+    picture_ = frame.drawn == place.body ? QRectF()
+                                         : tuck::pictureIn(QRectF(0, 0, side(), side()), disc, frame.drawn.translated(disc.topLeft() - place.body.topLeft()));
+    tuckShare_ = frame.windowShare;
+    applyOpacity();
+    requestFrame();
+}
+
+void OrbWindow::leaveForHandle() {
+    pointerInside_ = false;
+    hide();
+    frameTimer_.stop();
+    wakeTimer_.stop();
+}
+
+void OrbWindow::returnFromHandle() {
+    if (shown_) showInPlace();
+}
+
+void OrbWindow::tuckChanged() { emit tuckedChanged(id_); }
+
+void OrbWindow::handlePointed() { updateIdle(); }
+
+// Just inside the shape of applyShape(), so that rounding leaves no gap around it.
+QRegion OrbWindow::pointerRegion() const {
+    const QPointF c = discCenter();
+    if (isCharacter()) {
+        const auto box = agentspeed::character::footprint::characterBounds(footprint());
+        return QRectF(c.x() + box.x, c.y() + box.y, box.width, box.height).toRect().adjusted(1, 1, -1, -1);
+    }
+    const double r = diameter_ / 2 - 2;
+    return QRegion(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r).toRect(), QRegion::Ellipse);
+}
+
+tuck::Reading OrbWindow::handleReading() const {
+    if (gauge_.tier() == Tier::Idle) return {};
+    return {heat::of(gauge_.value(), gauge_.redline()), gauge_.tier() >= Tier::Overdrive};
+}
+
+// DESIGN 7: the orb's name, or the app's for a single orb of all sources, and its speed.
+QString OrbWindow::handleLabel() const {
+    const QString speed = unavailable_.isEmpty() ? format::speed(gauge_.value()) : QStringLiteral("–");
+    return strings_.fmt(QStringLiteral("a11y.tuck.handle"), {name_.isEmpty() ? strings_.t(QStringLiteral("app.name")) : name_, speed});
+}
+
+void OrbWindow::dressTuck() { tuck_.dress(alwaysOnTop_, opacity_, dark()); }
+
 void OrbWindow::setDiameter(double diameter) {
     diameter = std::clamp(diameter, 64.0, 240.0);
     if (std::abs(diameter - diameter_) < 0.01) return;
     const QPointF discCenter = QPointF(position()) + center();
+    const double footprintBefore = footprint();
     diameter_ = diameter;
-    resizeToFootprint(discCenter);
+    resizeToFootprint(discCenter, footprintBefore);
     requestFrame();
 }
 
@@ -395,7 +489,7 @@ void OrbWindow::setStyle(const QString& key) {
     // Changing to or from `character` resizes the orb like a size change; the crossfade would span two sizes.
     if (std::abs(footprint() - footprintBefore) > 0.01) {
         outgoing_.reset();
-        resizeToFootprint(discCenter);
+        resizeToFootprint(discCenter, footprintBefore);
     }
     styleChangedAt_ = t;
     bodyDirty_ = true;
@@ -518,6 +612,7 @@ void OrbWindow::applySnapshot(const QVariantMap& snap) {
     }
     gauge_.update(unavailable_.isEmpty() ? snap.value(QStringLiteral("liveOutput")).toDouble() : 0.0, t);
     updateIdle();
+    tuck_.readingChanged();
     if (dimChanged) applyOpacity();
     const auto e = effects();
     bool events = false;
@@ -953,7 +1048,7 @@ void OrbWindow::renderFrame() {
     addHighlight(scene_, f);
 
     const qint64 built = profile ? profileTimer.nsecsElapsed() : 0;
-    renderer_.render(scene_, QSizeF(side(), side()), dpr, center());
+    renderer_.render(scene_, QSizeF(side(), side()), dpr, center(), picture_);
     if (profile) {
         static int frames = 0;
         static qint64 buildNs = 0, renderNs = 0;
@@ -1048,12 +1143,14 @@ void OrbWindow::drawStyle(Style& style, Frame f, const ReadoutContent& content, 
 
 bool OrbWindow::event(QEvent* event) {
     if (event->type() == QEvent::Leave) {
+        pointerInside_ = false;
         setHovered(false);
         setUnitHover(false);
-        pointerInside_ = false;
+        refreshTuck();
     } else if (event->type() == QEvent::Enter) {
         pointerInside_ = true;
         pointerAt_ = static_cast<QEnterEvent*>(event)->position();
+        refreshTuck();
     }
     return QOpenGLWindow::event(event);
 }
@@ -1077,6 +1174,7 @@ void OrbWindow::setHovered(bool hovered) {
     updateIdle();
     emit hoverChanged(id_, hovered);
     requestFrame();
+    refreshTuck();
 }
 
 // The unit line (the value without one: `minimal`, orbs below 96 pt), grown to at least 44 × 20 pt: a single click
@@ -1129,6 +1227,7 @@ void OrbWindow::beginDrag(QPointF global) {
     pressGlobal_ = global;
     pressPosition_ = position();
     pressAt_ = now();
+    refreshTuck();
 }
 
 void OrbWindow::dragTo(QPointF global) {
@@ -1152,6 +1251,7 @@ void OrbWindow::endDrag() {
         emit dragChanged(id_, false);
         settle();
     }
+    refreshTuck();
 }
 
 void OrbWindow::mousePressEvent(QMouseEvent* event) {
@@ -1174,11 +1274,14 @@ void OrbWindow::mousePressEvent(QMouseEvent* event) {
     pressPosition_ = position();
     pressAt_ = now();
     setCursor(Qt::ClosedHandCursor);
+    refreshTuck();
 }
 
 void OrbWindow::mouseMoveEvent(QMouseEvent* event) {
+    const bool entered = !pointerInside_;
     pointerInside_ = true;
     pointerAt_ = event->position();
+    if (entered) refreshTuck();
     if (!dragging_) {
         const bool inside = insideDisc(event->position());
         setHovered(inside);
@@ -1245,6 +1348,9 @@ void OrbWindow::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() != Qt::LeftButton || !dragging_) return;
     dragging_ = false;
     characterLive_->dragging = false;
+    // Where the orb was pulled away from under the pointer, its leaving was not announced while the button was down.
+    pointerInside_ = insideDisc(event->position());
+    if (!pointerInside_) setHovered(false);
     if (const auto delay = figureClick_.up(now(), event->position().x(), event->position().y(), moved_)) {
         figureTimer_.start(static_cast<int>(std::ceil((std::max(0.01, *delay) + 0.005) * 1000)));
     }
@@ -1256,6 +1362,7 @@ void OrbWindow::mouseReleaseEvent(QMouseEvent* event) {
     } else if (pressOnUnit_ && now() - pressAt_ < 0.5) {
         unitTimer_.start(QGuiApplication::styleHints()->mouseDoubleClickInterval());
     }
+    refreshTuck();
 }
 
 void OrbWindow::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -1270,9 +1377,7 @@ void OrbWindow::mouseDoubleClickEvent(QMouseEvent* event) {
 // (within 8 pt, discs within 64 pt), which never pulls a disc off an edge it is docked to.
 QPointF OrbWindow::snapped(QPointF c, bool release, std::vector<QLineF>* guides) const {
     const double r = diameter_ / 2;
-    QScreen* target = QGuiApplication::screenAt(c.toPoint());
-    if (!target) target = screen();
-    const QRectF avail = target->availableGeometry();
+    const QRectF avail = usableArea(c);
     bool dockX = false, dockY = false;
     if (release) {
         if (c.x() - r - avail.left() < kSnapReach) c.setX(avail.left() + kSnapMargin + r), dockX = true;
@@ -1328,9 +1433,16 @@ QPointF OrbWindow::snapped(QPointF c, bool release, std::vector<QLineF>* guides)
     return c;
 }
 
-// Release springs into place (≈ 0.35 s), then the manager records the position.
+QRectF OrbWindow::usableArea(QPointF at) const {
+    const QScreen* display = QGuiApplication::screenAt(at.toPoint());
+    return (display ? display : screen())->availableGeometry();
+}
+
+// Release springs into place (≈ 0.35 s), then the manager records the position and the edge the drag chose.
 void OrbWindow::settle() {
-    const QPointF goal = snapped(discCenter(), true);
+    const QPointF released = discCenter();
+    const QPointF goal = snapped(released, true);
+    tuckEdge_ = tuck::chosenEdge(released, goal, diameter() / 2, usableArea(released));
     const QPoint target = (goal - center()).toPoint();
     if (target == position()) {
         emit moved(id_);
@@ -1342,7 +1454,10 @@ void OrbWindow::settle() {
     animation->setDuration(360);
     animation->setEasingCurve(QEasingCurve::OutBack);
     connect(animation, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) { setPosition(v.toPoint()); });
-    connect(animation, &QVariantAnimation::finished, this, [this] { emit moved(id_); });
+    connect(animation, &QVariantAnimation::finished, this, [this] {
+        emit moved(id_);
+        refreshTuck();
+    });
     snap_ = animation;
     animation->start(QAbstractAnimation::DeleteWhenStopped);
 }

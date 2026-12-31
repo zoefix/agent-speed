@@ -397,7 +397,7 @@ void Renderer::setBlend(Blend blend) {
     glBlendFuncSeparate(GL_ONE, blend == Blend::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
 
-void Renderer::render(const Scene& scene, QSizeF viewport, double dpr, QPointF center) {
+void Renderer::render(const Scene& scene, QSizeF viewport, double dpr, QPointF center, const QRectF& into) {
     ++frame_;
     GLint target = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &target);
@@ -407,7 +407,13 @@ void Renderer::render(const Scene& scene, QSizeF viewport, double dpr, QPointF c
         return b.kind == Scene::Batch::Kind::LedField && b.mode == 0;
     });
     if (silk) renderSilk(scene, dpr, static_cast<unsigned int>(target));
-    glViewport(0, 0, qCeil(viewport.width() * dpr), qCeil(viewport.height() * dpr));
+    if (into.isEmpty()) {
+        glViewport(0, 0, qCeil(viewport.width() * dpr), qCeil(viewport.height() * dpr));
+    } else {
+        // Counted from the bottom.
+        glViewport(qRound(into.x() * dpr), qCeil(viewport.height() * dpr) - qRound(into.bottom() * dpr), qMax(1, qRound(into.width() * dpr)),
+                   qMax(1, qRound(into.height() * dpr)));
+    }
     glClearColor(0, 0, 0, 0);
     glClear(GL_COLOR_BUFFER_BIT);
     if (!ready_) return;

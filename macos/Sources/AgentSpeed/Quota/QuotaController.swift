@@ -227,7 +227,7 @@ final class QuotaController {
     func refreshBridgeStatus() {
         readsLocalNext = true
         guard isLive, settings.quotaClaudeCli else { return }
-        worker.perform({ $0.status() }) { status in
+        worker.perform({ $0.status() }) { [weak self] status in
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated { self?.apply(status: status) }
             }
@@ -268,7 +268,7 @@ final class QuotaController {
             scanProcesses: every15s && tableApps == nil && (wantsCard || barSource != nil || !settings.quotaRoutes.isEmpty)
         )
         roundInFlight = true
-        worker.run(request) { result in
+        worker.run(request) { [weak self] result in
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated { self?.apply(result) }
             }
@@ -330,7 +330,7 @@ final class QuotaController {
             return
         }
         bridgeFailure = nil
-        worker.perform({ $0.turnOn(helper: helper) }) { outcome in
+        worker.perform({ $0.turnOn(helper: helper) }) { [weak self] outcome in
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }

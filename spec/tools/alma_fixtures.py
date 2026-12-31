@@ -413,7 +413,8 @@ def write_data(base):
         call("op_th-retry--m1__2", a6, at(10, 46), 710, 40, model="claude-opus-5-6", provider="anthropic",
              start=at(10, 45, 10))])
 
-    # th-acp: Claude Code over ACP, with a side call and a sub-agent of its own. Nothing of it counts.
+    # th-acp: Claude Code over ACP, with a side call and a sub-agent of its own, then Codex over one of Alma's own entries,
+    # whose provider was deleted since. Nothing of it counts.
     db.thread("th-acp", "ws-atlas")
     db.op("th-acp", "th-acp--m1", at(10, 50), AGENT + ":default", AGENT)
     db.step("th-acp--m1", at(10, 50, 9), 9000, "call_tool", (0, 0, 0, 0, 0))
@@ -423,6 +424,11 @@ def write_data(base):
     db.aux("aux_acp", "tool", AGENT + ":default", "th-acp", (700, 7, 0, 0, 0), at(10, 51, 10))
     db.op("th-acp", "sub_task-2", at(10, 50, 1), "default", "acp", surface="subagent")
     db.step("sub_task-2", at(10, 50, 2), 1000, "call_llm", (4000, 90, 0, 0, 0))
+    db.op("th-acp", "th-acp--m3", at(10, 52), "codex-acp:gpt-6.3-astra", "codex-acp")
+    db.step("th-acp--m3", at(10, 52, 8), 8000, "call_llm", (6000, 120, 5000, 0, 60))
+    db.end("th-acp--m3", "completed", at(10, 52, 8, 10))
+    db.usage("th-acp--m4", "th-acp", "codex-acp:gpt-6.3-astra", (9000, 180, 8000, 0, 0), at(10, 53), at(10, 53, 9))
+    db.aux("aux_acp-2", "tool", "codex-acp:gpt-6.3-astra", "th-acp", (800, 8, 0, 0, 0), at(10, 53, 10))
 
     # th-deleted: deleted in Alma (no thread row), counts of an old version, broken times.
     a7 = label + "#th-deleted"

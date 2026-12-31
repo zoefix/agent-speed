@@ -209,11 +209,22 @@ ColumnLayout {
         }
         SettingsRow {
             label: S.tr2(S.rev, "settings.orb.fadeIdle")
-            divider: false
+            divider: orbs.canTuck
             ToggleSwitch {
                 label: S.tr2(S.rev, "settings.orb.fadeIdle")
                 checked: group.current ? group.current.fadeWhenIdle : false
                 onToggled: (on) => boardStore.set(group.current.id, "fadeWhenIdle", on)
+            }
+        }
+        SettingsRow {
+            visible: orbs.canTuck
+            label: S.tr2(S.rev, "settings.orb.tuck")
+            caption: S.tr2(S.rev, "settings.orb.tuckHint")
+            divider: false
+            ToggleSwitch {
+                label: S.tr2(S.rev, "settings.orb.tuck")
+                checked: group.current ? group.current.tuckAtEdge : false
+                onToggled: (on) => boardStore.set(group.current.id, "tuckAtEdge", on)
             }
         }
     }

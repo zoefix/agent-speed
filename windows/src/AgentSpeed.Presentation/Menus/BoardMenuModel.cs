@@ -11,8 +11,8 @@ namespace AgentSpeed.Presentation.Menus;
 /// <summary>
 /// The context menu of one board (DESIGN 2c, Interaction and window): header (style name and sources); <c>share.menu</c> ▸
 /// (SHARE 7); <c>boards.style</c> ▸, <c>orbs.sources</c> ▸, <c>boards.readouts</c> ▸ (the live metrics), <c>menu.size</c> ▸ S / M / L, <c>menu.effects</c> ▸ (global);
-/// <c>menu.alwaysOnTop</c>, <c>menu.clickThrough</c>; <c>boards.add</c>, <c>boards.remove</c>; <c>menu.dashboard</c>,
-/// <c>boards.settings</c>.
+/// <c>menu.alwaysOnTop</c>, <c>menu.clickThrough</c>, <c>menu.tuck</c>; <c>boards.add</c>, <c>boards.remove</c>;
+/// <c>menu.dashboard</c>, <c>boards.settings</c>.
 /// </summary>
 public static class BoardMenuModel
 {
@@ -59,6 +59,7 @@ public static class BoardMenuModel
             MenuSeparator.Instance,
             Toggle(localizer["menu.alwaysOnTop"], board.AlwaysOnTop, new MenuAction.SetBoardAlwaysOnTop(id, !board.AlwaysOnTop)),
             Toggle(localizer["menu.clickThrough"], board.ClickThrough, new MenuAction.SetBoardClickThrough(id, !board.ClickThrough)),
+            Toggle(localizer["menu.tuck"], board.TuckAtEdge, new MenuAction.SetBoardTuckAtEdge(id, !board.TuckAtEdge)),
             MenuSeparator.Instance,
             AddRow(document, id, localizer),
             new MenuRow(localizer["boards.remove"]) { Action = new MenuAction.RemoveBoard(id) },
