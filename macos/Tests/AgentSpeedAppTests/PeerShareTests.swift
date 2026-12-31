@@ -14,10 +14,12 @@ struct PeerShareTests {
         return AppSettings(defaults: defaults)
     }
 
-    @Test func sharingIsOnUntilTurnedOff() {
+    @Test func sharingRequiresOptInAndRemembersTheChoice() {
         let settings = Self.settings()
-        #expect(settings.peerShareEnabled)
+        #expect(!settings.peerShareEnabled)
         #expect(settings.networkEnabled)
+        settings.peerShareEnabled = true
+        #expect(AppSettings(defaults: settings.storage).peerShareEnabled)
         settings.peerShareEnabled = false
         #expect(!AppSettings(defaults: settings.storage).peerShareEnabled)
     }
@@ -57,6 +59,10 @@ struct PeerShareTests {
         controller.noteLocalHistory(PeerLocalHistory(days: [day("2026-12-18", host: RemoteHost.localId),
                                                              day("2026-12-17", host: "box")], perf: [], analyzed: 7))
         controller.activate(monitor: monitor)
+        #expect(controller.phase == .stopped)
+        #expect(!fm.fileExists(atPath: path))
+        #expect(!controller.feedAttached)
+        settings.peerShareEnabled = true
         try await waitFor { controller.phase == .listening }
         #expect(!controller.feedAttached)
         #expect(try fm.attributesOfItem(atPath: path)[.posixPermissions] as? Int == 0o600)

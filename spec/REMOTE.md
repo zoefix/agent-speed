@@ -651,7 +651,7 @@ already uses.
 
 ### 13.1 Sharing this Mac
 
-The setting `peerShareEnabled` (UserDefaults, absent means on) is Settings → Remote Hosts → Share This Mac. It does
+The setting `peerShareEnabled` (UserDefaults, absent means off) is Settings → Remote Hosts → Share This Mac. It does
 nothing while `networkEnabled` is off: the socket is closed and the row says to turn the network switch on in About.
 Quitting the app closes the socket too.
 

@@ -184,8 +184,8 @@ private struct PeerLineBuffer {
 /// new `nc` exits 1. Directory mode is 0700 and the socket mode is 0600, both owned by this uid; a peer
 /// whose `getpeereid` uid differs is dropped. There is no TCP listener.
 public final class PeerSocketServer: @unchecked Sendable {
-    /// Sharing defaults on and still obeys the network master switch. The app calls `stop` when this is false.
-    public static func shouldListen(networkEnabled: Bool, sharingEnabled: Bool = true) -> Bool {
+    /// Sharing defaults off and still obeys the network master switch. The app calls `stop` when this is false.
+    public static func shouldListen(networkEnabled: Bool, sharingEnabled: Bool = false) -> Bool {
         networkEnabled && sharingEnabled
     }
 

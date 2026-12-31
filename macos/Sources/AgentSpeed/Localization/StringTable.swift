@@ -486,7 +486,7 @@ enum StringTable {
         "mac.remote.share": Entry("共享這台 Mac", "共享这台 Mac", "Share This Mac", "この Mac を共有"),
         "mac.remote.share.enabled": Entry("讓其他 Mac 讀取", "让其他 Mac 读取", "Let other Macs read", "他の Mac に読み取らせる"),
         "mac.remote.share.footnote": Entry("分享速度、用量、額度和專案路徑，不含對話內容。共享不會主動連線。", "共享速度、用量、额度和项目路径，不含对话内容。共享不会主动发起连接。", "Shares speed, usage, quotas and project paths without conversation content. Sharing never initiates a connection.", "速度、使用量、利用枠、プロジェクトのパスを共有します。会話内容は含みません。共有のためにこの Mac から接続することはありません。"),
-        "mac.remote.share.hint": Entry("預設開啟。對方用你已有的 SSH 來讀。", "默认开启。对方用你已有的 SSH 来读。", "On by default. The other Mac reads over SSH you already use.", "既定でオンです。相手はいつもの SSH で読み取ります。"),
+        "mac.remote.share.hint": Entry("預設關閉。對方用你已有的 SSH 來讀。", "默认关闭。对方用你已有的 SSH 来读。", "Off by default. The other Mac reads over SSH you already use.", "既定でオフです。相手はいつもの SSH で読み取ります。"),
         "mac.remote.share.status.directory": Entry("無法建立 ~/.cache/agent-speed。確認你的帳戶能新建這個資料夾，然後結束再打開 Agent Speed。", "无法创建 ~/.cache/agent-speed。确认你的账户能新建这个文件夹，然后退出再打开 Agent Speed。", "Couldn’t create ~/.cache/agent-speed. Make sure your account can create that folder, then quit and reopen Agent Speed.", "~/.cache/agent-speed を作成できません。このフォルダを作れることを確認し、Agent Speed を終了して開き直してください。"),
         "mac.remote.share.status.listening": Entry("其他 Mac 現在可以透過 SSH 讀取。", "其他 Mac 现在可以通过 SSH 读取。", "Other Macs can read this Mac over SSH.", "他の Mac が SSH で読み取れる状態です。"),
         "mac.remote.share.status.networkOff": Entry("網路已關閉。到「關於」打開網路後才會共享。", "网络已关闭。到“关于”打开网络后才会共享。", "Network access is off. Turn it on in About to share this Mac.", "ネットワークはオフです。「情報」でオンにすると、この Mac を共有します。"),

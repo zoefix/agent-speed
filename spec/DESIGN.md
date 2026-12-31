@@ -4981,7 +4981,7 @@ fit ten tabs in every language). Grouped `Form`:
 3. **Footnote** — `mac.remote.footnote` on macOS: the user's own SSH configuration and keys are used. A Mac runs
    Agent Speed with sharing enabled. A Linux host (x86_64, ARM64) gets a small read-only program in
    `~/.cache/agent-speed`. Other platforms retain `remote.footnote`. Above the list, macOS
-   adds Share This Mac (`mac.remote.share`, REMOTE 13): the switch `mac.remote.share.enabled` is on by default and
+   adds Share This Mac (`mac.remote.share`, REMOTE 13): the switch `mac.remote.share.enabled` is off by default and
    is disabled while the network master switch is off, with `mac.remote.share.status.networkOff` telling the user to
    turn network on in About. `mac.remote.share.footnote` mentions speed, usage, quotas and project paths. Sharing never
    initiates a connection. While the switch is on, one status line: green `listening`, a breathing dot while opening, or red

@@ -86,7 +86,7 @@ final class AppSettings {
 
     /// NETWORK 1: off, nothing is ever requested (updates, prices, rates) and this Mac is not shared.
     var networkEnabled: Bool { didSet { store(networkEnabled, .networkEnabled) } }
-    /// REMOTE 13: another Mac may read this Mac over SSH. On by default; the network switch still closes it.
+    /// REMOTE 13: another Mac may read this Mac over SSH. Off by default; the network switch still closes it.
     var peerShareEnabled: Bool { didSet { store(peerShareEnabled, .peerShareEnabled) } }
     /// NETWORK 3: sync the price table daily.
     var syncPrices: Bool { didSet { store(syncPrices, .syncPrices) } }
@@ -203,7 +203,7 @@ final class AppSettings {
             ?? Self.legacyLocations(defaults)
         autoCheckUpdates = defaults.object(forKey: Key.autoCheckUpdates.rawValue) as? Bool ?? true
         networkEnabled = defaults.object(forKey: Key.networkEnabled.rawValue) as? Bool ?? true
-        peerShareEnabled = defaults.object(forKey: Key.peerShareEnabled.rawValue) as? Bool ?? true
+        peerShareEnabled = defaults.object(forKey: Key.peerShareEnabled.rawValue) as? Bool ?? false
         syncPrices = defaults.object(forKey: Key.syncPrices.rawValue) as? Bool ?? true
         currency = CurrencyTable.bundled.currencyOrUSD(defaults.string(forKey: Key.currency.rawValue) ?? "").code
         liveUnit = LiveUnit(rawValue: defaults.string(forKey: Key.liveUnit.rawValue) ?? "") ?? .tokens

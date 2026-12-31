@@ -727,10 +727,10 @@
     "ja": "他の Mac に読み取らせる"
   },
   "mac.remote.share.hint": {
-    "zh-Hant": "預設開啟。對方用你已有的 SSH 來讀。",
-    "zh-Hans": "默认开启。对方用你已有的 SSH 来读。",
-    "en": "On by default. The other Mac reads over SSH you already use.",
-    "ja": "既定でオンです。相手はいつもの SSH で読み取ります。"
+    "zh-Hant": "預設關閉。對方用你已有的 SSH 來讀。",
+    "zh-Hans": "默认关闭。对方用你已有的 SSH 来读。",
+    "en": "Off by default. The other Mac reads over SSH you already use.",
+    "ja": "既定でオフです。相手はいつもの SSH で読み取ります。"
   },
   "mac.remote.share.footnote": {
     "zh-Hant": "分享速度、用量、額度和專案路徑，不含對話內容。共享不會主動連線。",

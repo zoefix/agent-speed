@@ -254,7 +254,7 @@ Only for hosts the user added in Settings → 遠端主機 (`spec/REMOTE.md`). T
   Never conversation content.
 - **Live reporting** (section 6) may include the hosts' agents in the speed, tokens and models it already sends; it
   never sends a host name, destination, path or anything about the SSH connection.
-- **macOS share** (REMOTE 13): while Share This Mac is on (the default) and the master switch is on, the Mac app
+- **macOS share** (REMOTE 13): while Share This Mac is on (off by default) and the master switch is on, the Mac app
   listens on the Unix socket `~/.cache/agent-speed/peer.sock` (directory 0700, socket 0600) so another Mac can read
   this Mac through SSH. It is not a TCP port. The app still opens no connection of its own for sharing. The master
   switch off, the share switch off, or quitting closes the socket. Linux and Windows do not open it.

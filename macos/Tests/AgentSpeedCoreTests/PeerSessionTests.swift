@@ -215,8 +215,8 @@ struct PeerSessionTests {
         let bytes = hub.line(id, Data(startLine(sources: "").dropLast()), nowMs: now)
         let text = bytes.map { String(decoding: $0, as: UTF8.self) } ?? ""
         #expect(text.contains("\"t\":\"hello\""))
-        #expect(PeerSocketServer.shouldListen(networkEnabled: false) == false)
-        #expect(PeerSocketServer.shouldListen(networkEnabled: true))
+        #expect(PeerSocketServer.shouldListen(networkEnabled: false, sharingEnabled: true) == false)
+        #expect(PeerSocketServer.shouldListen(networkEnabled: true, sharingEnabled: true))
     }
 }
 
