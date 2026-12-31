@@ -251,7 +251,7 @@ public class PaletteTests
     [InlineData(SourceKind.CommandCode, "#B675C6")]
     [InlineData(SourceKind.QianwenGo, "#793AFA")]
     [InlineData(SourceKind.MinimaxCode, "#D10065")]
-    [InlineData(SourceKind.Alma, "#00766A")]
+    [InlineData(SourceKind.Alma, "#007667")]
     public void SourceColorsMatchDesign(SourceKind source, string hex)
     {
         Assert.Equal(hex, HeatPalette.SourceColor(source).ToHex());

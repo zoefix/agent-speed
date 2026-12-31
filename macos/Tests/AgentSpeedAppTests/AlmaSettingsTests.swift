@@ -46,7 +46,7 @@ struct AlmaSettingsTests {
     }
 
     @Test func colorCodeAndStrings() {
-        #expect(SourceKind.alma.tint == RGBColor(hex: 0x00766A))
+        #expect(SourceKind.alma.tint == RGBColor(hex: 0x007667))
         #expect(HistoryCSV.sourceID(.alma) == "alma")
         for language in [LanguagePreference.zhHant, .zhHans, .en, .ja] {
             let l10n = Localizer(preference: language)

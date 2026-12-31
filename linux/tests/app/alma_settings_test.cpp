@@ -109,8 +109,8 @@ TEST_F(AlmaSettings, AddFolderAcceptsADataFolder) {
 }
 
 TEST_F(AlmaSettings, ColorOrderAndStrings) {
-    EXPECT_EQ(sourceColor(QStringLiteral("alma")).name().toUpper(), QStringLiteral("#00766A"));
-    EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR "/qml/Theme.qml")).contains(QStringLiteral("alma: \"#00766A\"")));
+    EXPECT_EQ(sourceColor(QStringLiteral("alma")).name().toUpper(), QStringLiteral("#007667"));
+    EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR "/qml/Theme.qml")).contains(QStringLiteral("alma: \"#007667\"")));
     for (const auto* qml : {"/qml/HistoryWindow.qml", "/qml/Dashboard.qml", "/qml/BoardsGroup.qml"}) {
         EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR) + QLatin1String(qml)).contains(QStringLiteral("\"alma\"]"))) << qml << ": last in the source order";
     }

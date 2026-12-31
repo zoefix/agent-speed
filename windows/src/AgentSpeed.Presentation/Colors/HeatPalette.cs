@@ -100,7 +100,7 @@ public static class HeatPalette
         SourceKind.CommandCode => Rgba.FromHex("#B675C6"),
         SourceKind.QianwenGo => Rgba.FromHex("#793AFA"),
         SourceKind.MinimaxCode => Rgba.FromHex("#D10065"),
-        SourceKind.Alma => Rgba.FromHex("#00766A"),
+        SourceKind.Alma => Rgba.FromHex("#007667"),
         _ => Neutral,
     };
 

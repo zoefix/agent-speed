@@ -76,7 +76,7 @@ public sealed class AlmaSettingsTests
     [Fact]
     public void ColorsIdsAndStrings()
     {
-        Assert.Equal("#00766A", HeatPalette.SourceColor(SourceKind.Alma).ToHex());
+        Assert.Equal("#007667", HeatPalette.SourceColor(SourceKind.Alma).ToHex());
         Assert.Equal("alma", HistoryCsv.SourceId(SourceKind.Alma));
         Assert.Equal("alma", ReportBody.SourceId(SourceKind.Alma));
         Assert.Equal("alma", OrbSources.KeyOf(SourceKind.Alma));
