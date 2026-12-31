@@ -180,7 +180,7 @@ std::string answer(const std::string& id, const std::string& createdAt, int outp
     return R"({"type":"message","role":"assistant","id":")" + id + R"(","createdAt":")" + createdAt +
            R"(","meta":{"status":"complete","modelId":"nova-large","responseDurationMs":1000,"usage":{"inputTokens":100,"outputTokens":)" +
            std::to_string(output) + R"(,"cacheReadTokens":0,"cacheWriteTokens":0,"operationId":")" + id +
-           R"("}},"blocks":[{"type":"text","text":"(never read)"}]})" + "\n";
+           R"x("}},"blocks":[{"type":"text","text":"(never read)"}]})x" + "\n";
 }
 
 std::string effortOf(const AgentInfo& agent) { return effort_speed::current(ModeKind::Effort, agent.modes, agent.sessionModes, agent.configuredModes).mode; }
