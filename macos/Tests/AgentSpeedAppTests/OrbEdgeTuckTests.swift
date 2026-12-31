@@ -300,6 +300,8 @@ struct OrbEdgeTuckTests {
         defer { stage.close() }
         let model = stage.base.model
         func label(_ name: String) -> String { model.l10n("a11y.tuck.handle", name, SpeedFormat.speed(128)) }
+        // Names are written in the model's language.
+        model.orbs.activate(model: model)
         stage.base.gauge.snap(to: 128, now: Clock.now)
         #expect(stage.tuck.handleView.accessibilityLabel() == label(model.l10n("app.name")))
         model.orbs.add(copying: stage.window.id)
