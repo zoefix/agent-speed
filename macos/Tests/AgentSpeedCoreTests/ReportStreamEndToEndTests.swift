@@ -3,7 +3,7 @@ import Testing
 @testable import AgentSpeedCore
 
 /// The WebSocket transport against `spec/tools/report_server.py --websocket` on loopback (METRICS 11.9): the real
-/// URLSession connection, the signed upgrade and reports, the service's answers, and the stream session driving its
+/// connection, the signed upgrade and reports, the service's answers, and the stream session driving its
 /// scheduler. Never reaches beyond 127.0.0.1.
 @Suite(.serialized, .enabled(if: ReferencePython.available))
 struct ReportStreamEndToEndTests {
@@ -46,7 +46,7 @@ struct ReportStreamEndToEndTests {
     static func connect(_ device: Device, signer: (any ReportSigner)? = nil) -> (any ReportStreamLink, Events) {
         let events = Events()
         let settings = device.document.websocket ?? .standard
-        let link = URLSessionReportStream().link(settings: settings, queue: queue, onEvent: { events.append($0) },
+        let link = NetworkReportStream().link(settings: settings, queue: queue, onEvent: { events.append($0) },
                                                  onSigningFailure: { events.signingFailed() })
         let credentials = credentials(device, signer: signer)
         link.start { try credentials.handshake() }
@@ -104,8 +104,38 @@ struct ReportStreamEndToEndTests {
         let (link, events) = Self.connect(device, signer: SoftwareReportSigner())
         defer { link.abort() }
         let got = try await events.wait(for: 1)
-        #expect(got == [.rejected(status: 401, retryAfter: nil)])
+        guard got.count == 1, case .rejected(let status, let retryAfter, let body) = got[0] else {
+            Issue.record("not refused: \(got)")
+            return
+        }
+        #expect(status == 401 && retryAfter == nil)
+        #expect(ReportStreamRejection.classify(status: status, body: try #require(body), retryAfter: nil).code == "signature_invalid")
         #expect(ReportStreamRejection.classify(status: 401, body: nil, retryAfter: nil).code == "signature_invalid")
+    }
+
+    /// Every finished connection is freed (issue #132: the app kept one for each time the agents woke up).
+    @Test func finishedConnectionsAreFreed() async throws {
+        final class Weak { weak var link: NetworkReportStreamLink?; weak var connection: AnyObject? }
+        let server = try ReferenceServer(arguments: ["--websocket"])
+        defer { server.stop() }
+        let device = try await Self.registered(on: server, "stream-freed")
+        var finished: [Weak] = []
+        for closes in [true, false, true] {
+            let box = Weak()
+            var (link, events): ((any ReportStreamLink)?, Events) = Self.connect(device)
+            _ = try await events.wait(for: 2)
+            box.link = link as? NetworkReportStreamLink
+            box.connection = box.link?.connection
+            #expect(box.connection != nil)
+            closes ? link?.close() : link?.abort()
+            link = nil
+            finished.append(box)
+        }
+        let deadline = Date().addingTimeInterval(5)
+        while finished.contains(where: { $0.link != nil || $0.connection != nil }), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(finished.allSatisfy { $0.link == nil && $0.connection == nil })
     }
 
     /// The session reacts to the refused upgrade: the registration is checked again and the attempt is a failure.

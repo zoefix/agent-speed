@@ -26,8 +26,39 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
     {
         var keep = nowMs - EstimateLimits.KeepMs;
         var spend = EstimateSpend.PerMinute(responses.Where(r => r.EndMs >= keep).Select(r => r.Source == SourceKind.Codex ? r with { File = file } : r));
-        var kept = lines.Where(l => l.Ts >= keep && l.Windows.Count > 0).Select(l => l with { File = file }).ToList();
-        return spend.Count == 0 && kept.Count == 0 ? Empty : new EstimateFileShare(spend, kept);
+        var kept = Compact(lines.Where(l => l.Ts >= keep && l.Windows.Count > 0).Select(l => l with { File = file }));
+        return spend.Count == 0 && kept.Length == 0 ? Empty : new EstimateFileShare([.. spend], kept);
+    }
+
+    /// <summary>What still counts at <paramref name="keep"/>, for an app that runs for weeks and a store that holds months.</summary>
+    internal EstimateFileShare Since(long keep)
+    {
+        if (Responses.All(r => r.EndMs >= keep) && Lines.All(l => l.Ts >= keep))
+        {
+            return this;
+        }
+
+        EstimateResponse[] responses = [.. Responses.Where(r => r.EndMs >= keep)];
+        CodexTokenLine[] lines = [.. Lines.Where(l => l.Ts >= keep)];
+        return responses.Length == 0 && lines.Length == 0 ? Empty : new EstimateFileShare(responses, lines);
+    }
+
+    /// <summary>One list for the windows that neighbouring lines repeat: Codex logs them with every token count.</summary>
+    private static CodexTokenLine[] Compact(IEnumerable<CodexTokenLine> lines)
+    {
+        IReadOnlyList<QuotaWindow> last = [];
+        var kept = new List<CodexTokenLine>();
+        foreach (var line in lines)
+        {
+            if (!line.Windows.SequenceEqual(last))
+            {
+                last = line.Windows;
+            }
+
+            kept.Add(line with { Windows = last });
+        }
+
+        return [.. kept];
     }
 
     /// <summary>
@@ -103,13 +134,28 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
         return buffer.WrittenSpan.ToArray();
     }
 
-    /// <summary>A stored share of <paramref name="file"/>; null when it does not parse or a count is negative.</summary>
-    public static EstimateFileShare? Decode(ReadOnlySpan<byte> data, string file)
+    /// <summary>
+    /// A stored share of <paramref name="file"/>; null when it does not parse or a count is negative. <paramref name="texts"/>
+    /// shares equal model, provider and plan names between rows and files.
+    /// </summary>
+    public static EstimateFileShare? Decode(ReadOnlySpan<byte> data, string file, HashSet<string>? texts = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (data.IsEmpty)
         {
             return Empty;
+        }
+
+        var pool = texts ?? [];
+        string? Shared(string? text)
+        {
+            if (text is null || pool.Add(text))
+            {
+                return text;
+            }
+
+            pool.TryGetValue(text, out var known);
+            return known;
         }
 
         try
@@ -127,8 +173,8 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
                     11 => (Counts(r[9]), r[10].GetBoolean()),
                     _ => throw new FormatException(),
                 };
-                responses.Add(new EstimateResponse(source, source == SourceKind.Codex ? file : null, Long(r[2]), r[3].GetInt64(), r[1].GetString()!,
-                    Long(r[4]), r[5].GetInt64(), r[7].GetString(), r[8].GetBoolean(), null, r[6].GetInt64(), counts, isPublic));
+                responses.Add(new EstimateResponse(source, source == SourceKind.Codex ? file : null, Long(r[2]), r[3].GetInt64(), Shared(r[1].GetString())!,
+                    Long(r[4]), r[5].GetInt64(), Shared(r[7].GetString()), r[8].GetBoolean(), null, r[6].GetInt64(), counts, isPublic));
             }
 
             var lines = new List<CodexTokenLine>();
@@ -138,14 +184,14 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
                 foreach (var q in l[2].EnumerateArray())
                 {
                     var kind = EstimateNames.ParseKind(q[0].GetString()) ?? throw new FormatException();
-                    windows.Add(new QuotaWindow(kind, q[1].GetString(), q[2].ValueKind == JsonValueKind.Null ? null : q[2].GetInt32(), q[3].GetDouble(),
+                    windows.Add(new QuotaWindow(kind, Shared(q[1].GetString()), q[2].ValueKind == JsonValueKind.Null ? null : q[2].GetInt32(), q[3].GetDouble(),
                         Long(q[4])));
                 }
 
-                lines.Add(new CodexTokenLine(file, l[0].GetInt64(), windows, l[1].GetString()));
+                lines.Add(new CodexTokenLine(file, l[0].GetInt64(), windows.ToArray(), Shared(l[1].GetString())));
             }
 
-            return new EstimateFileShare(responses, lines);
+            return new EstimateFileShare(responses.ToArray(), Compact(lines));
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
         {

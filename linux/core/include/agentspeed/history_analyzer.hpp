@@ -103,6 +103,7 @@ private:
                          const DayLabeler& labeler, Report& report);
     void advance(Report& report);
     // The days and the estimate responses of an entry's responses.
+    void pruneEstimates();
     void contribute(StoredFile& entry, const std::vector<ParsedResponse>& responses, SourceKind source, const DayLabeler& labeler);
     // `writeNs`: when the file was last written, nullopt when unknown (database sessions).
     bool unchanged(const StoredFile* previous, const std::string& family, std::int64_t size, std::int64_t modified, bool force,

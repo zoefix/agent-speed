@@ -32,6 +32,21 @@ struct FileTailerTests {
         #expect(tailer.offset == 14)
     }
 
+    /// Issue #132: thousands of files each have a splitter, so a long line must not leave its buffer behind.
+    @Test func aLongLineInPiecesGivesItsBufferBack() {
+        var splitter = LineSplitter(maxLineBytes: 1 << 20)
+        var sizes: [Int] = []
+        func feed(_ bytes: [UInt8]) { bytes.withUnsafeBytes { splitter.consume($0) { sizes.append($0.count) } } }
+        let half = [UInt8](repeating: 0x78, count: 300_000)
+        feed(half)
+        #expect(splitter.bufferCapacity >= half.count)
+        feed(half + Array("\nshort\ntail".utf8))
+        #expect(sizes == [600_000, 5])
+        #expect(splitter.bufferCapacity <= 8192)
+        feed([0x0A])
+        #expect(sizes.last == 4)
+    }
+
     @Test func truncationRestartsFromZero() throws {
         let directory = try TempDirectory()
         try directory.write("a.jsonl", "first line\nsecond line\n")

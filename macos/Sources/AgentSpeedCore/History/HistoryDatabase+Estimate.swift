@@ -24,19 +24,21 @@ extension HistoryDatabase {
         try statement.run()
     }
 
-    /// Every stored file's share by path, with its version; an unreadable row counts as missing.
-    func estimateFiles() throws -> [String: (version: Int64, file: QuotaEstimateFile)] {
+    /// Every stored file's share by path, with its version and what still counts at `keepMs`; an unreadable row counts
+    /// as missing.
+    func estimateFiles(keepMs: Int64 = .min) throws -> [String: (version: Int64, file: QuotaEstimateFile)] {
         let statement = try connection.prepare("""
             SELECT f.path, e.version, e.data FROM estimate_files e JOIN files f ON f.id = e.file_id
             """)
         var out: [String: (version: Int64, file: QuotaEstimateFile)] = [:]
+        var texts: Set<String> = []
         try statement.forEachRow { row in
             guard let path = row.string(0) else { return }
             let data = row.withBlob(2) { Data($0) }
             if data.isEmpty {
                 out[path] = (row.int64(1), QuotaEstimateFile())
-            } else if let file = QuotaEstimateFile.decode(data, file: path) {
-                out[path] = (row.int64(1), file)
+            } else if let file = QuotaEstimateFile.decode(data, file: path, texts: &texts) {
+                out[path] = (row.int64(1), file.compacted(keepMs: keepMs))
             }
         }
         return out

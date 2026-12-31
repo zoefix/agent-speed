@@ -15,6 +15,9 @@ struct LineSplitter: Sendable {
         self.maxLineBytes = max(1, maxLineBytes)
     }
 
+    /// What the buffer holds between reads.
+    var bufferCapacity: Int { partial.capacity }
+
     /// Drops everything up to and including the next newline.
     mutating func skipToNextNewline() {
         discarding = true
@@ -74,8 +77,9 @@ struct LineSplitter: Sendable {
         }
     }
 
+    /// Every tracked file has a splitter, so only a small buffer stays with it.
     private mutating func releasePartial() {
-        if partial.capacity > 1 << 20 {
+        if partial.capacity > 1 << 13 {
             partial = []
         } else {
             partial.removeAll(keepingCapacity: true)

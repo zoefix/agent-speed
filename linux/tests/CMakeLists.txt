@@ -40,6 +40,7 @@ add_executable(agentspeed_tests
     lan_frame_test.cpp
     lan_protocol_test.cpp
     lan_settings_test.cpp
+    line_splitter_test.cpp
     minimax_advisor_test.cpp
     minimax_fixture_test.cpp
     minimax_source_test.cpp

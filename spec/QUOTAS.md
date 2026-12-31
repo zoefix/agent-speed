@@ -1009,7 +1009,8 @@ equal keys are one account); a chain never seen live is an account of its own, k
 
 Rows per (account, source, price-table model id, UTC minute of the response's `endMs`): `costMicroUsd` (METRICS 9.3),
 unpriced requests, the input + output tokens of priced and of unpriced responses, and the token counts below. Kept for
-the last 8 days.
+the last 8 days: a store may hold months of contributions and an app may run for weeks, but nothing older stays in
+memory (issue #132). The estimate is built at most every 5 s, and no sooner than 20 times what the last build took.
 - Fed by the history analysis (the same parsing, dedupe and copied-history rules as METRICS 8, kept as per-file
   per-minute contributions for minutes within 8 days), the live engine (an update replaces a response's earlier
   contribution, as in history) and remote hosts' streamed responses.

@@ -322,6 +322,7 @@ internal sealed partial class HistoryAnalyzer
             if (!cancelled)
             {
                 _lastCompleteStartMs = startedMs;
+                PruneEstimates(startedMs);
                 _store.SetMeta(ZoneMeta, zoneId);
                 _store.SetMeta(PriceVersionMeta, priceVersion);
                 if (plan.HermesZone is { } hermesZone)

@@ -24,7 +24,16 @@ internal sealed partial class HistoryAnalyzer
 
     private EstimateSpend Spend => _spend ??= new EstimateSpend(() => Pricing.Current);
 
-    private void LoadEstimates() => _estimates = _store.EstimateShares(PathComparer);
+    private void LoadEstimates() => _estimates = _store.EstimateShares(PathComparer, _options.NowMs() - EstimateLimits.KeepMs);
+
+    /// <summary>An app that runs for weeks keeps the days that still count, not every day since its launch.</summary>
+    private void PruneEstimates(long nowMs)
+    {
+        foreach (var (path, stored) in _estimates.ToArray())
+        {
+            _estimates[path] = (stored.Version, stored.Share.Since(nowMs - EstimateLimits.KeepMs));
+        }
+    }
 
     /// <summary>Families whose source has a quota: only their files keep a share.</summary>
     private static bool KeepsEstimate(RootFamily family) => family is RootFamily.Codex or RootFamily.Claude or RootFamily.Gemini

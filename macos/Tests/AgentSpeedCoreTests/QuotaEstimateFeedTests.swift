@@ -78,6 +78,25 @@ struct QuotaEstimateFeedTests {
         #expect(try database.estimateFiles()["/a"] == nil, "a file saved again without a share loses it")
     }
 
+    /// Issue #132: stores hold months of shares and apps run for weeks; only 8 days stay in memory.
+    @Test func aShareKeepsOnlyWhatStillCounts() throws {
+        func spend(_ endMs: Int64) -> QuotaEstimateSpend {
+            QuotaEstimateSpend(source: "codex", model: "gpt-5.3-codex-spark", startMs: 1, endMs: endMs, costMicroUsd: 3, file: "/a")
+        }
+        let share = QuotaEstimateFile(spend: [spend(10), spend(100)], lines: [10, 100, 101].map { Self.line($0, file: "/a") })
+        let database = try HistoryDatabase.inMemory()
+        let entry = HistoryDatabase.Entry(id: nil, family: "codex", size: 1, modified: 1, version: 11, days: [:])
+        try database.save([("/a", entry, [])], estimates: ["/a": share])
+        for kept in [share.compacted(keepMs: 50), try #require(try database.estimateFiles(keepMs: 50)["/a"]).file] {
+            #expect(kept.spend == [spend(100)])
+            #expect(kept.lines == [Self.line(100, file: "/a"), Self.line(101, file: "/a")])
+            let buffers = kept.lines.map { $0.windows.withUnsafeBufferPointer(\.baseAddress) }
+            #expect(buffers[0] == buffers[1], "equal windows are kept once")
+        }
+        #expect(share.compacted(keepMs: 200).isEmpty)
+        #expect(try database.estimateFiles()["/a"]?.file.spend.count == 2, "the store itself is not rewritten")
+    }
+
     @Test func theCutSplitsHistoryAndLive() {
         #expect(QuotaEstimateHistory.cut(analysisStartMs: 10 * Self.minute + 30_000) == 8 * Self.minute)
     }

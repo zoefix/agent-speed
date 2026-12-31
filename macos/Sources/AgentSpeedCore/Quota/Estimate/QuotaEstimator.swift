@@ -1,13 +1,15 @@
 import Foundation
 
 /// Keeps the quota estimate (QUOTAS 10) up to date: it gathers the history's and the live engine's spend, Codex's
-/// token counts, the sign-in keys and every snapshot, builds the estimate at most every 5 s on its own queue,
-/// hands each build to `onBuild` and keeps `estimate.json` (at most once a minute, and at quit). Ids become keys as
+/// token counts, the sign-in keys and every snapshot, builds the estimate at most every 5 s on its own queue (less often
+/// when a build takes long, so it never uses more than a twentieth of a core), hands each build to `onBuild` and keeps `estimate.json` (at most once a minute, and at quit). Ids become keys as
 /// they arrive; neither ids, keys nor the install id are ever logged.
 public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
     public static let buildIntervalMs: Int64 = 5_000
     public static let heartbeatMs: Int64 = 60_000
     public static let writeIntervalMs: Int64 = 60_000
+    /// The next build waits this many times what the last one took.
+    static let restFactor: Int64 = 20
 
     /// The account salt as hex for the remote hosts' quota config (REMOTE 11.1).
     public var saltHex: String { QuotaAccounts.saltHex }
@@ -40,6 +42,7 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
     private var dirty = true
     private var scheduled = false
     private var lastBuildMs: Int64?
+    private var lastBuildTookMs: Int64 = 0
     private var lastWriteMs: Int64?
     private var written: QuotaEstimateStore?
     private var heartbeat: DispatchSourceTimer?
@@ -195,7 +198,8 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
         dirty = true
         guard !scheduled else { return }
         let now = clock()
-        let wait = lastBuildMs.map { max(0, $0 + Self.buildIntervalMs - now) } ?? 0
+        let interval = max(Self.buildIntervalMs, Self.restFactor * lastBuildTookMs)
+        let wait = lastBuildMs.map { max(0, $0 + interval - now) } ?? 0
         scheduled = true
         queue.asyncAfter(deadline: .now() + .milliseconds(Int(wait))) { [weak self] in
             guard let self else { return }
@@ -206,10 +210,12 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
 
     private func buildNow() {
         let now = clock()
+        let started = DispatchTime.now().uptimeNanoseconds
         prune(nowMs: now)
         let build = QuotaEstimateBuild(inputs(nowMs: now), salt: QuotaAccounts.salt, install: install, nowMs: now)
         dirty = false
         lastBuildMs = now
+        lastBuildTookMs = Int64((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
         latest = build
         onBuild?(build)
         write(force: false)
@@ -222,9 +228,10 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
         let keep = nowMs - QuotaEstimateConstants.keepMs
         var lines: [QuotaCodexLine.ID: QuotaCodexLine] = [:]
         // A file left unchanged keeps the share it was analysed with: only its last 8 days count.
-        for file in (history?.files ?? [:]).keys.sorted() {
-            let share = history!.files[file]!
-            inputs.spend += share.spend.filter { $0.endMs < cut && $0.endMs >= keep }
+        let shares = (history?.files ?? [:]).sorted { $0.key < $1.key }.map(\.value)
+        inputs.spend.reserveCapacity(shares.reduce(live.count) { $0 + $1.spend.count })
+        for share in shares {
+            for item in share.spend where item.endMs < cut && item.endMs >= keep { inputs.spend.append(item) }
             for line in share.lines where line.ts >= keep { lines[line.id] = line }
         }
         for (_, item) in live.sorted(by: { ($0.value.endMs, $0.key) < ($1.value.endMs, $1.key) })

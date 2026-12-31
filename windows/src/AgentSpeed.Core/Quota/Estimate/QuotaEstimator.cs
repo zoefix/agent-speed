@@ -17,6 +17,9 @@ public sealed partial class QuotaEstimator
     public const long HeartbeatMs = 60_000;
     public const long WriteIntervalMs = 60_000;
 
+    /// <summary>The next build waits this many times what the last one took, so building never uses more than a twentieth of a core.</summary>
+    internal const long RestFactor = 20;
+
     private readonly Lock _gate = new();
     private readonly Lock _buildGate = new();
     private readonly Lock _latestGate = new();
@@ -44,6 +47,7 @@ public sealed partial class QuotaEstimator
         }
     }
     private long _lastBuildMs = long.MinValue;
+    private long _lastBuildTookMs;
     private long _lastWriteMs = long.MinValue;
     private byte[]? _written;
     private bool _dirty = true;
@@ -108,13 +112,14 @@ public sealed partial class QuotaEstimator
         try
         {
             var now = _clock();
+            var started = Environment.TickCount64;
             EstimateInput input;
             IReadOnlyList<SkydiveMinute> skydive;
             SkydivePricing pricing;
             lock (_gate)
             {
                 EnsureLoaded();
-                var due = _lastBuildMs == long.MinValue || now - _lastBuildMs >= HeartbeatMs || (_dirty && now - _lastBuildMs >= BuildIntervalMs);
+                var due = _lastBuildMs == long.MinValue || now - _lastBuildMs >= HeartbeatMs || (_dirty && now - _lastBuildMs >= Math.Max(BuildIntervalMs, RestFactor * _lastBuildTookMs));
                 if (!due)
                 {
                     return false;
@@ -147,6 +152,7 @@ public sealed partial class QuotaEstimator
             }
 
             _lastBuildMs = now;
+            _lastBuildTookMs = Environment.TickCount64 - started;
             Write(evaluation, now, force: false);
             return true;
         }

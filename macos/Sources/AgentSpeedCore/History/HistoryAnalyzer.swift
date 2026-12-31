@@ -79,6 +79,15 @@ final class HistoryAnalyzer {
         }
     }
 
+    /// An app that runs for weeks keeps the days that still count, not every day since its launch.
+    private func pruneEstimates(nowMs: Int64) {
+        let keep = nowMs - QuotaEstimateConstants.keepMs
+        for (path, file) in estimateFiles
+        where file.spend.contains(where: { $0.endMs < keep }) || file.lines.contains(where: { $0.ts < keep }) {
+            estimateFiles[path] = file.compacted(keepMs: keep)
+        }
+    }
+
     /// Half the cores, at most four: the first analysis stays short without crowding the machine.
     static var defaultWorkers: Int {
         max(2, min(maxWorkers, ProcessInfo.processInfo.activeProcessorCount / 2))
@@ -117,7 +126,8 @@ final class HistoryAnalyzer {
         self.pricing = pricing
         entries = try database.loadEntries()
         peaks = try database.peaks()
-        for (path, stored) in (try? database.estimateFiles()) ?? [:] {
+        let keep = Self.clockMs() - QuotaEstimateConstants.keepMs
+        for (path, stored) in (try? database.estimateFiles(keepMs: keep)) ?? [:] {
             estimateFiles[path] = stored.file
             estimateVersions[path] = stored.version
         }
@@ -548,7 +558,12 @@ final class HistoryAnalyzer {
         let started = DispatchTime.now().uptimeNanoseconds
         let startedMs = options.nowMs ?? Self.clockMs()
         var report = Report()
-        defer { if !report.cancelled { lastCompleteRunStartMs = startedMs } }
+        defer {
+            if !report.cancelled {
+                lastCompleteRunStartMs = startedMs
+                pruneEstimates(nowMs: startedMs)
+            }
+        }
         let zone = options.timeZone.identifier
         let storedZone = try database.meta("timeZone")
         let zoneChanged = !entries.isEmpty && storedZone != zone

@@ -3175,7 +3175,8 @@ earlier version analyzed is read once more, and no other source is.
   is within the last 24 hours, and of the other tracked files in turns, each at least once a minute (macOS: one sixth
   of them per round, by file id; Windows re-checks every tracked file in every round). Nothing in this depends on the
   calendar day: a session that goes quiet in the evening and continues after midnight is read like any other.
-- Incomplete trailing lines are buffered until their newline arrives. A file that starts being read at its end
+- Incomplete trailing lines are buffered until their newline arrives, and the buffer is then given back (at most 8 KiB
+  stay with a file: thousands of files are tracked at a time, issue #132). A file that starts being read at its end
   skips the bytes before the first newline it reads only when the byte just before its start offset is not a newline
   (so a complete line appended later is never dropped). The 256 MiB tail rule always skips to the next newline.
 - If a file shrinks or its identity changes, reset its offset and its parser state (keep the global dedupe set).

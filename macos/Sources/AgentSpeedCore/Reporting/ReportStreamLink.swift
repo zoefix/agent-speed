@@ -6,8 +6,8 @@ public enum ReportStreamEvent: Equatable, Sendable {
     case opened
     /// A valid message of the service (another `type` is not passed on).
     case message(ReportServiceMessage)
-    /// The upgrade was answered without `101`; `retryAfter` is the header as received (the body cannot be read).
-    case rejected(status: Int, retryAfter: String?)
+    /// The upgrade was answered without `101`: the `Retry-After` header as received, and the body when it came whole.
+    case rejected(status: Int, retryAfter: String?, body: Data?)
     /// The connection ended: the service's close code, `1002` for a protocol violation (no subprotocol, an
     /// extension, a binary, invalid or oversized message), `1006` for the network or a missing Pong.
     case closed(code: Int)

@@ -99,6 +99,22 @@ public struct QuotaEstimateFile: Equatable, Sendable {
 
     public var isEmpty: Bool { spend.isEmpty && lines.isEmpty }
 
+    /// The share kept in memory for a file nobody rereads: what still counts at `keepMs`, without spare capacity, and
+    /// one copy of the windows that neighbouring lines repeat (Codex logs them with every token count).
+    func compacted(keepMs keep: Int64) -> QuotaEstimateFile {
+        var windows: [QuotaWindow] = []
+        var kept: [QuotaCodexLine] = []
+        kept.reserveCapacity(lines.count { $0.ts >= keep })
+        for var line in lines where line.ts >= keep {
+            if line.windows == windows { line.windows = windows } else { windows = line.windows }
+            kept.append(line)
+        }
+        var rows: [QuotaEstimateSpend] = []
+        rows.reserveCapacity(spend.count { $0.endMs >= keep })
+        for row in spend where row.endMs >= keep { rows.append(row) }
+        return QuotaEstimateFile(spend: rows, lines: kept)
+    }
+
     /// A file's final responses and token count lines: Codex responses take the line that reports them (at most 5 s
     /// later), the others none; what is no subscription spend is left out; the rest is summed per minute.
     static func make(records: some Sequence<ResponseRecord>, lines: [QuotaCodexLine], pricing: PriceBook,
@@ -129,7 +145,7 @@ public struct QuotaEstimateFile: Equatable, Sendable {
             }
         }
         spend = spend.filter { $0.isSubscription && ($0.source != "codex" || $0.codexLine != nil) }
-        return QuotaEstimateFile(spend: Self.perMinute(spend), lines: paired.filter { $0.ts >= keep })
+        return QuotaEstimateFile(spend: Self.perMinute(spend), lines: paired).compacted(keepMs: keep)
     }
 
     /// Sums responses that share source, model, minute, line and pricing.

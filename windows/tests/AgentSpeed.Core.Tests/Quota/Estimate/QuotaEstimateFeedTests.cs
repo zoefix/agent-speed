@@ -52,6 +52,24 @@ public sealed class QuotaEstimateFeedTests : IDisposable
         Assert.Null(EstimateFileShare.Decode("{\"r\":[[1]]}"u8, "f"));
     }
 
+    /// <summary>Issue #132: stores hold months of shares and apps run for weeks; only 8 days stay in memory.</summary>
+    [Fact]
+    public void AShareKeepsOnlyWhatStillCounts()
+    {
+        CodexTokenLine Line(long ts) => new("f", ts, [QuotaWindow.Of(QuotaWindowKind.FiveHour, 12.5, Now + Hour)], "pro");
+        EstimateResponse Response(long end) => new(SourceKind.Codex, "f", end - 30_000, end, "gpt-5.3-codex-spark", 1_234, 900, "openai");
+        var share = new EstimateFileShare([Response(Now - Hour), Response(Now)], [Line(Now - Hour), Line(Now), Line(Now + 1)]);
+        Assert.Same(share, share.Since(Now - Hour));
+        Assert.Same(EstimateFileShare.Empty, share.Since(Now + Hour));
+
+        var texts = new HashSet<string>(StringComparer.Ordinal);
+        var back = EstimateFileShare.Decode(share.Encode(), "f", texts)!.Since(Now);
+        Assert.Equal(Response(Now), Assert.Single(back.Responses));
+        Assert.Equal([Now, Now + 1], back.Lines.Select(l => l.Ts));
+        Assert.Same(back.Lines[0].Windows, back.Lines[1].Windows);
+        Assert.Same(back.Responses[0].Model, EstimateFileShare.Decode(share.Encode(), "g", texts)!.Responses[0].Model);
+    }
+
     [Fact]
     public void PerMinuteSumsEverySourceButCodexWhichStaysWhole()
     {

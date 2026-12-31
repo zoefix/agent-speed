@@ -291,6 +291,15 @@ void Analyzer::contribute(StoredFile& entry, const std::vector<ParsedResponse>& 
     entry.estimate.responses = estimateResponsesOf(responses, source, labeler, *prices_, estimateSinceMs_);
 }
 
+// The store holds months of shares and an app runs for weeks; only the days that still count stay in memory.
+void Analyzer::pruneEstimates() {
+    for (auto& [path, entry] : entries_) {
+        auto& [version, responses, lines] = entry.estimate;
+        if (std::erase_if(responses, [&](const auto& r) { return r.endMs < estimateSinceMs_; })) responses.shrink_to_fit();
+        if (std::erase_if(lines, [&](const auto& l) { return l.ts < estimateSinceMs_; })) lines.shrink_to_fit();
+    }
+}
+
 EstimateFile Analyzer::estimateSpend(std::int64_t sinceMs) const {
     EstimateFile out;
     out.version = EstimateFile::kVersion;
@@ -362,6 +371,7 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
     Report report;
     const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     estimateSinceMs_ = static_cast<std::int64_t>(now) - kEstimateKeepMs;
+    pruneEstimates();
     const bool zoneChanged = !entries_.empty() && store_.meta("timeZone") != zoneId;
     // A new current table: a new version, or its version in a higher schema (METRICS 9.7).
     const auto current = prices_->current();
