@@ -146,10 +146,14 @@ The author of pull request #141 audited the database of an installed Alma 0.4.32
 - 228 usage rows have no op for their message, 88 of them Alma's own; no steps hold their counts.
 - 219 of 324 `subagent` aux rows equal an op by thread and total.
 - In a turn of ten requests with tools and a last one without, the steps' durations add up to the turn's.
+- Of 106 finished turns of several requests with a usage row, 54 rows equal the sum of the steps and 52 only the last
+  step, although the version is later than 0.4.3005.
+- 2026-12-30 (UTC+8): Alma's Usage page has 425,922,434 tokens, 288,540,488 of them other agents'. The reference and the
+  macOS app both count 207,281,214 against the remaining 137,381,946; the 52 rows explain 68,696,104 (98.3 %) of the
+  difference. No sub-agent or date is counted twice.
 
 ## To verify with a running Alma
 
-- One day of version 0.4.3005 or later without ACP chats: the source's sums against the Usage page.
 - A steered turn: that its first op stays `running` without the later steps, and that the last reply's row holds the
   total.
 - A step with a long tool: that its row appears after the tool, with the tool inside `duration_ms`.

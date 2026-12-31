@@ -3486,8 +3486,8 @@ previews, tool names, error texts, settings or the keys in the `providers` table
   time since the op's previous step (the first: since the op started). A request stopped or failed before its end
   writes no row. A step whose op is missing is skipped.
 - **Usage rows** (`usage_records`): one per reply, id `usage_<message id>`, `timestamp` the reply's time, `created_at`
-  the time of writing. Since version 0.4.3005 (2026-12-24) it holds all requests of the reply's turn, before that only
-  the last one.
+  the time of writing. It holds all requests of the reply's turn or only the last one: always the last one before
+  version 0.4.3005 (2026-12-24), and in a real database of 0.4.3206 still for 52 of 106 turns of several requests.
 - **Aux rows** (`aux_usage_records`): usage without a reply of its own, told apart by `purpose`; `timestamp` is the
   time of writing.
 - Alma deletes steps after 30 days, aux rows after 90 and a thread's usage rows with the thread. It never deletes ops.
@@ -3530,7 +3530,7 @@ does that); a key another database owns (3.4) adds nothing.
   2. A usage row counts whole when `O`'s own message has a usage row (`O` is another turn).
   3. When none of the row's five counts is below `O`'s, the total counts as the difference, count by count. It is 0
      for a turn that was stopped or failed with all its steps traced.
-  4. Otherwise a usage row counts whole (before 0.4.3005 it held one request) and a `turn` row nothing (its op went on
+  4. Otherwise a usage row counts whole (it may hold the last request only) and a `turn` row nothing (its op went on
      with the turn's next attempt).
 - **Tokens**, from the five counts: `input = input_tokens`, which includes both caches on every path (when
   `cached_input_tokens + cache_write_input_tokens` is above it, as very old rows may have it, their sum is added,
@@ -3651,12 +3651,12 @@ thread.
   than the single requests had. A steered turn from before 0.4.3005 lacks the requests between the steering and its
   last one.
 - Before the traces existed (June 2026) the usage rows are the only record, with one request per reply.
-- Derived from the source of commit `6cfdd3ed`. An audit of a real database of version 0.4.3206 on macOS (pull request
-  #141, by its author) agrees with the tables, the provider ids of other agents, the inclusive counts and the rule
-  that only requests without tools have a time; the totals were not compared with Alma's own yet. Verification target
-  (by hand): for a day of version 0.4.3005 or later without ACP chats, the sums of the source against the day
-  in Alma's Usage page, which adds `usage_records` and `aux_usage_records`; and one thread's steps against its turns'
-  trace in Alma.
+- Derived from the source of commit `6cfdd3ed`, and checked on a real database of version 0.4.3206 on macOS (pull
+  request #141, by its author): the tables, the provider ids of other agents, the inclusive counts and the rule that
+  only requests without tools have a time hold; the reference and the macOS app agree on a day's 207.3 M tokens.
+  Alma's Usage page, which adds `usage_records` and `aux_usage_records`, shows 137.4 M for it without other agents:
+  98 % of the difference are requests that the usage rows of finished turns lack and only their steps hold. So the page
+  is a lower bound, not a target.
 
 ## 5. Reading files
 
