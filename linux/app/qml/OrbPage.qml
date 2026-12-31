@@ -555,6 +555,16 @@ SettingsPage {
             }
         }
         SettingsRow {
+            visible: orbs.canTuck
+            label: S.tr2(S.rev, "settings.orb.tuck")
+            caption: S.tr2(S.rev, "settings.orb.tuckHint")
+            ToggleSwitch {
+                label: S.tr2(S.rev, "settings.orb.tuck")
+                checked: page.current ? page.current.tuckAtEdge : false
+                onToggled: (on) => page.set("tuckAtEdge", on)
+            }
+        }
+        SettingsRow {
             label: ""
             divider: false
             PillButton {

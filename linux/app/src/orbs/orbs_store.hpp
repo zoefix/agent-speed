@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "agentspeed/character/selection.hpp"
+#include "tuck/edge_tuck_geometry.hpp"
 
 // One floating orb's settings (DESIGN 2b Data model). Unknown fields of a newer version are kept in `extra`.
 struct OrbConfig {
@@ -25,6 +26,8 @@ struct OrbConfig {
     bool fadeWhenIdle = false;
     // DESIGN 2 "hide when idle": an idle orb leaves the screen until its agents work again. Never written to `visible`.
     bool hideWhenIdle = false;
+    // DESIGN 2 "tuck into the edge": docked at a screen edge, the orb folds into a handle there.
+    bool tuckAtEdge = false;
     bool visible = true;
     std::optional<int> redlineOutput, redlineTotal;
     std::optional<QString> titleTheme;
@@ -64,6 +67,8 @@ struct OrbPosition {
     QString display;
     QString xAnchor = QStringLiteral("fraction"), yAnchor = QStringLiteral("fraction");
     double x = 0.5, y = 0.32;
+    // The edge the last drag chose (DESIGN 2, *Tuck into the edge*); none: the anchors tell.
+    std::optional<tuck::Edge> tuckEdge;
 
     static OrbPosition fromJson(const QJsonObject& object);
     QJsonObject toJson() const;

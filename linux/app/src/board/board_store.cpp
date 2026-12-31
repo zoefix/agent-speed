@@ -24,7 +24,7 @@ QVariantMap BoardStore::normalized(QVariantMap b) {
     b.insert(QStringLiteral("opacity"), std::clamp(opacity, 0.3, 1.0));
     for (const auto* flag : {"alwaysOnTop", "allSpaces", "visible"})
         if (!b.value(QLatin1String(flag)).canConvert<bool>() || b.value(QLatin1String(flag)).typeId() != QMetaType::Bool) b.insert(QLatin1String(flag), true);
-    for (const auto* flag : {"clickThrough", "fadeWhenIdle"})
+    for (const auto* flag : {"clickThrough", "fadeWhenIdle", "tuckAtEdge"})
         if (b.value(QLatin1String(flag)).typeId() != QMetaType::Bool) b.insert(QLatin1String(flag), false);
     auto readouts = b.value(QStringLiteral("readouts")).toMap();
     for (const auto* readout : {"intelligence", "thinking", "cost"})
@@ -73,6 +73,10 @@ std::optional<QPoint> BoardStore::position(const QString& id) const {
     const auto p = positions_.value(id).toMap();
     if (p.isEmpty()) return std::nullopt;
     return QPoint(p.value(QStringLiteral("x")).toInt(), p.value(QStringLiteral("y")).toInt());
+}
+
+std::optional<tuck::Edge> BoardStore::tuckEdge(const QString& id) const {
+    return tuck::edgeNamed(positions_.value(id).toMap().value(QStringLiteral("tuckEdge")).toString());
 }
 
 QString BoardStore::add() {
@@ -125,7 +129,9 @@ void BoardStore::setAllVisible(bool visible) {
     save();
 }
 
-void BoardStore::setPosition(const QString& id, QPoint topLeft) {
-    positions_.insert(id, QVariantMap{{QStringLiteral("x"), topLeft.x()}, {QStringLiteral("y"), topLeft.y()}});
+void BoardStore::setPosition(const QString& id, QPoint topLeft, std::optional<tuck::Edge> tuckEdge) {
+    QVariantMap position{{QStringLiteral("x"), topLeft.x()}, {QStringLiteral("y"), topLeft.y()}};
+    if (tuckEdge) position.insert(QStringLiteral("tuckEdge"), tuck::edgeName(*tuckEdge));
+    positions_.insert(id, position);
     save();
 }

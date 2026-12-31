@@ -24,6 +24,7 @@
 #include "orb/renderer.hpp"
 #include "orb/shared_layers.hpp"
 #include "orb/style.hpp"
+#include "tuck/edge_tuck.hpp"
 
 class CharacterLibrary;
 class QAccessibleInterface;
@@ -46,7 +47,7 @@ struct Disc {
 // One floating orb (DESIGN 2, 2b): a frameless, transparent, always-on-top window 1.5 S square with one of the five
 // instruments of DESIGN 2a, drawn with OpenGL only while something moves (DESIGN 2a, Frame policy). Its settings come
 // from the orb manager; edits from its own controls go back as requests.
-class OrbWindow : public QOpenGLWindow {
+class OrbWindow : public QOpenGLWindow, private tuck::Owner {
     Q_OBJECT
 public:
     OrbWindow(const Strings& strings, const QString& id);
@@ -68,14 +69,22 @@ public:
     const std::shared_ptr<CharacterLive>& characterLive() const { return characterLive_; }
     // The master switch and the orb's own visibility together. Turning it on brings back an orb hidden when idle.
     void setShown(bool shown);
-    // Hide when idle (DESIGN 2): fading out or off the screen; off the screen, where it keeps its place among the orbs.
+    // Hide when idle (DESIGN 2): fading out or off the screen.
     bool idleHidden() const { return idle_.hidden() || away_; }
-    bool away() const { return away_; }
+    // Tuck into the edge (DESIGN 2): in its handle or on the way there, and the edge the last drag chose.
+    bool tucked() const { return tuck_.tucked(); }
+    std::optional<tuck::Edge> tuckEdge() const { return tuckEdge_; }
+    // On the screen, in its edge handle or only hidden while idle: its place among the orbs stays taken.
+    bool holdsPlace() const { return isVisible() || away_ || tuck_.away(); }
     // Settings highlight (DESIGN 2b Identity at a glance): an accent ring outside the disc.
     void setHighlighted(bool on);
+    // Its context menu, or its source chip beside it: meanwhile it stays out of its edge handle.
+    void setMenuOpen(bool open);
+    void setChipShown(bool shown);
     // The other orbs' discs, for orb-to-orb snapping and alignment.
     void setNeighbors(std::function<std::vector<Disc>()> neighbors) { neighbors_ = std::move(neighbors); }
-    void placeAt(QPointF globalCenter);
+    // `tuckEdge`: the edge a drag chose there earlier; none: the place tells.
+    void placeAt(QPointF globalCenter, std::optional<tuck::Edge> tuckEdge = std::nullopt);
     // The name plate belongs to the orb (DESIGN 2b Name plate): hovering it hovers the orb, dragging it moves the orb.
     void plateHover(bool hovered);
     void beginDrag(QPointF global);
@@ -116,8 +125,10 @@ signals:
     void dragChanged(const QString& id, bool dragging);
     void cornerRequested(const QString& id);
     void settingsRequested(const QString& id);
-    // Hide when idle began, ended, or the window left the screen (idleHidden(), away()).
+    // Hide when idle began, ended, or the window left the screen (idleHidden()).
     void idleHiddenChanged(const QString& id);
+    // It started to fold into its edge handle, or to come out of it (tucked()).
+    void tuckedChanged(const QString& id);
 
 protected:
     void initializeGL() override;
@@ -141,7 +152,7 @@ private:
     bool isCharacter() const { return styleKind_ == StyleKind::Character; }
     double footprint() const { return isCharacter() ? 2 * diameter_ : diameter_; }
     double side() const { return 1.5 * footprint(); }
-    void resizeToFootprint(QPointF discCenter);
+    void resizeToFootprint(QPointF discCenter, double footprintBefore);
     void updateCharacter(const QVariantMap& snap, double time);
     bool intelEnabled() const;
     QString networkScope() const;
@@ -168,8 +179,20 @@ private:
     void leave();
     void comeBack();
     void showInPlace();
+    void refreshTuck() override;
+    void drawTucking(const tuck::Place& place, const tuck::Frame& frame) override;
+    void leaveForHandle() override;
+    void returnFromHandle() override;
+    void tuckChanged() override;
+    void handlePointed() override;
+    QRegion pointerRegion() const override;
+    tuck::Reading handleReading() const override;
+    QString handleLabel() const override;
+    void dressTuck();
     void setStyle(const QString& style);
     void setDiameter(double diameter);
+    // The display at `at`, else the orb's own, without its panels.
+    QRectF usableArea(QPointF at) const;
     // `guides` receives the alignment guides (facing disc edges) of the snapped position.
     QPointF snapped(QPointF center, bool release, std::vector<QLineF>* guides = nullptr) const;
     void moveDisc(QPointF raw);
@@ -302,6 +325,14 @@ private:
     IdleHideMotion hideMotion_{[this] { applyOpacity(); }, [this] { leave(); }};
     bool away_ = false;
     int placements_ = 0;
+    // Tuck into the edge: its switch, what keeps the orb out, and on the way into the handle and back the share of its
+    // opacity and the rectangle of the window its picture is drawn into (empty: all of it).
+    bool tuckAtEdge_ = false;
+    std::optional<tuck::Edge> tuckEdge_;
+    bool menuOpen_ = false;
+    bool chipShown_ = false;
+    double tuckShare_ = 1;
+    QRectF picture_;
     QStringList sources_;  // empty: all sources
     QString unit_ = QStringLiteral("tokens");
     QString theme_;
@@ -311,7 +342,7 @@ private:
     QTimer unitTimer_;  // a single click on the unit waits out the double-click interval
 
     // A living character (CHARACTERS 5, Behavior): her live inputs, the orb's agents' activity (from its first reading),
-    // the single click on her figure, and the pointer over the window (Wayland).
+    // the single click on her figure, and the pointer over the window (for her under Wayland, and for the edge handle).
     std::shared_ptr<CharacterLive> characterLive_ = std::make_shared<CharacterLive>();
     std::optional<CharacterActivity> characterActivity_;
     CharacterClickRule figureClick_{0.4};
@@ -334,6 +365,8 @@ private:
     QElapsedTimer followClock_;
     QPointF followPos_, followVelocity_, followTarget_;
     std::unique_ptr<AlignGuide> guide_;
+
+    tuck::EdgeTuck tuck_{*this, *this};
 };
 
 }  // namespace orb

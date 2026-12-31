@@ -41,7 +41,8 @@ public:
     void setBody(const QImage& image, const QRectF& rect, bool keepPrevious = false);
     // Measures (and caches) a text at this device pixel ratio.
     TextMetrics measure(const TextDraw& text, double dpr);
-    void render(const Scene& scene, QSizeF viewport, double dpr, QPointF center);
+    // `into`: the rectangle (points) the whole picture is drawn into, on its way into an edge handle; empty: the viewport.
+    void render(const Scene& scene, QSizeF viewport, double dpr, QPointF center, const QRectF& into = QRectF());
 
 private:
     struct TextTexture {

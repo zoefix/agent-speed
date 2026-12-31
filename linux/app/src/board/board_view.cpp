@@ -192,6 +192,7 @@ QVariantMap BoardViews::compute(const agentspeed::Snapshot& full, const std::vec
         view.insert(QStringLiteral("live"), live);
         view.insert(QStringLiteral("liveText"), offline ? QStringLiteral("–") : format::speed(live));
         view.insert(QStringLiteral("heat"), heat::of(live, c.redline));
+        view.insert(QStringLiteral("redline"), c.redline);
         view.insert(QStringLiteral("titleLevel"), state.title.level());
         QVariantList history;
         for (const auto& [_, v] : state.seconds) history.append(v);
