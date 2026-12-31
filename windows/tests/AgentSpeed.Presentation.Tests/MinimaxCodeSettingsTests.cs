@@ -32,8 +32,8 @@ public sealed class MinimaxCodeSettingsTests
         Assert.False(settings.IsSourceEnabled(SourceKind.QianwenGo));
         Assert.Equal(LocationLists.AutomaticOnly, settings.Locations[LocationFolder.MinimaxCode]);
         Assert.Contains(SourceKind.MinimaxCode, settings.ToMonitorConfiguration().EnabledSources);
-        Assert.Equal(LocationFolder.MinimaxCode, LocationFolders.All[^1]);
-        Assert.Equal(SourceKind.MinimaxCode, Enum.GetValues<SourceKind>()[^1]);
+        Assert.Equal(LocationFolder.MinimaxCode, LocationFolders.All[^2]);
+        Assert.Equal(SourceKind.MinimaxCode, Enum.GetValues<SourceKind>()[^2]);
         Assert.Equal([SourceKind.MinimaxCode], LocationFolder.MinimaxCode.Sources());
         Assert.Equal("minimaxCode", LocationFolder.MinimaxCode.Key());
 

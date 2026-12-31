@@ -63,10 +63,10 @@ public static class AutomaticLocations
     /// A location of the folder exists and is read: a folder (OpenCode, ZCode and OpenClaw also a database file); an Antigravity
     /// <c>*-backup</c> store never is (METRICS 4.8); a Devin folder only while it holds the CLI's database (METRICS 4.17), a Qoder
     /// IDE folder only while it holds the chat database (METRICS 4.18), a MiniMax Code folder only while it names a runtime database
-    /// (METRICS 4.24), a CodeBuddy Code config folder only while it holds
-    /// <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20), an OpenBitFun folder only while it is a ledger or
-    /// a home (the automatic home while it exists, METRICS 4.21), a Command Code config folder only while it holds <c>projects</c>
-    /// (DESIGN 5).
+    /// (METRICS 4.24), an Alma folder only while it holds the chat database (METRICS 4.25), a CodeBuddy Code config folder only while
+    /// it holds <c>projects</c> (the CodeBuddy IDE keeps settings there too, METRICS 4.20), an OpenBitFun folder only while it is a
+    /// ledger or a home (the automatic home while it exists, METRICS 4.21), a Command Code config folder only while it holds
+    /// <c>projects</c> (DESIGN 5).
     /// </summary>
     public static bool IsReadable(LocationFolder folder, string path)
     {
@@ -93,6 +93,11 @@ public static class AutomaticLocations
             return MinimaxCode.MinimaxCodePaths.DatabaseOf(path) is not null;
         }
 
+        if (folder == LocationFolder.Alma)
+        {
+            return Alma.AlmaPaths.DatabaseOf(path) is not null;
+        }
+
         if (folder is LocationFolder.CodeBuddyCode or LocationFolder.CommandCode)
         {
             path = LocationRoots.User(folder, path);
@@ -116,10 +121,13 @@ public static class AutomaticLocations
         }
     }
 
-    /// <summary>The folder or file exists at all (Show in File Explorer works for it); a Devin, Qoder IDE or MiniMax Code folder holds the database.</summary>
+    /// <summary>
+    /// The folder or file exists at all (Show in File Explorer works for it); a Devin, Qoder IDE, MiniMax Code or Alma folder holds the
+    /// database.
+    /// </summary>
     public static bool Exists(LocationFolder folder, string path)
     {
-        if (folder is LocationFolder.Devin or LocationFolder.Qoder or LocationFolder.MinimaxCode)
+        if (folder is LocationFolder.Devin or LocationFolder.Qoder or LocationFolder.MinimaxCode or LocationFolder.Alma)
         {
             return IsReadable(folder, path);
         }

@@ -71,6 +71,7 @@ public static class LocationEntries
         LocationFolder.CommandCode => "settings.sources.commandCodeHint",
         LocationFolder.QianwenGo => "settings.sources.qianwenGoHint",
         LocationFolder.MinimaxCode => "settings.sources.minimaxCodeHint",
+        LocationFolder.Alma => "settings.sources.almaHint",
         _ => null,
     };
 

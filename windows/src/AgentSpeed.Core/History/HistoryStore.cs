@@ -741,6 +741,7 @@ internal static class SourceNames
         SourceKind.CommandCode => "commandCode",
         SourceKind.QianwenGo => "qianwenGo",
         SourceKind.MinimaxCode => "minimaxCode",
+        SourceKind.Alma => "alma",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -771,6 +772,7 @@ internal static class SourceNames
         "commandCode" => SourceKind.CommandCode,
         "qianwenGo" => SourceKind.QianwenGo,
         "minimaxCode" => SourceKind.MinimaxCode,
+        "alma" => SourceKind.Alma,
         _ => null,
     };
 }

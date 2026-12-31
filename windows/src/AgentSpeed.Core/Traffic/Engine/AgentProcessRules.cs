@@ -90,7 +90,8 @@ internal sealed class AgentProcessRules
                 "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
                 "/Applications/Antigravity.app/Contents/MacOS/Antigravity",
                 "/Applications/Devin.app/Contents/MacOS/Devin",
-                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder");
+                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder",
+                "/Applications/Alma.app/Contents/MacOS/Alma");
         _deepseekApp = platform.IsWindows ? [] : platform.Prefixes("/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness");
         _claudeVersions = platform.Prefixes("~/.local/share/claude/versions");
     }
@@ -387,6 +388,12 @@ internal sealed class AgentProcessRules
         if (script.Contains("/@minimax-ai/code/", StringComparison.Ordinal))
         {
             return SourceKind.MinimaxCode;
+        }
+
+        // Alma's backend and its Node child of the same name, in the app or as a headless server; Alma's window is an app process.
+        if (name == "alma-server")
+        {
+            return SourceKind.Alma;
         }
 
         // WorkBuddy's embedded CLI, never its app, helper or daemon processes (the same executable without the CLI entry).
