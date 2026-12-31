@@ -124,6 +124,7 @@ internal sealed partial class MonitorCore : IDisposable
         InitializeQoder(locations);
         InitializeOpenBitFun(locations);
         InitializeMinimaxCode(locations);
+        InitializeAlma(locations);
         InitializeOpenClaw(locations);
         InitializeHermes(locations, zone);
         _ompAutomatic = locations.OmpAutomatic;
@@ -205,7 +206,7 @@ internal sealed partial class MonitorCore : IDisposable
 
     public bool AnyEnabledRootAvailable => _roots.Any(r => r.Enabled && r.Available) || _openCodeWatchRoots.Any(r => r.Available)
         || _zcode?.Available == true || _openClaw?.Available == true || _hermes?.Available == true || _devin?.Available == true
-        || _qoder?.Available == true || _openBitFun?.Available == true || _minimaxCode?.Available == true;
+        || _qoder?.Available == true || _openBitFun?.Available == true || _minimaxCode?.Available == true || _alma?.Available == true;
 
     public int TrackedFileCount => _files.Count;
 
@@ -367,6 +368,8 @@ internal sealed partial class MonitorCore : IDisposable
             root.Seeded = true;
         }
 
+        ShareCodexHomes();
+
         // A large backlog allocates fast on several threads for a few seconds: blocking collections that compact keep its
         // short-lived objects from piling up in the background collector's older generations (lower peak memory).
         var latency = System.Runtime.GCSettings.LatencyMode;
@@ -412,6 +415,7 @@ internal sealed partial class MonitorCore : IDisposable
         SeedQoder(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         SeedOpenBitFun(nowMs, todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         SeedMinimaxCode(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
+        SeedAlma(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
         RefreshAgentContext();
         return new SeedReport(stopwatch.ElapsedMilliseconds, discovered, filesRead, bytesRead, _responsesSeen);
     }
@@ -494,12 +498,6 @@ internal sealed partial class MonitorCore : IDisposable
             if (_openBitFun?.IsWatchedPath(path) == true)
             {
                 (openBitFunPaths ??= []).Add(path);
-                continue;
-            }
-
-            if (CodexNames.InUse(path) is { } name && _files.TryGetValue(name, out var used) && SafeFileExists(name))
-            {
-                changed |= ReadLive(used);
                 continue;
             }
 
@@ -611,6 +609,7 @@ internal sealed partial class MonitorCore : IDisposable
         changed |= RefreshDevin();
         changed |= RefreshQoder();
         changed |= RefreshMinimaxCode();
+        changed |= RefreshAlma();
         changed |= RefreshOpenBitFun(null, nowMs);
         _connections.CloseIdle();
         List<TrackedFile>? due = null;
@@ -712,6 +711,17 @@ internal sealed partial class MonitorCore : IDisposable
             changed |= RediscoverMinimaxCode(todayStartMs);
         }
 
+        if (_alma is not null && !_almaSeeded)
+        {
+            var (discovered, filesRead, bytesRead) = (0, 0, 0L);
+            SeedAlma(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
+            changed = true;
+        }
+        else
+        {
+            changed |= RediscoverAlma(todayStartMs);
+        }
+
         changed |= LeaveMovedPiDesktopRoot();
         AddNewPiRoots();
         if (RestartRequested)
@@ -789,6 +799,7 @@ internal sealed partial class MonitorCore : IDisposable
             }
         }
 
+        ShareCodexHomes();
         return RefreshAgentContext() || changed;
     }
 
@@ -833,6 +844,11 @@ internal sealed partial class MonitorCore : IDisposable
         if (kind == SourceKind.MinimaxCode)
         {
             return _minimaxCode?.ActiveSessionCount(todayStartMs) ?? 0;
+        }
+
+        if (kind == SourceKind.Alma)
+        {
+            return _alma?.ActiveSessionCount(todayStartMs) ?? 0;
         }
 
         var mainOnly = WorkBuddyPaths.WritesWorkBuddyFormat(kind)
@@ -910,20 +926,26 @@ internal sealed partial class MonitorCore : IDisposable
             warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.MinimaxCode));
         }
 
+        if (_alma?.Unsupported == true)
+        {
+            warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.Alma));
+        }
+
         return warnings;
     }
 
     public long MalformedLineCount =>
         _removedMalformedLines + _files.Values.Sum(f => f.Parser.MalformedLines) + (_openCode?.MalformedRows ?? 0)
         + (_openClaw?.MalformedLines ?? 0) + (_hermes?.MalformedLines ?? 0) + (_devin?.MalformedRows ?? 0) + (_qoder?.MalformedRows ?? 0)
-        + (_openBitFun?.MalformedRows ?? 0) + (_minimaxCode?.MalformedRows ?? 0);
+        + (_openBitFun?.MalformedRows ?? 0) + (_minimaxCode?.MalformedRows ?? 0) + (_alma?.MalformedRows ?? 0);
 
     public long OversizedLineCount => _removedOversizedLines + _files.Values.Sum(f => f.Tailer.OversizedLines) + (_hermes?.OversizedLines ?? 0);
 
     public int UnreadableFileCount =>
         _files.Values.Count(f => f.Unreadable) + (_openCode?.UnreadableCount ?? 0) + (_zcode?.UnreadableCount ?? 0)
         + (_openClaw?.UnreadableCount ?? 0) + (_hermes?.UnreadableCount ?? 0) + (_devin?.UnreadableCount ?? 0)
-        + (_qoder?.UnreadableCount ?? 0) + (_openBitFun?.UnreadableCount ?? 0) + (_minimaxCode?.UnreadableCount ?? 0);
+        + (_qoder?.UnreadableCount ?? 0) + (_openBitFun?.UnreadableCount ?? 0) + (_minimaxCode?.UnreadableCount ?? 0)
+        + (_alma?.UnreadableCount ?? 0);
 
     public bool PartialHistory => _partialHistory;
 
@@ -1098,6 +1120,11 @@ internal sealed partial class MonitorCore : IDisposable
         {
             (path, available) = MinimaxCodeLocation();
             rootEnabled = _minimaxCode is not null;
+        }
+        else if (kind == SourceKind.Alma)
+        {
+            (path, available) = AlmaLocation();
+            rootEnabled = _alma is not null;
         }
         else if (kind == SourceKind.OpenCode)
         {

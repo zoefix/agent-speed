@@ -6,6 +6,7 @@ using AgentSpeed.Core.IO.Sqlite;
 using AgentSpeed.Core.Monitoring;
 using AgentSpeed.Core.Parsing;
 using AgentSpeed.Core.Pi;
+using AgentSpeed.Core.Work;
 
 namespace AgentSpeed.Core.Tests;
 
@@ -67,6 +68,24 @@ public sealed class PiDesktopSourceTests : IDisposable
 
         // The removed answer stays in today's totals; the project does not fall back before the next rediscovery.
         AssertSession(core, 52);
+    }
+
+    /// <summary>A long session is replaced as a whole: no tool result is delivered again, also none whose action went long ago.</summary>
+    [Fact]
+    public void AToolResultReadAgainIsDeliveredOnce()
+    {
+        const int calls = WorkLog.MaxActions + 6;
+        string[] lines = [Header(_now - 90_000), User("u", _now - 80_000), .. Enumerable.Range(0, calls).Select(i => Tool("t" + i, _now - 70_000 + i))];
+        var results = new ResultCollector();
+        var parser = PiParser.ForPath(Path.Combine(Root, Session + ".jsonl"), new Deduper());
+        parser.CallSink = results;
+        Feed.Lines(parser, new RecordingSink(), lines);
+        Assert.Equal(calls, results.Results.Count);
+
+        parser.Reset();
+        Feed.Lines(parser, new RecordingSink(), [.. lines, Tool("last", _now - 1_000)]);
+        Assert.Equal(calls + 1, results.Results.Count);
+        Assert.Equal((WorkLog.MaxActions, _now - 1_000), (parser.WorkActions.Count, parser.WorkActions[^1].AtMs));
     }
 
     private void AssertSession(MonitorCore core, long output)
@@ -301,6 +320,10 @@ public sealed class PiDesktopSourceTests : IDisposable
         + output.ToString(CultureInfo.InvariantCulture) + ",\"modelCall\":{\"durationMs\":" + duration.ToString(CultureInfo.InvariantCulture)
         + ",\"stopReason\":\"" + stop + "\"}}}");
 
-    private static string Row(string role, string id, long ms, string meta) =>
-        "{\"type\":\"message\",\"role\":\"" + role + "\",\"id\":\"" + id + "\",\"createdAt\":\"" + Ts.Iso(ms) + "\",\"meta\":" + meta + ",\"blocks\":[]}";
+    /// <summary>A tool that ended after 5 ms.</summary>
+    private static string Tool(string id, long ms) =>
+        Row("tool", id, ms, "{}", "{\"type\":\"tool_call\",\"callId\":\"call-" + id + "\",\"name\":\"Read\",\"durationMs\":5}");
+
+    private static string Row(string role, string id, long ms, string meta, string block = "") => "{\"type\":\"message\",\"role\":\"" + role
+        + "\",\"id\":\"" + id + "\",\"createdAt\":\"" + Ts.Iso(ms) + "\",\"meta\":" + meta + ",\"blocks\":[" + block + "]}";
 }

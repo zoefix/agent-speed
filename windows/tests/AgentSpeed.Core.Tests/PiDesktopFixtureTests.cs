@@ -168,7 +168,10 @@ public sealed class PiDesktopFixtureTests : IDisposable
         }
     }
 
-    /// <summary>A transcript replaced while the app runs: the tailer starts over, the same keys merge, and nothing counts twice.</summary>
+    /// <summary>
+    /// A transcript replaced while the app runs: the tailer starts over, the same keys merge, the actions carry on, and neither a response
+    /// nor a tool result counts twice.
+    /// </summary>
     [Fact]
     public void AReplacedTranscriptMergesByKey()
     {
@@ -178,6 +181,8 @@ public sealed class PiDesktopFixtureTests : IDisposable
             var path = _temp.Combine(Path.GetFileName(relative));
             File.WriteAllBytes(path, File.ReadAllBytes(FixtureLocator.PathOf(rewrite.GetProperty("before").GetString()!)));
             var parser = PiParser.ForPath(path, Before(relative));
+            var results = new ResultCollector();
+            parser.CallSink = results;
             var tailer = new FileTailer(path);
             var sink = new RecordingSink();
             Assert.False(Append(parser, tailer, sink));
@@ -193,6 +198,8 @@ public sealed class PiDesktopFixtureTests : IDisposable
             Assert.Equal(rewrite.GetProperty("model").GetString(), parser.Model);
             ParserFixtureTests.AssertResponses(rewrite, relative, parser, sink.Latest);
             Assert.Equal(sink.Latest.Count, sink.Emissions.Count(e => e.IsCompletion));
+            ParserFixtureTests.AssertActions(rewrite, relative, parser.WorkActions);
+            Assert.Equal(rewrite.GetProperty("toolResults").GetInt32(), results.Results.Count);
         }
     }
 

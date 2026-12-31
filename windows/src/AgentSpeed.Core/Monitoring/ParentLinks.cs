@@ -65,6 +65,12 @@ internal enum LinkKind : byte
 
     /// <summary>MiniMax Code: a sub-agent session names <c>&lt;database&gt;#&lt;parent_session_id&gt;</c> of its own database (METRICS 4.24).</summary>
     MinimaxCodeSession,
+
+    /// <summary>
+    /// Alma: a sub-agent's run names <c>&lt;database&gt;#&lt;thread id&gt;</c> of its thread, a side chat that of the thread it is
+    /// beside (METRICS 4.25).
+    /// </summary>
+    AlmaThread,
 }
 
 /// <summary>What one transcript says about its parent (METRICS 6.7).</summary>

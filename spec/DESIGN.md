@@ -306,7 +306,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Command Code | `#B675C6` mauve |
 | Qianwen Go | `#793AFA` electric violet |
 | MiniMax Code | `#D10065` raspberry |
-| Alma | `#00766A` deep teal |
+| Alma | `#007667` deep teal |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -387,12 +387,12 @@ lobster red 0.104, Antigravity pink 0.108, Kimi rose 0.150) and reads on both ap
 3.1; against white: 5.4). Like every source it has no icon and no short name: its dot and `source.minimaxCode`
 "MiniMax Code", in source order (METRICS 1) after Qianwen Go (on Linux, which has no Qianwen Go, after Command Code).
 
-Alma takes deep teal `#00766A` (OKLCH L 0.51, C 0.09, h 183°). Alma's own mark is black-and-white line art, so there is no
+Alma takes deep teal `#007667` (OKLCH L 0.51, C 0.09, h 180°). Alma's own mark is black-and-white line art, so there is no
 brand hue to keep. With twenty-five colors taken, deep teal lies in the widest gap left among the colors that read on both
-appearances: at least 0.11 (OKLab) from every other source color and from the slate `#7C8798` (closest: Devin's fern
-0.116, WorkBuddy AI's ocean 0.117, the slate 0.143, WorkBuddy's jade 0.144); contrast against `#1E1E1E`: 3.0; against
-white: 5.5. Like every source it has no icon and no short name: its dot and `source.alma` "Alma" in every language, in
-source order (METRICS 1) after MiniMax Code.
+appearances and keep the 0.12 both WorkBuddy editions ask for (below): at least 0.11 (OKLab) from every other source color
+and from the slate `#7C8798` (closest: Devin's fern 0.113, WorkBuddy AI's ocean 0.122, WorkBuddy's jade 0.145, the slate
+0.145); contrast against `#1E1E1E`: 3.0; against white: 5.5. Like every source it has no icon and no short name: its dot and
+`source.alma` "Alma" in every language, in source order (METRICS 1) after MiniMax Code.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,

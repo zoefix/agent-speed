@@ -1,3 +1,5 @@
+using AgentSpeed.Core.Parsing;
+
 namespace AgentSpeed.Core.Work;
 
 /// <summary>
@@ -5,12 +7,14 @@ namespace AgentSpeed.Core.Work;
 /// read); results find their call by id, and only the first result of a call counts. Not thread-safe.
 /// </summary>
 /// <param name="capacity">The number of actions kept; null keeps every action.</param>
-internal sealed class WorkLog(int? capacity = WorkLog.MaxActions)
+/// <param name="knowsEveryId">The ids of the actions that went stay known: the file's lines may be read again.</param>
+internal sealed class WorkLog(int? capacity = WorkLog.MaxActions, bool knowsEveryId = false)
 {
     public const int MaxActions = 64;
 
     private readonly List<(string CallId, WorkAction Action)> _entries = new(Math.Min(capacity ?? 16, MaxActions) + 1);
     private readonly Dictionary<string, long> _sequenceById = new(StringComparer.Ordinal);
+    private readonly HashSet<ulong>? _past = knowsEveryId ? [] : null;
     private long _firstSequence;
     private WorkAction[]? _actions;
 
@@ -42,7 +46,7 @@ internal sealed class WorkLog(int? capacity = WorkLog.MaxActions)
     /// <summary>Adds a call unless its id is already logged or it names no tool; true when the log changed.</summary>
     public bool Call(in ToolCall call, long atMs, string? model = null, bool seeded = false)
     {
-        if (call.Tool is not { } tool || _sequenceById.ContainsKey(call.Id))
+        if (call.Tool is not { } tool || _sequenceById.ContainsKey(call.Id) || _past?.Contains(KeyHash.Fnv1a(call.Id)) == true)
         {
             return false;
         }
@@ -51,6 +55,7 @@ internal sealed class WorkLog(int? capacity = WorkLog.MaxActions)
         _entries.Add((call.Id, new WorkAction(atMs, tool, call.Digest) { Model = model, Seeded = seeded }));
         if (capacity is { } cap && _entries.Count > cap)
         {
+            _past?.Add(KeyHash.Fnv1a(_entries[0].CallId));
             _sequenceById.Remove(_entries[0].CallId);
             _entries.RemoveAt(0);
             _firstSequence++;
@@ -89,6 +94,7 @@ internal sealed class WorkLog(int? capacity = WorkLog.MaxActions)
     {
         _entries.Clear();
         _sequenceById.Clear();
+        _past?.Clear();
         _firstSequence = 0;
         _actions = null;
     }

@@ -68,6 +68,7 @@ public static class HistoryCsv
         SourceKind.CommandCode => "command-code",
         SourceKind.QianwenGo => "qianwen-go",
         SourceKind.MinimaxCode => "minimax-code",
+        SourceKind.Alma => "alma",
         _ => "unknown",
     };
 

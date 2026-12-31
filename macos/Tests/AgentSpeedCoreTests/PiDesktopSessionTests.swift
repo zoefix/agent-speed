@@ -100,6 +100,10 @@ struct PiDesktopSessionTests {
         #expect(changed?.project == "pi-desktop" && changed?.sessionModes.facts.map(\.value) == ["low"])
     }
 
+    private static func completions(_ events: [SpeedEvent]) -> Int {
+        events.filter { if case .responseCompleted = $0 { true } else { false } }.count
+    }
+
     @Test func aReplacedTranscriptAddsOnlyWhatIsNew() throws {
         let home = try Home()
         let relative = ".pi-desktop/sessions/d-1.jsonl"
@@ -117,7 +121,7 @@ struct PiDesktopSessionTests {
         let canonical = try home.canonical(relative)
         #expect(session.handleChanges(atCanonicalPaths: [canonical]))
         var (output, events) = session.advance(nowMs: now, todayStartMs: Self.base, emitsEvents: true)
-        #expect(events.count == 1 && output.agents.first?.phase == .generating)
+        #expect(Self.completions(events) == 1 && output.agents.first?.phase == .generating)
         #expect(output.report.perf.completions.entries.count == 2, "a response and a tool result")
 
         // The sub-agent has ended: its `Task` row changes, and the session answers.
@@ -126,7 +130,7 @@ struct PiDesktopSessionTests {
             + Self.answer("a2", Self.base + 50_000, duration: 2000, output: 80))
         #expect(session.handleChanges(atCanonicalPaths: [canonical]))
         (output, events) = session.advance(nowMs: now, todayStartMs: Self.base, emitsEvents: true)
-        #expect(events.count == 1, "only the new answer is an event")
+        #expect(Self.completions(events) == 1, "only the new answer is an event")
         #expect(Set(session.responses.map(\.key)) == ["pi-desktop:op-a1", "pi-desktop:op-a2"] && output.today.output == 110)
         #expect(output.agents.first?.phase == .idle && output.agents.first?.agent.actions.count == 1)
         #expect(output.report.perf.completions.entries.count == 3, "the tool result read again counts once")

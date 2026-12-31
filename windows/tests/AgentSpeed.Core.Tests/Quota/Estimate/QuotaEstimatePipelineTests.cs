@@ -379,6 +379,7 @@ public sealed class QuotaEstimatePipelineTests
 
                 break;
             case "codexHomes":
+                input.SeveralCodexHomes = e.GetProperty("several").GetBoolean();
                 break;
             case "codexAuth":
                 input.CodexKeys.Add((e.GetProperty("at").GetInt64(), AccountKeys.Key(salt, AccountKeys.CodexVendor, e.GetProperty("accountId").GetString()!)));

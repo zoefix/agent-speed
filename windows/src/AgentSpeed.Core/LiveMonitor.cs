@@ -79,6 +79,7 @@ public sealed class LiveMonitor : IDisposable
         {
             _estimator = value;
             CodexQuota.LineRead = value is null ? null : value.CodexLine;
+            CodexQuota.HomesChanged = value is null ? null : value.CodexHomesChanged;
         }
     }
 
@@ -254,6 +255,9 @@ public sealed class LiveMonitor : IDisposable
     /// folder <c>~\.minimax-&lt;profile&gt;</c> (METRICS 2, 4.24).
     /// </summary>
     public static IReadOnlyList<string> DefaultMinimaxCodeFolders => MinimaxCode.MinimaxCodePaths.AutomaticFolders();
+
+    /// <summary>Alma's data folder: <c>%ALMA_DATA_DIR%</c>, else <c>%APPDATA%\alma</c> (METRICS 2, 4.25).</summary>
+    public static IReadOnlyList<string> DefaultAlmaFolders => Alma.AlmaPaths.AutomaticFolders();
 
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();

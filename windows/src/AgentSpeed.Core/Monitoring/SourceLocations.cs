@@ -120,6 +120,7 @@ internal sealed partial record SourceLocations(
             QianwenGoRoots = Roots(LocationFolder.QianwenGo),
             OpenBitFunRoots = OpenBitFunRootsOf(configuration),
             MinimaxCodeRoots = MinimaxCodeRootsOf(configuration),
+            AlmaRoots = Roots(LocationFolder.Alma),
         };
     }
 

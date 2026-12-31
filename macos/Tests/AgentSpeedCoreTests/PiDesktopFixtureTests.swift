@@ -186,7 +186,7 @@ struct PiDesktopFixtureTests {
             let file = try #require(rewrite.string("file"))
             var deduper = Deduper()
             _ = try Self.readAll(before: file, deduper: &deduper)
-            let before = try Self.read(file, from: try #require(rewrite.string("before")), deduper: &deduper)
+            let before = try Self.read(file, from: rewrite.string("before"), deduper: &deduper)
             let after = try Self.read(file, replacing: before.parser, deduper: &deduper)
             #expect(before.parser.state.phase.rawValue == rewrite.string("phaseBefore"))
             #expect(after.parser.state.phase.rawValue == rewrite.string("phase") && after.parser.state.model == rewrite.string("model"))

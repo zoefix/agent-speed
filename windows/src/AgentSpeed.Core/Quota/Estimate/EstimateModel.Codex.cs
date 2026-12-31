@@ -2,7 +2,10 @@ namespace AgentSpeed.Core.Quota.Estimate;
 
 public sealed partial class EstimateModel
 {
-    /// <summary>The newest line of each longest window instance (QUOTAS 3), of this computer (host null) and of its hosts, with its account.</summary>
+    /// <summary>
+    /// Whose a shown line is, by its longest window (QUOTAS 3): the newest line of each account in each instance on this computer (host
+    /// null), while Codex has several homes, and the hosts' lines.
+    /// </summary>
     private readonly List<(string? Host, QuotaWindow Longest, long Ts, string Account)> _codexWindows = [];
 
     /// <summary>A token count line with its windows that have a reset, their instances, its account, plan and <c>tLo</c>.</summary>
@@ -24,17 +27,17 @@ public sealed partial class EstimateModel
     }
 
     /// <summary>
-    /// The account Codex spends on now (QUOTAS 10.1), on this computer (<paramref name="host"/> null) or a host: that of the line whose
-    /// windows are shown, found by its longest one, since the newest line may be another account's; when no line has it, the newest
-    /// line's here and the one in force on a host.
+    /// The account Codex spends on now (QUOTAS 10.1), on this computer (<paramref name="host"/> null) or a host. With several homes, and on
+    /// a host, it is that of the line <paramref name="shown"/> comes from, found by its longest window, since the build may not have read
+    /// that line yet; else, or when no line has that window, the newest line's here and the one in force on a host.
     /// </summary>
-    public string? CodexAccountOf(string? host, IReadOnlyList<QuotaWindow>? shown, long atMs)
+    public string? CodexAccountOf(string? host, QuotaSnapshot? shown, long atMs)
     {
-        if (shown is { Count: > 0 } && CodexTokenLine.Longest(shown) is { ResetsAtMs: { } reset } longest)
+        if (shown is { HasWindows: true })
         {
-            long Apart(QuotaWindow window) => Math.Abs(window.ResetsAtMs!.Value - reset);
+            var longest = CodexTokenLine.Longest(shown.Windows);
             var same = _codexWindows.Where(w => w.Host == host && CodexTokenLine.SameWindow(w.Longest, longest))
-                .OrderBy(w => Apart(w.Longest)).ThenByDescending(w => w.Ts).Select(w => w.Account).FirstOrDefault();
+                .OrderByDescending(w => w.Ts == shown.ObservedMs).ThenByDescending(w => w.Ts).Select(w => w.Account).FirstOrDefault();
             if (same is not null)
             {
                 return same;
@@ -45,8 +48,9 @@ public sealed partial class EstimateModel
     }
 
     /// <summary>
-    /// QUOTAS 10.1 Codex history: each line takes the response it follows (same file, at most 5 s after its end); its longest window's
-    /// chain is its account; a null plan takes the account's nearest earlier plan, else its first later.
+    /// QUOTAS 10.1 Codex history: each line takes the response it follows (same file, at most 5 s after its end); the chain of its
+    /// windows, with several homes of its longest one, is its account; a null plan takes the account's nearest earlier plan, else its
+    /// first later.
     /// </summary>
     private List<CodexLineState> ResolveCodex(out int[] lineOf)
     {
@@ -103,13 +107,25 @@ public sealed partial class EstimateModel
         }
 
         var chains = new CodexChains();
-        chains.LinkLines(lines.Select(l => l.Instances));
+        if (_input.SeveralCodexHomes)
+        {
+            chains.LinkLines(lines.Select(l => l.Instances));
+        }
+        else
+        {
+            lines.ForEach(l => chains.Link(l.Instances.Tags));
+        }
+
         MatchResponses(lines, lineOf);
         AssignAccounts(lines, chains);
         AssignPlans(lines);
         CodexAccount = lines.Count > 0 ? lines.OrderBy(l => l.Raw.Ts).Last().Account : null;
-        _codexWindows.AddRange(lines.GroupBy(l => l.Instances.Own, StringComparer.Ordinal).Select(l => l.OrderBy(x => x.Raw.Ts).Last())
-            .Select(l => ((string?)null, l.Longest, l.Raw.Ts, l.Account)));
+        if (_input.SeveralCodexHomes)
+        {
+            _codexWindows.AddRange(lines.GroupBy(l => (l.Instances.Own, l.Account)).Select(l => l.MaxBy(x => x.Raw.Ts)!)
+                .Select(l => ((string?)null, l.Longest, l.Raw.Ts, l.Account)));
+        }
+
         return lines;
     }
 
@@ -151,12 +167,13 @@ public sealed partial class EstimateModel
     /// <summary>
     /// The key of each chain (QUOTAS 10.1 <i>Keys</i>): the creator of a rollout that began in it, else the sign-in at its newest line
     /// that has one, else its own smallest instance tag that no other chain's lines name. Of two creators, accounts whose windows began
-    /// together, a line takes its own rollout's, else the newest.
+    /// together, a line takes its own rollout's, else the newest. With one home only the default sign-in and the own tag count.
     /// </summary>
     private void AssignAccounts(List<CodexLineState> lines, CodexChains chains)
     {
         var signIns = Timeline(SourceKind.Codex);
-        var homes = _input.CodexHomes;
+        var homes = _input.SeveralCodexHomes ? _input.CodexHomes : CodexHomeKeys.None;
+        var creatorOf = _input.SeveralCodexHomes ? _input.CodexCreators : [];
         var homeOf = lines.Select(l => l.Raw.File).Distinct(StringComparer.Ordinal)
             .ToDictionary(file => file, file => (Known: homes.TryGet(file, out var key), Key: key), StringComparer.Ordinal);
         var creators = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
@@ -165,7 +182,7 @@ public sealed partial class EstimateModel
         foreach (var line in lines.OrderBy(l => l.Raw.Ts))
         {
             var (chain, ts) = (chains.Find(line.Instances.Own), line.Raw.Ts);
-            if (_input.CodexCreators.TryGetValue(line.Raw.File, out var creator) && creator.FirstMs == ts)
+            if (creatorOf.TryGetValue(line.Raw.File, out var creator) && creator.FirstMs == ts)
             {
                 if (!creators.TryGetValue(chain, out var made))
                 {
@@ -206,7 +223,7 @@ public sealed partial class EstimateModel
         {
             var chain = chains.Find(line.Instances.Own);
             line.Account = creators.TryGetValue(chain, out var made)
-                ? _input.CodexCreators.TryGetValue(line.Raw.File, out var own) && made.ContainsKey(own.Key)
+                ? creatorOf.TryGetValue(line.Raw.File, out var own) && made.ContainsKey(own.Key)
                     ? own.Key
                     : made.OrderByDescending(m => m.Value).ThenBy(m => m.Key, StringComparer.Ordinal).First().Key
                 : signedIn.GetValueOrDefault(chain) ?? AccountKeys.Key(_salt, AccountKeys.CodexChainVendor, tagOf[chain]);

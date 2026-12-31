@@ -56,6 +56,14 @@ internal sealed class RecordingSink : IResponseSink
     }
 }
 
+/// <summary>Takes the tool calls whose first result was read live.</summary>
+internal sealed class ResultCollector : ICallSink
+{
+    public List<AgentSpeed.Core.Work.WorkAction> Results { get; } = [];
+
+    public void OnCallResult(string agentId, SourceKind source, AgentSpeed.Core.Work.WorkAction action) => Results.Add(action);
+}
+
 internal sealed class LineCollector : ILineSink
 {
     public List<string> Lines { get; } = [];

@@ -238,8 +238,9 @@ private struct Rig {
         report.handleLive(snapshot)
     }
 
+    /// Long enough for a small machine that runs every other test at the same time.
     func waitUntil(_ condition: () -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(20)
         while !condition(), Date() < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }

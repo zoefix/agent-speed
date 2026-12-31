@@ -20,6 +20,7 @@ public sealed class CodexAccountsTests : IDisposable
     private const long Now = T0 + 4 * Hour;
     private const long Dollar = 1_000_000;
     private static readonly string Week = EstimateNames.WindowId(QuotaWindowKind.SevenDay, null, QuotaWindow.WeekMinutes);
+    private static readonly CodexHomes SeveralHomes = new(true, new Dictionary<string, string>());
 
     private static readonly Lazy<JsonElement> Document = new(() =>
         JsonDocument.Parse(File.ReadAllBytes(FixtureLocator.PathOf("codex-accounts-cases.json"))).RootElement.Clone());
@@ -50,14 +51,24 @@ public sealed class CodexAccountsTests : IDisposable
 
     // The reference's cases
 
+    [Fact]
+    public void TheCasesCoverOneHomeAndSeveral()
+    {
+        var shown = Document.Value.GetProperty("shown").EnumerateArray().ToList();
+        Assert.Equal((11, 2), (shown.Count, shown.Count(c => !c.GetProperty("severalHomes").GetBoolean())));
+        Assert.Equal((5, 9), (Document.Value.GetProperty("signIn").GetArrayLength(), Document.Value.GetProperty("accounts").GetArrayLength()));
+    }
+
+    /// <summary>With several homes the account of the latest turn shows, with one the newest line.</summary>
     [Theory]
     [MemberData(nameof(ShownCases))]
-    public void TheAccountOfTheLatestTurnIsShown(string name)
+    public void TheShownLineChangesWithTheTurns(string name)
     {
         var c = Case("shown", name);
         var steps = c.GetProperty("steps").EnumerateArray().ToList();
         var shown = c.GetProperty("shown").EnumerateArray().ToList();
         var collector = new CodexQuotaCollector();
+        collector.Follow(c.GetProperty("severalHomes").GetBoolean() ? SeveralHomes : CodexHomes.One);
         var rollouts = new Dictionary<string, CodexParser>(StringComparer.Ordinal);
         for (var i = 0; i < steps.Count; i++)
         {
@@ -140,25 +151,40 @@ public sealed class CodexAccountsTests : IDisposable
             var line = Meta(T0, null).Replace("\"cwd\"", "\"creator_account_id\":" + id + ",\"cwd\"", StringComparison.Ordinal);
             Assert.Null(CodexLineReader.Read(Encoding.UTF8.GetBytes(line)).CreatorKey);
         }
-    }
 
-    [Fact]
-    public void AGroupNotObservedForEightDaysIsDropped()
-    {
-        var collector = new CodexQuotaCollector();
-        collector.Observe(Line("a", T0, 20, T0 + 30 * Day), T0, null);
-        Assert.NotNull(collector.Shown(T0 + 8 * Day));
-        Assert.Null(collector.Shown(T0 + 8 * Day + 1));
-        Assert.Null(collector.Shown(T0));
+        // Read from its middle, a rollout shows a later line first, which may be another account's.
+        parser.Reset();
+        Append(Count(T0, 5), Meta(T0, "acct-1"), Count(T0 + Minute, 6));
+        Assert.Null(parser.Creator);
     }
 
     // The shown account
 
-    /// <summary>The estimate beside the shown windows is that account's, also while another account's line is newer.</summary>
+    /// <summary>An account no line named for 8 days leaves; the newest stays, however old it is.</summary>
+    [Fact]
+    public void AnAccountNotUsedForEightDaysLeavesUnlessItIsTheNewest()
+    {
+        static CodexTokenLine Month(string file, long ts, long resets) =>
+            new(file, ts, [QuotaWindow.Of(QuotaWindowKind.Other, 20, resets, minutes: 30 * 24 * 60)], "pro");
+        var collector = new CodexQuotaCollector();
+        collector.Follow(SeveralHomes);
+        Assert.Null(collector.Shown(T0));
+        collector.Observe(Month("a", T0, T0 + 20 * Day), T0, null);
+        collector.Observe(Month("b", T0 + Day, T0 + 25 * Day), null, null);
+        Assert.Equal(T0, collector.Shown(T0 + 8 * Day)!.ObservedMs);
+        Assert.Equal(T0 + Day, collector.Shown(T0 + 8 * Day + 1)!.ObservedMs);
+        Assert.Equal(T0 + Day, collector.Shown(T0 + 90 * Day)!.ObservedMs);
+    }
+
+    /// <summary>
+    /// The estimate beside the shown windows is that account's, also while another account's line is newer; with one home the newest line's,
+    /// and no creator names it.
+    /// </summary>
     [Fact]
     public void TheEstimateFollowsTheShownWindows()
     {
-        var estimator = new QuotaEstimator(null, null, clock: () => Now);
+        var now = Now;
+        var estimator = new QuotaEstimator(null, null, clock: () => now);
         estimator.SetEnabled([SourceKind.Codex]);
         var (a, b) = (Line("a", Now - 2 * Hour, 20, T0 + 3 * Day), Line("b", Now - Hour, 60, T0 + 5 * Day));
         foreach (var (line, cost, creator) in new[] { (a, 2, "acct-a"), (b, 9, "acct-b") })
@@ -168,17 +194,94 @@ public sealed class CodexAccountsTests : IDisposable
             estimator.CodexLine(line, new CodexCreator(Key(creator), line.Ts));
         }
 
+        estimator.Snapshot(Shown(a));
+        Assert.True(estimator.BuildIfDue());
+        Assert.Equal(AccountKeys.Key(AccountKeys.Salt, AccountKeys.CodexChainVendor, Week + "@" + (T0 + 5 * Day)), estimator.Latest!.Model.CodexAccount);
+        Assert.Equal(9 * Dollar, estimator.Display(SourceKind.Codex, null, Week, now)!.UsedMicroUsd);
+
+        estimator.CodexHomesChanged(SeveralHomes);
+        now += QuotaEstimator.BuildIntervalMs;
         Assert.True(estimator.BuildIfDue());
         var model = estimator.Latest!.Model;
         Assert.Equal(Key("acct-b"), model.CodexAccount);
-        Assert.Equal(9 * Dollar, estimator.Display(SourceKind.Codex, null, Week, Now)!.UsedMicroUsd);
-
-        estimator.Snapshot(new QuotaSnapshot(SourceKind.Codex, a.Ts, a.Windows));
-        Assert.Equal(2 * Dollar, estimator.Display(SourceKind.Codex, null, Week, Now)!.UsedMicroUsd);
+        Assert.Equal(2 * Dollar, estimator.Display(SourceKind.Codex, null, Week, now)!.UsedMicroUsd);
+        estimator.Snapshot(Shown(b));
+        Assert.Equal(9 * Dollar, estimator.Display(SourceKind.Codex, null, Week, now)!.UsedMicroUsd);
 
         // The newest line of an account may be read after the last build: its window tells whose it is.
-        Assert.Equal(Key("acct-a"), model.CodexAccountOf(null, Line("a", Now, 21, T0 + 3 * Day + Minute).Windows, Now));
-        Assert.Equal(Key("acct-b"), model.CodexAccountOf(null, Line("c", Now, 1, T0 + 6 * Day).Windows, Now));
+        Assert.Equal(Key("acct-a"), model.CodexAccountOf(null, Shown(Line("a", now, 21, T0 + 3 * Day + Minute)), now));
+        Assert.Equal(Key("acct-b"), model.CodexAccountOf(null, Shown(Line("c", now, 1, T0 + 6 * Day)), now));
+    }
+
+    /// <summary>
+    /// One sign-in covers a rollout: that of its account home in Orca, nobody's elsewhere in Orca's folders (a home that is gone) or with
+    /// names in several homes, else the default one.
+    /// </summary>
+    [Fact]
+    public void ASignInNamesOnlyTheRolloutsItCovers()
+    {
+        const string orca = "/orca/codex-accounts";
+        string[] files = ["/c/r1.jsonl", orca + "/a/home/sessions/r2.jsonl", orca + "/gone/home/sessions/r3.jsonl", "/c/r4.jsonl"];
+        var input = new EstimateInput
+        {
+            SeveralCodexHomes = true,
+            CodexHomes = new CodexHomeKeys([(orca + "/a/home", "home"), (orca, null)], sharesHistory: false).With(["/c/r4.jsonl"]),
+        };
+        input.CodexKeys.Add((Now - 2 * Hour, "default"));
+        input.CodexLines.AddRange(files.Select((file, i) => Line(file, Now - Hour, 10, Now + (i + 1) * Day)));
+        Assert.Equal(["default", "home", Own(3), Own(4)], Accounts());
+
+        // With one home the default sign-in covers every rollout, as ever.
+        input.SeveralCodexHomes = false;
+        Assert.Equal(["default", "default", "default", "default"], Accounts());
+
+        IEnumerable<string> Accounts() =>
+            EstimateModel.Build(input, AccountKeys.Salt, "install", 8).Observations.OrderBy(o => o.R).Select(o => o.Account);
+        static string Own(int days) => AccountKeys.Key(AccountKeys.Salt, AccountKeys.CodexChainVendor, Week + "@" + (Now + days * Day));
+    }
+
+    /// <summary>
+    /// The history can hold a linked rollout under the account home's name while the live reader has it under <c>~/.codex</c>: its lines and
+    /// responses count once, under the live name.
+    /// </summary>
+    [Fact]
+    public void ALinkedRolloutHasOneNameInTheEstimate()
+    {
+        var estimator = new QuotaEstimator(null, null, clock: () => Now);
+        estimator.SetEnabled([SourceKind.Codex]);
+        var creator = new CodexCreator(Key("acct-1"), Now - 9_000);
+        var spent = new EstimateResponse(SourceKind.Codex, null, null, Now - 9_500, "gpt-5.5", 5, 100);
+        var share = EstimateFileShare.Of("/h/a", [spent], [Line("/h/a", Now - 9_000, 10, Now + Day)], Now, creator);
+        estimator.HistoryUpdated(new EstimateHistory(new Dictionary<string, EstimateFileShare> { ["/h/a"] = share }, Now));
+        estimator.CodexLine(Line("/c/a", Now - 9_000, 10, Now + Day), creator);
+        estimator.CodexLine(Line("/c/a", Now - 5_000, 11, Now + Day), creator);
+        Assert.Equal((false, 3), (estimator.Inputs(Now).SeveralCodexHomes, estimator.Inputs(Now).CodexLines.Count));
+
+        using var monitor = new LiveMonitor(new SpeedHub()) { Estimator = estimator };
+        monitor.CodexQuota.Follow(new CodexHomes(true, new Dictionary<string, string> { ["/h/a"] = "/c/a" }));
+        var input = estimator.Inputs(Now);
+        Assert.True(input.SeveralCodexHomes);
+        Assert.Equal([("/c/a", Now - 9_000), ("/c/a", Now - 5_000)], input.CodexLines.Select(l => (l.File, l.Ts)));
+        Assert.Equal("/c/a", Assert.Single(input.Responses).File);
+        Assert.Equal(new KeyValuePair<string, CodexCreator>("/c/a", creator), Assert.Single(input.CodexCreators));
+        Assert.True(input.CodexHomes.TryGet("/c/a", out var key));
+        Assert.Null(key);
+    }
+
+    [Fact]
+    public void TheHomesAreToldOnlyWhenTheyChange()
+    {
+        var told = new List<CodexHomes>();
+        var collector = new CodexQuotaCollector { HomesChanged = told.Add };
+        var linked = new CodexHomes(true, new Dictionary<string, string> { ["/h/a"] = "/c/a" });
+        var same = new CodexHomes(true, new Dictionary<string, string>(linked.Names));
+        var moved = new CodexHomes(true, new Dictionary<string, string> { ["/h/a"] = "/c/b" });
+        foreach (var homes in new[] { CodexHomes.One, SeveralHomes, SeveralHomes, linked, same, moved, CodexHomes.One })
+        {
+            collector.Follow(homes);
+        }
+
+        Assert.Equal([SeveralHomes, linked, moved, CodexHomes.One], told);
     }
 
     // Hosts
@@ -300,6 +403,8 @@ public sealed class CodexAccountsTests : IDisposable
     private static string Key(string account) => AccountKeys.Key(AccountKeys.Salt, AccountKeys.CodexVendor, account);
 
     private static string Auth(string account) => "{\"auth_mode\":\"chatgpt\",\"tokens\":{\"account_id\":\"" + account + "\"}}";
+
+    private static QuotaSnapshot Shown(CodexTokenLine line) => new(SourceKind.Codex, line.Ts, line.Windows);
 
     private static CodexTokenLine Line(string file, long ts, double percent, long resets) =>
         new(file, ts, [QuotaWindow.Of(QuotaWindowKind.SevenDay, percent, resets)], "pro");

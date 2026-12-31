@@ -5,6 +5,7 @@ using AgentSpeed.Core.IO;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Core.Monitoring;
 using AgentSpeed.Core.Parsing;
+using AgentSpeed.Core.Quota;
 
 namespace AgentSpeed.Core.Tests.Locations;
 
@@ -24,6 +25,9 @@ public sealed class OrcaCodexHomesTests : IDisposable
 
     private readonly OrcaTree _tree = new();
     private readonly Owners _owners = new();
+
+    /// <summary>What the monitor told the quotas last.</summary>
+    private CodexHomes _homes = CodexHomes.One;
 
     public void Dispose() => _tree.Dispose();
 
@@ -68,17 +72,19 @@ public sealed class OrcaCodexHomesTests : IDisposable
         Assert.Equal(Paths(expected, "accounts"), locations.OrcaHomes!.Accounts.Select(_tree.Relative));
         Assert.Equal(expected.GetProperty("sharedHistory").GetBoolean(), locations.OrcaHomes.SharesHistory);
 
+        var several = locations.CodexRoots().Count(Directory.Exists) > 1;
         var names = new CodexFileNames(_tree.Identity);
         var found = locations.CodexRoots().Select(root => TranscriptDiscovery.Enumerate(root, TranscriptNaming.CodexRollout)).ToList();
-        names.Update(found);
+        names.Update(several ? found : []);
         Assert.Equal(Paths(expected, "read"),
             found.SelectMany(files => names.Read(files).Select(f => f.Path).Order(StringComparer.Ordinal)).Select(_tree.Relative));
-        AssertSkipped(expected, names);
+        AssertSkipped(expected, names.Skipped);
 
         using var core = Core(codexHome);
         core.Seed(Now, Today, CancellationToken.None);
         Assert.Equal(Paths(expected, "read").Order(StringComparer.Ordinal), Read(core));
-        AssertSkipped(expected, core.CodexNames);
+        AssertSkipped(expected, _homes.Names);
+        Assert.Equal(several || locations.OrcaHomes.Accounts.Count > 0, _homes.Several);
         foreach (var file in expected.GetProperty("owners").EnumerateObject())
         {
             Assert.Equal(
@@ -98,7 +104,8 @@ public sealed class OrcaCodexHomesTests : IDisposable
             _tree.Build(step.GetProperty("do"));
             core.Rediscover(Now, Today, CancellationToken.None);
             Assert.Equal(Paths(step, "read"), Read(core));
-            AssertSkipped(step, core.CodexNames);
+            AssertSkipped(step, _homes.Names);
+            Assert.True(_homes.Several);
         }
 
         Assert.Equal(110, TodayOutput(core));
@@ -188,7 +195,9 @@ public sealed class OrcaCodexHomesTests : IDisposable
         Assert.Equal([$"{OrcaTree.Accounts}/two/home/sessions/{Day}/{Name("bbbb")}", $"{OrcaTree.Store}/{Day}/{Name("aaaa")}"], Read(core));
         Assert.Equal(110, TodayOutput(core));
 
-        // The account a user also listed by hand stays listed when Orca drops it.
+        // The account a user also listed by hand stays listed when Orca drops it. The link goes first: .NET fails on a junction
+        // inside a folder it deletes.
+        Directory.Delete(_tree.At($"{OrcaTree.Accounts}/one/home/sessions"));
         Directory.Delete(_tree.At(OrcaTree.Accounts), recursive: true);
         core.Rediscover(Now, Today, CancellationToken.None);
         Assert.Equal([_tree.At(OrcaTree.Store), _tree.At($"{OrcaTree.Accounts}/two/home/sessions")], Codex(core.Roots));
@@ -209,11 +218,22 @@ public sealed class OrcaCodexHomesTests : IDisposable
         _tree.HardLink(linked, own);
         core.ProcessPaths([_tree.At(linked)], Now, Today);
         Assert.Equal([own], Read(core));
-        Assert.Equal(_tree.At(own), core.CodexNames.InUse(_tree.At(linked)));
+        Assert.Equal(_tree.At(own), core.CodexNames.Skipped[_tree.At(linked)]);
 
         File.AppendAllLines(_tree.At(linked), Turn("resp-2", 2, 60));
         Assert.True(core.ProcessPaths([_tree.At(linked)], Now, Today));
         Assert.Equal(110, TodayOutput(core));
+
+        // The skipped name goes over to another file, which is read at once.
+        _tree.Remove(linked);
+        _tree.Write(linked, Rollout("s-other", ("resp-5", 5, 4)));
+        Assert.True(core.ProcessPaths([_tree.At(linked)], Now, Today));
+        Assert.Equal(114, TodayOutput(core));
+        _tree.Remove(linked);
+        core.ProcessPaths([_tree.At(linked)], Now, Today);
+        _tree.HardLink(linked, own);
+        core.ProcessPaths([_tree.At(linked)], Now, Today);
+        Assert.Equal([own], Read(core));
 
         // The name in use goes away: the other one is a new file from then on, whose responses are owned already.
         _tree.Remove(own);
@@ -221,11 +241,80 @@ public sealed class OrcaCodexHomesTests : IDisposable
         Assert.Equal([linked], Read(core));
         File.AppendAllLines(_tree.At(linked), Turn("resp-3", 3, 7));
         Assert.True(core.ProcessPaths([_tree.At(linked)], Now, Today));
-        Assert.Equal(117, TodayOutput(core));
+        Assert.Equal(121, TodayOutput(core));
 
         var two = _tree.Write(Account("one", "bbbb"), Rollout("s-two", ("resp-4", 4, 3)));
         Assert.True(core.ProcessPaths([two], Now, Today));
-        Assert.Equal(120, TodayOutput(core));
+        Assert.Equal(124, TodayOutput(core));
+    }
+
+    /// <summary>The watch on the accounts folder also reports Codex's other files in a home: they mean nothing.</summary>
+    [Fact]
+    public void OnlyTheSessionsOfAHomeAreListenedTo()
+    {
+        _tree.Folder($"{OrcaTree.Accounts}/one/home/sessions");
+        using var core = Core();
+        core.Seed(Now, Today, CancellationToken.None);
+        var archived = _tree.Write($"{OrcaTree.Accounts}/one/home/archived_sessions/{Name("aaaa")}", Rollout("s-one", ("resp-1", 1, 50)));
+        var log = _tree.Write($"{OrcaTree.Accounts}/one/home/log/codex-tui.log", "started");
+        Assert.False(core.ProcessPaths([archived, log], Now, Today));
+        Assert.Empty(Read(core));
+    }
+
+    /// <summary>A new home can bring a long history, and Orca moves whole histories: what is found while running is read by its age.</summary>
+    [Fact]
+    public void AnOldRolloutFoundWhileRunningStartsAtItsEnd()
+    {
+        _tree.Folder(OrcaTree.Store);
+        using var core = Core();
+        core.Seed(Now, Today, CancellationToken.None);
+        var old = Old(Account("one", "aaaa"), "resp-1");
+        _tree.Write(Account("one", "bbbb"), Rollout("s-new", ("resp-2", 2, 60)));
+        core.Rediscover(Now, Today, CancellationToken.None);
+        Assert.Equal(60, TodayOutput(core));
+
+        Old(Account("one", "cccc"), "resp-3");
+        core.Rediscover(Now, Today, CancellationToken.None);
+        core.ProcessPaths([Old(Account("one", "dddd"), "resp-4")], Now, Today);
+        Assert.Equal((4, 60L), (core.TrackedFileCount, TodayOutput(core)));
+
+        File.AppendAllLines(old, Turn("resp-5", 5, 7));
+        Assert.True(core.ProcessPaths([old], Now, Today));
+        Assert.Equal(67, TodayOutput(core));
+
+        string Old(string path, string response)
+        {
+            var file = _tree.Write(path, Rollout("s-" + response, (response, 1, 50)));
+            File.SetLastWriteTimeUtc(file, DateTime.UnixEpoch.AddMilliseconds(Today).AddDays(-1));
+            return file;
+        }
+    }
+
+    /// <summary>With one home everything is as it was before several could be read: nobody asks for an identity.</summary>
+    [Fact]
+    public void WithOneHomeNoNameIsCompared()
+    {
+        _tree.Write($"{OrcaTree.Store}/{Day}/{Name("aaaa")}", Rollout("s-one", ("resp-1", 1, 50)));
+        _tree.Write($"{OrcaTree.Store}/2026/12/02/{Name("aaaa")}", Rollout("s-two", ("resp-2", 2, 60)));
+        _tree.Write($"home/.codex/archived_sessions/{Name("aaaa")}", Rollout("s-three", ("resp-3", 3, 70)));
+        var asked = new List<string>();
+        FileIdentity? Ask(string path)
+        {
+            asked.Add(path);
+            return null;
+        }
+
+        using var core = Core(null, Ask);
+        core.Seed(Now, Today, CancellationToken.None);
+        core.Rediscover(Now, Today, CancellationToken.None);
+        core.ProcessPaths([_tree.Write($"{OrcaTree.Store}/2026/12/03/{Name("aaaa")}", Rollout("s-four", ("resp-4", 4, 5)))], Now, Today);
+        Assert.Equal(115, TodayOutput(core));
+        Assert.Same(CodexHomes.One, _homes);
+
+        // An archive is no home of its own.
+        using var store = HistoryStore.Open(_tree.At("store/history.sqlite"));
+        Assert.Equal((4L, 185L), Analyze(store, Ask));
+        Assert.Empty(asked);
     }
 
     /// <summary>Equal names alone never make one file: a copy resumed in another account goes on by itself.</summary>
@@ -265,7 +354,7 @@ public sealed class OrcaCodexHomesTests : IDisposable
 
         names.Update([[stale], [written, alone]], (path, _) => path == written.Path);
         Assert.Equal([written, alone], names.Read([written, alone]));
-        Assert.Equal(written.Path, names.InUse(stale.Path));
+        Assert.Equal(written.Path, names.Skipped[stale.Path]);
         Assert.Equal(2, asked.Count);
         names.Update([[stale], [written with { Length = 95 }]]);
         Assert.Equal(["/a/r.jsonl", "/b/r.jsonl", "/b/r.jsonl"], asked);
@@ -273,7 +362,10 @@ public sealed class OrcaCodexHomesTests : IDisposable
 
     // History
 
-    /// <summary>A rollout stored under an account's name and then linked into <c>~/.codex</c> keeps its contributions and counts once.</summary>
+    /// <summary>
+    /// A rollout stored under an account's name and then linked into <c>~/.codex</c> stays under that name, which has its contributions; once
+    /// the name goes away, the other one is a new file whose responses are owned already.
+    /// </summary>
     [Fact]
     public void TheHistoryCountsARolloutWithTwoNamesOnce()
     {
@@ -288,6 +380,14 @@ public sealed class OrcaCodexHomesTests : IDisposable
         File.AppendAllLines(_tree.At(own), Turn("resp-2", 2, 60));
         Assert.Equal((2L, 110L), Analyze(store));
         Assert.Equal((2L, 110L), Analyze(store));
+        Assert.Equal([own], Stored());
+
+        _tree.Remove(own);
+        File.AppendAllLines(_tree.At(linked), Turn("resp-3", 3, 7));
+        Assert.Equal((3L, 117L), Analyze(store));
+        Assert.Equal(new[] { own, linked }.Order(StringComparer.Ordinal), Stored());
+
+        IEnumerable<string> Stored() => new HistoryAnalyzer(store).Entries.Keys.Select(_tree.Relative).Order(StringComparer.Ordinal);
     }
 
     [Fact]
@@ -308,19 +408,20 @@ public sealed class OrcaCodexHomesTests : IDisposable
 
     // Helpers
 
-    private (long Requests, long Output) Analyze(HistoryStore store)
+    private (long Requests, long Output) Analyze(HistoryStore store, Func<string, FileIdentity?>? identity = null)
     {
-        var analyzer = new HistoryAnalyzer(store, new HistoryOptions { CodexIdentity = _tree.Identity });
+        var analyzer = new HistoryAnalyzer(store, new HistoryOptions { CodexIdentity = identity ?? _tree.Identity });
         analyzer.Run(_tree.Locations(), Enabled, TimeZoneInfo.Utc, CancellationToken.None);
         var totals = analyzer.Days().Select(d => d.Totals).ToList();
         return (totals.Sum(t => t.Requests), totals.Sum(t => t.Output));
     }
 
-    private MonitorCore Core(string? codexHome = null, params string[] more) =>
+    private MonitorCore Core(string? codexHome = null, Func<string, FileIdentity?>? identity = null, params string[] more) =>
         new(new MonitorConfiguration(Enabled), _tree.Locations(codexHome) with { MoreCodexRoots = more }, Today, _owners)
         {
             CurrentOrcaHomes = () => _tree.Homes(codexHome),
-            CodexNames = new CodexFileNames(_tree.Identity),
+            CodexNames = new CodexFileNames(identity ?? _tree.Identity),
+            CodexQuota = new CodexQuotaCollector { HomesChanged = homes => _homes = homes },
         };
 
     private IEnumerable<string> Read(MonitorCore core) => core.TrackedPaths.Select(_tree.Relative).Order(StringComparer.Ordinal);
@@ -332,8 +433,9 @@ public sealed class OrcaCodexHomesTests : IDisposable
 
     private static IEnumerable<string> Paths(JsonElement e, string name) => e.GetProperty(name).EnumerateArray().Select(p => p.GetString()!);
 
-    private void AssertSkipped(JsonElement expected, CodexFileNames names) => Assert.All(expected.GetProperty("skipped").EnumerateObject(),
-        skipped => Assert.Equal(_tree.At(skipped.Value.GetString()!), names.InUse(_tree.At(skipped.Name))));
+    private void AssertSkipped(JsonElement expected, IReadOnlyDictionary<string, string> names) => Assert.Equal(
+        expected.GetProperty("skipped").EnumerateObject().Select(s => (s.Name, s.Value.GetString()!)).Order(),
+        names.Select(n => (_tree.Relative(n.Key), _tree.Relative(n.Value))).Order());
 
     private static string Name(string id) => $"rollout-2026-12-01T08-00-00-{id}.jsonl";
 

@@ -271,12 +271,14 @@ struct CodexAccountsTests {
                                                                 costMicroUsd: 5, file: "/h1/a", codexLine: line("/h1/a", 9000).id)],
                                       lines: [line("/h1/a", 9000, tLo: Self.now - 20_000)], creator: creator)
         estimator.historyUpdated(QuotaEstimateHistory(files: ["/h1/a": share], cutMs: Self.now))
+        // Before it started over, it read the rollout under that name too.
+        estimator.codexLines([line("/h1/a", 5000)], creator: nil)
         estimator.codexLines([line("/c/a", 9000), line("/c/a", 5000)], creator: creator)
         estimator.codexHomeSignIns(["/h1": "signed"])
         estimator.flush()
         let one = estimator.inputs(nowMs: Self.now)
         #expect(one.codexHomes == QuotaCodexHomes() && one.codexCreators.isEmpty && one.codexHomeKeys.isEmpty)
-        #expect(one.codexLines.count == 3)
+        #expect(one.codexLines.count == 4)
 
         estimator.codexHomes(QuotaCodexHomes(several: true, orcaFolders: ["/h1"], names: ["/h1/a": "/c/a"]))
         estimator.codexHomeSignIns([:])

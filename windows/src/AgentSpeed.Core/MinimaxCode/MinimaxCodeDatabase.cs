@@ -382,11 +382,12 @@ internal sealed class MinimaxCodeDatabase : IDisposable
             new MinimaxCodeCounts(Count(query, 5), Count(query, 6), Count(query, 7), Count(query, 8)));
     }
 
-    private static string? Text(SqliteStatement query, int column) =>
+    /// <summary>A text value as written; null for any other type.</summary>
+    internal static string? Text(SqliteStatement query, int column) =>
         query.ColumnType(column) == SqliteNative.ColumnText ? query.GetString(column) : null;
 
     /// <summary>Unix milliseconds: an integer, or a finite real truncated and saturated (METRICS 3.6); null otherwise.</summary>
-    private static long? Ms(SqliteStatement query, int column)
+    internal static long? Ms(SqliteStatement query, int column)
     {
         switch (query.ColumnType(column))
         {
@@ -404,7 +405,7 @@ internal sealed class MinimaxCodeDatabase : IDisposable
     }
 
     /// <summary>A token value (METRICS 3.2): an integer or a real truncated and clamped; anything else 0.</summary>
-    private static long Count(SqliteStatement query, int column)
+    internal static long Count(SqliteStatement query, int column)
     {
         switch (query.ColumnType(column))
         {
@@ -453,7 +454,7 @@ internal sealed class MinimaxCodeDatabase : IDisposable
         }
     }
 
-    private static HashSet<string> Columns(SqliteConnection connection, string table)
+    internal static HashSet<string> Columns(SqliteConnection connection, string table)
     {
         using var query = connection.Prepare("SELECT name FROM pragma_table_info(?)");
         query.Bind(1, table);

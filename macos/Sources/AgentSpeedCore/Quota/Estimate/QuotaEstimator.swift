@@ -264,19 +264,23 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
             for (path, share) in files {
                 if let creator = share.creator { inputs.codexCreators[knownHomes.names[path] ?? path] = creator }
             }
-            for (path, entry) in liveCreators { inputs.codexCreators[path] = entry.creator }
+            for (path, entry) in liveCreators { inputs.codexCreators[knownHomes.names[path] ?? path] = entry.creator }
         }
         inputs.spend.reserveCapacity(shares.reduce(live.count) { $0 + $1.spend.count })
         for share in shares {
             for item in share.spend where item.endMs < cut && item.endMs >= keep { inputs.spend.append(item) }
             for line in share.lines where line.ts >= keep { lines[line.id] = line }
         }
-        if !knownHomes.names.isEmpty { Self.rename(&inputs.spend, &lines, knownHomes.names) }
+        let names = knownHomes.names
+        if !names.isEmpty { Self.rename(&inputs.spend, &lines, names) }
         for (_, item) in live.sorted(by: { ($0.value.endMs, $0.key) < ($1.value.endMs, $1.key) })
         where item.host != nil || item.endMs >= cut {
-            inputs.spend.append(item)
+            inputs.spend.append(names.isEmpty ? item : Self.renamed(item, names))
         }
-        for (id, line) in liveLines where lines[id] == nil { lines[id] = line }
+        for var line in liveLines.values {
+            if let name = names[line.file] { line.file = name }
+            if lines[line.id] == nil { lines[line.id] = line }
+        }
         let observesCodex = enabled.contains("codex")
         inputs.codexLines = observesCodex ? lines.values.sorted { ($0.file, $0.ts) < ($1.file, $1.ts) } : []
         inputs.codexKeys = codexKeys
@@ -288,20 +292,24 @@ public final class QuotaEstimator: QuotaSpendSink, @unchecked Sendable {
         return inputs
     }
 
-    /// The history can hold a linked rollout under another of its names than the live reader: one name, so that no line
-    /// counts twice.
+    /// The history, and lines read before a restart, can hold a linked rollout under another of its names than the live
+    /// reader: one name, so that no line counts twice.
     private static func rename(_ spend: inout [QuotaEstimateSpend], _ lines: inout [QuotaCodexLine.ID: QuotaCodexLine],
                                _ names: [String: String]) {
-        for at in spend.indices {
-            guard let file = spend[at].file, let name = names[file] else { continue }
-            spend[at].file = name
-            spend[at].codexLine?.file = name
-        }
+        for at in spend.indices { spend[at] = renamed(spend[at], names) }
         for id in lines.keys.filter({ names[$0.file] != nil }) {
             guard var line = lines.removeValue(forKey: id), let name = names[id.file] else { continue }
             line.file = name
             if lines[line.id]?.tLo == nil { lines[line.id] = line }
         }
+    }
+
+    private static func renamed(_ item: QuotaEstimateSpend, _ names: [String: String]) -> QuotaEstimateSpend {
+        guard let file = item.file, let name = names[file] else { return item }
+        var item = item
+        item.file = name
+        item.codexLine?.file = name
+        return item
     }
 
     private func prune(nowMs: Int64) {
