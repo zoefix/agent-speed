@@ -251,6 +251,20 @@ internal abstract class TranscriptParser
             Version++;
         }
     }
+
+    /// <summary>
+    /// The phase of a session whose work state is computed as a whole (PI-Desktop's lanes, METRICS 4.13): the time it holds since may
+    /// move while the phase stays, and a generating phase began with its request in flight.
+    /// </summary>
+    protected void SetWorkState(AgentPhase phase, long? sinceMs)
+    {
+        SetPhase(phase, sinceMs ?? 0, sinceMs);
+        if (PhaseSinceMs != sinceMs)
+        {
+            PhaseSinceMs = sinceMs;
+            Version++;
+        }
+    }
 }
 
 /// <summary>Splits extraction (pure, may run on any thread) from application (stateful, in order).</summary>

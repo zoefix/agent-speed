@@ -27,7 +27,7 @@ public enum SourceKind
     Kimi,
     GrokBuild,
 
-    /// <summary>Pi (Pi Coding Agent), the upstream of omp, METRICS 4.13.</summary>
+    /// <summary>Pi (Pi Coding Agent), the upstream of omp, and PI-Desktop, the desktop app around it, METRICS 4.13.</summary>
     Pi,
 
     /// <summary>OpenClaw: agent databases of a Gateway on this computer, one agent per transcript window, METRICS 4.14.</summary>
@@ -398,7 +398,7 @@ public abstract record SpeedEvent
 /// <param name="AntigravityRoot">One Antigravity store folder (or its <c>conversations</c> folder) in place of its list.</param>
 /// <param name="WorkBuddyRoot">The WorkBuddy data folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="WorkBuddyAiRoot">The WorkBuddy AI data folder or its <c>projects</c> folder in place of its list.</param>
-/// <param name="PiRoot">One Pi sessions folder (without Pi's custom session folder) in place of its list.</param>
+/// <param name="PiRoot">One Pi sessions folder (without Pi's custom session folder) or PI-Desktop data folder in place of its list.</param>
 /// <param name="OpenClawRoot">An OpenClaw state folder, agent folder or database in place of its list.</param>
 /// <param name="HermesRoot">A Hermes home or one <c>logs</c> folder in place of its list.</param>
 /// <param name="DroidRoot">The Factory Droid <c>.factory</c> folder or its <c>sessions</c> folder in place of its list.</param>

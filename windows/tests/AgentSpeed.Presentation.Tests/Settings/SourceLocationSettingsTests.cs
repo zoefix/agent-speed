@@ -119,7 +119,8 @@ public sealed class SourceLocationSettingsTests
         Assert.Null(entries[2].RevealPath);
         Assert.Equal(LiveMonitor.DefaultGeminiRoot, LocationEntries.Entry(LocationFolder.Gemini, Auto).Lines[0].Path);
         Assert.Equal([LiveMonitor.DefaultOmpRoot], LocationEntries.Entry(LocationFolder.Omp, Auto).Lines.Select(l => l.Path));
-        Assert.Equal([LiveMonitor.DefaultPiRoot], LocationEntries.Entry(LocationFolder.Pi, Auto).Lines.Select(l => l.Path));
+        var pi = new[] { LiveMonitor.DefaultPiRoot, LiveMonitor.DefaultPiDesktopRoot }.Where(Directory.Exists).DefaultIfEmpty(LiveMonitor.DefaultPiRoot);
+        Assert.Equal(pi, LocationEntries.Entry(LocationFolder.Pi, Auto).Lines.Select(l => l.Path));
         Assert.True(LocationFolder.OpenClaw.AcceptsDatabaseFile() && !LocationFolder.Hermes.AcceptsDatabaseFile());
 
         var database = Directory.CreateDirectory(temp.Combine("agent")).FullName;

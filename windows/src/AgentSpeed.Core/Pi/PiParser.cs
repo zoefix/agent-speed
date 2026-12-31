@@ -6,18 +6,21 @@ namespace AgentSpeed.Core.Pi;
 
 /// <summary>
 /// Pi session state machine (METRICS 4.13): the omp rules of 4.7 with Pi's root, <c>durationMs</c>, side usage (usage
-/// entries, tool results, compaction and branch summaries) and thinking levels (EXECUTION-MODES, Pi).
+/// entries, tool results, compaction and branch summaries) and thinking levels (EXECUTION-MODES, Pi). A file whose first line is
+/// PI-Desktop's header follows the rules of <c>PiParser.Desktop.cs</c> instead, whatever its root.
 /// </summary>
-internal sealed class PiParser : TranscriptParser<PiLine>
+internal sealed partial class PiParser : TranscriptParser<PiLine>
 {
     /// <summary>Entries this much older than the header were copied from another session (forks, branches).</summary>
     public const long CopiedHistoryMs = 2000;
 
     private const int HeaderProbeLines = 2;
 
+    private readonly string? _parentPath;
     private readonly HashSet<string> _pendingToolCalls = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParsedResponse> _responses = new(StringComparer.Ordinal);
     private ExecutionModes _context = ExecutionModes.Empty;
+    private PiFormat _format;
     private bool _headerSeen;
     private bool _headerProbed;
 
@@ -25,12 +28,20 @@ internal sealed class PiParser : TranscriptParser<PiLine>
     public PiParser(string agentId, IDeduper deduper, string? parentPath)
         : base(agentId, deduper, SourceKind.Pi)
     {
-        ParentPath = parentPath;
+        _parentPath = parentPath;
         RestorePathState();
     }
 
+    /// <summary>Which rules a file follows, decided by its first complete line.</summary>
+    private enum PiFormat : byte
+    {
+        Undecided,
+        Pi,
+        Desktop,
+    }
+
     /// <summary>A package sub-agent's session file (<c>&lt;stem&gt;.jsonl</c> next to its folder); null for a main session.</summary>
-    public string? ParentPath { get; }
+    public string? ParentPath => IsDesktop ? null : _parentPath;
 
     /// <summary>The header <c>timestamp</c>; null until a header with a parseable timestamp was read.</summary>
     public long? HeaderMs { get; private set; }
@@ -46,6 +57,8 @@ internal sealed class PiParser : TranscriptParser<PiLine>
         _pendingToolCalls.Clear();
         _responses.Clear();
         _context = ExecutionModes.Empty;
+        _lanes = null;
+        _format = PiFormat.Undecided;
         _headerSeen = false;
         _headerProbed = false;
         HeaderMs = null;
@@ -53,8 +66,8 @@ internal sealed class PiParser : TranscriptParser<PiLine>
     }
 
     /// <summary>
-    /// Reading that starts at an offset above 0 first takes the header from the file's first two lines (METRICS 4.7).
-    /// Runs on the reading thread; the header is applied before the batch's lines.
+    /// Reading that starts at an offset above 0 first takes the header from the file's first two lines (METRICS 4.7), PI-Desktop's
+    /// from the first (4.13). Runs on the reading thread; the header is applied before the batch's lines.
     /// </summary>
     public override void PrepareBatch(ILineBatch batch, long startOffset)
     {
@@ -63,8 +76,7 @@ internal sealed class PiParser : TranscriptParser<PiLine>
             return;
         }
 
-        _headerProbed = true;
-        pi.Header = ReadHeader(AgentId);
+        pi.TakeHeader(AgentId);
     }
 
     public override ILineBatch NewBatch() => new PiBatch(this);
@@ -79,6 +91,12 @@ internal sealed class PiParser : TranscriptParser<PiLine>
 
         if (line.Status != LineStatus.Valid)
         {
+            return;
+        }
+
+        if (line.Row is { } row)
+        {
+            ApplyRow(row, sink);
             return;
         }
 
@@ -116,11 +134,29 @@ internal sealed class PiParser : TranscriptParser<PiLine>
         }
     }
 
-    protected override PiLine Extract(ReadOnlySpan<byte> line) => PiLineReader.Read(line);
+    protected override PiLine Extract(ReadOnlySpan<byte> line) => Read(line, ref _format);
 
-    /// <summary>The first <c>session</c> line among the first two lines of the file, else a blank line.</summary>
-    internal static PiLine ReadHeader(string path)
+    /// <summary>Reads a line by the rules of its file; the file's first line decides them.</summary>
+    private static PiLine Read(ReadOnlySpan<byte> line, ref PiFormat format)
     {
+        if (format == PiFormat.Undecided)
+        {
+            if (PiDesktopLineReader.ReadHeader(line) is { } header)
+            {
+                format = PiFormat.Desktop;
+                return new PiLine { Row = header };
+            }
+
+            format = PiFormat.Pi;
+        }
+
+        return format == PiFormat.Desktop ? PiDesktopLineReader.Read(line) : PiLineReader.Read(line);
+    }
+
+    /// <summary>The file's header: PI-Desktop's first line, or the first <c>session</c> line among the first two; else a blank line.</summary>
+    private static PiLine ReadHeader(string path, out PiFormat format)
+    {
+        format = PiFormat.Undecided;
         try
         {
             using var handle = TranscriptTailer.Open(path);
@@ -132,8 +168,8 @@ internal sealed class PiParser : TranscriptParser<PiLine>
             {
                 var newline = span.IndexOf((byte)'\n');
                 var raw = newline < 0 ? span : span[..newline];
-                var line = PiLineReader.Read(raw);
-                if (line is { Status: LineStatus.Valid, Kind: PiEntryKind.Session })
+                var line = Read(raw, ref format);
+                if (line.Row is not null || line is { Status: LineStatus.Valid, Kind: PiEntryKind.Session })
                 {
                     return line;
                 }
@@ -150,6 +186,8 @@ internal sealed class PiParser : TranscriptParser<PiLine>
         {
         }
 
+        // A line from the middle of the file never decides.
+        format = format == PiFormat.Undecided ? PiFormat.Pi : format;
         return new PiLine { Status = LineStatus.Blank };
     }
 
@@ -293,26 +331,42 @@ internal sealed class PiParser : TranscriptParser<PiLine>
         SetSubagent(ParentPath is not null);
     }
 
-    /// <summary>Lines of one read, with the header probed from the file start applied first.</summary>
+    /// <summary>
+    /// Lines of one read, with the header probed from the file start applied first. A file read from its start (a new one, or one that
+    /// replaced the file) has its format decided by the line at offset 0.
+    /// </summary>
     private sealed class PiBatch(PiParser owner) : ILineBatch, IPositionedLineSink
     {
         private readonly List<PiLine> _items = [];
+        private PiFormat _format = owner._format;
+        private PiLine? _header;
         private int _malformed;
-
-        public PiLine? Header { get; set; }
 
         public int Count => _items.Count;
 
-        public void OnLine(ReadOnlySpan<byte> line) => _items.Add(owner.Extract(line));
+        public void TakeHeader(string path) => _header = ReadHeader(path, out _format);
 
-        public void OnLine(ReadOnlySpan<byte> line, long offset, int length) => OnLine(line);
+        public void OnLine(ReadOnlySpan<byte> line) => _items.Add(Read(line, ref _format));
+
+        public void OnLine(ReadOnlySpan<byte> line, long offset, int length)
+        {
+            if (offset == 0)
+            {
+                _format = PiFormat.Undecided;
+            }
+
+            OnLine(line);
+        }
 
         public void OnMalformed() => _malformed++;
 
         public void ApplyTo(IResponseSink sink)
         {
-            if (Header is { } header)
+            owner._format = _format;
+            if (_header is { } header)
             {
+                // Only now: when the read after a probe fails, the next read probes again.
+                owner._headerProbed = true;
                 owner.Apply(in header, sink);
             }
 
@@ -329,7 +383,7 @@ internal sealed class PiParser : TranscriptParser<PiLine>
 
         public void Clear()
         {
-            Header = null;
+            _header = null;
             _items.Clear();
             _malformed = 0;
             if (_items.Capacity > 4096)

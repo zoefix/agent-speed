@@ -69,9 +69,10 @@ internal sealed partial class HistoryAnalyzer
     /// each response's first-content time and each tool call's result time and model (METRICS 6.11). 10: the effort and speed
     /// of omp, OpenClaw, Kimi, ZCode, Antigravity and Droid responses (EXECUTION-MODES). 11: Grok Build reasoning counted
     /// apart from its output (METRICS 4.12). 12: the measured attempts of WorkBuddy calls, which change their duration and
-    /// <c>firstMs</c> (METRICS 4.9).
+    /// <c>firstMs</c> (METRICS 4.9). 13: PI-Desktop's transcripts (METRICS 4.13), stored without responses by earlier builds when a user
+    /// location named their folder.
     /// </summary>
-    public const int AnalysisVersion = 12;
+    public const int AnalysisVersion = 13;
 
     private const string OpenCodeFamily = "opencode";
     private const string ZoneMeta = "timeZone";

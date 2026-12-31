@@ -19,8 +19,9 @@ public static class AutomaticLocations
     };
 
     /// <summary>
-    /// What the automatic entry's row names (DESIGN 5): omp and Pi only their default root although profiles and Pi's custom
-    /// session folder are read too, MiniMax Code its data folder although its profile folders are read too; Antigravity the
+    /// What the automatic entry's row names (DESIGN 5): omp only its default root although profiles are read too, Pi its default root
+    /// and PI-Desktop's sessions folder, those found, or the default root when neither is, although Pi's custom session folder is read
+    /// too, MiniMax Code its data folder although its profile folders are read too; Antigravity the
     /// stores and Orca session folders found, or the three native stores when none is;
     /// OpenClaw the state folders found, or the default one when none is; every other source all of its defaults.
     /// </summary>
@@ -31,7 +32,12 @@ public static class AutomaticLocations
             case LocationFolder.Omp:
                 return [LiveMonitor.DefaultOmpRoot];
             case LocationFolder.Pi:
-                return [LiveMonitor.DefaultPiRoot];
+            {
+                string[] roots = [LiveMonitor.DefaultPiRoot, LiveMonitor.DefaultPiDesktopRoot];
+                var found = roots.Where(root => IsReadable(folder, root)).ToList();
+                return found.Count > 0 ? found : roots[..1];
+            }
+
             case LocationFolder.MinimaxCode:
                 return [.. All(folder).Take(1)];
             case LocationFolder.Antigravity:

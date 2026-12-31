@@ -30,7 +30,7 @@ internal enum RootFamily
     Kimi,
     GrokBuild,
 
-    /// <summary>Pi's sessions folder and the custom session folder of its settings (METRICS 4.13).</summary>
+    /// <summary>Pi's sessions folder, the custom session folder of its settings and PI-Desktop's sessions folder (METRICS 4.13).</summary>
     Pi,
 
     /// <summary>Agent databases read by <see cref="OpenClaw.OpenClawSource"/>; its roots are watched only (METRICS 4.14).</summary>

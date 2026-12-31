@@ -162,12 +162,18 @@ public sealed class LiveMonitor : IDisposable
 
     /// <summary>
     /// Pi's default sessions folder (<c>%PI_CODING_AGENT_DIR%\sessions</c>, else <c>~/.pi/agent/sessions</c>); unless a
-    /// folder is chosen, the custom session folder of Pi's own settings is read as well (METRICS 2, 4.13).
+    /// folder is chosen, the custom session folder of Pi's own settings and PI-Desktop's are read as well (METRICS 2, 4.13).
     /// </summary>
     public static string DefaultPiRoot => Pi.PiPaths.DefaultRoot();
 
-    /// <summary>Pi's default root followed by its custom session folders.</summary>
-    internal static IReadOnlyList<string> DefaultPiRoots => Pi.PiPaths.AutomaticRoots();
+    /// <summary>
+    /// PI-Desktop's sessions folder: in <c>%PI_DESKTOP_DATA_DIR%</c>, else in the folder the user moved its data to, else
+    /// <c>~/.pi-desktop/sessions</c> (METRICS 2, 4.13).
+    /// </summary>
+    public static string DefaultPiDesktopRoot => Pi.PiDesktopPaths.AutomaticRoot();
+
+    /// <summary>Pi's default root, its custom session folders, then PI-Desktop's sessions folder.</summary>
+    internal static IReadOnlyList<string> DefaultPiRoots => [.. Pi.PiPaths.AutomaticRoots(), DefaultPiDesktopRoot];
 
     /// <summary>
     /// OpenClaw's default state folder (<c>%OPENCLAW_STATE_DIR%</c>, else <c>~/.openclaw</c> under <c>%OPENCLAW_HOME%</c> or the

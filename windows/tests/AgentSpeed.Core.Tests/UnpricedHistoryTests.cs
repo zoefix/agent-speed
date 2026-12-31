@@ -28,7 +28,7 @@ public sealed class UnpricedHistoryTests : IDisposable
         _temp.Combine("opencode"), []);
 
     [Fact]
-    public void TheAnalysisVersionIsTwelve() => Assert.Equal(12, HistoryAnalyzer.AnalysisVersion);
+    public void TheAnalysisVersionIsThirteen() => Assert.Equal(13, HistoryAnalyzer.AnalysisVersion);
 
     [Fact]
     public void EveryFixtureDayReadsBackItsFactsFromTheSideTable()

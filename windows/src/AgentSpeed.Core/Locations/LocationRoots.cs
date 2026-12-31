@@ -49,14 +49,15 @@ internal static class LocationRoots
     /// <summary>
     /// The root a user location names: an Antigravity store as given (its <c>conversations</c> folder is read), a WorkBuddy data
     /// folder's <c>projects</c>, a Kimi Code CLI or Grok Build data directory's <c>sessions</c>, a <c>.factory</c> folder's
-    /// <c>sessions</c>, a Qoder CLI, CodeBuddy Code or Command Code config folder's <c>projects</c>; any other location is the root
-    /// itself.
+    /// <c>sessions</c>, a PI-Desktop data folder's <c>sessions</c>, a Qoder CLI, CodeBuddy Code or Command Code config folder's
+    /// <c>projects</c>; any other location is the root itself.
     /// </summary>
     public static string User(LocationFolder folder, string path) => folder switch
     {
         LocationFolder.WorkBuddy or LocationFolder.WorkBuddyAi => Monitoring.SourceLocations.WorkBuddyRootOf(path),
         LocationFolder.Kimi or LocationFolder.GrokBuild => HarnessPaths.SessionsOf(path),
         LocationFolder.Droid => Droid.DroidPaths.RootOf(path),
+        LocationFolder.Pi => Pi.PiDesktopPaths.RootOf(path),
         LocationFolder.QoderCli => Qoder.QoderCliPaths.RootOf(path),
         LocationFolder.CodeBuddyCode => WorkBuddy.CodeBuddyCodePaths.RootOf(path),
         LocationFolder.CommandCode => CommandCode.CommandCodePaths.RootOf(path),

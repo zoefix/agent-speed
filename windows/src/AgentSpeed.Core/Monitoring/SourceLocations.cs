@@ -14,8 +14,12 @@ namespace AgentSpeed.Core.Monitoring;
 /// <param name="OmpAutomatic">The list has the automatic entry, so profiles created later join.</param>
 /// <param name="WorkBuddyRoot">The first WorkBuddy <c>projects</c> folder; empty when none.</param>
 /// <param name="WorkBuddyAiRoot">The first WorkBuddy AI <c>projects</c> folder; empty when none.</param>
-/// <param name="PiRoots">Pi session folders: the default root and Pi's custom session folder, then the user locations.</param>
-/// <param name="PiAutomatic">The list has the automatic entry, so a custom session folder set later joins.</param>
+/// <param name="PiRoots">
+/// Pi session folders: the default root, Pi's custom session folder and PI-Desktop's sessions folder, then the user locations.
+/// </param>
+/// <param name="PiAutomatic">
+/// The list has the automatic entry, so a custom session folder set later joins and PI-Desktop's data is followed when it is moved.
+/// </param>
 /// <param name="OpenClawRoots">OpenClaw state folders (every automatic one), then the user locations (folders or databases).</param>
 /// <param name="OpenClawAutomatic">The list has the automatic entry, so new profiles join later.</param>
 /// <param name="CodexAutomatic">
@@ -54,6 +58,8 @@ internal sealed partial record SourceLocations(
         List<string> Roots(LocationFolder folder) => LocationPaths.Unique(configuration.ListOf(folder)
             .SelectMany(entry => entry.Path is { } path ? [LocationRoots.User(folder, path)] : LocationRoots.Automatic(folder)));
         bool HasAutomatic(LocationFolder folder) => configuration.ListOf(folder).Any(entry => entry.IsAutomatic);
+        List<string> UserRoots(LocationFolder folder) =>
+            LocationPaths.Unique(configuration.ListOf(folder).Select(entry => entry.Path).OfType<string>().Select(path => LocationRoots.User(folder, path)));
 
         var codex = Roots(LocationFolder.Codex);
         var claude = Roots(LocationFolder.Claude);
@@ -101,6 +107,8 @@ internal sealed partial record SourceLocations(
             MoreGrokBuildRoots = Rest(grokBuild),
             MoreDroidRoots = Rest(droid),
             MoreHermesRoots = [.. hermes.Skip(1).Select(root => root.Path)],
+            PiDesktopRoot = HasAutomatic(LocationFolder.Pi) ? LiveMonitor.DefaultPiDesktopRoot : null,
+            PiUserRoots = UserRoots(LocationFolder.Pi),
             OpenClawUserRoots = openClawUser,
             GeminiSettings = GeminiSettingsOf(configuration),
             DevinRoots = DevinRootsOf(configuration),

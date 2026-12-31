@@ -38,6 +38,18 @@ public sealed class TrafficCaseTests
         return data;
     }
 
+    /// <summary>PI-Desktop's cases (METRICS 10.5) on the platforms these rules know; its Linux names are the relay's.</summary>
+    public static TheoryData<string> PiDesktopCaseNames()
+    {
+        var data = new TheoryData<string>();
+        foreach (var item in Document.Value["piDesktop"]!["cases"]!.AsArray().Where(c => c!["platform"]!.GetValue<string>() != "linux"))
+        {
+            data.Add(item!["name"]!.GetValue<string>());
+        }
+
+        return data;
+    }
+
     public static TheoryData<string, double, string> FormatRows()
     {
         var data = new TheoryData<string, double, string>();
@@ -113,6 +125,33 @@ public sealed class TrafficCaseTests
         var failures = new List<string>();
         Diff(string.Empty, testCase["expected"], result, failures);
         Assert.True(failures.Count == 0, $"{name}: {string.Join("; ", failures)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(PiDesktopCaseNames))]
+    public void PiDesktopCaseMatches(string name)
+    {
+        var testCase = Document.Value["piDesktop"]!["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!.AsObject();
+        var result = new TrafficCaseRunner(testCase).Run();
+        var failures = new List<string>();
+        Diff(string.Empty, testCase["expected"], result, failures);
+        Assert.True(failures.Count == 0, $"{name}: {string.Join("; ", failures)}");
+    }
+
+    /// <summary>
+    /// The headless <c>pi-host</c> runs the sidecar script on a Node of its own, in a folder of its own; the desktop app and any other
+    /// Node need the script the row names (METRICS 10.5).
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\Users\dev\.pi-desktop\pi-host\pi-host-0.26.0-win32-x64\bin\node.exe",
+        @"C:\Users\dev\.pi-desktop\pi-host\pi-host-0.26.0-win32-x64\agent-runtime\sidecar.js", true)]
+    [InlineData(@"C:\Program Files\nodejs\node.exe", @"C:\work\other\agent-runtime\sidecar.js", false)]
+    [InlineData(@"C:\Apps\PI-Desktop\PI-Desktop.exe", @"C:\Apps\PI-Desktop\resources\agent-runtime\sidecar.js.map", false)]
+    public void ThePiDesktopSidecarNeedsItsOwnProcess(string executable, string argument, bool expected)
+    {
+        var rules = new AgentProcessRules(new TrafficPlatform(TrafficPlatformKind.Windows, @"C:\Users\dev"));
+        Assert.True(rules.NeedsArguments(executable, () => null));
+        Assert.Equal(expected, rules.Source(executable, () => [executable, argument], []) == SourceKind.Pi);
     }
 
     /// <summary>

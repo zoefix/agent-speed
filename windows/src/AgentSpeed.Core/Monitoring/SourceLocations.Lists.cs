@@ -37,6 +37,12 @@ internal sealed partial record SourceLocations
     /// <summary>Hermes homes or log folders the user added after the first root; each is a user location.</summary>
     public IReadOnlyList<string> MoreHermesRoots { get; init; } = [];
 
+    /// <summary>PI-Desktop's root among <see cref="PiRoots"/>, followed when its data is moved; null without the automatic entry (METRICS 4.13).</summary>
+    public string? PiDesktopRoot { get; init; }
+
+    /// <summary>The roots Pi's user locations name, which stay whatever the automatic entry stands for.</summary>
+    public IReadOnlyList<string> PiUserRoots { get; init; } = [];
+
     /// <summary>OpenClaw's user locations; with the automatic entry they join the state folders found at every rediscovery.</summary>
     public IReadOnlyList<string> OpenClawUserRoots { get; init; } = [];
 

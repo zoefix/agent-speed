@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace AgentSpeed.Core.Pi;
 
 /// <summary>
-/// The automatic Pi roots (METRICS 2, 4.13): <c>&lt;agent dir&gt;/sessions</c>, then the custom session folder of Pi's own
-/// settings (<c>sessionDir</c> in <c>&lt;agent dir&gt;/settings.json</c>) and <c>%PI_CODING_AGENT_SESSION_DIR%</c>.
+/// Pi's own automatic roots (METRICS 2, 4.13; PI-Desktop's is <see cref="PiDesktopPaths"/>'s): <c>&lt;agent dir&gt;/sessions</c>, then the
+/// custom session folder of Pi's settings (<c>sessionDir</c> in <c>&lt;agent dir&gt;/settings.json</c>) and <c>%PI_CODING_AGENT_SESSION_DIR%</c>.
 /// The agent dir is <c>%PI_CODING_AGENT_DIR%</c>, else <c>~/.pi/agent</c>; a leading <c>~</c> means the home folder.
 /// </summary>
 internal static class PiPaths

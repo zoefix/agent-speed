@@ -64,6 +64,7 @@ internal sealed partial class MonitorCore : IDisposable
     private readonly AntigravityConnections _connections = new();
     private readonly bool _ompAutomatic;
     private readonly bool _piAutomatic;
+    private string? _piDesktopRoot;
     private bool _openCodeSeeded;
     private bool _linksChanged;
     private long _removedMalformedLines;
@@ -127,6 +128,7 @@ internal sealed partial class MonitorCore : IDisposable
         InitializeHermes(locations, zone);
         _ompAutomatic = locations.OmpAutomatic;
         _piAutomatic = locations.PiAutomatic;
+        _piDesktopRoot = locations.PiDesktopRoot;
         RefreshAvailability();
     }
 
@@ -175,6 +177,9 @@ internal sealed partial class MonitorCore : IDisposable
 
     /// <summary>Pi's automatic roots as rediscovery reads them again (METRICS 4.13); tests replace it.</summary>
     internal Func<IReadOnlyList<string>> AutomaticPiRoots { get; set; } = static () => LiveMonitor.DefaultPiRoots;
+
+    /// <summary>PI-Desktop's root among them, as rediscovery reads it again (METRICS 4.13); tests replace it.</summary>
+    internal Func<string> AutomaticPiDesktopRoot { get; set; } = static () => LiveMonitor.DefaultPiDesktopRoot;
 
     /// <summary>
     /// A new Pi root covers a folder read as omp so far: its files must count once, as Pi, so the session starts over
@@ -682,6 +687,7 @@ internal sealed partial class MonitorCore : IDisposable
             changed |= RediscoverMinimaxCode(todayStartMs);
         }
 
+        changed |= LeaveMovedPiDesktopRoot();
         AddNewPiRoots();
         if (RestartRequested)
         {
@@ -1675,6 +1681,34 @@ internal sealed partial class MonitorCore : IDisposable
         {
             _roots.Add(new SourceRoot(RootFamily.Pi, path, enabled));
         }
+    }
+
+    /// <summary>
+    /// PI-Desktop's data was moved while running (METRICS 4.13): the folder it left is a backup, so only the one in force is read,
+    /// never both. A user location stays.
+    /// </summary>
+    private bool LeaveMovedPiDesktopRoot()
+    {
+        if (_piDesktopRoot is not { } previous)
+        {
+            return false;
+        }
+
+        _piDesktopRoot = Locations.LocationPaths.Normalized(AutomaticPiDesktopRoot());
+        return !PathComparer.Equals(previous, _piDesktopRoot) && !_locations.PiUserRoots.Contains(previous, PathComparer)
+            && _roots.Find(r => r.Family == RootFamily.Pi && PathComparer.Equals(r.Path, previous)) is { } left && RemoveRoot(left);
+    }
+
+    /// <summary>A root that is no longer one of its source's: its files leave the list with it, their responses stay in every total.</summary>
+    private bool RemoveRoot(SourceRoot root)
+    {
+        _roots.Remove(root);
+        foreach (var tracked in _files.Values.Where(f => f.Root == root).ToList())
+        {
+            Remove(tracked);
+        }
+
+        return true;
     }
 
     private static bool SafeDirectoryExists(string path)

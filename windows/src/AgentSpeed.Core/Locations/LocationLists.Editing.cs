@@ -79,7 +79,7 @@ public sealed partial class LocationLists
 
     /// <summary>
     /// The root or database a location names, resolved: two locations are the same when their keys are equal (a WorkBuddy data
-    /// folder and its <c>projects</c>, a <c>.factory</c> folder and its <c>sessions</c>, an OpenCode folder and its
+    /// folder and its <c>projects</c>, a <c>.factory</c> or PI-Desktop data folder and its <c>sessions</c>, an OpenCode folder and its
     /// <c>opencode.db</c>, a Devin data folder and its <c>cli</c> folder, a Qoder IDE data folder, its <c>SharedClientCache</c> and
     /// its <c>cache/db</c> folder, a Qoder CLI, CodeBuddy Code or Command Code config folder and its <c>projects</c>, an OpenBitFun
     /// user data folder and its <c>data/token_usage</c> folder when neither is a home, a MiniMax Code data folder, its <c>v2</c> and its
