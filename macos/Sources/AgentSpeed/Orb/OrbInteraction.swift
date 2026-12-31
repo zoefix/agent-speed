@@ -7,6 +7,8 @@ import Observation
 final class OrbInteraction {
     var isHovered = false
     var isDragging = false
+    /// Out of its edge handle for the pointer, which is still there or on its way to the window.
+    var isCalledOut = false
     /// False while the panel is hidden, off screen or fully occluded; the renderer pauses.
     var isVisibleOnScreen = true
 }

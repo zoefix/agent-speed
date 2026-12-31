@@ -1,7 +1,7 @@
 import AppKit
 
-/// Owns the panel's alpha: fade in/out for the visibility setting and "hide when idle", and the dimmed state of "fade
-/// when idle".
+/// Owns the panel's alpha: fade in/out for the visibility setting and "hide when idle", the dimmed state of "fade when
+/// idle", and the share an edge handle takes of it.
 @MainActor
 final class OrbWindowFader {
     private weak var panel: NSWindow?
@@ -9,6 +9,11 @@ final class OrbWindowFader {
     private(set) var isDimmed = false
     /// An orb whose sources are all unavailable dims to 55 % (DESIGN 2b, Unavailable sources).
     private(set) var factor: CGFloat = 1
+    /// What the motion into or out of its edge handle leaves of the orb's opacity (DESIGN 2, *Tuck into the edge*). It
+    /// changes frame by frame, so a fade under way ends in it.
+    var tuckShare: CGFloat = 1 {
+        didSet { if tuckShare != oldValue, isShown { fade(to: targetAlpha, duration: 0, timing: .linear) } }
+    }
     private var generation = 0
     /// A window that fades with the panel at `followerFactor` of its alpha (the name plate, which also takes the orb's
     /// opacity).
@@ -78,7 +83,7 @@ final class OrbWindowFader {
         panel.orderFrontRegardless()
     }
 
-    private var targetAlpha: CGFloat { isShown ? (isDimmed ? IdleFade.alpha : 1) * factor : 0 }
+    private var targetAlpha: CGFloat { isShown ? (isDimmed ? IdleFade.alpha : 1) * factor * tuckShare : 0 }
 
     private func fade(
         to alpha: CGFloat,
@@ -155,7 +160,7 @@ final class OrbWindowIdleDimmer {
     private func evaluate() {
         let enabled = enabled()
         let idle = gauge.tier == .idle
-        let engaged = interaction.isHovered || interaction.isDragging
+        let engaged = interaction.isHovered || interaction.isDragging || interaction.isCalledOut
         let now = self.now()
         if engaged != wasEngaged {
             wasEngaged = engaged

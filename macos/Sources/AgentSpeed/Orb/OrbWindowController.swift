@@ -22,8 +22,8 @@ protocol OrbWindowManaging: AnyObject {
 }
 
 /// One floating orb window (DESIGN 2, 2b): placement, drag with edge snapping and orb-to-orb magnetism, click-through
-/// outside the disc, visibility and idle fading or hiding, its own style, size, opacity and window options from its
-/// configuration, its source chip, accessibility and context menu.
+/// outside the disc, visibility, idle fading or hiding and tucking into a screen edge, its own style, size, opacity and
+/// window options from its configuration, its source chip, accessibility and context menu.
 @MainActor
 final class OrbWindowController {
     private static let hoverScale: CGFloat = 1.03
@@ -41,7 +41,8 @@ final class OrbWindowController {
     private let panel: OrbPanel
     private let animator: OrbWindowAnimator
     let pointer = OrbWindowPointerTracker()
-    let tuck = EdgeTuck()
+    let tuck: EdgeTuck
+    /// The edge the last drag chose to dock to; nil: none, the orb's place tells.
     private(set) var tuckEdge: OrbDockedEdge?
     /// Screen-space inputs for dragging. Off-screen AppKit tests supply a virtual desktop and pointer.
     var screenGeometry: (NSScreen) -> OrbSnapScreen = { $0.orbSnapScreen }
@@ -83,9 +84,10 @@ final class OrbWindowController {
     private var isClosing = false
     /// Waiting for a staggered entrance to start (the disc still sits at its origin).
     private var isEntering = false
+    private var isTrackingMenu = false
 
     init(model: AppModel, runtime: OrbRuntime, manager: OrbWindowManaging,
-         idleNow: @escaping @MainActor () -> TimeInterval = { Clock.now }) {
+         idleNow: @escaping @MainActor () -> TimeInterval = { Clock.now }, tuckClock: EdgeTuckClock = EdgeTuckSystemClock()) {
         self.idleNow = idleNow
         self.model = model
         self.runtime = runtime
@@ -109,17 +111,15 @@ final class OrbWindowController {
         }
         animator = OrbWindowAnimator(center: .zero, diameter: diameter)
         fader = OrbWindowFader(panel: panel)
+        tuck = EdgeTuck(window: panel, clock: tuckClock)
         visibility = OrbWindowVisibilityMonitor(window: panel)
 
         panel.contentView = host
         panel.ignoresMouseEvents = true
         runtime.feed.characterLive.window = panel
         host.delegate = self
-        host.onAppearanceChange = { [weak self] dark in
-            self?.presenter.dark = dark
-            self?.refreshBody()
-            self?.refreshNameplate()
-        }
+        host.onAppearanceChange = { [weak self] dark in self?.appearanceChanged(dark: dark) }
+        tuck.handleView.onAppearanceChange = { [weak self] dark in self?.appearanceChanged(dark: dark) }
         animator.attach(to: host)
         animator.onChange = { [weak self] state in self?.apply(state) }
         animator.onCenterSettled = { [weak self] in self?.manager?.nameplatesNeedLayout() }
@@ -134,11 +134,7 @@ final class OrbWindowController {
             self.updatePointer(at: location)
         }
         visibility.onChange = { [weak self] in self?.visibilityChanged() }
-        tuck.onChange = { [weak self] folded in self?.transitionTuck(folded) }
-        tuck.containsContent = { [weak self] point in
-            guard let self else { return false }
-            return self.host.discContains(screenPoint: point) || self.nameplate.contains(screenPoint: point)
-        }
+        tuck.owner = self
         unitToggle.onToggle = { [weak self] in
             guard let self else { return }
             self.model.orbs.toggleUnit(of: self.id)
@@ -163,7 +159,10 @@ final class OrbWindowController {
         })
         loops.append(ObservationLoop { [weak self] in
             guard let self else { return }
-            self.host.setHighlighted(self.model.orbs.highlightedOrb == self.id && self.fader.isShown)
+            // Both show beside the orb, so either brings it out of its edge handle.
+            _ = (self.isHighlighted, self.anchorsUndo)
+            self.tuck.refresh()
+            self.host.setHighlighted(self.isHighlighted && self.isShown)
         })
         loops.append(ObservationLoop { [weak self] in
             guard let self else { return }
@@ -244,7 +243,7 @@ final class OrbWindowController {
         nameplate.setLevel(panel.level, behavior: panel.collectionBehavior)
         updateUsersSpace()
         fader.followerFactor = CGFloat(config.opacity)
-        fader.reorderIfShown()
+        if isShown { fader.reorderIfShown() }
         resize(to: CGFloat(config.footprintDiameter))
         configureTuck()
         updateTracking()
@@ -269,6 +268,12 @@ final class OrbWindowController {
         if changed { manager?.nameplatesNeedLayout() }
     }
 
+    private func appearanceChanged(dark: Bool) {
+        presenter.dark = dark
+        refreshBody()
+        refreshNameplate()
+    }
+
     private func refreshBody() {
         let hideBlur = model.accessibility.reduceTransparency
         let opacity = CGFloat(config.opacity)
@@ -282,6 +287,8 @@ final class OrbWindowController {
             body = OrbBody(diameter: body.diameter, canvasSide: body.canvasSide, tokens: dark ? .dark : .light,
                            opacity: Double(opacity), solid: hideBlur, increaseContrast: contrast, style: style, rim: rim)
         }
+        tuck.setWindow(alwaysOnTop: config.alwaysOnTop, allSpaces: config.allSpaces, opacity: opacity,
+                       look: EdgeHandleLook(dark: dark, solid: hideBlur, increaseContrast: contrast))
     }
 
     // MARK: Placement
@@ -289,17 +296,19 @@ final class OrbWindowController {
     var radius: CGFloat { animator.targetState.diameter / 2 }
     var center: CGPoint { animator.targetState.center }
     var disc: OrbDisc { OrbDisc(center: center, radius: radius) }
-    var isShown: Bool { fader.isShown }
-    /// Shown, or only hidden while idle: its place stays taken for placement, snapping, magnets and the plates.
-    var holdsPlace: Bool { fader.isShown || (wantsShown && (isHiddenWhileIdle || tuck.isFolded) && !isClosing) }
+    /// Out on the desktop: neither hidden nor in its edge handle.
+    var isShown: Bool { fader.isShown && !tuck.isTucked }
+    /// Shown, in its edge handle or only hidden while idle: its place stays taken for placement, snapping, magnets and
+    /// the plates.
+    var holdsPlace: Bool { fader.isShown || (wantsShown && isHiddenWhileIdle && !isClosing) }
     var level: NSWindow.Level { panel.level }
     var screen: NSScreen? { Self.screen(containing: center) }
 
-    private var reduceMotion: Bool { model.accessibility.reduceMotion }
+    var reduceMotion: Bool { model.accessibility.reduceMotion }
 
     /// Motion for a programmatic move: none while hidden, an ease under Reduce Motion.
     private func motion(_ preferred: OrbWindowMotion) -> OrbWindowMotion? {
-        guard fader.isShown else { return nil }
+        guard isShown else { return nil }
         return reduceMotion ? .reduced : preferred
     }
 
@@ -348,6 +357,7 @@ final class OrbWindowController {
                 self.animator.animate(center: target, motion: .entrance)
                 self.animator.animate(presence: 1, motion: .entrance)
             }
+            self.configureTuck()
         }
         if delay > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated { start() } }
@@ -358,7 +368,7 @@ final class OrbWindowController {
 
     /// The merged orb springs from 0.85 back to 1; the split original dips to 0.85 and back.
     func pop(from scale: CGFloat) {
-        guard !reduceMotion, fader.isShown else { return }
+        guard !reduceMotion, isShown else { return }
         animator.setPresence(scale)
         animator.animate(presence: 1, motion: .entrance)
     }
@@ -367,7 +377,7 @@ final class OrbWindowController {
         guard diameter != appliedDiameter else { return }
         let oldRadius = appliedDiameter / 2
         appliedDiameter = diameter
-        let animation: OrbWindowMotion? = fader.isShown && !reduceMotion ? .layout : nil
+        let animation: OrbWindowMotion? = isShown && !reduceMotion ? .layout : nil
         animator.animate(diameter: diameter, motion: animation)
         guard drag == nil else { return }
         let current = animator.targetState.center
@@ -402,20 +412,22 @@ final class OrbWindowController {
 
     // MARK: Visibility
 
+    /// Tells the tuck where the orb rests and whether it may go there (DESIGN 2, *Tuck into the edge*). A click-through
+    /// orb never does: no pointer could bring it back.
     private func configureTuck() {
         guard !isClosing else { return }
-        tuck.configure(edge: tuckEdge, center: center, half: radius, visible: screen.map(screenGeometry)?.visibleFrame ?? .zero,
-                       panel: panel, enabled: wantsOnScreen && !config.clickThrough)
+        tuck.update(place: tuckPlace, shown: wantsOnScreen)
     }
 
-    /// Animate just the drawing, never the saved center or the panel's hit region. Scaling towards
-    /// the handle keeps the disc on its own display even when another screen starts at this edge.
-    private func transitionTuck(_ folded: Bool) {
-        guard wantsOnScreen, !isClosing else { return }
-        let duration = reduceMotion ? 0.0 : 0.18
-        present(motion: .init(duration: duration, timing: folded ? .easeIn : .easeOut))
-        tuck.animate(host: host, center: center, folded: folded, duration: duration)
+    private var tuckPlace: EdgeTuck.Place? {
+        guard config.tuckAtEdge, !config.clickThrough, let visible = screen.map(screenGeometry)?.visibleFrame,
+              let edge = EdgeTuckGeometry.edge(chosen: tuckEdge, center: center, half: radius, visible: visible) else { return nil }
+        let body = CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
+        return EdgeTuck.Place(edge: edge, body: body, visible: visible)
     }
+
+    private var isHighlighted: Bool { model.orbs.highlightedOrb == id }
+    private var anchorsUndo: Bool { model.orbs.undoBanner?.anchorOrb == id }
 
     /// Shows or hides the window (its `visible` flag and the master switch). Shown again, an orb that hides when idle
     /// starts its 60 s again.
@@ -450,7 +462,7 @@ final class OrbWindowController {
     private var wantsOnScreen: Bool { wantsShown && !isHiddenWhileIdle }
 
     private func present(motion: IdleFade.Motion? = nil) {
-        let shown = wantsOnScreen && !tuck.isFolded
+        let shown = wantsOnScreen
         guard !isClosing else { return }
         guard shown != fader.isShown else {
             // Hidden by the user during the idle fade: the pointer goes at once.
@@ -462,13 +474,20 @@ final class OrbWindowController {
             fader.setShown(true, motion: motion)
         } else {
             animator.finish()
-            isLeaving = wantsShown && !tuck.isFolded && (motion?.duration ?? 0) > 0
+            // An orb in its edge handle has no window on screen that a hover could bring back.
+            isLeaving = wantsShown && panel.isVisible && (motion?.duration ?? 0) > 0
             fader.setShown(false, motion: motion) { [weak self] in self?.endLeaving() }
             chipPanel.hide()
-            host.setHighlighted(false)
         }
+        shownChanged()
+    }
+
+    /// The orb came out on the desktop or left it: what goes along follows.
+    private func shownChanged() {
+        presenter.isPaused = tuck.isTucked
         updateUsersSpace()
-        nameplate.setOrbShown(shown)
+        host.setHighlighted(isHighlighted && isShown)
+        nameplate.setOrbShown(isShown)
         manager?.nameplatesNeedLayout()
         updateTracking()
         updateVisibleOnScreen()
@@ -481,10 +500,10 @@ final class OrbWindowController {
     }
 
     /// Shown, or still fading out while idle.
-    private var takesPointer: Bool { fader.isShown || isLeaving }
+    private var takesPointer: Bool { isShown || isLeaving }
 
     private func updateVisibleOnScreen() {
-        let visible = fader.isShown && visibility.allowsVisibility
+        let visible = isShown && visibility.allowsVisibility
         if interaction.isVisibleOnScreen != visible { interaction.isVisibleOnScreen = visible }
     }
 
@@ -502,7 +521,7 @@ final class OrbWindowController {
 
     /// Re-applies front ordering (z-order: the last dragged or clicked orb in front).
     func orderFront() {
-        guard fader.isShown else { return }
+        guard isShown else { return }
         panel.orderFrontRegardless()
         if chipPanel.isShown { chipPanel.panel.orderFrontRegardless() }
     }
@@ -539,7 +558,6 @@ final class OrbWindowController {
         let onPlate = interactive && !inside && nameplate.contains(screenPoint: location)
         let nearPlate = onPlate || (interactive && interaction.isHovered
             && nameplate.contains(screenPoint: location, slack: nameplate.hoverSlack))
-        if !tuck.isFolded { tuck.pointer(at: location, overContent: inside || nearPlate) }
         if panel.ignoresMouseEvents == inside {
             panel.ignoresMouseEvents = !inside
             OrbWindowLog.debug("\(id.prefix(8)) takes the mouse: \(inside) at \(OrbWindowLog.describe(location))")
@@ -547,6 +565,8 @@ final class OrbWindowController {
         nameplate.setAcceptsMouse(onPlate)
         setHovered(inside || nearPlate)
         setUnitHovered(inside && isOnUnit(screenPoint: location))
+        tuck.pointerMoved(to: location)
+        if interaction.isCalledOut != tuck.holdsPointer { interaction.isCalledOut = tuck.holdsPointer }
     }
 
     // MARK: Unit toggle (DESIGN 9)
@@ -652,7 +672,6 @@ final class OrbWindowController {
 
     private func endDragging() {
         drag = nil
-        tuck.isBusy = false
         dragInterruptedMotion = false
         if interaction.isDragging { interaction.isDragging = false }
         runtime.feed.characterLive.isDragging = false
@@ -691,7 +710,7 @@ final class OrbWindowController {
                                                   visible: visible)
         }
         if dragged {
-            tuckEdge = EdgeTuck.edge(raw: current, target: target, half: radius, visible: visible)
+            tuckEdge = EdgeTuckGeometry.chosenEdge(released: current, resting: target, half: radius, visible: visible)
         }
         animator.animate(center: target, motion: motion(.snap), velocity: reduceMotion ? .zero : velocity)
         configureTuck()
@@ -739,15 +758,16 @@ final class OrbWindowController {
 
     private func updateChipVisibility() {
         let showing = chipPanel.isShown || nameplate.isExpanded
-        let wanted = fader.isShown && (interaction.isDragging || chipVisibleByTimer || (interaction.isHovered && showing))
+        let wanted = isShown && (interaction.isDragging || chipVisibleByTimer || (interaction.isHovered && showing))
         if !wanted {
             chipPanel.hide()
             nameplate.setExpanded(false)
+            tuck.refresh()
         }
     }
 
     private func showChip(refreshOnly: Bool = false) {
-        guard !tuck.isFolded, isOnUsersSpace else { return }
+        guard !tuck.isTucked, isOnUsersSpace else { return }
         if nameplate.foldsChip {
             chipPanel.hide()
             if !refreshOnly { nameplate.setExpanded(true) }
@@ -863,6 +883,41 @@ extension OrbWindowController: OrbNameplateHost {
     var isMovingForNameplate: Bool { drag != nil || interaction.isDragging || isEntering || animator.isMovingCenter }
 }
 
+// MARK: - Tuck into the edge
+
+extension OrbWindowController: EdgeTuckOwner {
+    /// Dragged, under its menu, coming in, ringed from Settings, or with its chip or the undo chip beside it.
+    var staysOut: Bool {
+        drag != nil || interaction.isDragging || isTrackingMenu || isEntering || isHighlighted || anchorsUndo
+            || chipPanel.isShown || nameplate.isExpanded
+    }
+
+    func covers(_ point: CGPoint) -> Bool {
+        host.discContains(screenPoint: point)
+            || nameplate.contains(screenPoint: point, slack: interaction.isHovered ? nameplate.hoverSlack : 0)
+    }
+
+    func tuckChanged() {
+        if tuck.isTucked { animator.finish() }
+        shownChanged()
+    }
+
+    func setTuckAlpha(_ share: CGFloat) {
+        fader.tuckShare = share
+    }
+
+    var handleReading: EdgeHandleReading { EdgeHandleReading(runtime.feed.gauge) }
+
+    /// Named like the orb: a single orb tracking all sources is the app.
+    var handleLabel: String {
+        let single = model.orbs.orbs.count == 1 && config.sources.isAll
+        let name = single ? model.l10n("app.name") : model.orbs.displayName(of: id)
+        return model.l10n("a11y.tuck.handle", name, SpeedFormat.speed(runtime.feed.gauge.readoutValue))
+    }
+
+    var accessibleContent: NSView { host }
+}
+
 // MARK: - Host input
 
 extension OrbWindowController: OrbHostViewDelegate {
@@ -887,7 +942,6 @@ extension OrbWindowController: OrbHostViewDelegate {
             return
         }
         dragInterruptedMotion = animator.isMovingCenter
-        tuck.isBusy = true
         animator.freezeCenter()
         drag = OrbDragSession(pointer: press, center: animator.state.center)
         dragRegion = OrbSnap.dragRegion(screens: NSScreen.screens.map(screenGeometry), radius: radius)
@@ -934,9 +988,9 @@ extension OrbWindowController: OrbHostViewDelegate {
 
     func hostShowMenu(_ event: NSEvent?) {
         finishPendingDrag()
-        tuck.isBusy = true
+        isTrackingMenu = true
         defer {
-            tuck.isBusy = false
+            isTrackingMenu = false
             refreshPointer()
         }
         manager?.orbInteracted(id)

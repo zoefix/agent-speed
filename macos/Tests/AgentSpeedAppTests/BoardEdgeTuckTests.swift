@@ -3,120 +3,193 @@ import AppKit
 import Testing
 @testable import AgentSpeed
 
+/// DESIGN 2 *Tuck into the edge* on a board's own window (2c), dragged and let go as a user does on a display far from
+/// the desktop. Without its switch nothing about a docked board changes.
+@Suite("Board edge tuck", .serialized)
 @MainActor
-@Suite("Board edge tuck")
 struct BoardEdgeTuckTests {
-    private func snapshot(_ view: NSView, name: String) throws {
-        guard let directory = ProcessInfo.processInfo.environment["BOARD_TUCK_SNAPSHOTS"] else { return }
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let data = try #require(bitmap.representation(using: .png, properties: [:]))
-        try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
-    }
-
-    // Real panels on a synthetic display outside the desktop. Never move the system pointer.
-    @Test func dragFoldHoverAndDetach() async throws {
-        _ = NSApplication.shared
-        let frame = CGRect(x: (NSScreen.screens.map(\.frame.minX).min() ?? 0) - 3000, y: 0, width: 1440, height: 900)
-        let visible = frame.insetBy(dx: 32, dy: 40)
-        let middle = CGPoint(x: visible.midX, y: visible.midY)
-        let board = BoardWindowController(config: BoardConfig(id: "test", style: .neon), center: middle, dark: true)
-        defer { board.close() }
-        board.displays = { [OrbSnapScreen(frame: frame, visibleFrame: visible)] }
-        var mouse = middle
-        board.mouseLocation = { mouse }
-        board.canBeSeen = { true }
-        board.reduceMotion = true
+    @MainActor
+    final class Stage {
+        let clock: ManualTuckClock
+        let board: BoardWindowController
+        var pointer = TuckArea.clear
         var saved: CGPoint?
-        board.onMoved = { saved = $0 }
-        board.show()
-        let host = board.host
-        let event = BoardIdleFadeTests.mouse
-        host.mouseDown(with: event(.leftMouseDown))
-        mouse.x = visible.minX + board.side / 2 + 24
-        host.mouseDragged(with: event(.leftMouseDragged))
-        host.mouseUp(with: event(.leftMouseUp))
-        let resting = try #require(saved)
-        #expect(resting.x == visible.minX + board.side / 2 + OrbSnap.margin)
-        #expect(board.tuckEdge == .left)
-        mouse = middle
-        let left = ContinuousClock.now
-        var foldedAt: ContinuousClock.Instant?
-        board.onConceal = { foldedAt = .now }
-        host.mouseExited(with: event(.mouseMoved))
-        #expect(!board.tuck.isFolded)
-        try await Task.sleep(for: .milliseconds(650))
-        let folded = try #require(foldedAt)
-        #expect(left.duration(to: folded) >= .milliseconds(480))
-        let handle = try #require(board.tuck.handle)
-        #expect(board.tuck.isFolded && handle.isVisible && handle.ignoresMouseEvents)
-        #expect(!board.panel.isVisible && !board.isRendering)
-        #expect(handle.frame.minX == visible.minX && visible.contains(handle.frame))
-        try snapshot(try #require(handle.contentView), name: "board-handle")
-        #expect(board.center == resting)
-        mouse = CGPoint(x: handle.frame.midX, y: handle.frame.midY)
-        board.tuck.pointer(at: mouse, overContent: false)
-        #expect(!handle.isVisible && board.panel.isVisible)
-        if ProcessInfo.processInfo.environment["BOARD_TUCK_SNAPSHOTS"] != nil {
-            let feed = BoardSimFeed(simulation: BoardSimulation(scenario: "team"), style: .neon, size: .medium,
-                                    dark: true, l10n: BoardSimFeed.harnessLocalizer())
-            for _ in 0..<40 { feed.step() }
-            host.content.apply(feed.takeItems(), animated: false, crossfade: nil)
-            try snapshot(host, name: "board-expanded")
+        var concealed = 0
+
+        /// Docked in the middle of `edge`, the pointer away from it.
+        init(_ config: BoardConfig = BoardConfig(id: "b", style: .neon, tuckAtEdge: true), at edge: OrbDockedEdge = .right) {
+            _ = NSApplication.shared
+            let clock = ManualTuckClock()
+            let center = TuckArea.center(at: edge, half: CGFloat(config.size.side) / 2)
+            let board = BoardWindowController(config: config, center: center, dark: true, tuckClock: clock)
+            self.clock = clock
+            self.board = board
+            board.displays = { [OrbSnapScreen(frame: TuckArea.visible, visibleFrame: TuckArea.visible)] }
+            board.mouseLocation = { [weak self] in self?.pointer ?? TuckArea.clear }
+            board.onMoved = { [weak self] in self?.saved = $0 }
+            board.onConceal = { [weak self] in self?.concealed += 1 }
+            board.canBeSeen = { true }
+            board.tuck.isInSight = { _ in true }
+            // Dragged, the board is where the pointer is, without a spring.
+            board.reduceMotion = true
+            board.show()
         }
-        mouse = resting
-        host.mouseEntered(with: event(.mouseMoved))
-        board.onContextMenu = { _ in #expect(board.tuck.isBusy) }
-        host.rightMouseDown(with: event(.rightMouseDown))
-        #expect(!board.tuck.isBusy)
-        host.mouseDown(with: event(.leftMouseDown))
-        mouse = middle
-        host.mouseExited(with: event(.mouseMoved))
-        host.mouseDragged(with: event(.leftMouseDragged))
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(!board.tuck.isFolded && board.tuck.isBusy)
-        host.mouseUp(with: event(.leftMouseUp))
-        #expect(saved == middle && board.tuckEdge == nil)
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(!handle.isVisible && board.panel.isVisible)
-        try snapshot(host, name: "board-detached")
+
+        var tuck: EdgeTuck { board.tuck }
+
+        func point(at place: CGPoint) {
+            pointer = place
+            board.pointerMayHaveMoved()
+        }
+
+        func pointAtHandle() {
+            let handle = tuck.handleView.accessibilityFrame()
+            point(at: CGPoint(x: handle.midX, y: handle.midY))
+        }
+
+        /// Drags the board by its center and lets go at `place`.
+        func drag(to place: CGPoint) {
+            pointer = board.center
+            board.host.mouseDown(with: BoardIdleFadeTests.mouse(.leftMouseDown))
+            pointer = place
+            board.host.mouseDragged(with: BoardIdleFadeTests.mouse(.leftMouseDragged))
+            board.host.mouseUp(with: BoardIdleFadeTests.mouse(.leftMouseUp))
+        }
     }
 
-    @Test func restoredEdgeFollowsResizeAndRespectsVisibility() async throws {
-        _ = NSApplication.shared
-        let x = (NSScreen.screens.map(\.frame.minX).min() ?? 0) - 3000
-        let visible = CGRect(x: x, y: 40, width: 1200, height: 800)
-        let center = OrbSnap.defaultCenter(radius: 170, in: visible)
-        var config = BoardConfig(id: "test", style: .timing)
-        let board = BoardWindowController(config: config, center: center, dark: false)
+    // MARK: The switch
+
+    @Test func withoutTheSwitchADockedBoardStaysOutAsItWas() {
+        let stage = Stage(BoardConfig(id: "b", style: .neon))
+        let board = stage.board
         defer { board.close() }
-        board.displays = { [OrbSnapScreen(frame: visible, visibleFrame: visible)] }
-        board.show()
-        #expect(board.tuck.handle == nil)
-        board.move(to: center, animated: false, tuckEdge: .top)
-        try await Task.sleep(for: .milliseconds(850))
-        let handle = try #require(board.tuck.handle)
-        #expect(handle.isVisible && handle.frame.maxY == visible.maxY)
-        // Other suites may hold the main actor past the fold timer's deadline.
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(!board.panel.isVisible)
-        config.size = .large
-        board.apply(config)
-        #expect(handle.frame.midX == board.center.x && board.frame.maxY == visible.maxY - OrbSnap.defaultInset)
-        config.clickThrough = true
-        board.apply(config)
-        #expect(!handle.isVisible && board.panel.isVisible && board.panel.ignoresMouseEvents)
-        config.clickThrough = false
-        board.apply(config)
-        // Interrupt the fold as soon as it starts, before the 180 ms fade has finished.
-        try await OrbHideWhenIdleWindowTests.waitUntil(timeout: 3) { board.tuck.isFolded }
-        #expect(handle.isVisible)
-        #expect(board.panel.ignoresMouseEvents)
+        let resting = TuckArea.center(at: .left, half: board.side / 2)
+        stage.drag(to: resting)
+        #expect(stage.saved == resting && board.tuckEdge == .left, "only remembered")
+        stage.point(at: TuckArea.clear)
+        stage.clock.advance(10)
+        #expect(!stage.tuck.isTucked && stage.tuck.handle == nil && board.panel.isVisible && board.isRendering)
+        board.apply(BoardConfig(id: "b", style: .neon, size: .small))
+        #expect(board.center == resting, "a new size keeps its center")
+        board.apply(BoardConfig(id: "b", style: .neon, size: .small, tuckAtEdge: true))
+        stage.clock.advance(5)
+        #expect(!stage.tuck.isTucked && board.panel.isVisible, "smaller now, it is not docked any more")
+    }
+
+    // MARK: In and out
+
+    @Test func letGoAtAnEdgeItFoldsThereAndComesBackFromItsHandle() throws {
+        let stage = Stage()
+        let board = stage.board
+        defer { board.close() }
+        let resting = TuckArea.center(at: .left, half: board.side / 2)
+        stage.drag(to: CGPoint(x: resting.x + 10, y: resting.y))
+        #expect(stage.saved == resting && board.tuckEdge == .left)
+        stage.clock.advance(5)
+        #expect(!stage.tuck.isTucked, "the pointer is still on it")
+        stage.point(at: TuckArea.clear)
+        stage.clock.advance(0.45)
+        #expect(!stage.tuck.isTucked)
+        stage.clock.advance(0.1)
+        #expect(stage.tuck.isTucked && stage.tuck.isMoving && board.isRendering, "it goes on living while it folds")
+        stage.clock.passFold()
+        let handle = try #require(stage.tuck.handle)
+        #expect(handle.isVisible && !board.panel.isVisible && !board.isRendering && !board.pointer.isRunning)
+        #expect(stage.concealed == 1, "its tooltip and score card go with it")
+        #expect(handle.frame.minX == TuckArea.visible.minX && TuckArea.visible.contains(handle.frame))
+        #expect(board.center == resting && board.holdsPlace, "its place is still its own")
+
+        stage.pointAtHandle()
+        stage.clock.passUnfold()
+        #expect(!stage.tuck.isTucked && board.panel.isVisible && board.isRendering && !handle.isVisible)
+        #expect(board.interaction.isCalledOut && !board.interaction.isHovered)
+        stage.drag(to: TuckArea.middle)
+        #expect(stage.saved == TuckArea.middle && board.tuckEdge == nil)
+        stage.point(at: TuckArea.clear)
+        stage.clock.advance(5)
+        #expect(!stage.tuck.isTucked && board.panel.isVisible, "dragged away from the edge it stays")
+    }
+
+    @Test func aNewSizeKeepsItDockedAndLevelWithItsHandle() throws {
+        let stage = Stage(at: .top)
+        let board = stage.board
+        defer { board.close() }
+        stage.clock.passFold()
+        let handle = try #require(stage.tuck.handle)
+        #expect(stage.tuck.isTucked && handle.frame.maxY == TuckArea.visible.maxY && handle.frame.midX == board.center.x)
+        board.apply(BoardConfig(id: "b", style: .neon, size: .large, tuckAtEdge: true))
+        #expect(stage.tuck.isTucked && board.center == TuckArea.center(at: .top, half: 210))
+        #expect(handle.frame.maxY == TuckArea.visible.maxY && handle.frame.midX == board.center.x)
+    }
+
+    @Test func itsCardKeepsItOut() {
+        let stage = Stage()
+        defer { stage.board.close() }
+        var card = true
+        stage.board.holdsCard = { card }
+        stage.tuck.refresh()
+        stage.clock.advance(5)
+        #expect(!stage.tuck.isTucked)
+        card = false
+        stage.tuck.refresh()
+        stage.clock.passFold()
+        #expect(stage.tuck.isTucked)
+    }
+
+    // MARK: Hidden and click-through
+
+    @Test func clickThroughAndHiddenBoardsHaveNoHandle() throws {
+        let stage = Stage()
+        let board = stage.board
+        defer { board.close() }
+        stage.clock.passFold()
+        let handle = try #require(stage.tuck.handle)
+        #expect(stage.tuck.isTucked && handle.isVisible)
+        board.apply(BoardConfig(id: "b", style: .neon, clickThrough: true, tuckAtEdge: true))
+        #expect(!stage.tuck.isTucked && board.panel.isVisible && board.panel.ignoresMouseEvents)
+        stage.clock.advance(5)
+        #expect(!stage.tuck.isTucked && !handle.isVisible)
+        board.apply(BoardConfig(id: "b", style: .neon, tuckAtEdge: true))
+        stage.clock.passFold()
+        #expect(stage.tuck.isTucked && handle.isVisible)
+
         board.hide()
-        #expect(!handle.isVisible && !board.panel.isVisible)
+        #expect(!stage.tuck.isTucked && !handle.isVisible && !board.panel.isVisible && !board.holdsPlace)
+        stage.clock.advance(5)
+        #expect(!handle.isVisible)
         board.show()
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(board.tuckEdge == .top && board.panel.isVisible)
-        #expect(board.panel.alphaValue == 1)
+        #expect(board.panel.isVisible && board.isRendering && !handle.isVisible, "out first")
+        stage.clock.passFold()
+        #expect(stage.tuck.isTucked && handle.isVisible)
+    }
+
+    @Test func theHandleHasItsOpacityAndItComesBackAtItsOwn() throws {
+        let stage = Stage(BoardConfig(id: "b", style: .neon, opacity: 0.8, fadeWhenIdle: true, tuckAtEdge: true))
+        let board = stage.board
+        defer { board.close() }
+        stage.clock.passFold()
+        let handle = try #require(stage.tuck.handle)
+        #expect(abs(handle.alphaValue - 0.8) < 0.01 && board.panel.alphaValue < 0.01)
+        board.setDimmed(true)
+        #expect(abs(handle.alphaValue - 0.8) < 0.01 && board.panel.alphaValue < 0.01, "faded when idle, the handle stays as it is")
+        board.setDimmed(false)
+        stage.pointAtHandle()
+        stage.clock.passUnfold()
+        #expect(abs(board.panel.alphaValue - 0.8) < 0.01)
+    }
+
+    @Test func theHandleShowsTheBoardsSpeedAndSaysItsName() {
+        let stage = Stage()
+        defer { stage.board.close() }
+        stage.board.handleReadingProvider = { EdgeHandleReading(heat: 0.4) }
+        stage.board.handleLabelProvider = { "Show Leaderboard, 90 tokens per second" }
+        stage.clock.passFold()
+        #expect(stage.tuck.handleView.reading == EdgeHandleReading(heat: 0.4))
+        #expect(stage.tuck.handleView.accessibilityLabel() == "Show Leaderboard, 90 tokens per second")
+        #expect(stage.tuck.handleView.look == EdgeHandleLook(dark: true))
+        stage.board.increaseContrast = true
+        stage.board.reduceTransparency = true
+        stage.board.dark = false
+        #expect(stage.tuck.handleView.look == EdgeHandleLook(dark: false, solid: true, increaseContrast: true))
     }
 }

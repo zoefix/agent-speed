@@ -359,6 +359,8 @@ extension OrbWindowManager: OrbWindowManaging {
 
     func nameplatesNeedLayout() {
         nameplates.setNeedsLayout()
+        // The orb it sits under may have come out of its edge handle for it.
+        if model.orbs.undoBanner != nil { updateUndoChip() }
     }
 
     // MARK: Undo chip

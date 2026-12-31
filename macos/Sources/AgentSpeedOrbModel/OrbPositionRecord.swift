@@ -17,7 +17,7 @@ public struct OrbPositionRecord: Equatable, Hashable, Sendable {
 
     public var x: Axis
     public var y: Axis
-    /// Set only by a drag release. An edge anchor alone also describes the default corner.
+    /// The edge a drag chose, for a window that tucks (DESIGN 2, *Tuck into the edge*); nil: none, the anchors tell.
     public var tuckEdge: OrbDockedEdge?
 
     public init(x: Axis, y: Axis) {

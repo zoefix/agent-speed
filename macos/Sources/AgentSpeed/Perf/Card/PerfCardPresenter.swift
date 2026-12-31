@@ -66,8 +66,12 @@ final class PerfCardPresenter {
     private let delay: TimeInterval
     private let accessibility: () -> (reduceMotion: Bool, reduceTransparency: Bool)
 
+    /// The card came up or went.
+    var onShownChange: (() -> Void)?
     /// The row the card shows, and the one under the pointer.
-    private(set) var shownKey: String?
+    private(set) var shownKey: String? {
+        didSet { if (shownKey == nil) != (oldValue == nil) { onShownChange?() } }
+    }
     private var hovered: (key: String, provider: Provider)?
     private var shownProvider: Provider?
     private var pendingShow: PerfCardTimer?

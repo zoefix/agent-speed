@@ -100,6 +100,10 @@ final class BoardPresenter {
         }
         runtime.onTick = { [weak self] _ in self?.tickArrived() }
         if runtime.tick != nil { tickArrived() }
+        let gauge = runtime.gauge
+        window.handleReadingProvider = { EdgeHandleReading(gauge) }
+        window.handleLabelProvider = { [weak self] in self?.handleLabel ?? "" }
+        window.holdsCard = { [weak self] in self?.cards?.isShown == true || self?.tooltip.isShown == true }
         let window = window
         dimmer = OrbWindowIdleDimmer(gauge: runtime.gauge, enabled: { [weak window] in window?.config.fadeWhenIdle ?? false },
                                      interaction: window.interaction) { [weak window] dimmed in window?.setDimmed(dimmed) }
@@ -142,8 +146,11 @@ final class BoardPresenter {
         publishAccessibility(force: true)
     }
 
-    func setEffects(_ intensity: BoardEffectsIntensity, celebrations: Bool, reduceMotion: Bool, highContrast: Bool) {
+    func setEffects(_ intensity: BoardEffectsIntensity, celebrations: Bool, reduceMotion: Bool, reduceTransparency: Bool,
+                    highContrast: Bool) {
         if window.reduceMotion != reduceMotion { window.reduceMotion = reduceMotion }
+        window.reduceTransparency = reduceTransparency
+        window.increaseContrast = highContrast
         builder.reduceMotion = reduceMotion
         if self.highContrast != highContrast {
             self.highContrast = highContrast
@@ -223,6 +230,13 @@ final class BoardPresenter {
         }
         RunLoop.main.add(timer, forMode: .common)
         wakeTimer = timer
+    }
+
+    /// What VoiceOver reads for the board's edge handle: the board, its sources and its speed.
+    private var handleLabel: String {
+        let l10n = model.l10n
+        let name = BoardAccessibilityReporter.join([l10n("boards.title"), model.boards.sourcesText(of: runtime.config, l10n: l10n)], l10n)
+        return l10n("a11y.tuck.handle", name, SpeedFormat.speed(runtime.gauge.readoutValue))
     }
 
     private func publishAccessibility(force: Bool = false) {
@@ -331,6 +345,7 @@ final class BoardPresenter {
         let made = PerfCardPresenter(display: panel, delay: PerfCardPresenter.boardDelay) {
             (accessibility.reduceMotion, accessibility.reduceTransparency)
         }
+        made.onShownChange = { [weak self] in self?.window.tuck.refresh() }
         cards = made
         return made
     }
@@ -401,7 +416,7 @@ final class BoardPresenter {
     }
 
     private func keyChanged(_ isKey: Bool) {
-        window.updateTuckActivity()
+        window.tuck.refresh()
         if isKey {
             window.panel.makeFirstResponder(window.host)
             accessibility.setFocus(focus.enter())

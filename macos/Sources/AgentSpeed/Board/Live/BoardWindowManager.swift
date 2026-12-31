@@ -33,7 +33,8 @@ final class BoardWindowManager {
         loops.append(ObservationLoop { [weak self] in
             guard let self else { return }
             _ = (self.model.settings.effects, self.model.settings.celebratePeaks, self.model.accessibility.reduceMotion,
-                 self.model.accessibility.increaseContrast, self.model.effectsLevel, self.model.l10n.language)
+                 self.model.accessibility.reduceTransparency, self.model.accessibility.increaseContrast,
+                 self.model.effectsLevel, self.model.l10n.language)
             self.applyLook()
         })
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -66,7 +67,7 @@ final class BoardWindowManager {
     /// The shown boards, as obstacles for the orbs and for each other.
     func shapes(excluding id: String? = nil) -> [FloatingShape] {
         presenters.values.compactMap { presenter in
-            guard presenter.id != id, presenter.window.panel.isVisible || presenter.window.tuck.isFolded else { return nil }
+            guard presenter.id != id, presenter.window.holdsPlace else { return nil }
             return presenter.window.shape
         }
     }
@@ -117,7 +118,8 @@ final class BoardWindowManager {
         let accessibility = model.accessibility
         presenter.setLook(dark: Self.isDark, language: model.l10n.language)
         presenter.setEffects(BoardEffectsPlayer.intensity(model.effectsLevel), celebrations: model.settings.celebratePeaks,
-                             reduceMotion: accessibility.reduceMotion, highContrast: accessibility.increaseContrast)
+                             reduceMotion: accessibility.reduceMotion, reduceTransparency: accessibility.reduceTransparency,
+                             highContrast: accessibility.increaseContrast)
     }
 
     private func showMenu(_ id: String, event: NSEvent) {

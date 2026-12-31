@@ -13,6 +13,8 @@ public struct BoardConfig: Equatable, Hashable, Identifiable, Sendable {
     public var clickThrough: Bool
     /// Fade when idle (DESIGN 2, 2c); off for a new board and for one saved before the switch existed.
     public var fadeWhenIdle: Bool
+    /// Folds the board into a handle while it rests docked at a screen edge (DESIGN 2, *Tuck into the edge*).
+    public var tuckAtEdge: Bool
     /// macOS only.
     public var allSpaces: Bool
     public var visible: Bool
@@ -30,6 +32,7 @@ public struct BoardConfig: Equatable, Hashable, Identifiable, Sendable {
         alwaysOnTop: Bool = true,
         clickThrough: Bool = false,
         fadeWhenIdle: Bool = false,
+        tuckAtEdge: Bool = false,
         allSpaces: Bool = true,
         visible: Bool = true,
         readouts: BoardReadouts = .all,
@@ -43,6 +46,7 @@ public struct BoardConfig: Equatable, Hashable, Identifiable, Sendable {
         self.alwaysOnTop = alwaysOnTop
         self.clickThrough = clickThrough
         self.fadeWhenIdle = fadeWhenIdle
+        self.tuckAtEdge = tuckAtEdge
         self.allSpaces = allSpaces
         self.visible = visible
         self.readouts = readouts
@@ -52,7 +56,8 @@ public struct BoardConfig: Equatable, Hashable, Identifiable, Sendable {
 
 extension BoardConfig: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, style, size, sources, opacity, alwaysOnTop, clickThrough, fadeWhenIdle, allSpaces, visible, readouts, hosts
+        case id, style, size, sources, opacity, alwaysOnTop, clickThrough, fadeWhenIdle, tuckAtEdge, allSpaces, visible
+        case readouts, hosts
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,6 +78,7 @@ extension BoardConfig: Codable {
             alwaysOnTop: value(Bool.self, .alwaysOnTop) ?? true,
             clickThrough: value(Bool.self, .clickThrough) ?? false,
             fadeWhenIdle: value(Bool.self, .fadeWhenIdle) ?? false,
+            tuckAtEdge: value(Bool.self, .tuckAtEdge) ?? false,
             allSpaces: value(Bool.self, .allSpaces) ?? true,
             visible: value(Bool.self, .visible) ?? true,
             readouts: value(BoardReadouts.self, .readouts) ?? .all,
@@ -90,6 +96,7 @@ extension BoardConfig: Codable {
         try container.encode(alwaysOnTop, forKey: .alwaysOnTop)
         try container.encode(clickThrough, forKey: .clickThrough)
         try container.encode(fadeWhenIdle, forKey: .fadeWhenIdle)
+        try container.encode(tuckAtEdge, forKey: .tuckAtEdge)
         try container.encode(allSpaces, forKey: .allSpaces)
         try container.encode(visible, forKey: .visible)
         try container.encode(readouts, forKey: .readouts)
