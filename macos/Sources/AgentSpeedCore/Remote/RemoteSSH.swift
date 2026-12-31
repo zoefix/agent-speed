@@ -113,6 +113,11 @@ public enum RemoteCommand {
         return command(RemoteScripts.run, [folder, fileName])
     }
 
+    /// Darwin: `nc -U` to the app socket. Nothing is uploaded and the folder is not used.
+    public static func peer() -> String {
+        command(RemoteScripts.peer, [])
+    }
+
     static func command(_ script: String, _ arguments: [String]) -> String {
         precondition(RemoteScripts.isQuotable(script))
         return (["sh", "-c", "'" + script + "'", "agent-speed"] + arguments).joined(separator: " ")

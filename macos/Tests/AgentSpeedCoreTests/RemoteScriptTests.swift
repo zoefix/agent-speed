@@ -1,4 +1,6 @@
+import Darwin
 import Foundation
+import os
 import Testing
 @testable import AgentSpeedCore
 
@@ -82,7 +84,13 @@ struct RemoteScriptTests {
             "agent-speed-relay-1.7.0-x86_64-0123456789ab": FileDigest.sha256(of: relay),
             "agent-speed-relay-1.6.0-x86_64-ffffffffffff": FileDigest.sha256(of: Data("old".utf8)),
         ])
-        #expect(probe.verdict == .unsupportedSystem(probe.system))
+        if probe.kernel == "Darwin", let arch = RemoteArch(machine: probe.machine) {
+            #expect(probe.verdict == .peer(arch))
+        } else if probe.kernel == "Linux", let arch = RemoteArch(machine: probe.machine), probe.hashTool != nil {
+            #expect(probe.verdict == .supported(arch))
+        } else {
+            #expect(probe.verdict == .unsupportedSystem(probe.system))
+        }
     }
 
     @Test func probeOfAMissingFolderListsNothing() throws {
@@ -245,5 +253,116 @@ struct RemoteScriptTests {
         for hostile in ["~/x;touch pwned", "~/$(touch pwned)", "~/`touch pwned`", "~/x' ; touch pwned; '", "~/x\ntouch pwned"] {
             #expect(RemoteCommand.probe(folder: hostile) == nil)
         }
+    }
+
+    /// The Darwin command, through the login shell SSH would use: `$HOME` expands, stdin EOF is a half-close (the
+    /// peer sees it and can still answer), and a missing socket exits 1.
+    @Test func darwinPeerCommandHalfClosesAndFailsClosed() throws {
+        let home = try ShortHome()
+        let missing = try Self.run("/bin/zsh", ["-c", RemoteCommand.peer()], environment: home.environment)
+        #expect(missing.status == 1)
+        #expect(missing.stdout.isEmpty)
+
+        let server = PeerSocket(path: home.socket)
+        try server.listen()
+        let connected = try Self.run("/bin/zsh", ["-c", RemoteCommand.peer()], stdin: Data("hello\n".utf8),
+                                     environment: home.environment)
+        let got = server.received()
+        #expect(connected.status == 0, "\(connected.stderr)")
+        #expect(connected.stdout == "pong\n")
+        #expect(String(decoding: got, as: UTF8.self) == "hello\n")
+    }
+}
+
+/// A short `$HOME`: the socket path has to fit in `sockaddr_un`.
+private final class ShortHome {
+    let path: String
+    var environment: [String: String] { ["HOME": path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"] }
+    var socket: String { path + "/.cache/agent-speed/peer.sock" }
+
+    init() throws {
+        let template = "/tmp/as-peer-XXXXXX"
+        var bytes = Array(template.utf8CString)
+        let made = bytes.withUnsafeMutableBufferPointer { Darwin.mkdtemp($0.baseAddress) }
+        guard made != nil else { throw CocoaError(.fileWriteUnknown) }
+        path = String(decoding: bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        let cache = path + "/.cache/agent-speed"
+        try FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cache)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path + "/.cache")
+    }
+
+    deinit { try? FileManager.default.removeItem(atPath: path) }
+}
+
+/// Accepts one connection, reads until EOF, answers `pong`.
+private final class PeerSocket: @unchecked Sendable {
+    let path: String
+    private var server: Int32 = -1
+    private let data = OSAllocatedUnfairLock(initialState: Data())
+    private var thread: Thread?
+
+    init(path: String) { self.path = path }
+
+    func listen() throws {
+        server = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard server >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bound = path.withCString { source in
+            withUnsafeMutablePointer(to: &address.sun_path) { raw in
+                raw.withMemoryRebound(to: CChar.self, capacity: 104) { strncpy($0, source, 103) }
+            }
+        }
+        _ = bound
+        let ok = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(server, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard ok == 0, Darwin.listen(server, 1) == 0 else {
+            Darwin.close(server)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        let fd = server
+        let data = data
+        let thread = Thread {
+            let client = Darwin.accept(fd, nil, nil)
+            guard client >= 0 else { return }
+            var wait = timeval(tv_sec: 2, tv_usec: 0)
+            _ = setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            var got = Data()
+            while true {
+                let count = Darwin.read(client, &buffer, buffer.count)
+                if count == 0 { break }
+                if count < 0 {
+                    got.append(Data("<timeout>".utf8))
+                    break
+                }
+                got.append(buffer, count: count)
+            }
+            let snapshot = got
+            data.withLock { $0 = snapshot }
+            _ = write(client, "pong\n", 5)
+            Darwin.close(client)
+        }
+        thread.start()
+        self.thread = thread
+    }
+
+    func received() -> Data {
+        thread?.join(timeout: 3)
+        Darwin.close(server)
+        try? FileManager.default.removeItem(atPath: path)
+        return data.withLock { $0 }
+    }
+}
+
+private extension Thread {
+    func join(timeout: TimeInterval) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !isFinished, Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
     }
 }

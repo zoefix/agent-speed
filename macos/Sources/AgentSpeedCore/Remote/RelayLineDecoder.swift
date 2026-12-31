@@ -13,10 +13,13 @@ struct RelayLineDecoder: Sendable {
 
     let hostId: String
     let prefix: String
+    /// Quota sources this connection accepts. Linux stays on `hostSources`; a Darwin peer adds the Mac sources.
+    let quotaSources: Set<SourceKind>
 
-    init(hostId: String) {
+    init(hostId: String, quotaSources: Set<SourceKind>? = nil) {
         self.hostId = hostId
         prefix = "ssh://\(hostId)/"
+        self.quotaSources = quotaSources ?? Set(RemoteQuotaConfig.hostSources)
     }
 
     func decode(_ line: Data) -> Outcome {
@@ -129,6 +132,7 @@ struct RelayLineDecoder: Sendable {
         case "badStart": .badStart
         case "historyFailed": .historyFailed
         case "internal": .internal
+        case "sharingOff": .sharingOff
         default: nil
         }
         return RelayError(code: known ?? .other(code), detail: detail)

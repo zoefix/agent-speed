@@ -19,6 +19,8 @@ public enum RemoteStatus: Equatable, Sendable {
     case notExecutable
     /// The relay's `hello.protocol`.
     case versionMismatch(relayProtocol: Int64)
+    /// Darwin: the remote app is not sharing (no socket, or `error` `sharingOff`).
+    case sharingOff
     case protocolError
     /// The exit status of `ssh` (for a signal: 128 + its number).
     case exited(status: Int32)
@@ -42,6 +44,7 @@ public enum RemoteStatus: Equatable, Sendable {
         case .uploadFailed: "uploadFailed"
         case .notExecutable: "notExecutable"
         case .versionMismatch: "versionMismatch"
+        case .sharingOff: "sharingOff"
         case .protocolError: "protocolError"
         case .exited: "exited"
         case .sshMissing: "sshMissing"
@@ -69,7 +72,7 @@ public enum RemoteStatus: Equatable, Sendable {
     public var needsUser: Bool {
         switch self {
         case .authFailed, .hostKeyUnknown, .unsupportedSystem, .notExecutable, .cannotVerify, .invalidDestination,
-             .sshMissing, .uploadFailed, .versionMismatch:
+             .sshMissing, .uploadFailed, .versionMismatch, .sharingOff:
             true
         default:
             false
@@ -131,8 +134,10 @@ public enum RemoteStatusClassifier {
         "Connection closed",
     ]
 
-    /// The status of a command that ended with `exitStatus` and wrote `stderr` (already capped).
-    public static func classify(exitStatus: Int32, stderr: Data, stage: Stage) -> RemoteStatus {
+    /// The status of a command that ended with `exitStatus` and wrote `stderr` (already capped). `peer` is a Darwin
+    /// socket command that never got `hello`: `nc` exits 1 with empty stderr when the socket is missing, and a
+    /// socket `Permission denied` must not read as `notExecutable`.
+    public static func classify(exitStatus: Int32, stderr: Data, stage: Stage, peer: Bool = false) -> RemoteStatus {
         let text = String(decoding: stderr.suffix(maxStderrBytes), as: UTF8.self)
         if text.contains("Host key verification failed") { return .hostKeyUnknown }
         if exitStatus == 255 {
@@ -145,6 +150,7 @@ public enum RemoteStatusClassifier {
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .unreachable }
             return .exited(status: exitStatus)
         }
+        if peer, exitStatus != 0 { return .sharingOff }
         switch stage {
         case .run:
             if exitStatus == 126 || text.contains("Permission denied") || text.contains("cannot execute") {

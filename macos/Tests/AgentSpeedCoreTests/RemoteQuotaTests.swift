@@ -105,6 +105,26 @@ struct RemoteQuotaTests {
         #expect(decode(#"{"t":"quotaRemoved","source":"qoder"}"#) == .ignored)
     }
 
+    @Test func aDarwinPeerAcceptsTheMacSourcesLinuxStillDrops() {
+        let peer = RelayLineDecoder(hostId: Self.hostId,
+                                    quotaSources: Set(RemoteQuotaConfig.hostSources + RemoteQuotaConfig.peerSources))
+        for source in ["claudeDesktop", "devin", "qoder", "qoderCli", "zcode", "workbuddy"] {
+            guard case .message(.quota(let report)) = peer.decode(Data(Self.quotaLine(source: source).utf8)) else {
+                Issue.record("\(source) dropped")
+                continue
+            }
+            #expect(report.source.rawValue == source)
+        }
+        #expect(peer.decode(Data(Self.quotaLine(source: "workbuddyAi").utf8)) == .ignored)
+        #expect(peer.decode(Data(Self.quotaLine(source: "someday").utf8)) == .ignored)
+        guard case .message(.quotaRemoved(hostId: _, source: let removed)) =
+            peer.decode(Data(#"{"t":"quotaRemoved","source":"qoder"}"#.utf8)) else {
+            Issue.record("qoder removal dropped")
+            return
+        }
+        #expect(removed == .qoder)
+    }
+
     @Test func removedAndBridgeLines() {
         #expect(decode(#"{"t":"quotaRemoved","source":"gemini"}"#) == .message(.quotaRemoved(hostId: Self.hostId, source: .gemini)))
         #expect(invalidField(#"{"t":"quotaRemoved"}"#) == "source")
@@ -117,10 +137,24 @@ struct RemoteQuotaTests {
 
     // MARK: Encoding (REMOTE 11.1)
 
+    @Test func onlyLinuxReceivesTheAccountSalt() throws {
+        let salt = String(repeating: "ab", count: 32)
+        let config = RemoteQuotaConfig(sources: [.codex], network: true, grokLive: false, claudeBridge: false, salt: salt)
+        let linux = try #require(RelayLineEncoder.quota(config))
+        let mac = try #require(RelayLineEncoder.quota(config, peer: true))
+        #expect(String(decoding: linux, as: UTF8.self).contains(salt))
+        #expect(!String(decoding: mac, as: UTF8.self).contains("salt"))
+    }
+
     @Test func startAndConfigLines() throws {
         let config = RemoteQuotaConfig(sources: [.kimi, .codex, .zcode, .claudeDesktop], network: true, grokLive: false, claudeBridge: true)
         #expect(config.sources == [.codex, .kimi])
+        #expect(config.peerOnly == [.claudeDesktop, .zcode])
         let line = try #require(RelayLineEncoder.quota(config))
+        let peerLine = try #require(RelayLineEncoder.quota(config, peer: true))
+        let parsed = try JSONParser.parse(peerLine.dropLast())
+        let peerSources = parsed["config"]?["sources"]?.array?.compactMap(\.string)
+        #expect(peerSources == ["codex", "claudeDesktop", "zcode", "kimi"])
         #expect(String(decoding: line, as: UTF8.self)
                 == #"{"t":"quota","config":{"sources":["codex","kimi"],"network":true,"grokLive":false,"claudeBridge":true}}"# + "\n")
         let zone = RemoteZone.current(TimeZone(identifier: "UTC")!)
@@ -141,6 +175,7 @@ struct RemoteQuotaTests {
         bridged.quotaClaudeCli = true
         let off = RemoteQuotaConfig.forHost(plain, switches: switches, networkEnabled: true)
         #expect(off.sources == [.codex, .grokBuild, .kimi])
+        #expect(off.peerOnly == [.devin, .zcode])
         #expect(off.grokLive && !off.claudeBridge)
         let on = RemoteQuotaConfig.forHost(bridged, switches: switches, networkEnabled: false)
         #expect(on.sources == [.codex, .claudeCode, .grokBuild, .kimi])

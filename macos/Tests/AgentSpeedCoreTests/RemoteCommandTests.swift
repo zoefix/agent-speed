@@ -63,6 +63,8 @@ struct RemoteCommandTests {
         #expect(upload == "sh -c '\(RemoteScripts.upload)' agent-speed /opt/as agent-speed-relay-1-x86_64-ab \(Self.digest)")
         let run = try #require(RemoteCommand.run(folder: "~/.cache/agent-speed", fileName: "agent-speed-relay-1-x86_64-ab"))
         #expect(run == "sh -c 'chmod 700 \"$1\" 2>/dev/null && [ -O \"$1/$2\" ] || exit 126; exec \"$1/$2\" serve --folder \"$1\"' agent-speed ~/.cache/agent-speed agent-speed-relay-1-x86_64-ab")
+        #expect(RemoteCommand.peer() == "sh -c '\(RemoteScripts.peer)' agent-speed")
+        #expect(RemoteCommand.peer().contains("/usr/bin/nc -U \"$HOME/.cache/agent-speed/peer.sock\""))
     }
 
     @Test func commandsRefuseUnvalidatedValues() {
@@ -76,7 +78,7 @@ struct RemoteCommandTests {
     }
 
     @Test func scriptsSurviveEveryLoginShellsSingleQuotes() {
-        for script in [RemoteScripts.probe, RemoteScripts.upload, RemoteScripts.run] {
+        for script in [RemoteScripts.probe, RemoteScripts.upload, RemoteScripts.run, RemoteScripts.peer] {
             #expect(RemoteScripts.isQuotable(script))
             #expect(!script.contains("'"))
             #expect(!script.contains("\\"))
@@ -110,7 +112,9 @@ struct RemoteCommandTests {
 
     @Test func probeVerdicts() {
         func verdict(_ text: String) -> RemoteProbeResult.Verdict { RemoteProbeResult.parse(Data(text.utf8)).verdict }
-        #expect(verdict("system Darwin arm64\ntool shasum -a 256\nend\n") == .unsupportedSystem("Darwin arm64"))
+        #expect(verdict("system Darwin arm64\ntool shasum -a 256\nend\n") == .peer(.aarch64))
+        #expect(verdict("system Darwin x86_64\ntool none\nend\n") == .peer(.x86_64))
+        #expect(verdict("system Darwin i386\ntool shasum\nend\n") == .unsupportedSystem("Darwin i386"))
         #expect(verdict("system Linux riscv64\ntool sha256sum\nend\n") == .unsupportedSystem("Linux riscv64"))
         #expect(verdict("system Linux aarch64\ntool none\nend\n") == .cannotVerify)
         #expect(verdict("system Linux arm64\ntool openssl dgst -sha256 -r\nend\n") == .supported(.aarch64))
@@ -127,8 +131,9 @@ struct RemoteCommandTests {
 
 @Suite("Remote status classification")
 struct RemoteStatusClassifierTests {
-    func classify(_ status: Int32, _ stderr: String, _ stage: RemoteStatusClassifier.Stage = .run) -> RemoteStatus {
-        RemoteStatusClassifier.classify(exitStatus: status, stderr: Data(stderr.utf8), stage: stage)
+    func classify(_ status: Int32, _ stderr: String, _ stage: RemoteStatusClassifier.Stage = .run,
+                  peer: Bool = false) -> RemoteStatus {
+        RemoteStatusClassifier.classify(exitStatus: status, stderr: Data(stderr.utf8), stage: stage, peer: peer)
     }
 
     @Test func sshFailures() {
@@ -158,6 +163,11 @@ struct RemoteStatusClassifierTests {
         #expect(classify(4, "", .upload) == .uploadFailed)
         #expect(classify(5, "", .upload) == .cannotVerify)
         #expect(classify(1, "", .probe) == .exited(status: 1))
+        #expect(classify(1, "", .run, peer: true) == .sharingOff)
+        #expect(classify(1, "nc: Permission denied", .run, peer: true) == .sharingOff)
+        #expect(classify(1, "nc: Permission denied", .run) == .notExecutable)
+        #expect(classify(255, "devbox: Permission denied (publickey).", .run, peer: true) == .authFailed)
+        #expect(classify(0, "", .run, peer: true) == .exited(status: 0))
     }
 
     @Test func onlyTheLast64KiBCount() {
@@ -168,7 +178,7 @@ struct RemoteStatusClassifierTests {
 
     @Test func statusGroups() {
         for status: RemoteStatus in [.authFailed, .hostKeyUnknown, .unsupportedSystem(system: "x"), .notExecutable,
-                                     .cannotVerify, .invalidDestination, .sshMissing] {
+                                     .cannotVerify, .invalidDestination, .sshMissing, .sharingOff] {
             #expect(status.needsUser)
             #expect(!status.isRetrying)
         }

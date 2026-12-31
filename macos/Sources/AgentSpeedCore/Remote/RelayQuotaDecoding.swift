@@ -45,7 +45,7 @@ extension RelayLineDecoder {
         let account = (try? q.optionalString("account", maxBytes: 16)).flatMap { Self.isAccountKey($0) ? $0 : nil }
         let plan = QuotaAccounts.cleanPlan((try? q.optionalString("plan", maxBytes: 64)) ?? nil)
         let tier = QuotaAccounts.cleanPlan((try? q.optionalString("tier", maxBytes: 64)) ?? nil)
-        guard let source = SourceKind(rawValue: key), RemoteQuotaConfig.hostSources.contains(source) else { return nil }
+        guard let source = SourceKind(rawValue: key), quotaSources.contains(source) else { return nil }
         return .quota(RemoteQuotaReport(hostId: hostId, snapshot: QuotaSnapshot(source: source, observedMs: observed, windows: windows),
                                         running: running, signedIn: signedIn, status: status, account: account,
                                         plan: plan, tier: tier))
@@ -74,7 +74,7 @@ extension RelayLineDecoder {
 
     func quotaRemoved(_ f: RemoteFields) throws(RemoteLineError) -> RelayMessage? {
         let key = try f.string("source", maxBytes: 64)
-        guard let source = SourceKind(rawValue: key), RemoteQuotaConfig.hostSources.contains(source) else { return nil }
+        guard let source = SourceKind(rawValue: key), quotaSources.contains(source) else { return nil }
         return .quotaRemoved(hostId: hostId, source: source)
     }
 

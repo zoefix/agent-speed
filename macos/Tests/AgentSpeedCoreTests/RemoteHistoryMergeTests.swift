@@ -135,6 +135,9 @@ struct RemoteHistoryServiceTests {
         #expect(store.days.map(\.id) == ["2026-11-02/codex/\(Lines.host)"], "only enabled sources")
         #expect(store.hostNames == [Lines.host: "devbox"])
         #expect(await LiveMonitorTests.waitUntil { store.perfRecords.map(\.model) == ["gpt-5.5"] })
+        let local = service.localPeerHistory()
+        #expect(local.days.isEmpty)
+        #expect(local.perf.isEmpty)
 
         service.remote.receive(Lines.due())
         #expect(await LiveMonitorTests.waitUntil { requests.all.count == 2 })
