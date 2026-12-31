@@ -478,13 +478,12 @@ Not on hosts:
   - `{"t": "quota", "q": {source, observedMs, windows, running, signedIn, status, account, plan, tier}}` whenever it
     changes, at most once a second;
   - `account`: the source's account key (QUOTAS 10.1, from the host's `auth.json` `tokens.account_id` or
-    `~/.claude.json` `oauthAccount`), 16 lowercase hex digits, or null; `plan` and `tier` as QUOTAS 10.2, or null. When
-    several accounts run Codex on the host, `windows`, `account` and `plan` are those of one account: the line that
-    QUOTAS 3 *Several accounts* shows, with the key that steps 1 and 2 of QUOTAS 10.1 *Codex history* give its chain
-    from the lines the relay has read, else null.
-    A host's sources and the app's own sources with equal keys are one account unless their fingerprint contradicts it
-    (QUOTAS 10.1); the host's streamed responses (5) feed the ledger of QUOTAS 10.3. Older relays send none of the
-    three: their sources are accounts of their own;
+    `~/.claude.json` `oauthAccount`), 16 lowercase hex digits, or null; `plan` and `tier` as QUOTAS 10.2, or null.
+    While Codex has several homes on the host (QUOTAS 3 *Several accounts*), `windows`, `account` and `plan` are those
+    of one account: the line shown there, with the key that steps 1 and 2 of QUOTAS 10.1 *Codex history* give its
+    chain from the lines the relay has read, else null. A host's sources and the app's own sources with equal keys are
+    one account unless their fingerprint contradicts it (QUOTAS 10.1); the host's streamed responses (5) feed the
+    ledger of QUOTAS 10.3. Older relays send none of the three: their sources are accounts of their own;
   - `{"t": "quotaRemoved", "source"}` when a source's snapshot goes.
 - `windows` is an array of at most 16 `{kind, name, minutes, usedPercent, resetsAtMs, observedMs}` (QUOTAS 2, 9.1).
   - `name` ≤ 64 characters or null.

@@ -24,7 +24,7 @@ extension TranscriptFolder {
     /// Every default location, in reading order.
     var defaultURLs: [URL] {
         switch self {
-        case .codex: [LiveMonitor.defaultCodexRoot]
+        case .codex: [LiveMonitor.defaultCodexRoot] + LiveMonitor.orcaCodexAccountFolders
         case .claude: [LiveMonitor.defaultClaudeRoot]
         case .dsh: [LiveMonitor.defaultDshRoot]
         case .opencode: [LiveMonitor.defaultOpencodeRoot]
@@ -143,7 +143,8 @@ extension TranscriptFolder {
     /// MiniMax Code its data folder although its profile folders are read too; Pi its default root and PI-Desktop's folder,
     /// those found, or the default root when neither is, without its custom session folder; Antigravity the stores and
     /// Orca's session folder found, or the three native stores when none is; OpenClaw the state folders found, or
-    /// `~/.openclaw` when none is; every other source all of its defaults.
+    /// `~/.openclaw` when none is; every other source all of its defaults, Codex's with one folder for all of Orca's
+    /// accounts and without OpenClaw's homes.
     var automaticShownURLs: [URL] {
         switch self {
         case .omp:

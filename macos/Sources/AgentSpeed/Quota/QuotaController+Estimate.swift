@@ -66,7 +66,7 @@ extension QuotaController {
         func add(_ snapshot: QuotaSnapshot, host: String?) {
             let source = QuotaEstimateSource(source: snapshot.source.rawValue, host: host)
             for window in snapshot.windows {
-                guard let display = build.display(source: source, window: window, nowMs: now) else { continue }
+                guard let display = build.display(source: source, window: window, of: snapshot, nowMs: now) else { continue }
                 next[QuotaEstimateLineKey(source: snapshot.source, host: host, window: window)] = display
             }
         }
@@ -87,6 +87,7 @@ extension QuotaController {
         }
         if readsCli, let snapshot = result.cli ?? nil { estimator.snapshot(snapshot) }
         if let codex = result.codexKey { estimator.codexSignIn(key: codex.key, at: codex.at) }
+        if let keys = result.codexHomeKeys { estimator.codexHomeSignIns(keys) }
         if let profile = result.claudeProfile { estimator.claudeSignIn(profile) }
         let changed = (result.desktop.map { $0 != desktop } ?? false) || (result.cli.map { $0 != cli } ?? false)
         if changed { DispatchQueue.main.async { [weak self] in self?.refreshEstimateLines() } }

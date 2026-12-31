@@ -86,15 +86,18 @@ extension ModelResolver {
 /// count lines with the response each reports.
 public struct QuotaEstimateFile: Equatable, Sendable {
     /// Bumped when the contributions change; files of another version are analysed again when recent. 2: token counts
-    /// (QUOTAS 10.3); version 1 rows decode as unmeasured.
-    public static let version: Int64 = 2
+    /// (QUOTAS 10.3); version 1 rows decode as unmeasured. 3: the creator of a Codex rollout (10.1).
+    public static let version: Int64 = 3
 
     public var spend: [QuotaEstimateSpend]
     public var lines: [QuotaCodexLine]
+    /// The account that created the rollout; nil when it names none.
+    public var creator: QuotaCodexCreator?
 
-    public init(spend: [QuotaEstimateSpend] = [], lines: [QuotaCodexLine] = []) {
+    public init(spend: [QuotaEstimateSpend] = [], lines: [QuotaCodexLine] = [], creator: QuotaCodexCreator? = nil) {
         self.spend = spend
         self.lines = lines
+        self.creator = creator
     }
 
     public var isEmpty: Bool { spend.isEmpty && lines.isEmpty }
@@ -112,13 +115,13 @@ public struct QuotaEstimateFile: Equatable, Sendable {
         var rows: [QuotaEstimateSpend] = []
         rows.reserveCapacity(spend.count { $0.endMs >= keep })
         for row in spend where row.endMs >= keep { rows.append(row) }
-        return QuotaEstimateFile(spend: rows, lines: kept)
+        return QuotaEstimateFile(spend: rows, lines: kept, creator: kept.isEmpty ? nil : creator)
     }
 
     /// A file's final responses and token count lines: Codex responses take the line that reports them (at most 5 s
     /// later), the others none; what is no subscription spend is left out; the rest is summed per minute.
-    static func make(records: some Sequence<ResponseRecord>, lines: [QuotaCodexLine], pricing: PriceBook,
-                     models: QuotaModelIds, labeler: inout DayLabeler, nowMs: Int64) -> QuotaEstimateFile {
+    static func make(records: some Sequence<ResponseRecord>, lines: [QuotaCodexLine], creator: QuotaCodexCreator? = nil,
+                     pricing: PriceBook, models: QuotaModelIds, labeler: inout DayLabeler, nowMs: Int64) -> QuotaEstimateFile {
         let keep = nowMs - QuotaEstimateConstants.keepMs
         var spend: [QuotaEstimateSpend] = []
         for record in records where record.endMs >= keep && DayLabeler.hasDay(record.endMs) {
@@ -145,7 +148,7 @@ public struct QuotaEstimateFile: Equatable, Sendable {
             }
         }
         spend = spend.filter { $0.isSubscription && ($0.source != "codex" || $0.codexLine != nil) }
-        return QuotaEstimateFile(spend: Self.perMinute(spend), lines: paired).compacted(keepMs: keep)
+        return QuotaEstimateFile(spend: Self.perMinute(spend), lines: paired, creator: creator).compacted(keepMs: keep)
     }
 
     /// Sums responses that share source, model, minute, line and pricing.

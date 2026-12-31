@@ -378,6 +378,23 @@ struct TranscriptParser: Sendable {
         }
     }
 
+    /// The account that created a Codex rollout, for the quota estimate (QUOTAS 10.1).
+    var codexCreator: QuotaCodexCreator? {
+        if case .codex(let p) = machine { return p.creator }
+        return nil
+    }
+
+    /// What a Codex file's token counts since the last take say about its accounts' limits (QUOTAS 3).
+    mutating func takeCodexQuotaNotes() -> [CodexQuotaNote] {
+        withMachine { current in
+            guard case .codex(var p) = current else { return [] }
+            current = .empty
+            let notes = p.takeQuotaNotes()
+            current = .codex(p)
+            return notes
+        }
+    }
+
     mutating func takeCodexQuotaLines() -> [QuotaCodexLine] {
         withMachine { current in
             guard case .codex(var p) = current else { return [] }

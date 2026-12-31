@@ -74,7 +74,7 @@ class Engine:
         self.responses = []
         self.lines = []
         self.codex_auth = []
-        self.shared_history = False
+        self.several_homes = self.shared_history = False
         self.claude_profiles = []
         self.snapshots = []
         self.stored = {"observations": [], "instances": [], "keys": []}
@@ -90,7 +90,7 @@ class Engine:
         elif kind == "codexAuth":
             self.codex_auth.append((event["at"], qe.account_key(self.salt, "codex", event["accountId"])))
         elif kind == "codexHomes":
-            self.shared_history = event["sharedHistory"]
+            self.several_homes, self.shared_history = event["several"], event["sharedHistory"]
         elif kind == "claudeProfile":
             self.claude_profiles.append((event["at"], event))
         elif kind == "snapshot":
@@ -190,7 +190,7 @@ class Engine:
             named = [instance_of[(qe.window_id(w["kind"], w["name"], w["minutes"]), w["resetsAtMs"])] for w in ln["windows"]]
             ln["tags"], ln["firsts"] = [tag for tag, _ in named], [first for _, first in named]
         chains = qe.Chains()
-        codex_accounts.link_chains(lines, chains)
+        codex_accounts.link_chains(lines, chains, self.several_homes)
         used = set()
         for ln in lines:
             ln["tLo"] = ln["ts"]
@@ -200,7 +200,8 @@ class Engine:
                     r["_line"] = ln
                     ln["tLo"] = min(ln["ts"], r.get("startMs") or ln["ts"])
                     break
-        keys = codex_accounts.line_accounts(lines, chains, [e[:2] for e in tl["codex"]], self.shared_history,
+        keys = codex_accounts.line_accounts(lines, chains, [e[:2] for e in tl["codex"]], self.several_homes,
+                                            self.shared_history,
                                             lambda vendor, ident: qe.account_key(self.salt, vendor, ident))
         account = {id(ln): key for ln, key in zip(lines, keys)}
         plans = {}

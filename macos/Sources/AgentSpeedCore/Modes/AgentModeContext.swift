@@ -68,6 +68,7 @@ final class AgentModeContext {
     }
 
     private var rootFiles: [String: Watched<ExecutionModes>] = [:]
+    private var codexRoots: Set<String> = []
     /// Gemini CLI's settings files by path, and the file of each Gemini root (several roots can share one).
     private var gemini: [String: Watched<ConfiguredModes.GeminiEfforts>] = [:]
     private var geminiFiles: [String: String] = [:]
@@ -81,8 +82,8 @@ final class AgentModeContext {
         for root in roots {
             switch root.family {
             case .codex:
-                rootFiles[root.path] = Watched(path: ConfiguredModes.codexConfigPath(sessionsRoot: root.path), empty: .empty,
-                                               read: ConfiguredModes.codex(path:))
+                codexRoots.insert(root.path)
+                watchCodex(root.path)
             case .antigravity:
                 rootFiles[root.path] = Watched(path: TranscriptLocations.antigravityConfig(ofRoot: root.path), empty: .empty,
                                                read: ConfiguredModes.antigravity(path:))
@@ -107,6 +108,18 @@ final class AgentModeContext {
                 break
             }
         }
+    }
+
+    /// Codex's roots, when Orca's accounts changed them (METRICS 4.2): each has a `config.toml` of its own.
+    func setCodexRoots(_ roots: [String]) {
+        for root in codexRoots.subtracting(roots) { rootFiles[root] = nil }
+        for root in Set(roots).subtracting(codexRoots) { watchCodex(root) }
+        codexRoots = Set(roots)
+    }
+
+    private func watchCodex(_ root: String) {
+        rootFiles[root] = Watched(path: ConfiguredModes.codexConfigPath(sessionsRoot: root), empty: .empty,
+                                  read: ConfiguredModes.codex(path:))
     }
 
     /// `workBuddySessions`: the main sessions of each WorkBuddy root; `piDesktopSessions`: PI-Desktop's by the database

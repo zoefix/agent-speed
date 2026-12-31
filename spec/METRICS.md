@@ -414,10 +414,12 @@ and rollouts to build in an empty folder, since a repository keeps no hard links
   not needed: homes are only read, and a rollout seen twice counts once (below). The homes of accounts removed from Orca
   count like the others.
 - **While running**, the homes are resolved again at every rediscovery (5): a new account's rollouts appear within 10
-  seconds, without restarting anything and with every tracked file kept, and a home that is gone leaves the list. One
-  recursive watch on each `codex-accounts` folder serves all its accounts on macOS and Windows, its events outside
-  `<id>/home/sessions` ignored; there is none per account. Where a watch covers one folder only (Linux), the homes'
-  folders are watched like any root's.
+  seconds, without restarting anything and with every tracked file kept, and a home that is gone leaves the list.
+  While Codex has several homes (QUOTAS 3 *Several accounts*) a newly found rollout is read by its age, as at startup
+  (5): one last changed before `todayStartMs - 15 min` starts at its end, since a new home can bring a long history
+  and Orca moves whole histories between homes. One recursive watch on each `codex-accounts` folder serves all its
+  accounts on macOS and Windows, its events outside `<id>/home/sessions` ignored; there is none per account. Where a
+  watch covers one folder only (Linux), the homes' folders are watched like any root's.
 - **Shared history.** Orca makes one session usable from several accounts in four ways. Each is read once and counted
   once:
   - *Linked folder* (the default of recent versions): Orca moves an account's rollouts into `~/.codex/sessions` and
@@ -436,8 +438,9 @@ and rollouts to build in an empty folder, since a repository keeps no hard links
   never read. A change reported for one of them is a change of the file in use. A name in use stays in use while it
   names that file, also when a name under an earlier root appears; when it goes away (Orca moved the file), the
   remaining name is read as a new file whose keys the first one already owns, as after a compression (5.3). The rule
-  covers every Codex root, user locations included, and each analysis of the daily history, where the contributions
-  stored under a name no longer in use stay and still own their keys, like a deleted file's.
+  covers every Codex root, user locations included, and each analysis of the daily history, where the name that has
+  stored contributions is the one in use, and contributions stored under a name that is gone stay and still own their
+  keys, like a deleted file's. With a single Codex root (its archive is no other one) nothing is compared.
 - **User locations** (2.1): a home's `sessions` folder is *already in the default location* while `automatic` is listed.
   A home added by hand before it was found automatically stays listed and is read once.
 - **Known approximations.** Both copies of a session are listed and counted as sessions. Not read: account folders the
@@ -1551,12 +1554,12 @@ the time of the fork in its header, new row and compaction ids, and the original
 absent) changes nothing here: version 2 only moved images into an envelope of their own (`binaryStorage`).
 
 A row is appended when it is complete: an assistant row when its stream has ended, a tool row when the tool has ended.
-A row that changes later keeps its `id`. It is appended once more when it is the last line; otherwise the whole file is
-rewritten through a temporary file renamed over it, a new identity that section 5 reads from the start, where the same
-keys merge as updates (4.4) and the file's actions carry on, so a tool result read again is not delivered twice (6.10).
-This happens when a sub-agent that ran in the background ends (its `Task` row), when a reply saved early is completed
-(`status` `streaming`, below), and when the user regenerates an answer or edits a message, which removes the rows from
-that point on.
+A row that changes later keeps its `id`. It is appended once more when it is the last line; otherwise the whole file
+is rewritten through a temporary file renamed over it, a new identity that section 5 reads from the start, where the
+same keys merge as updates (4.4) and the file's actions carry on, so a tool result read again is not delivered twice
+(6.10). This happens when a sub-agent that ran in the background ends (its `Task` row), when a reply saved early is
+completed (`status` `streaming`, below), and when the user regenerates an answer or edits a message, which removes the
+rows from that point on.
 
 ##### Timing
 
@@ -3430,7 +3433,8 @@ earlier version analyzed is read once more, and no other source is.
   `size - 64 MiB`, aligned to the next newline, and the snapshot carries a `partialHistory` warning.
 - While running: read appended bytes. Changes are detected with the OS file watcher (FSEvents on macOS,
   `FileSystemWatcher` on Windows) plus a 1-second fallback that stats files modified in the last 2 minutes, plus a full
-  rediscovery every 10 seconds. Newly discovered files are read from offset 0.
+  rediscovery every 10 seconds. Newly discovered files are read from offset 0 (Codex rollouts with several homes by
+  their age, 4.2 *While running*).
 - The fallbacks must not depend on the watcher: FSEvents reports nothing for appends to a file its writer keeps open
   until the file is closed, and Codex keeps a session's rollout open for as long as the session lives, often for days.
   So the rediscovery re-checks size, modification time and identity of every tracked file whose last observed change

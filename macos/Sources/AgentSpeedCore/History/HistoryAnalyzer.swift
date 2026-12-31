@@ -100,6 +100,8 @@ final class HistoryAnalyzer {
     private(set) var entries: [String: HistoryDatabase.Entry]
     private var peaks: [String: Double]
     private var indexes: [String: DirectoryIndex] = [:]
+    /// One name for every Codex rollout that Orca links into several homes (METRICS 4.2 *Same file*).
+    private var rolloutNames = RolloutNames()
     /// Factory Droid sessions' parent ids by transcript, read once per transcript identity (`DroidHistoryIdentity`).
     private var droidParents = DroidHistoryIdentity.ParentCache()
     /// The parent sidecar each Factory Droid session last found unreadable, carried from one analysis to the next
@@ -253,13 +255,9 @@ final class HistoryAnalyzer {
     private func plan(configuration: MonitorConfiguration, options: Options, zoneChanged: Bool, repricing: Bool) throws -> Plan {
         var plan = Plan()
         var seen: Set<String> = []
-        for (family, root) in Self.roots(configuration) {
-            guard TranscriptDiscovery.isAvailable(root: root) else { continue }
-            // The daily history has no file-count limit (METRICS 8).
-            var index = indexes[root] ?? DirectoryIndex(root: root, names: family.names(ofRoot: root), maxCandidates: .max)
-            let paths = index.scan()
-            indexes[root] = index
-            for path in paths where seen.insert(path).inserted {
+        let found = candidates(configuration), otherNames = rolloutNames.aliases
+        for (family, root, paths) in found {
+            for path in paths where (otherNames.isEmpty || otherNames[path] == nil) && seen.insert(path).inserted {
                 guard let stat = family.stat(path) else { continue }
                 plan.discovered += 1
                 let previous = entries[path]
@@ -336,6 +334,23 @@ final class HistoryAnalyzer {
             plan.discovered += minimaxPlanner.discovered
         }
         return plan
+    }
+
+    /// The transcripts of every root that exists. With several Codex homes `rolloutNames` tells which names stand for a
+    /// rollout found under another one; the name that has stored contributions stays in use.
+    private func candidates(_ configuration: MonitorConfiguration) -> [(family: TranscriptFamily, root: String, paths: [String])] {
+        var found: [(family: TranscriptFamily, root: String, paths: [String])] = []
+        for (family, root) in Self.roots(configuration) where TranscriptDiscovery.isAvailable(root: root) {
+            // The daily history has no file-count limit (METRICS 8).
+            var index = indexes[root] ?? DirectoryIndex(root: root, names: family.names(ofRoot: root), maxCandidates: .max)
+            found.append((family, root, index.scan()))
+            indexes[root] = index
+        }
+        let codex = found.filter { $0.family == .codex }
+        let archives = Set(codex.map { MonitorConfiguration.codexArchiveRoot(of: $0.root) })
+        let homes = codex.count { !archives.contains($0.root) }
+        rolloutNames.update(homes > 1 ? codex.map(\.paths) : []) { path, _ in entries[path] != nil }
+        return found
     }
 
     /// Hermes Agent's log files (METRICS 4.15, 8): per log folder in startup order, each stored under its identity
@@ -678,8 +693,8 @@ final class HistoryAnalyzer {
                             var record = record
                             record.source = source
                             return record
-                        }, lines: parser.takeCodexQuotaLines(), pricing: pricing, models: estimateModels,
-                        labeler: &labeler, nowMs: startedMs)
+                        }, lines: parser.takeCodexQuotaLines(), creator: parser.codexCreator, pricing: pricing,
+                        models: estimateModels, labeler: &labeler, nowMs: startedMs)
                     return (days, deduper.finishFile(), false, recorder.rows, estimate)
                 }
                 if unknown {

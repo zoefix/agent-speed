@@ -25,6 +25,15 @@ struct CodexParser: Sendable {
     /// Every token count with a window and a reset since the last take, for the quota estimate (QUOTAS 10.4); nil
     /// while nobody collects them.
     private var quotaLines: [QuotaCodexLine]?
+    /// The account that created the rollout, for the estimate: known once the first of those lines is read (QUOTAS 10.1).
+    private(set) var creator: QuotaCodexCreator?
+    private var creatorKey: String?
+    /// The latest turn start read, else the first line's time (QUOTAS 3 *Several accounts*).
+    private var turnMs: Int64?
+    /// What the token counts since the last take say, one note per longest window.
+    private var quotaNotes: [CodexQuotaNote] = []
+    /// Beyond this many notes, windows a little apart share one: old versions count their resets from every line.
+    private static let maxExactNotes = 32
 
     init(agentId: String, fileID: FileID) {
         self.agentId = agentId
@@ -57,6 +66,12 @@ struct CodexParser: Sendable {
         return lines
     }
 
+    mutating func takeQuotaNotes() -> [CodexQuotaNote] {
+        guard !quotaNotes.isEmpty else { return [] }
+        defer { quotaNotes = [] }
+        return quotaNotes
+    }
+
     mutating func consume(
         _ extraction: LineExtraction<CodexLine>,
         tools: [ToolEvent] = [],
@@ -79,6 +94,9 @@ struct CodexParser: Sendable {
         if case .sessionMeta(let meta) = line.kind {
             // Only the first session_meta applies; sub-agent files copy their parent's right after their own.
             guard state.thread == nil else { return }
+            // Only a rollout read from its beginning shows its first token count.
+            if turnMs == nil, quotaLines != nil { creatorKey = meta.creatorAccountId.map(QuotaAccountKeys().codex(accountId:)) }
+            turnMs = turnMs ?? timestamp
             state.noteLine(at: timestamp)
             state.thread = SessionThread(id: meta.id, parentId: meta.parentThreadId, createdMs: timestamp)
             if let cwd = meta.cwd { state.setProject(fromWorkingDirectory: cwd) }
@@ -95,6 +113,7 @@ struct CodexParser: Sendable {
             return
         }
         state.noteLine(at: timestamp)
+        if line.startsTurn || turnMs == nil { turnMs = timestamp }
         if let limits = line.rateLimits { noteQuota(limits, at: timestamp) }
         // After the line, with the model of the current turn (METRICS 6.10).
         defer { state.actions.record(tools, at: timestamp, model: state.model) }
@@ -177,10 +196,36 @@ struct CodexParser: Sendable {
         let windows = limits.windows(timestampMs: timestamp)
         if quotaLines != nil {
             let line = QuotaCodexLine(file: agentId, ts: timestamp, windows: windows, plan: limits.planType)
-            if !line.windows.isEmpty { quotaLines?.append(line) }
+            if !line.windows.isEmpty {
+                quotaLines?.append(line)
+                if let key = creatorKey {
+                    creator = QuotaCodexCreator(key: key, firstLineMs: timestamp)
+                    creatorKey = nil
+                }
+            }
         }
-        guard !windows.isEmpty, timestamp > quota?.observedMs ?? .min else { return }
-        quota = QuotaSnapshot(source: .codex, observedMs: timestamp, windows: windows)
+        guard !windows.isEmpty else { return }
+        let snapshot = QuotaSnapshot(source: .codex, observedMs: timestamp, windows: windows)
+        if timestamp > quota?.observedMs ?? .min { quota = snapshot }
+        note(snapshot)
+    }
+
+    private mutating func note(_ snapshot: QuotaSnapshot) {
+        guard let window = snapshot.windows.longest else { return }
+        let turn = state.isSubagent ? nil : turnMs
+        var known = quotaNotes.lastIndex { note in
+            note.window.kind == window.kind && note.window.minutes == window.minutes
+                && note.window.resetsAtMs == window.resetsAtMs
+        }
+        if known == nil, quotaNotes.count >= Self.maxExactNotes {
+            known = quotaNotes.lastIndex { window.isInstance(of: $0.window) }
+        }
+        guard let at = known else {
+            quotaNotes.append(CodexQuotaNote(snapshot: snapshot, window: window, turnMs: turn))
+            return
+        }
+        if snapshot.observedMs > quotaNotes[at].snapshot.observedMs { quotaNotes[at].snapshot = snapshot }
+        if let turn { quotaNotes[at].turnMs = max(quotaNotes[at].turnMs ?? turn, turn) }
     }
 
     private mutating func markInput(at timestamp: Int64) {

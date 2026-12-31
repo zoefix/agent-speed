@@ -76,7 +76,7 @@ struct SourceLocationSettingsTests {
         TranscriptFolder.codex.add(missing, in: settings)
         let entries = TranscriptFolder.codex.entries(in: settings)
         #expect(entries.map(\.isAutomatic) == [true, false, false])
-        #expect(entries[0].shownURLs == [LiveMonitor.defaultCodexRoot])
+        #expect(entries[0].shownURLs == [LiveMonitor.defaultCodexRoot] + LiveMonitor.orcaCodexAccountFolders)
         #expect(entries[1].exists && entries[1].revealURL?.path == directory.standardizedFileURL.path)
         #expect(!entries[2].exists && entries[2].revealURL == nil, "a missing location is shown, dimmed, without Show in Finder")
         #expect(TranscriptFolder.gemini.entry(.automatic).shownURLs == LiveMonitor.defaultGeminiRoots,

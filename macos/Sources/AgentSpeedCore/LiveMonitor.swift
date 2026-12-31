@@ -91,6 +91,12 @@ public final class LiveMonitor {
         TranscriptLocations.defaultCodexRoot
     }
 
+    /// The `codex-accounts` folders of Orca that hold an account's Codex home: the automatic entry of Codex's location
+    /// list reads all accounts in them (METRICS 4.2).
+    public nonisolated static var orcaCodexAccountFolders: [URL] {
+        OrcaCodexHomes.current.accountFolders.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
     public nonisolated static var defaultClaudeRoot: URL {
         TranscriptLocations.defaultClaudeRoot
     }
