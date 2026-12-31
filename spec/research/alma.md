@@ -133,6 +133,20 @@ request.
 (`desktop-native/cmd/almapack/gs1_goserver.go:33`), Linux `/opt/alma-server`
 (`website/docs-src/guide/server.md:15-16`) or `<data>/server/versions/<version>`. The window's process is `Alma`.
 
+## A real database
+
+The author of pull request #141 audited the database of an installed Alma 0.4.3206 on macOS (41,517 steps, 5,568 ops,
+4,683 usage rows, 42,919 aux rows; counts only):
+
+- 4,126 ops belong to other agents, with the provider ids `antigravity-acp`, `codex-acp` and `pi-acp`: ids of the
+  entries Alma offers itself (`desktop-native/internal/app/settings_providers.go:222-229`).
+- In every row input + output is the total, and the cached and reasoning counts lie within input and output.
+- Of the ops with counts of their own, 948 chat turns and 223 sub-agent runs equal the sums of their steps; 77 and 45
+  have no steps left. Eight sub-agent runs have an empty thread id.
+- 228 usage rows have no op for their message, 88 of them Alma's own; no steps hold their counts.
+- 219 of 324 `subagent` aux rows equal an op by thread and total.
+- In a turn of ten requests with tools and a last one without, the steps' durations add up to the turn's.
+
 ## To verify with a running Alma
 
 - One day of version 0.4.3005 or later without ACP chats: the source's sums against the Usage page.
