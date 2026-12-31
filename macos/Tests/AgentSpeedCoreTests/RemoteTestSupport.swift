@@ -88,6 +88,9 @@ final class FakeProcess: RemoteProcess, @unchecked Sendable {
 
     /// Runs for every write that was accepted.
     var onWrite: (@Sendable (FakeProcess, Data) -> Void)?
+    /// Keeps the completion of every write until `releaseWrite` (a slow pipe).
+    var holdsWrites = false
+    private var heldWrites: [@Sendable () -> Void] = []
 
     func write(_ data: Data, completion: (@Sendable (Bool) -> Void)?) {
         let accepted = lock.withLock { () -> Bool in
@@ -96,7 +99,18 @@ final class FakeProcess: RemoteProcess, @unchecked Sendable {
             return true
         }
         if accepted { onWrite?(self, data) }
-        completion?(accepted)
+        if holdsWrites, let completion {
+            lock.withLock { heldWrites.append { completion(accepted) } }
+        } else {
+            completion?(accepted)
+        }
+    }
+
+    /// Completes the oldest held write; false when none is waiting.
+    func releaseWrite() -> Bool {
+        guard let write = lock.withLock({ heldWrites.isEmpty ? nil : heldWrites.removeFirst() }) else { return false }
+        write()
+        return true
     }
 
     func closeInput() {

@@ -141,6 +141,7 @@ private:
     void uploadFinished(int status);
     void startRelay();
     void streamUpload();
+    void limitUploadStall();
     void uploadNextChunk(int token);
     void closeUpload();
     void reportUploadProgress();

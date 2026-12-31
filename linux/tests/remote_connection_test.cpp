@@ -174,6 +174,26 @@ TEST_F(RemoteConnection, AHungUploadEndsTheConnectionAsUnreachable) {
     EXPECT_FALSE(upload.isRun());
 }
 
+TEST_F(RemoteConnection, ASlowUploadThatKeepsMovingIsNotCutOff) {
+    transport_.onLaunch = [](FakeProcess& p) { p.holdsWrites = p.isUpload(); };
+    connect();
+    transport_.last().out(kProbeOutput);
+    transport_.last().exit(0);
+    auto& upload = transport_.last();
+    ASSERT_TRUE(upload.isUpload());
+    int chunks = 0;
+    while (upload.releaseWrite()) {
+        ++chunks;
+        scheduler_.advance(100'000);
+    }
+    EXPECT_GT(chunks, 2);
+    EXPECT_TRUE(upload.inputClosed);
+    EXPECT_FALSE(upload.terminated);
+    upload.out("hash " + relay_.sha256 + "\n");
+    upload.exit(0);
+    EXPECT_TRUE(transport_.last().isRun());
+}
+
 TEST_F(RemoteConnection, UploadMismatchIsUploadFailed) {
     connect();
     transport_.last().out(kProbeOutput);

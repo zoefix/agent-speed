@@ -252,7 +252,7 @@ public final class RemoteConnection: @unchecked Sendable {
         case .probe:
             schedule(.stageLimit, after: Self.probeLimit) { $0.endProcess(reason: .unreachable) }
         case .upload:
-            schedule(.stageLimit, after: Self.probeLimit) { $0.endProcess(reason: .unreachable) }
+            limitUploadStall()
             streamUpload()
         case .run:
             beginSession()
@@ -372,6 +372,12 @@ public final class RemoteConnection: @unchecked Sendable {
         uploadNextChunk(token: processToken)
     }
 
+    /// Ends an upload that makes no progress; every chunk the pipe takes starts the limit again, so a slow link still
+    /// gets the relay across.
+    private func limitUploadStall() {
+        schedule(.stageLimit, after: Self.probeLimit) { $0.endProcess(reason: .unreachable) }
+    }
+
     private func uploadNextChunk(token: Int) {
         guard token == processToken, stage == .upload, let process, let handle = uploadHandle else {
             closeUpload()
@@ -396,6 +402,7 @@ public final class RemoteConnection: @unchecked Sendable {
                     connection.closeUpload()
                     return
                 }
+                connection.limitUploadStall()
                 connection.uploadedBytes += Int64(chunk.count)
                 connection.reportUploadProgress(total: connection.relay?.size ?? 0)
                 connection.uploadNextChunk(token: token)

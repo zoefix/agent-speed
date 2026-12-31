@@ -192,6 +192,27 @@ struct RemoteConnectionTests {
         #expect(harness.run == nil)
     }
 
+    @Test func aSlowUploadThatKeepsMovingIsNotCutOff() throws {
+        let harness = try RemoteConnectionHarness(installed: false)
+        let script = harness.transport.script
+        harness.transport.script = { process in
+            process.holdsWrites = process.isUpload
+            script?(process)
+        }
+        harness.start()
+        let upload = try #require(harness.transport.launched.last)
+        #expect(upload.isUpload)
+        var chunks = 0
+        while upload.releaseWrite() {
+            chunks += 1
+            harness.settle()
+            harness.advance(100)
+        }
+        #expect(chunks > 2)
+        #expect(!upload.wasTerminated)
+        #expect(harness.run != nil)
+    }
+
     @Test func uploadedBytesMustMatchTheDigestSent() throws {
         let harness = try RemoteConnectionHarness(installed: false)
         let url = harness.relays.x86.url
