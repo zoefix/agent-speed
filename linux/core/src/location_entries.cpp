@@ -33,7 +33,6 @@ bool locationExists(RootFamily list, const std::string& path) {
 
 std::string defaultOf(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
-        case RootFamily::Codex: return SourceLocations::defaultRoot(SourceKind::Codex, environment, home);
         case RootFamily::Claude: return SourceLocations::defaultRoot(SourceKind::ClaudeCode, environment, home);
         case RootFamily::DeepSeek: return SourceLocations::defaultRoot(SourceKind::Deepseek, environment, home);
         case RootFamily::OpenCode: return SourceLocations::defaultRoot(SourceKind::OpenCode, environment, home);
@@ -60,6 +59,13 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
 
 std::vector<std::string> defaultLocations(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
+        // The default root, then one folder for all of Orca's accounts in it.
+        case RootFamily::Codex: {
+            std::vector<std::string> folders{SourceLocations::defaultRoot(SourceKind::Codex, environment, home)};
+            const auto orca = codex::OrcaFolders::of(environment, home).homesNow();
+            folders.insert(folders.end(), orca.accountFolders.begin(), orca.accountFolders.end());
+            return folders;
+        }
         case RootFamily::Omp: return paths::ompRoots(environment, home);
         case RootFamily::Pi: return paths::piRoots(environment, home);
         // The stores, then Orca's session folder.
