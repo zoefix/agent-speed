@@ -650,6 +650,18 @@ internal sealed partial class OrbsPaneViewModel : ObservableObject
         }
     }
 
+    public bool TuckAtEdge
+    {
+        get => Orb?.TuckAtEdge ?? false;
+        set
+        {
+            if (SelectedId is { } id)
+            {
+                Update(d => OrbEditing.SetTuckAtEdge(d, id, value));
+            }
+        }
+    }
+
     public bool AdvancedExpanded { get => _advancedExpanded; set => Set(ref _advancedExpanded, value); }
 
     public string AdvancedSummary =>
@@ -943,6 +955,7 @@ internal sealed partial class OrbsPaneViewModel : ObservableObject
         OnPropertyChanged(nameof(ClickThrough));
         OnPropertyChanged(nameof(FadeWhenIdle));
         OnPropertyChanged(nameof(HideWhenIdle));
+        OnPropertyChanged(nameof(TuckAtEdge));
         OnPropertyChanged(nameof(ShowNameAutoText));
         OnPropertyChanged(nameof(ShowNameIndex));
         OnPropertyChanged(nameof(NamePlaceholder));

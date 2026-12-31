@@ -67,6 +67,9 @@ public abstract record MenuAction
 
     public sealed record SetOrbClickThrough(string OrbId, bool On) : MenuAction;
 
+    /// <summary>Folds the orb into a handle at the screen edge it is docked to (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    public sealed record SetOrbTuckAtEdge(string OrbId, bool On) : MenuAction;
+
     public sealed record SetOrbVisible(string OrbId, bool Visible) : MenuAction;
 
     /// <summary>Stores this orb's name plate as shown or hidden (<c>orbs.showName</c>; automatic is restored in Settings).</summary>
@@ -106,6 +109,9 @@ public abstract record MenuAction
     public sealed record SetBoardAlwaysOnTop(string BoardId, bool On) : MenuAction;
 
     public sealed record SetBoardClickThrough(string BoardId, bool On) : MenuAction;
+
+    /// <summary>As <see cref="SetOrbTuckAtEdge"/>, for a board.</summary>
+    public sealed record SetBoardTuckAtEdge(string BoardId, bool On) : MenuAction;
 
     /// <summary><c>boards.add</c> next to the window it came from (an orb or a board id; null: the main display).</summary>
     public sealed record AddBoard(string? FromId) : MenuAction;

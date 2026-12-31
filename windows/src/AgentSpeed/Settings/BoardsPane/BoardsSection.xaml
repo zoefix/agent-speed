@@ -270,6 +270,9 @@
                 <controls:SettingsCard Header="{loc:Loc settings.orb.fadeIdle}" Icon="&#xE708;" Description="{Binding FadeHint}">
                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding FadeWhenIdle, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.orb.fadeIdle}" />
                 </controls:SettingsCard>
+                <controls:SettingsCard Header="{loc:Loc settings.orb.tuck}" Icon="&#xE90D;" Description="{loc:Loc settings.orb.tuckHint}">
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding TuckAtEdge, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc settings.orb.tuck}" />
+                </controls:SettingsCard>
             </StackPanel>
         </StackPanel>
     </StackPanel>

@@ -10,24 +10,29 @@ using AgentSpeed.Presentation.Boards;
 using AgentSpeed.Presentation.Boards.Effects;
 using AgentSpeed.Presentation.Boards.Live;
 using AgentSpeed.Presentation.Boards.Scene;
+using AgentSpeed.Presentation.Colors;
 using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Motion;
 using AgentSpeed.Presentation.Orb;
+using AgentSpeed.Presentation.Tuck;
+using AgentSpeed.Tuck;
 
 namespace AgentSpeed.Boards;
 
 /// <summary>The window side of a board's settings (DESIGN 2c, Interaction and window).</summary>
+/// <param name="HandleLook">The look of its edge handle; null: the dark one.</param>
 internal readonly record struct BoardWindowOptions(bool AlwaysOnTop = true, bool ClickThrough = false, double Opacity = 1, bool ReduceMotion = false,
-    bool FadeWhenIdle = false);
+    bool FadeWhenIdle = false, bool TuckAtEdge = false, EdgeHandleLook? HandleLook = null);
 
 /// <summary>
 /// One floating board (DESIGN 2c, Interaction and window): a composition window like the GPU orbs' (no redirection bitmap,
 /// never activated, a tool window), the board's square and a 40 pt margin for its bloom. Clicks pass through the margin and,
 /// with click-through on, everywhere. Drag anywhere on the square; a release within 24 pt of a work-area edge snaps to the
 /// 12 pt margin. With fade when idle on, the orbs' rule (<see cref="IdleFade"/>) dims the square and its bloom together.
-/// Positions are physical pixels of the square's center.
+/// With tuck at the edge on, a board docked at an edge folds into its handle (<see cref="EdgeTuck"/>). Positions are physical
+/// pixels of the square's center.
 /// </summary>
-internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
+internal sealed class GpuBoardWindow : IOrbHostInput, IEdgeTuckOwner, IDisposable
 {
     private const double DragSlop = 3;
     private const double DragSettle = 0.12;
@@ -40,6 +45,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     private readonly FrameClient _mover;
     private readonly FrameClient _fader;
     private readonly IdleFade _idleFade = new();
+    private readonly EdgeTuck _tuck;
     private readonly BoardAutomation _automation;
     private BoardWindowOptions _options;
     private bool _passThrough;
@@ -60,6 +66,10 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     private double _lastFrame;
     private string? _hovered;
     private bool _pointerOver;
+    private OrbEdge? _tuckEdge;
+    private bool _tuckQueued;
+    private bool _shown;
+    private bool _inHandle;
     private bool _closed;
 
     public GpuBoardWindow(string boardId, GpuDevice device, OrbClock orbClock, BoardStyle style, BoardSize size, IBoardLayerPainter painter, uint seed = 1)
@@ -70,6 +80,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         _surface = new BoardSurface(device, orbClock, style, size, painter, seed) { Hwnd = _host.Handle };
         _mover = new FrameClient(orbClock, FrameClass.Fps60, preferred: true, _ => OnMotionFrame());
         _fader = new FrameClient(orbClock, FrameClass.Fps30, preferred: false, OnFadeFrame);
+        _tuck = new EdgeTuck(this, orbClock);
         _automation = new BoardAutomation(() => _host.Handle, RowBounds);
         _passThroughPoll = new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Input, (_, _) => PollPassThrough(),
             Dispatcher.CurrentDispatcher);
@@ -91,6 +102,29 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     public bool IsDragging => _dragging;
 
     public bool IsVisible => !_closed && _host.IsVisible;
+
+    /// <summary>Out on the desktop or in its edge handle: the other windows keep clear of its place.</summary>
+    public bool IsShown => !_closed && _shown;
+
+    /// <summary>Tucks the board into a handle at the screen edge it rests docked to (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    public EdgeTuck Tuck => _tuck;
+
+    /// <summary>The edge the last drag chose (its position record's <c>tuckEdge</c>); null: none, the board's place tells.</summary>
+    public OrbEdge? TuckEdge
+    {
+        get => _tuckEdge;
+        set
+        {
+            if (_tuckEdge != value)
+            {
+                _tuckEdge = value;
+                QueueTuck();
+            }
+        }
+    }
+
+    /// <summary>The square's center where the last drag let go of it, before it snapped.</summary>
+    public PointD ReleasedAt => _dragTarget;
 
     /// <summary>Faded when idle (DESIGN 2c): the board is at 45 % of its opacity.</summary>
     public bool IsFaded => _idleFade.Faded;
@@ -200,11 +234,14 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
 
         ApplyOpacity(_clock());
         _host.Topmost = options.AlwaysOnTop;
+        _tuck.Configure(options.HandleLook ?? new EdgeHandleLook(OrbAppearance.Dark), options.Opacity, options.AlwaysOnTop, options.ReduceMotion);
         SetClickThrough(options.ClickThrough);
         if (resized && _hasCenter)
         {
             PlaceAt(_center);
         }
+
+        QueueTuck();
     }
 
     public void Apply(BoardTick tick) => _surface.Apply(tick);
@@ -239,13 +276,18 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         _host.Show();
         _surface.Visible = true;
         _housekeeping.Start();
+        _shown = true;
+        QueueTuck();
     }
 
     public void Hide()
     {
+        _shown = false;
+        _inHandle = false;
         _surface.Visible = false;
         _housekeeping.Stop();
         _host.Hide();
+        RefreshTuck();
     }
 
     public void Dispose()
@@ -256,6 +298,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         }
 
         _closed = true;
+        _tuck.Dispose();
         _housekeeping.Stop();
         _passThroughPoll.Stop();
         _mover.Active = false;
@@ -313,7 +356,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
 
         if (doubleClick)
         {
-            _dragging = false;
+            SetDragging(false);
             DashboardRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -379,6 +422,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         DisplayScale = scale;
         User32.SetWindowPos(_host.Handle, 0, left, top, size, size, SWP.NOZORDER | SWP.NOACTIVATE);
         _surface.SetPixels(size, scale);
+        QueueTuck();
     }
 
     // ---- Drag and motion ----
@@ -391,7 +435,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         }
 
         StopMove();
-        _dragging = true;
+        SetDragging(true);
         _dragMoved = false;
         SetPointerOver(true);
         _dragStartCursor = cursor;
@@ -433,9 +477,15 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         }
     }
 
+    private void SetDragging(bool dragging)
+    {
+        _dragging = dragging;
+        _tuck.Hold(EdgeTuckHold.Drag, dragging);
+    }
+
     private void EndDrag()
     {
-        _dragging = false;
+        SetDragging(false);
         if (!_dragMoved)
         {
             StopFrames();
@@ -460,6 +510,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
             _moveY = new DampedSpring(0.35, 0.8, from.Y);
             _moveTarget = snapped;
             _moving = true;
+            _tuck.Hold(EdgeTuckHold.Move, true);
             StartFrames();
         }
 
@@ -521,6 +572,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     private void StopMove()
     {
         _moving = false;
+        _tuck.Hold(EdgeTuckHold.Move, false);
         if (!_dragging)
         {
             StopFrames();
@@ -569,6 +621,8 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
         {
             SetPassThrough(false);
         }
+
+        _tuck.PointerMoved();
     }
 
     private void SetPassThrough(bool enabled)
@@ -609,7 +663,7 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     {
         _surface.Paused = WindowEffects.IsCloaked(_host.Handle);
         var now = _clock();
-        if (_idleFade.TryFade(_options.FadeWhenIdle, engaged: _pointerOver || _dragging, _options.ReduceMotion, now))
+        if (_idleFade.TryFade(_options.FadeWhenIdle, engaged: _pointerOver || _dragging || _tuck.HoldsPointer, _options.ReduceMotion, now))
         {
             ApplyOpacity(now);
         }
@@ -620,10 +674,16 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     // The pointer on the square (hover or a drag) restores a faded board at once and keeps it from fading.
     private void SetPointerOver(bool over)
     {
+        var changed = _pointerOver != over;
         _pointerOver = over;
         if (over && _idleFade.Restore())
         {
             ApplyOpacity(_clock());
+        }
+
+        if (changed)
+        {
+            _tuck.PointerMoved();
         }
     }
 
@@ -635,6 +695,131 @@ internal sealed class GpuBoardWindow : IOrbHostInput, IDisposable
     }
 
     private void OnFadeFrame(double now) => ApplyOpacity(now);
+
+    // ---- Tuck into the edge (IEdgeTuckOwner) ----
+
+    /// <summary>No message says that the pointer is off a square which snapped away from under it, so its position is checked too.</summary>
+    bool IEdgeTuckOwner.IsPointerOver => _pointerOver && User32.GetCursorPos(out var cursor) && User32.GetWindowRect(_host.Handle, out var rect)
+        && IsOnDisc(cursor.X - rect.Left, cursor.Y - rect.Top);
+
+    bool IEdgeTuckOwner.IsLocked => _surface.Locked;
+
+    /// <summary>The window at rest, on whole pixels, and the square in it.</summary>
+    private (RectD Window, RectD Square) Bounds()
+    {
+        var size = Math.Round(_surface.Scene.Canvas.Extent * DisplayScale);
+        var window = new RectD(Math.Round(_center.X - size / 2), Math.Round(_center.Y - size / 2), size, size);
+        var side = BoardSizes.Side(_surface.Scene.Size) * DisplayScale;
+        return (window, new RectD(window.Center.X - side / 2, window.Center.Y - side / 2, side, side));
+    }
+
+    /// <summary>Works out again where the board tucks (its display's usable area may have changed).</summary>
+    public void RefreshTuck()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        EdgeTuckPlace? place = null;
+        if (_options.TuckAtEdge && !_options.ClickThrough && _hasCenter
+            && Monitors.FromPoint(new POINT((int)Math.Round(_center.X), (int)Math.Round(_center.Y))) is { } monitor)
+        {
+            place = EdgeTuckPlace.For(_tuckEdge, Bounds().Square, monitor.WorkRect, monitor.Scale);
+        }
+
+        _tuck.Update(place, _shown);
+    }
+
+    /// <summary>Once the change of the board's place is complete (its size, then its center, then its chosen edge) and it rests.</summary>
+    private void QueueTuck()
+    {
+        if (_tuckQueued || _closed || _dragging || _moving || (!_options.TuckAtEdge && _tuck.IsOff))
+        {
+            return;
+        }
+
+        _tuckQueued = true;
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            _tuckQueued = false;
+            RefreshTuck();
+        });
+    }
+
+    void IEdgeTuckOwner.OnTuckChanged() => MovePicture(_clock());
+
+    void IEdgeTuckOwner.OnTuckFrame(double now) => MovePicture(now);
+
+    /// <summary>Into its edge handle and out of it the compositor moves the board's picture; the window stays where it is.</summary>
+    private void MovePicture(double now)
+    {
+        var (window, square) = Bounds();
+        var frame = _tuck.Sample(now, square);
+        _surface.SetMotion(frame?.Canvas(window), frame?.WindowOpacity ?? 1);
+    }
+
+    void IEdgeTuckOwner.OnPointerHeld()
+    {
+        if (_idleFade.Restore())
+        {
+            ApplyOpacity(_clock());
+        }
+    }
+
+    void IEdgeTuckOwner.EnterHandle()
+    {
+        if (!_shown || _closed || _inHandle)
+        {
+            return;
+        }
+
+        _inHandle = true;
+        _passThroughPoll.Stop();
+        _passThrough = false;
+        _host.Transparent = _options.ClickThrough;
+        SetPointerOver(false);
+        SetHovered(null, null);
+        _surface.Visible = false;
+        _host.Hide();
+        if (!_options.FadeWhenIdle)
+        {
+            _housekeeping.Stop();
+        }
+    }
+
+    void IEdgeTuckOwner.LeaveHandle(bool toFront)
+    {
+        if (!_shown || _closed)
+        {
+            return;
+        }
+
+        if (_inHandle)
+        {
+            _inHandle = false;
+            if (_hasCenter)
+            {
+                PlaceAt(_center);
+            }
+
+            // The last frame is from before the board went into its handle.
+            _surface.Visible = true;
+            _surface.Render(_clock());
+            _host.Show();
+            _surface.Paused = WindowEffects.IsCloaked(_host.Handle);
+            _housekeeping.Start();
+        }
+
+        if (toFront)
+        {
+            User32.SetWindowPos(_host.Handle, _host.Topmost ? HWND.TOPMOST : HWND.TOP, 0, 0, 0, 0, SWP.NOMOVE | SWP.NOSIZE | SWP.NOACTIVATE);
+        }
+    }
+
+    void IEdgeTuckOwner.OnHandleDpiChanged() => OnDpiChanged();
+
+    void IEdgeTuckOwner.AnnounceExpanded() => _automation.Announce(_automation.Name);
 
     /// <summary>
     /// Window motion on the shared frame clock (no WPF render loop): the drag-follow and the snap at 60 fps, the idle fade at
