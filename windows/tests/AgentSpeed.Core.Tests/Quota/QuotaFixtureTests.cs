@@ -52,7 +52,8 @@ public sealed class QuotaFixtureTests
         }
 
         var expected = c.GetProperty("expected");
-        AssertSnapshot(expected, collector.Shown(expected.GetProperty("observedMs").GetInt64()));
+        var nowMs = expected.ValueKind == JsonValueKind.Null ? 1794338773000 : expected.GetProperty("observedMs").GetInt64();
+        AssertSnapshot(expected, collector.Shown(nowMs));
     }
 
     [Fact]
