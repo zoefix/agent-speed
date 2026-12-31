@@ -64,6 +64,7 @@ public static class OrbMenuModel
             MenuSeparator.Instance,
             Toggle(localizer["menu.alwaysOnTop"], orb.AlwaysOnTop, new MenuAction.SetOrbAlwaysOnTop(id, !orb.AlwaysOnTop)),
             Toggle(localizer["menu.clickThrough"], orb.ClickThrough, new MenuAction.SetOrbClickThrough(id, !orb.ClickThrough)),
+            Toggle(localizer["menu.tuck"], orb.TuckAtEdge, new MenuAction.SetOrbTuckAtEdge(id, !orb.TuckAtEdge)),
             MenuSeparator.Instance,
             new MenuRow(localizer["orbs.add"]) { Action = new MenuAction.AddOrb(id), IsEnabled = canAdd, ToolTip = canAdd ? null : limit },
             new MenuRow(localizer["menu.orb.duplicate"]) { Action = new MenuAction.DuplicateOrb(id), IsEnabled = canAdd, ToolTip = canAdd ? null : limit },

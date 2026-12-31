@@ -31,6 +31,9 @@ public sealed record BoardDefinition
     /// <summary>Fade when idle (DESIGN 2, 2c): off for a new board and for one saved before the switch existed.</summary>
     public bool FadeWhenIdle { get; init; }
 
+    /// <summary>Folds into a handle while the board rests docked at a screen edge (DESIGN 2, <i>Tuck into the edge</i>); off by default.</summary>
+    public bool TuckAtEdge { get; init; }
+
     /// <summary>macOS only; kept for the round trip.</summary>
     public bool AllSpaces { get; init; } = true;
 

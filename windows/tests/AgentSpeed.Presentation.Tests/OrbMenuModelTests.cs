@@ -53,7 +53,7 @@ public class OrbMenuModelTests
                 En["orbs.sources.all"], Separator,
                 En["share.menu"], Separator,
                 En["orbs.style"], En["orbs.sources"], En["orbs.unit"], En["win.orb.readout"], En["orbs.showName"], En["menu.size"], En["menu.effects"], Separator,
-                En["menu.alwaysOnTop"], En["menu.clickThrough"], Separator,
+                En["menu.alwaysOnTop"], En["menu.clickThrough"], En["menu.tuck"], Separator,
                 En["orbs.add"], En["menu.orb.duplicate"], En["menu.orb.split"], En["menu.orb.mergeAll"], En["boards.add"], Separator,
                 En["menu.orb.hide"], En["menu.orb.remove"], Separator,
                 En["menu.orb.settings"], En["menu.dashboard"], En["menu.quit"],
@@ -312,6 +312,12 @@ public class OrbMenuModelTests
         Assert.Equal(new MenuAction.SetOrbAlwaysOnTop("a", true), Row(menu, "menu.alwaysOnTop").Action);
         Assert.True(Row(menu, "menu.clickThrough").IsChecked);
         Assert.Equal(new MenuAction.SetOrbClickThrough("a", false), Row(menu, "menu.clickThrough").Action);
+        Assert.False(Row(menu, "menu.tuck").IsChecked);
+        Assert.Equal(new MenuAction.SetOrbTuckAtEdge("a", true), Row(menu, "menu.tuck").Action);
+
+        var tucking = Row(OrbMenu(With(Orb("a") with { TuckAtEdge = true }), "a"), "menu.tuck");
+        Assert.True(tucking.IsChecked);
+        Assert.Equal(new MenuAction.SetOrbTuckAtEdge("a", false), tucking.Action);
     }
 
     [Fact]

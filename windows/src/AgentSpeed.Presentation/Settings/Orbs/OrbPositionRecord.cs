@@ -65,6 +65,11 @@ public readonly record struct OrbPositionRecord(string Display, OrbAxis X, OrbAx
 {
     public const int MaxDisplayKeyLength = 256;
 
+    /// <summary>
+    /// The edge a drag chose (<c>tuckEdge</c>), for a window that tucks into it (DESIGN 2); null: none, the place tells.
+    /// </summary>
+    public OrbEdge? TuckEdge { get; init; }
+
     /// <summary>A legacy single-orb anchor (center as a work-area fraction) as a fraction/fraction record.</summary>
     public static OrbPositionRecord FromAnchor(string display, OrbAnchor anchor) => new(
         display,
@@ -72,16 +77,27 @@ public readonly record struct OrbPositionRecord(string Display, OrbAxis X, OrbAx
         OrbAxis.Clean(OrbAxisAnchor.Fraction, anchor.Y) ?? OrbAxis.Fraction(1));
 
     /// <summary>
-    /// The record of a disc center: an axis is docked when the disc edge is within the 12 pt margin of a work-area edge
-    /// (plus 0.5 px), else a fraction.
+    /// The record of a disc center: an axis is docked when the disc edge is within <paramref name="reach"/> DIPs (the 12 pt
+    /// margin) of a work-area edge (plus 0.5 px), else a fraction.
     /// </summary>
-    public static OrbPositionRecord FromCenter(string display, PointD center, double radius, RectD work, double scale)
+    public static OrbPositionRecord FromCenter(string display, PointD center, double radius, RectD work, double scale,
+        double reach = OrbGeometry.Margin)
     {
         var s = OrbGeometry.ValidScale(scale);
         return new OrbPositionRecord(
             display,
-            AxisFrom(center.X, radius, work.X, work.Right, work.Width, s),
-            AxisFrom(center.Y, radius, work.Y, work.Bottom, work.Height, s));
+            AxisFrom(center.X, radius, work.X, work.Right, work.Width, s, reach),
+            AxisFrom(center.Y, radius, work.Y, work.Bottom, work.Height, s, reach));
+    }
+
+    /// <summary>
+    /// The record of a window that tucks (DESIGN 2, <i>Tuck into the edge</i>) before its size changes: an axis that rests
+    /// between the margin and the snap threshold is docked as well and keeps its distance from the edge, not its center.
+    /// </summary>
+    public OrbPositionRecord Docked(PointD center, double radius, RectD work, double scale)
+    {
+        var docked = FromCenter(Display, center, radius, work, scale, OrbGeometry.SnapThreshold);
+        return this with { X = docked.X.IsDocked && !X.IsDocked ? docked.X : X, Y = docked.Y.IsDocked && !Y.IsDocked ? docked.Y : Y };
     }
 
     /// <summary>The disc center on that display's work area, fully inside it with the 12 pt margin.</summary>
@@ -103,13 +119,13 @@ public readonly record struct OrbPositionRecord(string Display, OrbAxis X, OrbAx
         }
 
         return OrbAxis.Clean(X.Anchor, X.Value) is { } x && OrbAxis.Clean(Y.Anchor, Y.Value) is { } y
-            ? new OrbPositionRecord(Display, x, y)
+            ? new OrbPositionRecord(Display, x, y) { TuckEdge = TuckEdge is { } edge && Enum.IsDefined(edge) ? edge : null }
             : null;
     }
 
     public OrbPositionRecord OnDisplay(string display) => this with { Display = display };
 
-    private static OrbAxis AxisFrom(double value, double radius, double low, double high, double span, double scale)
+    private static OrbAxis AxisFrom(double value, double radius, double low, double high, double span, double scale, double reach)
     {
         if (!double.IsFinite(value) || !double.IsFinite(radius) || !double.IsFinite(span))
         {
@@ -118,7 +134,7 @@ public readonly record struct OrbPositionRecord(string Display, OrbAxis X, OrbAx
 
         var toLow = value - radius - low;
         var toHigh = high - (value + radius);
-        var docked = OrbGeometry.Margin * scale + OrbGeometry.Tolerance;
+        var docked = reach * scale + OrbGeometry.Tolerance;
         if (toLow <= docked && toLow <= toHigh)
         {
             return OrbAxis.Clean(OrbAxisAnchor.Low, Math.Max(0, toLow) / scale)!.Value;

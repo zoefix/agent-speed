@@ -224,6 +224,8 @@ public static class OrbEditing
 
     public static OrbsDocument SetHideWhenIdle(OrbsDocument document, string id, bool value) => Update(document, id, o => o with { HideWhenIdle = value });
 
+    public static OrbsDocument SetTuckAtEdge(OrbsDocument document, string id, bool value) => Update(document, id, o => o with { TuckAtEdge = value });
+
     public static OrbsDocument SetAllSpaces(OrbsDocument document, string id, bool value) => Update(document, id, o => o with { AllSpaces = value });
 
     public static OrbsDocument SetVisible(OrbsDocument document, string id, bool value) => Update(document, id, o => o with { Visible = value });
@@ -333,6 +335,7 @@ public static class OrbEditing
         ClickThrough = template.ClickThrough,
         FadeWhenIdle = template.FadeWhenIdle,
         HideWhenIdle = template.HideWhenIdle,
+        TuckAtEdge = template.TuckAtEdge,
         AllSpaces = template.AllSpaces,
         RedlineOutput = template.RedlineOutput,
         RedlineTotal = template.RedlineTotal,
