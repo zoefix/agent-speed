@@ -75,7 +75,8 @@ extension SourceLocations {
     /// `openclaw-agent.sqlite`, a Devin data folder and its `cli` folder, a Qoder IDE data folder, its
     /// `SharedClientCache` folder and its `cache/db` folder, a Qoder CLI, CodeBuddy Code or Command Code config folder
     /// and its `projects` folder, an OpenBitFun user data folder and its `data/token_usage` folder when neither is a
-    /// home, a MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder.
+    /// home, a MiniMax Code data folder, its `v2` folder and its `v2/sqlite` folder, a PI-Desktop data folder and its
+    /// `sessions` folder.
     public static func locationKey(_ path: String, folder: TranscriptFolder) -> String {
         if folder == .devin { return DevinRoot.location(path).locationKey }
         if folder == .qoder { return QoderRoot.location(path).locationKey }

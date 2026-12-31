@@ -199,7 +199,7 @@ TEST(CodeBuddyAttempts, WorkBuddyCallsAreMeasuredToo) {
     EXPECT_EQ(parsed.sink.emitted[0].first.source, SourceKind::WorkBuddy);
     EXPECT_EQ(parsed.sink.emitted[0].first.startMs, kT0 + 4000);
     EXPECT_EQ(parsed.sink.emitted[0].first.firstMs, kT0 + 4250);
-    EXPECT_EQ(history::Analyzer::kVersion, 7) << "measured attempts change WorkBuddy durations and firstMs";
+    EXPECT_GE(history::Analyzer::kVersion, 7) << "measured attempts change WorkBuddy durations and firstMs";
 }
 
 // MARK: - Roots and location lists

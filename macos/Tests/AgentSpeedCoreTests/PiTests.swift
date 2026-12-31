@@ -82,7 +82,7 @@ struct PiTests {
         configuration.piHome = PiHome(environment: ["PI_CODING_AGENT_SESSION_DIR": "/srv/env"], home: URL(fileURLWithPath: "/home/dev"))
         #expect(configuration.resolvedRoots(for: .pi) == ["/data/pi"])
         configuration.locations.reset(.pi)
-        #expect(configuration.resolvedRoots(for: .pi) == ["/home/dev/.pi/agent/sessions", "/srv/env"])
+        #expect(configuration.resolvedRoots(for: .pi) == ["/home/dev/.pi/agent/sessions", "/srv/env", "/home/dev/.pi-desktop/sessions"])
     }
 
     @Test func ompRootsThatArePisAreNotReadAsOmp() {

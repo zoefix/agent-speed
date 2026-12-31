@@ -36,6 +36,9 @@ bool isRegularFile(const std::string& path);     // follows links
 bool isPlainFile(const std::string& path);       // a regular file that is not a link
 bool exists(const std::string& path);
 
+// The bytes of a regular file of at most `maxBytes`; nullopt for a symbolic link, a larger file or a failed read.
+std::optional<std::string> readPlainFile(const std::string& path, std::int64_t maxBytes);
+
 std::string join(std::string_view a, std::string_view b);
 std::string parentOf(std::string_view path);
 std::string trimTrailing(std::string_view path);

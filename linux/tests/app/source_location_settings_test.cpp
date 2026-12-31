@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -28,7 +29,7 @@ public:
         qputenv("OPENCLAW_STATE_DIR", "/nonexistent/claw");
         for (const char* variable : {"CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME", "HERMES_HOME", "CHISEL_SESSION_DB", "XDG_CONFIG_HOME",
                                      "QODER_CONFIG_DIR", "QODERCN_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR",
-                                     "OPENBITFUN_USER_ROOT", "OPENBITFUN_HOME", "ALMA_DATA_DIR"}) {
+                                     "OPENBITFUN_USER_ROOT", "OPENBITFUN_HOME", "ALMA_DATA_DIR", "PI_DESKTOP_DATA_DIR"}) {
             qunsetenv(variable);
         }
         QDir().mkpath(scratch_->filePath(QStringLiteral("home/.codex/sessions")));
@@ -156,6 +157,30 @@ TEST_F(SourceLocationSettings, EntriesAsSettingsShowsThem) {
     EXPECT_EQ(groups[13].toMap().value(QStringLiteral("list")).toString(), QStringLiteral("openclaw"));
     EXPECT_TRUE(groups[13].toMap().value(QStringLiteral("acceptsFile")).toBool());
     EXPECT_EQ(view.displayPath(QtEnvironment::home() + QStringLiteral("/work")), QStringLiteral("~/work"));
+}
+
+// Pi's automatic entry names PI-Desktop's folder where that one is there (DESIGN 5, METRICS 4.13); its data folder is that
+// location too.
+TEST_F(SourceLocationSettings, PiNamesTheFolderOfPiDesktop) {
+    Preferences prefs;
+    SourceLocationsView view(prefs);
+    QString reason;
+    QObject::connect(&view, &SourceLocationsView::refused, [&](const QString&, const QString& why, const QString&) { reason = why; });
+    auto row = view.entries(QStringLiteral("pi")).front().toMap();
+    EXPECT_EQ(row.value(QStringLiteral("path")).toString(), QStringLiteral("~/.pi/agent/sessions")) << "neither is there";
+    EXPECT_FALSE(row.value(QStringLiteral("exists")).toBool());
+
+    const QString data = QtEnvironment::home() + QStringLiteral("/.pi-desktop");
+    QDir().mkpath(data + QStringLiteral("/sessions"));
+    QFile database(data + QStringLiteral("/pi.sqlite"));
+    EXPECT_TRUE(database.open(QIODevice::WriteOnly));
+    row = view.entries(QStringLiteral("pi")).front().toMap();
+    EXPECT_EQ(row.value(QStringLiteral("path")).toString(), QStringLiteral("~/.pi-desktop/sessions"));
+    EXPECT_EQ(row.value(QStringLiteral("lines")).toList().size(), 1);
+    EXPECT_TRUE(row.value(QStringLiteral("exists")).toBool());
+    view.add(QStringLiteral("pi"), data);
+    EXPECT_EQ(reason, QStringLiteral("alreadyDefault"));
+    QDir(data).removeRecursively();
 }
 
 TEST_F(SourceLocationSettings, TheNewStringsExistInEveryLanguage) {

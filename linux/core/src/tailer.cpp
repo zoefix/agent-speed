@@ -64,7 +64,8 @@ private:
     int fd_ = -1;
 };
 
-// The first line of type `session` among the file's first `count` lines, split as the tailer splits lines.
+// The first line of type `session` among the file's first `count` lines, or a first line of type `storage`, which only
+// PI-Desktop writes (METRICS 4.13); split as the tailer splits lines.
 std::optional<std::string> headerLine(const OpenFile& file, int count) {
     LineSplitter lines;
     std::vector<char> buffer(kHeaderChunkBytes);
@@ -77,7 +78,9 @@ std::optional<std::string> headerLine(const OpenFile& file, int count) {
         lines.feed(std::string_view(buffer.data(), static_cast<std::size_t>(got)), [&](std::string_view line) {
             if (seen++ >= count || header) return;
             json::Document doc;
-            if (doc.parse(line) && doc.root()["type"].equals("session")) header = std::string(line);
+            if (!doc.parse(line)) return;
+            const auto type = doc.root()["type"];
+            if (type.equals("session") || (seen == 1 && type.equals("storage"))) header = std::string(line);
         });
         offset += got;
     }

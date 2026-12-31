@@ -131,8 +131,12 @@ extension QuotaEstimateBuild {
         current.first { $0.account == account && $0.window == window }
     }
 
-    /// The account a source spends on now: Codex's newest line, else the key in force.
-    public func account(of source: QuotaEstimateSource) -> String? {
+    /// The account a source spends on now: Codex's newest line, else the key in force. With several Codex homes, and on a
+    /// host, it is the account of the line that `snapshot`, the one shown, comes from (QUOTAS 10.1).
+    public func account(of source: QuotaEstimateSource, showing snapshot: QuotaSnapshot? = nil) -> String? {
+        if source.source == "codex", let snapshot, let account = codexAccount(showing: snapshot, host: source.host) {
+            return account
+        }
         if let host = source.host {
             return QuotaKeyEntry.inForce(hostTimelines[source] ?? [], at: nowMs)?.key
                 ?? QuotaTimelines.ownKey(QuotaEstimateSource(source: source.source, host: host), salt: salt, install: install)
@@ -146,6 +150,13 @@ extension QuotaEstimateBuild {
         default:
             return QuotaTimelines.ownKey(source, salt: salt, install: install)
         }
+    }
+
+    /// The account of the line a shown Codex snapshot comes from, by its longest window; nil when no line has that one.
+    private func codexAccount(showing snapshot: QuotaSnapshot, host: String?) -> String? {
+        guard !codexInstances.isEmpty, let window = snapshot.windows.longest else { return nil }
+        let shown = codexInstances.filter { $0.host == host && window.isInstance(of: $0.window) }
+        return (shown.first { $0.ts == snapshot.observedMs } ?? shown.max { $0.ts < $1.ts })?.account
     }
 
     /// Spend of an account's window from `start` to `nowMs`, with the unpriced requests.

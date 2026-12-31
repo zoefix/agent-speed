@@ -138,7 +138,8 @@ final class AppModel {
         report = ReportController(settings: settings, store: store, traffic: traffic, priceBook: priceBook,
                                   appData: Self.appDataDirectory)
         lan = LanController(settings: settings, store: store)
-        quota = QuotaController(settings: settings, store: store, traffic: traffic, data: Self.appDataDirectory)
+        quota = QuotaController(settings: settings, store: store, traffic: traffic, data: Self.appDataDirectory,
+                                orcaHomes: { OrcaCodexHomes.current.accounts })
         report.quotaEntries = { [weak quota] now, origin in quota?.reportEntries(nowMs: now, origin: origin) ?? [] }
         characters = CharacterLibrary.standard(defaults: settings.storage)
         characters.networkEnabled = { [weak settings] in settings?.networkEnabled ?? false }

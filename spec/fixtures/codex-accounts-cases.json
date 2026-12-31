@@ -1,10 +1,11 @@
 {
- "_comment": "Codex accounts (QUOTAS 3, 6, 10.1), written by spec/tools/codex_accounts.py --write and checked by quota_estimate.py --check-fixtures. `shown`: lines of several rollouts in reading order (`subagent`: the rollout is a sub-agent's); `shown[i]` is the step whose line gives the shown snapshot after step i, evaluated at that line's time (null: none yet), and `expected` the snapshot after the last step. `signIn`: the text of the default home's auth.json and of each account home's (null: no such file), whether Codex counts as signed in, and the account id each file names. `accounts`: cases of the estimate pipeline (as `pipeline` of quota-estimate-cases.json) whose `tokenCount` events may have `creatorId` (the rollout's creator_account_id), `first` (the rollout's first usable line) and `home` (the file is under an account home: the id its auth.json names, null when none); a `codexHomes` event says whether an account home shares its history.",
+ "_comment": "Codex accounts (QUOTAS 3, 6, 10.1), written by spec/tools/codex_accounts.py --write and checked by quota_estimate.py --check-fixtures. `shown`: lines of several rollouts in reading order (`subagent`: the rollout is a sub-agent's), read while Codex has several homes (`severalHomes`) or one; `shown[i]` is the step whose line gives the shown snapshot after step i, evaluated at that line's time (null: none yet), and `expected` the snapshot after the last step. `signIn`: the text of the default home's auth.json and of each account home's (null: no such file), whether Codex counts as signed in, and the account id each file names. `accounts`: cases of the estimate pipeline (as `pipeline` of quota-estimate-cases.json) whose `tokenCount` events may have `creatorId` (the rollout's creator_account_id), `first` (the rollout's first usable line) and `home` (the default sign-in does not cover the file: the id that the auth.json of its account home names, null when none does); a `codexHomes` event says that Codex has several homes and whether an account home shares its history; without one Codex has one home.",
  "version": 1,
  "shown": [
   {
    "name": "two accounts at work",
    "why": "the account whose turn began last keeps the display while the other goes on; a turn in the other takes it with its first line; each account shows its own newest line",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -276,6 +277,7 @@
   {
    "name": "sub-agents",
    "why": "a sub-agent's turn start is no activity of its account, its lines still refresh the snapshot",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -472,6 +474,7 @@
   {
    "name": "read from the middle",
    "why": "without a turn start the first line read of the rollout counts as one, so two such rollouts do not take turns either",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -620,6 +623,7 @@
   {
    "name": "one account, its week resets",
    "why": "two sessions of one account; after the reset the older turn writes first, and the group of the past week gives way although its turn is the later one",
+   "severalHomes": true,
    "steps": [
     {
      "file": "s1",
@@ -739,8 +743,579 @@
    }
   },
   {
+   "name": "the vendor resets the week early",
+   "why": "a week that begins after the newest line of another one replaces it, also for the session whose turn is the later one; a response under way still writes the old values",
+   "severalHomes": true,
+   "steps": [
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 90,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:15:30.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 1,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:16:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 91,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:20:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:21:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 3,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    null,
+    2,
+    3,
+    3,
+    5,
+    6
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796113260000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 3.0,
+      "resetsAtMs": 1796717700000
+     }
+    ]
+   }
+  },
+  {
+   "name": "one home",
+   "why": "with one home the newest line is shown, whatever its windows and turns",
+   "severalHomes": false,
+   "steps": [
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 90,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:15:30.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 1,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:16:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 91,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s2",
+     "line": {
+      "timestamp": "2026-12-01T08:20:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "s1",
+     "line": {
+      "timestamp": "2026-12-01T08:21:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": {
+         "used_percent": 3,
+         "window_minutes": 10080,
+         "resets_at": 1796717700
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    null,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796113260000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 3.0,
+      "resetsAtMs": 1796717700000
+     }
+    ]
+   }
+  },
+  {
+   "name": "one home, two sessions",
+   "why": "the same for two accounts that take turns in one home, as ever",
+   "severalHomes": false,
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:05:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "b",
+     "line": {
+      "timestamp": "2026-12-01T08:06:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 1,
+         "window_minutes": 300,
+         "resets_at": 1796126400
+        },
+        "secondary": {
+         "used_percent": 2,
+         "window_minutes": 10080,
+         "resets_at": 1796544000
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:07:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 11,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 21,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1,
+    3,
+    4
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112420000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 11.0,
+      "resetsAtMs": 1796122800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 21.0,
+      "resetsAtMs": 1796371200000
+     }
+    ]
+   }
+  },
+  {
+   "name": "not used for days",
+   "why": "the newest group stays, however old",
+   "severalHomes": true,
+   "steps": [
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-01T08:01:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 10,
+         "window_minutes": 300,
+         "resets_at": 1796122800
+        },
+        "secondary": {
+         "used_percent": 20,
+         "window_minutes": 10080,
+         "resets_at": 1796371200
+        }
+       }
+      }
+     }
+    },
+    {
+     "file": "a",
+     "line": {
+      "timestamp": "2026-12-10T08:00:00.000Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "task_started"
+      }
+     }
+    }
+   ],
+   "shown": [
+    null,
+    1,
+    1
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1796112060000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 10.0,
+      "resetsAtMs": 1796122800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 20.0,
+      "resetsAtMs": 1796371200000
+     }
+    ]
+   }
+  },
+  {
    "name": "resets a little apart",
    "why": "resets within 2 minutes of the group's first are one account, 3 minutes are not",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -925,6 +1500,7 @@
   {
    "name": "only the shown line's windows",
    "why": "an account with a 7-day window alone never borrows another's 5-hour window; lines without a usable window change nothing",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -1057,6 +1633,7 @@
   {
    "name": "unknown resets",
    "why": "longest windows without a reset time are one group",
+   "severalHomes": true,
    "steps": [
     {
      "file": "a",
@@ -1251,6 +1828,11 @@
     "origin": "https://radar.example",
     "events": [
      {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
+     {
       "type": "response",
       "source": "codex",
       "file": "fa",
@@ -1439,6 +2021,11 @@
     "origin": "https://radar.example",
     "events": [
      {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
+     {
       "type": "response",
       "source": "codex",
       "file": "fb",
@@ -1614,6 +2201,11 @@
     "install": "00112233445566778899aabbccddeeff",
     "origin": "https://radar.example",
     "events": [
+     {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
      {
       "type": "response",
       "source": "codex",
@@ -1847,6 +2439,11 @@
     "origin": "https://radar.example",
     "events": [
      {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
+     {
       "type": "codexAuth",
       "at": 1793924233000,
       "accountId": "acct-d"
@@ -2040,6 +2637,7 @@
      },
      {
       "type": "codexHomes",
+      "several": true,
       "sharedHistory": true
      },
      {
@@ -2170,6 +2768,143 @@
    }
   },
   {
+   "name": "one home",
+   "why": "with one home every window of a line links and only the sign-in names a chain, as ever: accounts whose short windows begin together are one",
+   "input": {
+    "salt": "d13b09702c0f72697ef581414d80b2c30f9d230980e5c58420ae7704d0095b3d",
+    "install": "00112233445566778899aabbccddeeff",
+    "origin": "https://radar.example",
+    "events": [
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fa",
+      "startMs": 1793924813000,
+      "endMs": 1793924833000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fa",
+      "ts": 1793924834500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 1,
+        "window_minutes": 300,
+        "resets_at": 1793942233
+       },
+       "secondary": {
+        "used_percent": 10,
+        "window_minutes": 10080,
+        "resets_at": 1794356233
+       }
+      },
+      "creatorId": "acct-a",
+      "first": true
+     },
+     {
+      "type": "response",
+      "source": "codex",
+      "file": "fb",
+      "startMs": 1793924933000,
+      "endMs": 1793924953000,
+      "model": "gpt-5.5",
+      "costMicroUsd": 1000000,
+      "tokens": 1000
+     },
+     {
+      "type": "tokenCount",
+      "file": "fb",
+      "ts": 1793924954500,
+      "rateLimits": {
+       "limit_id": "codex",
+       "plan_type": "pro",
+       "primary": {
+        "used_percent": 2,
+        "window_minutes": 300,
+        "resets_at": 1793942293
+       },
+       "secondary": {
+        "used_percent": 40,
+        "window_minutes": 10080,
+        "resets_at": 1794442633
+       }
+      },
+      "creatorId": "acct-b",
+      "first": true
+     }
+    ],
+    "now": 1793935033000,
+    "outputs": [
+     "responses",
+     "instances"
+    ]
+   },
+   "expected": {
+    "responses": [
+     "4c8c86e357fe5ce5",
+     "4c8c86e357fe5ce5"
+    ],
+    "instances": [
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "fiveHour::300",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "fiveHour::300"
+      ],
+      "R": 1793942293000,
+      "S": 1793924293000,
+      "Shi": 1793924233000,
+      "observations": 2,
+      "bounds": null
+     },
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794356233000,
+      "S": 1793751433000,
+      "Shi": 1793751433000,
+      "observations": 1,
+      "bounds": null
+     },
+     {
+      "account": "4c8c86e357fe5ce5",
+      "window": "sevenDay::10080",
+      "plan": "pro",
+      "tier": null,
+      "class": [
+       "plan",
+       "openai/pro",
+       null,
+       "sevenDay::10080"
+      ],
+      "R": 1794442633000,
+      "S": 1793837833000,
+      "Shi": 1793837833000,
+      "observations": 1,
+      "bounds": null
+     }
+    ]
+   }
+  },
+  {
    "name": "the week resets inside a short window",
    "why": "the 7-day window ends while the 5-hour window runs: one account goes on, and a line with the 5-hour window alone is the same account",
    "input": {
@@ -2177,6 +2912,11 @@
     "install": "00112233445566778899aabbccddeeff",
     "origin": "https://radar.example",
     "events": [
+     {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
      {
       "type": "response",
       "source": "codex",
@@ -2339,6 +3079,11 @@
     "install": "00112233445566778899aabbccddeeff",
     "origin": "https://radar.example",
     "events": [
+     {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
      {
       "type": "response",
       "source": "codex",
@@ -2531,6 +3276,11 @@
     "install": "00112233445566778899aabbccddeeff",
     "origin": "https://radar.example",
     "events": [
+     {
+      "type": "codexHomes",
+      "several": true,
+      "sharedHistory": false
+     },
      {
       "type": "codexAuth",
       "at": 1793924233000,

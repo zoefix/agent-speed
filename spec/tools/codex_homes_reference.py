@@ -100,18 +100,21 @@ def identity(path):
 
 class OneNameEach:
     """The files read among the discovered ones: of the names of one file, the first in root order, then ordinal path
-    order. Kept across rediscoveries: a name in use stays in use while it names its file."""
+    order. Kept across rediscoveries: a name in use stays in use while it names its file. An analysis of the daily
+    history does the same with the names that have stored contributions."""
 
     def __init__(self):
         self.in_use = OrderedDict()  # path -> identity (None: not compared)
 
-    def update(self, found):
-        """`found`: [(path, root index)] of a complete discovery. Returns (paths read, {skipped name: name in use})."""
+    def update(self, found, homes):
+        """`found`: [(path, root index)] of a complete discovery of `homes` Codex homes that exist (a home's `sessions`
+        and its archive are two roots); with a single one nothing is compared. Returns (paths read, {skipped name: name
+        in use})."""
         ordered = [p for p, _ in sorted(found, key=lambda f: (f[1], f[0]))]
         names = {}
         for path in ordered:
             names.setdefault(os.path.basename(path), []).append(path)
-        ids = {p: identity(p) if len(group) > 1 else None for group in names.values() for p in group}
+        ids = {p: identity(p) if homes > 1 and len(group) > 1 else None for group in names.values() for p in group}
         kept = [p for p, i in self.in_use.items() if p in ids and (i is None or ids[p] is None or ids[p] == i)]
         owner = {}
         for path in kept + ordered:
@@ -123,9 +126,9 @@ class OneNameEach:
         return list(self.in_use), skipped
 
 
-def one_name_each(found):
-    """The same rule for one discovery (startup, the daily history)."""
-    return OneNameEach().update(found)[0]
+def one_name_each(found, homes):
+    """The same rule for one discovery with nothing read before."""
+    return OneNameEach().update(found, homes)[0]
 
 
 # ----------------------------------------------------------------------------- cases
@@ -282,7 +285,8 @@ def rel(root, path):
 
 
 def scan(root, codex_home=None):
-    """The homes, roots and discovered files of a built tree, with `home` as the user's folder."""
+    """The homes, roots and discovered files of a built tree, with `home` as the user's folder, and how many roots
+    exist."""
     ref = engine()
     home, env = os.path.join(root, "home"), {"XDG_CONFIG_HOME": os.path.join(root, "data")}
     default = os.path.join(root, *codex_home.split("/"), "sessions") if codex_home else \
@@ -290,7 +294,7 @@ def scan(root, codex_home=None):
     homes = Homes(default, "linux", env, home)
     roots = codex_roots(default, (), "linux", env, home)
     found = [(p, i) for i, r in enumerate(roots) for p in ref.discover(r, codex=True)]
-    return homes, roots, found
+    return homes, roots, found, sum(map(os.path.isdir, roots))
 
 
 def run_case(case):
@@ -300,8 +304,8 @@ def run_case(case):
         os.makedirs(os.path.join(root, "home"))
         if not build(root, case["tree"]):
             return None
-        homes, roots, found = scan(root, case.get("codexHome"))
-        read, skipped = OneNameEach().update(found)
+        homes, roots, found, existing = scan(root, case.get("codexHome"))
+        read, skipped = OneNameEach().update(found, existing)
         dedupe, owners = ref.Deduper(), {}
         for path in sorted(read, key=lambda p: (os.path.getmtime(p), p)):
             state = ref.FileState(path, "codex")
@@ -321,7 +325,7 @@ def run_live(steps):
         for step in steps:
             if not build(root, step["do"]):
                 return None
-            read, skipped = names.update(scan(root)[2])
+            read, skipped = names.update(*scan(root)[2:])
             out.append({"read": sorted(rel(root, p) for p in read),
                         "skipped": {rel(root, p): rel(root, o) for p, o in skipped.items()}})
         return out

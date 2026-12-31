@@ -25,6 +25,8 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
     let current: [QuotaEntryBase]
     /// The account of Codex's newest token count line.
     let newestCodexAccount: String?
+    /// Which account's a shown Codex snapshot is: this computer's with several homes, and the hosts'.
+    let codexInstances: [QuotaCodexAccounts.Instance]
 
     public init(_ inputs: QuotaEstimateInputs, salt: Data, install: String, nowMs: Int64) {
         self.nowMs = nowMs
@@ -34,9 +36,12 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
         stored = inputs.stored
         let timelines = QuotaTimelines(inputs: inputs)
         self.timelines = timelines
+        let names = QuotaCodexAccounts.Names(homes: inputs.codexHomes, homeKeys: inputs.codexHomeKeys,
+                                             creators: inputs.codexCreators)
         let codex = QuotaCodexAccounts(lines: inputs.codexLines, spend: inputs.spend,
-                                       keys: timelines.local["codex"] ?? [], salt: salt)
+                                       keys: timelines.local["codex"] ?? [], names: names, salt: salt)
         newestCodexAccount = codex.lines.max { $0.line.ts < $1.line.ts }?.account
+        var codexInstances = inputs.codexHomes.several ? codex.instances : []
 
         var ownKeyCache: [String: String] = [:]
         func ownKey(for source: String) -> String {
@@ -103,7 +108,11 @@ public final class QuotaEstimateBuild: @unchecked Sendable {
             guard let entry = QuotaKeyEntry.inForce(hostTimelines[QuotaEstimateSource(source: s.source, host: s.host)] ?? [],
                                                     at: s.observedMs) else { continue }
             observations += Self.observations(of: s, entry: entry, tLo: s.observedMs)
+            if s.source == "codex", let window = s.windows.longest {
+                QuotaCodexAccounts.keep(.init(host: s.host, window: window, ts: s.observedMs, account: entry.key), in: &codexInstances)
+            }
         }
+        self.codexInstances = codexInstances
 
         // Stored values count once; a stored Desktop value takes the key Desktop spends on at its time.
         var seen = Set(observations.map(\.identity))

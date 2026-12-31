@@ -42,6 +42,8 @@ struct CodexSessionMeta: Equatable, Sendable {
     var modelProvider: String?
     /// `payload.subagent_history_start_ordinal`: lines with a lower `ordinal` are copied history (METRICS 3.5).
     var subagentStartOrdinal: Int64?
+    /// `payload.creator_account_id` (QUOTAS 10.1 *Codex history*).
+    var creatorAccountId: String?
 }
 
 struct CodexLegacyInfo: Equatable, Sendable {
@@ -50,7 +52,7 @@ struct CodexLegacyInfo: Equatable, Sendable {
 }
 
 enum CodexLineKind: Equatable, Sendable {
-    case sessionMeta(CodexSessionMeta)
+    indirect case sessionMeta(CodexSessionMeta)
     case turnContext(model: String?, cwd: String?)
     case input
     case output
@@ -87,6 +89,8 @@ struct CodexLine: Equatable, Sendable {
     var modeUpdate: CodexModeUpdate = .none
     /// `payload.rate_limits` of an `event_msg` / `token_count` line, when it is an object (QUOTAS 3).
     var rateLimits: CodexRateLimits?
+    /// An `event_msg` that begins a turn: `task_started` or `user_message` (QUOTAS 3 *Several accounts*).
+    var startsTurn = false
 }
 
 /// Decodes the fields of a Codex envelope line that METRICS 4.2 needs. Conversation text is never captured.
@@ -109,6 +113,7 @@ enum CodexLineExtractor {
         var model: String?
         var modelProvider: String?
         var subagentStartOrdinal: Int64?
+        var creatorAccountId: String?
         var serviceTier: String?
         /// `.some(nil)`: a string too long to keep, which still wins over the collaboration mode and gives no fact.
         var effort: String??
@@ -153,7 +158,10 @@ enum CodexLineExtractor {
             try scanner.finish()
             var line = CodexLine(timestampMs: timestamp, ordinal: ordinal, kind: classify(envelope: envelope, payload: payload))
             line.modeUpdate = modeUpdate(envelope: envelope, payload: payload)
-            if envelope == 3, payload?.type == "token_count" { line.rateLimits = payload?.rateLimits }
+            if envelope == 3, let type = payload?.type {
+                if type == "token_count" { line.rateLimits = payload?.rateLimits }
+                line.startsTurn = type == "task_started" || type == "user_message"
+            }
             return .line(line)
         } catch {
             return .malformed
@@ -199,7 +207,8 @@ enum CodexLineExtractor {
                 isSubagent: payload.threadSource == "subagent" || payload.sourceHasSubagent,
                 parentThreadId: payload.parentThreadId ?? payload.spawnParentThreadId,
                 modelProvider: payload.modelProvider,
-                subagentStartOrdinal: payload.subagentStartOrdinal
+                subagentStartOrdinal: payload.subagentStartOrdinal,
+                creatorAccountId: payload.creatorAccountId
             ))
         case 1:
             return .turnContext(model: payload?.model, cwd: payload?.cwd)
@@ -276,6 +285,8 @@ enum CodexLineExtractor {
                 payload.modelProvider = try scanner.readNonEmptyString()
             } else if scanner.key(key, is: "subagent_history_start_ordinal") {
                 payload.subagentStartOrdinal = try scanner.readOrdinal()
+            } else if scanner.key(key, is: "creator_account_id") {
+                payload.creatorAccountId = try scanner.readNonEmptyString()
             } else if scanner.key(key, is: "response_id") {
                 payload.responseId = try scanner.readNonEmptyString()
             } else if scanner.key(key, is: "thread_id") {

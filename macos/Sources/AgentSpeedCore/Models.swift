@@ -457,6 +457,9 @@ public struct MonitorConfiguration: Equatable, Sendable {
     var piHome: PiHome?
     /// Tests: the environment and home folder OpenClaw's state folders are derived from, instead of the process's own.
     var openclawHome: OpenClawHome?
+    /// Tests: the home folder Orca's Codex homes are looked for in, instead of the user's. Without it, replaced
+    /// automatic Codex roots have none.
+    var orcaHome: URL?
     /// Tests: the environment and home folder the Hermes home is derived from, instead of the process's own.
     var hermesHome: HermesHome?
     /// Tests: the zone Hermes's wall-clock times are read in, instead of this computer's (METRICS 4.15).

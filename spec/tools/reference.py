@@ -5204,14 +5204,14 @@ def startup_files(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=()
     files = []
     if codex_roots is None:
         codex_roots = [codex_root] + openclaw_codex_roots(openclaw_dbs)
-    rollouts = []
-    for root in OrderedDict.fromkeys(codex_roots):
+    codex_roots, rollouts = list(OrderedDict.fromkeys(codex_roots)), []
+    for root in codex_roots:
         rollouts.append(discover(root, limit=limit, codex=True))
         if include_archived:
             archived = os.path.join(os.path.dirname(root.rstrip(os.sep)), "archived_sessions")
             rollouts.append(discover(archived, limit=limit, codex=True))
     files += [(p, "codex", None) for p in codex_homes.one_name_each(
-        [(p, i) for i, found in enumerate(rollouts) for p in found])]
+        [(p, i) for i, found in enumerate(rollouts) for p in found], sum(map(os.path.isdir, codex_roots)))]
     files += [(p, "claudeCode", None) for p in discover(claude_root, limit=limit)]
     files += [(p, "deepseek", None) for p in discover(dsh_root, limit=limit, deepseek=True)]
     files += [(p, "gemini", None) for d in gemini_dirs for p in discover_gemini(d, limit=limit)]

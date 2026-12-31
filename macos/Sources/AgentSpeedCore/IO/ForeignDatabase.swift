@@ -8,16 +8,24 @@ enum ForeignDatabase {
     /// The first column of `sql` for each id, where it is text; a file, table, column or row that is missing gives
     /// nothing. `sql` takes the id as `?1`.
     static func text(path: String, sql: String, ids: [String]) -> [String: String] {
-        guard !ids.isEmpty, let connection = open(path), let statement = try? connection.prepare(sql) else { return [:] }
+        texts(path: path, sql: [sql], ids: ids)[0]
+    }
+
+    /// The same for several statements in one read, one result for each.
+    static func texts(path: String, sql statements: [String], ids: [String]) -> [[String: String]] {
+        var results = [[String: String]](repeating: [:], count: statements.count)
+        guard !ids.isEmpty, let connection = open(path) else { return results }
         defer { connection.close() }
-        var values: [String: String] = [:]
-        for id in ids {
-            statement.bind(1, id)
-            try? statement.forEachRow { row in
-                if row.type(0) == SQLITE_TEXT, let value = row.string(0) { values[id] = value }
+        for (index, sql) in statements.enumerated() {
+            guard let statement = try? connection.prepare(sql) else { continue }
+            for id in ids {
+                statement.bind(1, id)
+                try? statement.forEachRow { row in
+                    if row.type(0) == SQLITE_TEXT, let value = row.string(0) { results[index][id] = value }
+                }
             }
         }
-        return values
+        return results
     }
 
     /// `immutable=1` when the header says WAL and no `-wal` exists, else `mode=ro`, falling back to `immutable=1` only

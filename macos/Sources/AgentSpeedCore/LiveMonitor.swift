@@ -91,6 +91,12 @@ public final class LiveMonitor {
         TranscriptLocations.defaultCodexRoot
     }
 
+    /// The `codex-accounts` folders of Orca that hold an account's Codex home: the automatic entry of Codex's location
+    /// list reads all accounts in them (METRICS 4.2).
+    public nonisolated static var orcaCodexAccountFolders: [URL] {
+        OrcaCodexHomes.current.accountFolders.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
     public nonisolated static var defaultClaudeRoot: URL {
         TranscriptLocations.defaultClaudeRoot
     }
@@ -99,9 +105,12 @@ public final class LiveMonitor {
     public nonisolated static var defaultKimiRoot: URL { TranscriptLocations.defaultKimiRoot }
     public nonisolated static var defaultGrokBuildRoot: URL { TranscriptLocations.defaultGrokBuildRoot }
 
-    /// Pi's automatic roots: `<agent dir>/sessions`, then Pi's own custom session folder when one is set (the automatic
-    /// entry of Pi's location list).
+    /// Pi's automatic roots: `<agent dir>/sessions`, Pi's own custom session folder when one is set, and PI-Desktop's
+    /// `sessions` folder (the automatic entry of Pi's location list).
     public nonisolated static var defaultPiRoots: [URL] { TranscriptLocations.defaultPiRoots }
+
+    /// PI-Desktop's `sessions` folder, one of `defaultPiRoots`.
+    public nonisolated static var defaultPiDesktopRoot: URL { PiHome.current.desktopRoot }
 
     /// OpenClaw's automatic roots: `$OPENCLAW_STATE_DIR`, else `~/.openclaw` and every `~/.openclaw-<profile>` folder
     /// (the automatic entry of OpenClaw's location list).

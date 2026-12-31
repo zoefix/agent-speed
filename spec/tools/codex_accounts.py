@@ -34,7 +34,8 @@ def longest(windows):
 # ---------- the shown account (section 3) ----------
 
 class Group:
-    """The lines whose longest windows are one instance: their newest snapshot and latest turn."""
+    """The lines whose longest windows are one instance: their newest snapshot and latest turn. (With one home, what `at`
+    returns is no group but the newest line of all.)"""
 
     def __init__(self, window):
         self.kind, self.minutes, self.resets = window["kind"], window["minutes"], window["resetsAtMs"]
@@ -46,16 +47,26 @@ class Group:
         r = window["resetsAtMs"]
         return r is self.resets is None or (None not in (r, self.resets) and abs(r - self.resets) <= JOIN_MS)
 
-    def order(self, now_ms):
-        passed = self.resets is not None and now_ms >= self.resets
-        return (passed, self.activity is None, -(self.activity or 0), -self.snapshot["observedMs"])
+    def started_over(self, groups, now_ms):
+        """Its longest window has reset: by the clock, or before that, when one of the same length began after its newest
+        line (a response under way still writes the old values)."""
+        if self.resets is None:
+            return False
+        return now_ms >= self.resets or any(
+            (g.kind, g.minutes) == (self.kind, self.minutes) and g.resets is not None
+            and g.resets - g.minutes * 60_000 + JOIN_MS >= self.snapshot["observedMs"] for g in groups if g is not self)
+
+    def order(self, groups, now_ms):
+        return (self.started_over(groups, now_ms), self.activity is None, -(self.activity or 0),
+                -self.snapshot["observedMs"])
 
 
 class Shown:
-    """Feeds the rollouts' lines in reading order; `at` is the snapshot shown at a moment."""
+    """Feeds the rollouts' lines in reading order; `at` is what is shown at a moment, with its `snapshot` and `line`.
+    `several`: Codex has several homes."""
 
-    def __init__(self):
-        self.groups, self.turns = [], {}
+    def __init__(self, several=True):
+        self.several, self.groups, self.turns, self.newest = several, [], {}, None
 
     def feed(self, file, obj, subagent=False, tag=None):
         ts, payload = qr.parse_ts(obj["timestamp"]), obj.get("payload") or {}
@@ -72,6 +83,9 @@ class Shown:
         if not windows:
             return
         window = longest(windows)
+        if self.newest is None or ts > self.newest.snapshot["observedMs"]:
+            self.newest = Group(window)
+            self.newest.snapshot, self.newest.line = {"source": "codex", "observedMs": ts, "windows": windows}, tag
         group = next((g for g in self.groups if g.holds(window)), None)
         if group is None:
             group = Group(window)
@@ -82,8 +96,11 @@ class Shown:
             group.activity = max(group.activity or 0, self.turns[file])
 
     def at(self, now_ms):
-        self.groups = [g for g in self.groups if g.snapshot["observedMs"] >= now_ms - KEEP_MS]
-        return min(self.groups, key=lambda g: g.order(now_ms)) if self.groups else None
+        if not self.several or self.newest is None:
+            return self.newest
+        last = self.newest.snapshot["observedMs"]
+        self.groups = [g for g in self.groups if g.snapshot["observedMs"] >= min(last, now_ms - KEEP_MS)]
+        return min(self.groups, key=lambda g: g.order(self.groups, now_ms))
 
 
 # ---------- signed in (section 6) ----------
@@ -109,10 +126,14 @@ def account_id(text):
 
 # ---------- the account of a line (section 10.1) ----------
 
-def link_chains(lines, chains):
+def link_chains(lines, chains, several):
     """10.1 *Chains*. Each line has `windows` (with resets), their instance `tags` and the first reset of each
     instance in `firsts`; sets the line's `own` tag (its longest window's instance) and links those that are one
-    account."""
+    account. With one home these are all the instances a line names."""
+    if not several:
+        for ln in lines:
+            ln["own"] = chains.link(ln["tags"])
+        return
     spans, named = {}, {}
     for ln in lines:
         at = ln["windows"].index(longest(ln["windows"]))
@@ -129,10 +150,14 @@ def link_chains(lines, chains):
             chains.link(owners + ([tag] if tag in spans else []))
 
 
-def line_accounts(lines, chains, timeline, shared, key_of):
+def line_accounts(lines, chains, timeline, several, shared, key_of):
     """10.1 *Keys*: the account key of every line, by index. A line may have `creatorId` (its rollout's creator),
-    `first` (the rollout's first usable line) and `home` (under an account home: the id its `auth.json` names, or None).
-    `timeline`: [(at, key)] of the default sign-in; `shared`: an account home shares its history."""
+    `first` (the rollout's first usable line) and `home` (a file the default sign-in does not cover: the id its account
+    home's `auth.json` names, or None).
+    `timeline`: [(at, key)] of the default sign-in; `several`: Codex has several homes, else only that sign-in names
+    chains; `shared`: an account home shares its history."""
+    if not several:
+        lines, shared = [{k: v for k, v in ln.items() if k not in ("creatorId", "first", "home")} for ln in lines], False
     roots = [chains.find(ln["own"]) for ln in lines]
     creators, signed, names = {}, {}, {}
     for i in sorted(range(len(lines)), key=lambda i: lines[i]["ts"]):
@@ -183,9 +208,13 @@ def count(file, at, five=None, week=None, **extra):
 
 
 def shown_cases():
-    """(name, why, steps, the step whose line is shown after each step)."""
+    """(name, why, steps, the step whose line is shown after each step[, one home])."""
     a5, a7, b5, b7 = T0 + 3 * HOUR, T0 + 3 * DAY, T0 + 4 * HOUR, T0 + 5 * DAY
     m = lambda n: T0 + n * MINUTE  # noqa: E731
+    early = m(15) + 7 * DAY
+    reset = [turn("s2", m(0)), turn("s1", m(5)), count("s1", m(6), None, (90, a7)),
+             count("s2", m(15) + 30_000, None, (1, early)), count("s1", m(16), None, (91, a7)),
+             count("s2", m(20), None, (2, early)), count("s1", m(21), None, (3, early))]
     return [
         ("two accounts at work", "the account whose turn began last keeps the display while the other goes on; a turn "
          "in the other takes it with its first line; each account shows its own newest line",
@@ -209,6 +238,17 @@ def shown_cases():
           count("s2", a7 - 10 * MINUTE, None, (90, a7)), count("s1", a7 + 5 * MINUTE, None, (1, a7 + 7 * DAY)),
           count("s2", a7 + 6 * MINUTE, None, (2, a7 + 7 * DAY + MINUTE))],
          [None, None, 2, 3, 4]),
+        ("the vendor resets the week early", "a week that begins after the newest line of another one replaces it, also "
+         "for the session whose turn is the later one; a response under way still writes the old values", reset,
+         [None, None, 2, 3, 3, 5, 6]),
+        ("one home", "with one home the newest line is shown, whatever its windows and turns", reset,
+         [None, None, 2, 3, 4, 5, 6], "one home"),
+        ("one home, two sessions", "the same for two accounts that take turns in one home, as ever",
+         [turn("a", m(0)), count("a", m(1), (10, a5), (20, a7)), turn("b", m(5)), count("b", m(6), (1, b5), (2, b7)),
+          count("a", m(7), (11, a5), (21, a7))],
+         [None, 1, 1, 3, 4], "one home"),
+        ("not used for days", "the newest group stays, however old",
+         [turn("a", m(0)), count("a", m(1), (10, a5), (20, a7)), turn("a", T0 + 9 * DAY)], [None, 1, 1]),
         ("resets a little apart", "resets within 2 minutes of the group's first are one account, 3 minutes are not",
          [turn("a", m(0)), count("a", m(1), None, (10, a7)), turn("b", m(2)), count("b", m(3), None, (11, a7 + 2 * MINUTE)),
           count("a", m(4), None, (12, a7 - 2 * MINUTE)), turn("c", m(5)), count("c", m(6), None, (50, a7 + 3 * MINUTE)),
@@ -228,8 +268,8 @@ def shown_cases():
 
 def build_shown():
     out = []
-    for name, why, steps, by_hand in shown_cases():
-        shown, got, snapshot = Shown(), [], None
+    for name, why, steps, by_hand, *home in shown_cases():
+        shown, got, snapshot = Shown(several=not home), [], None
         for i, step in enumerate(steps):
             shown.feed(step["file"], step["line"], step.get("subagent", False), i)
             group = shown.at(qr.parse_ts(step["line"]["timestamp"]))
@@ -237,7 +277,8 @@ def build_shown():
             snapshot = group and group.snapshot
         if got != by_hand:
             sys.exit("%s: by hand %r, reference %r" % (name, by_hand, got))
-        out.append({"name": name, "why": why, "steps": steps, "shown": got, "expected": snapshot})
+        out.append({"name": name, "why": why, "severalHomes": not home, "steps": steps, "shown": got,
+                    "expected": snapshot})
     return out
 
 
@@ -279,6 +320,9 @@ def build_accounts():
 
     def auth(account, at=t):
         return {"type": "codexAuth", "at": at, "accountId": account}
+
+    def homes(shared=False):
+        return {"type": "codexHomes", "several": True, "sharedHistory": shared}
     week_tag = "sevenDay::10080@%d"
     a, b, d = ("acct-a", "acct-b", "acct-d")
     cases = [
@@ -305,9 +349,13 @@ def build_accounts():
          [key(a), chain("fiveHour::300@%d" % (a5 + HOUR)), key(d)]),
         ("shared history", "an account home's sessions folder is a link to ~/.codex: the default sign-in names no chain "
          "there, a creator still does",
-         [auth(d), {"type": "codexHomes", "sharedHistory": True}] + use("fa", 10, (1, a5), (10, a7), creatorId=a, first=True) +
+         [auth(d), homes(shared=True)] + use("fa", 10, (1, a5), (10, a7), creatorId=a, first=True) +
          use("fb", 20, (2, a5 + HOUR), (20, b7)),
          [key(a), chain("fiveHour::300@%d" % (a5 + HOUR))]),
+        ("one home", "with one home every window of a line links and only the sign-in names a chain, as ever: accounts "
+         "whose short windows begin together are one",
+         use("fa", 10, (1, a5), (10, a7), creatorId=a, first=True) + use("fb", 12, (2, b5), (40, b7), creatorId=b, first=True),
+         [chain("fiveHour::300@%d" % a5)] * 2),
         ("the week resets inside a short window", "the 7-day window ends while the 5-hour window runs: one account goes "
          "on, and a line with the 5-hour window alone is the same account",
          use("fa", 10, (1, a5), (99, qp.sec(t + HOUR))) + use("fa", 90, (30, a5), (1, qp.sec(t + HOUR + 7 * DAY))) +
@@ -325,6 +373,8 @@ def build_accounts():
     ]
     out = []
     for name, why, events, accounts in cases:
+        if name != "one home" and not any(e["type"] == "codexHomes" for e in events):
+            events = [homes()] + events
         built = qp.case(name, why, events, t + 3 * HOUR, outputs=["responses", "instances"])
         if built["expected"]["responses"] != accounts:
             sys.exit("%s: accounts by hand %r, reference %r" % (name, accounts, built["expected"]["responses"]))
@@ -336,14 +386,16 @@ def build_cases():
     return {
         "_comment": "Codex accounts (QUOTAS 3, 6, 10.1), written by spec/tools/codex_accounts.py --write and checked by "
                     "quota_estimate.py --check-fixtures. `shown`: lines of several rollouts in reading order (`subagent`: "
-                    "the rollout is a sub-agent's); `shown[i]` is the step whose line gives the shown snapshot after "
+                    "the rollout is a sub-agent's), read while Codex has several homes (`severalHomes`) or one; "
+                    "`shown[i]` is the step whose line gives the shown snapshot after "
                     "step i, evaluated at that line's time (null: none yet), and `expected` the snapshot after the last "
                     "step. `signIn`: the text of the default home's auth.json and of each account home's (null: no such "
                     "file), whether Codex counts as signed in, and the account id each file names. `accounts`: cases of "
                     "the estimate pipeline (as `pipeline` of quota-estimate-cases.json) whose `tokenCount` events may "
                     "have `creatorId` (the rollout's creator_account_id), `first` (the rollout's first usable line) and "
-                    "`home` (the file is under an account home: the id its auth.json names, null when none); a "
-                    "`codexHomes` event says whether an account home shares its history.",
+                    "`home` (the default sign-in does not cover the file: the id that the auth.json of its account "
+                    "home names, null when none does); a `codexHomes` event says that Codex has several homes and "
+                    "whether an account home shares its history; without one Codex has one home.",
         "version": 1,
         "shown": build_shown(),
         "signIn": build_sign_in(),

@@ -267,6 +267,11 @@ enum PiLineExtractor {
         return Provider(isString: value != nil, value: value.flatMap { $0 })
     }
 
+    /// A `usage` object in Pi's names; nil for any other value.
+    static func readUsage(_ scanner: inout JSONScanner) throws(JSONScanError) -> PiUsage? {
+        try scanUsage(&scanner)?.normalized
+    }
+
     private static func scanUsage(_ scanner: inout JSONScanner) throws(JSONScanError) -> Usage? {
         guard try scanner.beginObjectIfPresent() else { return nil }
         var usage = Usage()

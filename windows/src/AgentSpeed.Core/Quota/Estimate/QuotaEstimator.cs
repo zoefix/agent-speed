@@ -27,6 +27,7 @@ public sealed partial class QuotaEstimator
     private readonly string? _storePath;
     private readonly PriceBook? _pricing;
     private readonly Func<long> _clock;
+    private readonly Func<long> _stopwatch;
     private EstimateEvaluation? _latest;
     private EstimateEvaluation? _localCodex;
 
@@ -68,6 +69,7 @@ public sealed partial class QuotaEstimator
     {
         _pricing = pricing;
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _stopwatch = clock ?? (() => Environment.TickCount64);
         string? install = null;
         if (dataDirectory is not null)
         {
@@ -121,7 +123,7 @@ public sealed partial class QuotaEstimator
         try
         {
             var now = _clock();
-            var started = Environment.TickCount64;
+            var started = _stopwatch();
             EstimateInput input;
             IReadOnlyList<SkydiveMinute> skydive;
             SkydivePricing pricing;
@@ -161,7 +163,7 @@ public sealed partial class QuotaEstimator
             }
 
             _lastBuildMs = now;
-            _lastBuildTookMs = Environment.TickCount64 - started;
+            _lastBuildTookMs = _stopwatch() - started;
             Write(evaluation, now, force: false);
             return true;
         }

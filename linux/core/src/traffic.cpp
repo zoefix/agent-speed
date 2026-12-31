@@ -219,6 +219,21 @@ bool isAntigravityServer(const Env& env, const Process& p) {
     return flagged && std::any_of(p.args.begin(), p.args.end(), [](const std::string& a) { return contains(lower(a), "antigravity"); });
 }
 
+// PI-Desktop's two agent processes: the Rust host, whose children are the sessions' tools, and the one that sends the model
+// requests, the sidecar script on the app's own executable or, for the headless runtime, on a script host inside a folder
+// whose name starts with `pi-host`. The app's main process, windows and helpers never count.
+bool isPiDesktop(const Env& env, const Process& p, const std::string& name) {
+    static const std::string kSidecar = "/agent-runtime/sidecar.js";
+    if (name == "pi-desktop-host-core") return true;
+    const bool isApp = name == (env.platform == Platform::MacOS ? "PI-Desktop" : "pi-desktop");
+    if (!isApp && !kScriptHosts.contains(lower(name))) return false;
+    for (std::size_t i = 1; i < p.args.size(); ++i) {
+        const auto script = env.norm(p.args[i]);
+        if (script.ends_with(kSidecar) && (isApp || contains(script.substr(0, script.size() - kSidecar.size()), "/pi-host"))) return true;
+    }
+    return false;
+}
+
 // Qoder IDE's agent core: `resources/bin/<platform>/<name>` inside the IDE, compared case-insensitively.
 bool isQoderCore(const std::string& normalized) {
     static const std::regex core("/resources/bin/[^/]+/[^/]+$", std::regex::icase);
@@ -315,6 +330,7 @@ std::optional<SourceKind> matchSource(const Env& env, const Process& p, const st
     if (name == "pi" || contains(script, "/@earendil-works/pi-coding-agent/") || contains(script, "/@mariozechner/pi-coding-agent/")) {
         return SourceKind::Pi;
     }
+    if (isPiDesktop(env, p, name)) return SourceKind::Pi;
     if (name == "openclaw" || contains(script, "/openclaw.mjs") || contains(script, "/openclaw/dist/")) return SourceKind::OpenClaw;
     if (isHermes(env, p)) return SourceKind::Hermes;
     if (name == "droid") return SourceKind::Droid;

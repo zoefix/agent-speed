@@ -56,6 +56,7 @@ add_executable(agentspeed_tests
     orca_sessions_test.cpp
     parser_fixture_test.cpp
     perf_score_test.cpp
+    pi_desktop_test.cpp
     pricing_test.cpp
     quota_http_test.cpp
     # Quota phase 1

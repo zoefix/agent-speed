@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 
 /// The environment and home folder Pi's automatic roots derive from (METRICS 2, 4.13): `<agent dir>/sessions`, then
-/// the custom session folder of `<agent dir>/settings.json` (`sessionDir`), then `$PI_CODING_AGENT_SESSION_DIR`.
+/// the custom session folder of `<agent dir>/settings.json` (`sessionDir`), then `$PI_CODING_AGENT_SESSION_DIR`, then
+/// PI-Desktop's folder.
 struct PiHome: Equatable, Sendable {
     static let settingsMaxBytes: Int64 = 1 << 20
 
@@ -18,7 +19,7 @@ struct PiHome: Equatable, Sendable {
         value("PI_CODING_AGENT_DIR").map(expand) ?? home.appendingPathComponent(".pi/agent", isDirectory: true)
     }
 
-    /// The automatic roots, without duplicates. The settings file is read, never written.
+    /// Pi's own roots, without duplicates. The settings file is read, never written.
     var roots: [URL] {
         var roots = [agentDirectory.appendingPathComponent("sessions", isDirectory: true)]
         if let custom = Self.sessionDir(settings: agentDirectory.appendingPathComponent("settings.json").path) {
@@ -63,7 +64,7 @@ struct PiHome: Equatable, Sendable {
         return value
     }
 
-    private static func normalized(_ path: String) -> String {
+    static func normalized(_ path: String) -> String {
         TranscriptDiscovery.normalizedRoot(URL(fileURLWithPath: path).standardizedFileURL.path)
     }
 }
