@@ -1,13 +1,28 @@
 import AgentSpeedCore
 import Foundation
 
-/// One source's output and cost on one day, for stacking the chart.
+/// One source's tokens and cost on one day, for stacking the chart.
 struct SourceOutput: Equatable, Sendable {
     let source: SourceKind
     let output: Int
+    /// Input with its cache reads and writes (METRICS 3.2).
+    var input = 0
     var requests = 0
     /// The source's cost as counted: an excluded subscription source adds nothing (METRICS 9.4).
     var cost = HistoryCost.none
+
+    /// `total` of METRICS 3.2, as the share cards count tokens.
+    var tokens: Int { input + output }
+
+    /// The source's part of a chart metric: tokens, or known micro-USD. Traffic is no part of the token days (0).
+    func value(_ metric: HistoryChartMetric) -> Int64 {
+        switch metric {
+        case .output: Int64(output)
+        case .total: Int64(tokens)
+        case .cost: cost.microUsd
+        case .traffic: 0
+        }
+    }
 }
 
 /// A model's cost on a day over the counted sources (METRICS 9.7): nil without cost data.
@@ -36,7 +51,7 @@ struct DaySummary: Identifiable, Equatable, Sendable {
     let peak: Double?
     /// Every model of the day, most output first.
     let models: [ModelUsage]
-    /// Output per source (non-zero output or requests only), in `SourceKind` order.
+    /// Tokens and cost per source (those with tokens or requests only), in `SourceKind` order.
     let sources: [SourceOutput]
     /// The day's cost over the counted sources (DESIGN 9: subscriptions left out unless included).
     var cost = HistoryCost.none
@@ -58,6 +73,9 @@ struct DaySummary: Identifiable, Equatable, Sendable {
     /// The day has token usage (as `HistoryAggregator.hasUsage` for a stored record); a traffic-only day has none.
     var hasUsage: Bool { requests > 0 || output > 0 || input > 0 }
 
+    /// `total` of METRICS 3.2 over the day: input (incl. cache) and output.
+    var tokens: Int { input + output }
+
     /// Output tok/s over the day's measured responses.
     var averageSpeed: Double? {
         measuredMs > 0 && measuredOutput > 0 ? Double(measuredOutput) / (Double(measuredMs) / 1000) : nil
@@ -72,15 +90,20 @@ struct DaySummary: Identifiable, Equatable, Sendable {
         sources.first { $0.source == source }?.output ?? 0
     }
 
+    func tokens(of source: SourceKind) -> Int {
+        sources.first { $0.source == source }?.tokens ?? 0
+    }
+
     /// The counted, known cost of `source` (0 when excluded or unpriced).
     func costMicroUsd(of source: SourceKind) -> Int64 {
         sources.first { $0.source == source }?.cost.microUsd ?? 0
     }
 
-    /// The day's value of a chart metric: output tokens, or known micro-USD.
+    /// The day's value of a chart metric: output or total tokens, known micro-USD, or bytes.
     func value(_ metric: HistoryChartMetric) -> Double {
         switch metric {
         case .output: Double(output)
+        case .total: Double(tokens)
         case .cost: Double(cost.microUsd)
         case .traffic: Double(traffic?.shown.sum ?? 0)
         }

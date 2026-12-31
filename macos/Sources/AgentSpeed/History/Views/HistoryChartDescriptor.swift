@@ -2,8 +2,8 @@ import Accessibility
 import AgentSpeedCore
 import SwiftUI
 
-/// Audio graph of the daily chart: output per day with the average speed as a second series, or cost per day in the
-/// display currency (DESIGN 9).
+/// Audio graph of the daily chart: output per day with the average speed as a second series, or total tokens, cost in
+/// the display currency or traffic per day (DESIGN 4b, 9, 10).
 struct HistoryChartDescriptor: AXChartDescriptorRepresentable {
     let title: String
     let summary: String
@@ -19,22 +19,25 @@ struct HistoryChartDescriptor: AXChartDescriptorRepresentable {
     let money: HistoryMoney?
     /// Traffic values read as bytes (↓ + ↑ per day).
     var bytes = false
+    /// Only the output has the speed series, as only its chart has the line.
+    let showsSpeed: Bool
 
     @MainActor
     init(chart: HistoryChartModel, l10n: Localizer) {
         let cost = chart.metric == .cost
-        title = l10n(chart.metric.titleKey)
+        title = l10n(chart.metric.nameKey)
         summary = HistoryText.rangeSubtitle(chart.range, l10n)
         dayTitle = l10n("history.table.date")
         let traffic = chart.metric == .traffic
         bytes = traffic
-        outputTitle = l10n(traffic ? "history.table.traffic" : cost ? "history.table.cost" : "history.table.output")
+        showsSpeed = chart.metric == .output
+        outputTitle = l10n(chart.metric.valueKey)
         speedTitle = "\(l10n("history.chart.speed")) (\(l10n("unit.tokS")))"
         labels = chart.range.days.map { HistoryText.longDate($0, l10n) }
         outputs = chart.range.days.map { day in
             if traffic { return Double(chart.traffic[day]?.shown.sum ?? 0) }
             guard let summary = chart.days[day] else { return 0 }
-            return cost ? (chart.money?.value(summary.cost.microUsd) ?? 0) : Double(summary.output)
+            return cost ? (chart.money?.value(summary.cost.microUsd) ?? 0) : summary.value(chart.metric)
         }
         speeds = chart.speeds
         outputMax = max(chart.outputTicks.max + (chart.lowerTicks?.max ?? 0), cost ? 0.000001 : 1)
@@ -67,12 +70,12 @@ struct HistoryChartDescriptor: AXChartDescriptorRepresentable {
             xAxis: xAxis,
             yAxis: yAxis,
             additionalAxes: [],
-            series: money == nil ? [output, speed] : [output]
+            series: showsSpeed ? [output, speed] : [output]
         )
     }
 }
 
-/// Audio graph of a single day's breakdown: output per source or model, most first.
+/// Audio graph of a single day's breakdown: output, total tokens or cost per source or model, most first.
 struct HistoryBreakdownDescriptor: AXChartDescriptorRepresentable {
     let title: String
     let summary: String
@@ -87,12 +90,16 @@ struct HistoryBreakdownDescriptor: AXChartDescriptorRepresentable {
     @MainActor
     init(breakdown: DayBreakdown, money: HistoryMoney, l10n: Localizer) {
         let cost = breakdown.metric == .cost
+        let total = breakdown.measure == .total
         title = l10n(breakdown.titleKey)
         summary = HistoryText.longDate(breakdown.day, l10n)
         nameTitle = l10n(breakdown.kind == .bySource ? "dashboard.sources" : "history.table.models")
-        outputTitle = l10n(cost ? "history.table.cost" : "history.table.output")
+        outputTitle = l10n(cost ? "history.table.cost" : total ? "history.table.total" : "history.table.output")
         names = breakdown.items.map { HistoryText.breakdownName($0.subject, l10n) }
-        outputs = breakdown.items.map { cost ? money.value($0.cost.microUsd) : Double($0.output) }
+        outputs = breakdown.items.map { item in
+            if cost { return money.value(item.cost.microUsd) }
+            return Double((total ? item.tokens : nil) ?? item.output)
+        }
         self.money = cost ? money : nil
     }
 

@@ -86,6 +86,23 @@ enum HistoryPreviews {
         Case(name: "table-scrolled-hover", hoverDaysAgo: 3, selectDaysAgo: [5], sort: .date, scrolled: true),
         Case(name: "table-scrolled-min", size: HistoryWindowController.minimumSize, language: .en, scrolled: true),
         Case(name: "table-scrolled-year", range: .year, sort: .cost, scrolled: true, currency: "TWD"),
+        // Total tokens (DESIGN 4b, item 3): the axis and the tooltip, the four choices at the minimum width in every
+        // language, and one day by source and by model, where the control takes a line of its own in a narrow window.
+        Case(name: "total", range: .days90, metric: .total),
+        Case(name: "total-hover-en", language: .en, hoverDaysAgo: 4, metric: .total),
+        Case(name: "total-source-ja", source: .claudeCode, language: .ja, hoverDaysAgo: 0, metric: .total),
+        Case(name: "total-min", size: HistoryWindowController.minimumSize, metric: .total),
+        Case(name: "total-min-zh-hans", size: HistoryWindowController.minimumSize, language: .zhHans, metric: .total),
+        Case(name: "total-min-en", size: HistoryWindowController.minimumSize, language: .en, metric: .total),
+        Case(name: "total-min-ja", size: HistoryWindowController.minimumSize, language: .ja, metric: .total),
+        Case(name: "total-breakdown", range: .today, metric: .total),
+        Case(name: "total-breakdown-en", range: .today, language: .en, metric: .total),
+        Case(name: "total-breakdown-min", size: HistoryWindowController.minimumSize, range: .today, metric: .total),
+        Case(name: "total-breakdown-min-en", size: HistoryWindowController.minimumSize, range: .today, language: .en, metric: .total),
+        Case(name: "total-breakdown-min-ja", size: HistoryWindowController.minimumSize, range: .today, language: .ja, metric: .total),
+        Case(name: "total-breakdown-model", source: .claudeCode, range: .yesterday, metric: .total),
+        Case(name: "total-breakdown-model-min-en", size: HistoryWindowController.minimumSize, source: .claudeCode, range: .today,
+             language: .en, metric: .total),
         // Cost (DESIGN 9).
         Case(name: "cost-en", language: .en, metric: .cost),
         Case(name: "cost-twd-hover", hoverDaysAgo: 4, currency: "TWD", metric: .cost),

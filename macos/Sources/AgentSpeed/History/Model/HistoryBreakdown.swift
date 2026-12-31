@@ -13,8 +13,10 @@ struct BreakdownItem: Identifiable, Equatable, Sendable {
     var id: Subject { subject }
     let subject: Subject
     let output: Int
+    /// The source's input (incl. cache); nil for models, whose input the history does not keep (METRICS 8).
+    var input: Int?
     let requests: Int
-    /// Share of the day's output (or cost, for the cost metric); the items' shares add up to 1.
+    /// Share of the day's metric (`DayBreakdown.measure`); the items' shares add up to 1.
     let share: Double
     /// The metric relative to the largest item (the bar length, 0…1).
     let scale: Double
@@ -24,6 +26,9 @@ struct BreakdownItem: Identifiable, Equatable, Sendable {
     var cost = HistoryCost.none
     /// The source's traffic of the day as displayed (DESIGN 10); nil for models and before measuring began.
     var traffic: TrafficBytes?
+
+    /// `total` of METRICS 3.2; nil where the input is not known.
+    var tokens: Int? { input.map { $0 + output } }
 }
 
 /// A single day split by source (all sources) or by model (one source), most output first (DESIGN 4b, item 1).
@@ -33,8 +38,17 @@ struct DayBreakdown: Equatable, Sendable {
     let day: DayKey
     let kind: Kind
     let items: [BreakdownItem]
-    /// The measure that sorts and sizes the bars (DESIGN 9).
+    /// The chosen metric.
     var metric: HistoryChartMetric = .output
+
+    /// What sorts and sizes the bars: the metric, or the output where models have no value of their own for it (their
+    /// input and traffic are not known).
+    var measure: HistoryChartMetric {
+        switch metric {
+        case .output, .cost: metric
+        case .total, .traffic: kind == .bySource ? metric : .output
+        }
+    }
 
     var output: Int { items.reduce(0) { $0 + $1.output } }
     var isEmpty: Bool { items.isEmpty }
@@ -71,6 +85,8 @@ enum HistoryBreakdown {
 
     private struct Tally {
         var output = 0
+        /// Of a source; nil for models.
+        var input: Int?
         var requests = 0
         var measuredOutput = 0
         var measuredMs: Int64 = 0
@@ -89,10 +105,11 @@ enum HistoryBreakdown {
     private static func bySource(_ records: [DailyUsage], excluded: Set<SourceKind>, metric: HistoryChartMetric,
                                  traffic: [SourceKind: TrafficBytes]) -> [BreakdownItem] {
         var tallies: [BreakdownItem.Subject: Tally] = [:]
-        for (kind, bytes) in traffic { tallies[.source(kind), default: Tally()].traffic = bytes }
+        for (kind, bytes) in traffic { tallies[.source(kind), default: Tally(input: 0)].traffic = bytes }
         for record in records {
-            var tally = tallies[.source(record.source)] ?? Tally()
+            var tally = tallies[.source(record.source)] ?? Tally(input: 0)
             tally.output += max(0, record.totals.output)
+            tally.input = (tally.input ?? 0) + max(0, record.totals.input)
             tally.requests += max(0, record.totals.requests)
             tally.measuredOutput += max(0, record.measuredOutput)
             tally.measuredMs += max(0, record.measuredMs)
@@ -139,13 +156,14 @@ enum HistoryBreakdown {
     }
 
     private static func items(_ tallies: [BreakdownItem.Subject: Tally], metric: HistoryChartMetric) -> [BreakdownItem] {
-        // Models have no traffic of their own: a by-model breakdown keeps sizing by output.
-        let byTraffic = metric == .traffic && tallies.keys.contains { if case .source = $0 { true } else { false } }
+        // Models have no input and no traffic of their own: a by-model breakdown keeps sizing by output.
+        let ofSources = tallies.keys.contains { if case .source = $0 { true } else { false } }
         func value(_ tally: Tally) -> Double {
             switch metric {
             case .output: Double(tally.output)
+            case .total: Double(tally.output + (tally.input ?? 0))
             case .cost: Double(tally.cost.microUsd)
-            case .traffic: byTraffic ? Double(tally.traffic?.sum ?? 0) : Double(tally.output)
+            case .traffic: ofSources ? Double(tally.traffic?.sum ?? 0) : Double(tally.output)
             }
         }
         let total = tallies.values.reduce(0) { $0 + value($1) }
@@ -156,6 +174,7 @@ enum HistoryBreakdown {
                 return BreakdownItem(
                     subject: subject,
                     output: tally.output,
+                    input: tally.input,
                     requests: tally.requests,
                     share: total > 0 ? value(tally) / total : 0,
                     scale: largest > 0 ? value(tally) / largest : 0,
@@ -171,6 +190,7 @@ enum HistoryBreakdown {
     /// always last.
     private static func precedes(_ lhs: BreakdownItem, _ rhs: BreakdownItem, metric: HistoryChartMetric) -> Bool {
         if (lhs.subject == .otherModels) != (rhs.subject == .otherModels) { return rhs.subject == .otherModels }
+        if metric == .total, let a = lhs.tokens, let b = rhs.tokens, a != b { return a > b }
         if metric == .cost, lhs.cost.microUsd != rhs.cost.microUsd { return lhs.cost.microUsd > rhs.cost.microUsd }
         if metric == .traffic, let a = lhs.traffic?.sum, let b = rhs.traffic?.sum, a != b { return a > b }
         if metric == .traffic, (lhs.traffic == nil) != (rhs.traffic == nil) { return lhs.traffic != nil }
