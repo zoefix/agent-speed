@@ -38,5 +38,6 @@ public sealed record EdgeHandleLook(OrbAppearance Appearance, bool Solid = false
 
     private double BodyAlpha => Solid ? 1 : Tokens.BodyAlpha;
 
-    public Rgba Fill(double heat) => Contrast?.Highlight ?? HeatPalette.Sample(heat);
+    /// <summary>The heat color, on the light body darkened like the title label so that it stands out.</summary>
+    public Rgba Fill(double heat) => Contrast?.Highlight ?? Tokens.TierLabel(heat);
 }

@@ -24,9 +24,20 @@ public class EdgeHandleLookTests
         Assert.Equal(tokens.ShadowColor, look.Shadow);
         Assert.Equal(tokens.UnlitSegment, look.Track);
         Assert.Equal(tokens.SecondaryText.A * 0.35, look.IdleBar.A, 6);
-        Assert.Equal(HeatPalette.Sample(0.7), look.Fill(0.7));
+        Assert.Equal(tokens.TierLabel(0.7), look.Fill(0.7));
         Assert.Equal(0, look.Outline.A);
         Assert.True(look.Glow > 0);
+    }
+
+    [Fact]
+    public void TheBarStandsOutOnALightBodyToo()
+    {
+        Assert.Equal(HeatPalette.Sample(1), new EdgeHandleLook(OrbAppearance.Dark).Fill(1));
+        var light = new EdgeHandleLook(OrbAppearance.Light);
+        foreach (var heat in new[] { 0.0, 0.25, 0.5, 0.75, 1.0 })
+        {
+            Assert.True(Rgba.ContrastRatio(light.Fill(heat), OrbTokens.For(OrbAppearance.Light).BodyTop) >= 3, $"at heat {heat}");
+        }
     }
 
     [Fact]

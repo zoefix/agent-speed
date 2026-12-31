@@ -526,8 +526,8 @@ the pointer goes to the handle. With the switch off nothing below applies: snapp
   multiplied by the window's opacity, but neither by *fade when idle* nor by the dim of an unavailable orb. It lies
   directly above its window, on the same level and Spaces, so what covers the window covers the handle.
 - **Live bar**: in the middle of the pill and along the edge, 3 pt wide and 28 pt long: a track in the unlit token,
-  filled from its center outwards to `h` of its length (at least a 3 pt dot) in the heat color, from the overdrive
-  tier up with a soft glow of that color. In the idle tier it is a neutral bar, the secondary label at 35 %, without
+  filled from its center outwards to `h` of its length (at least a 3 pt dot) in the heat color, on a light body
+  darkened like the title label, from the overdrive tier up with a soft glow of that color. In the idle tier it is a neutral bar, the secondary label at 35 %, without
   motion. So a tucked window still tells at a glance whether its agents run and how fast. The bar changes at most
   twice a second, each time by a 0.45 s ease-out tween of the compositor at 30 fps at most; otherwise there are no
   frames.
