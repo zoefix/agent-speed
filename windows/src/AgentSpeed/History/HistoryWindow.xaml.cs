@@ -18,7 +18,7 @@ using AgentSpeed.Theme;
 namespace AgentSpeed.History;
 
 /// <summary>
-/// The Usage History window (DESIGN 4b, DESIGN 9): summary cards, the daily chart of output or cost (or one day's
+/// The Usage History window (DESIGN 4b, DESIGN 9): summary cards, the daily chart of the chosen metric (or one day's
 /// breakdown) and the daily table of one range.
 /// </summary>
 internal sealed partial class HistoryWindow : Window
@@ -230,9 +230,10 @@ internal sealed partial class HistoryWindow : Window
                 _ => ChartTexts.TokenAxis,
             };
             var range = _model.Range;
+            var total = _model.Bars.Metric == HistoryChartMetric.Total;
             var texts = new ChartTexts(loc.Culture, loc["unit.tokS"], loc["history.inProgress"],
                 (day, withYear) => HistoryText.Month(day, withYear, loc), day => HistoryText.MonthDay(day, loc),
-                day => HistoryText.Accessible(day, today, loc, money), axis)
+                day => HistoryText.Accessible(day, today, loc, money, total), axis)
             {
                 NotRecorded = loc["history.traffic.notRecorded"],
                 TrafficAccessible = index => HistoryTooltipText.AccessibleTraffic(range.DayAt(index), _model.TrafficAt(range.DayAt(index)), today, loc),
@@ -307,6 +308,7 @@ internal sealed partial class HistoryWindow : Window
             ActivityMinutes.IsChecked = _model.Skydive?.IsMinutes == true;
             ActivityHours.IsChecked = !ActivityMinutes.IsChecked;
             MetricOutput.IsChecked = _model.Metric == HistoryChartMetric.Output;
+            MetricTotal.IsChecked = _model.Metric == HistoryChartMetric.Total;
             MetricCost.IsChecked = _model.Metric == HistoryChartMetric.Cost;
             MetricTraffic.IsChecked = _model.Metric == HistoryChartMetric.Traffic;
         }
@@ -318,12 +320,12 @@ internal sealed partial class HistoryWindow : Window
 
     private void OnMetricChecked(object sender, RoutedEventArgs e)
     {
-        if (_syncingMetric || sender is not RadioButton { Tag: string tag } || !Enum.TryParse<HistoryChartMetric>(tag, out var metric))
+        if (_syncingMetric || sender is not RadioButton { Tag: string tag })
         {
             return;
         }
 
-        _model.SetMetric(metric);
+        _model.SetMetric(HistoryChartMetrics.Parse(tag));
     }
 
     // ---- Effort and speed ----

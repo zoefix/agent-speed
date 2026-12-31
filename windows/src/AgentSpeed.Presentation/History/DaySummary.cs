@@ -2,9 +2,23 @@ using AgentSpeed.Core;
 
 namespace AgentSpeed.Presentation.History;
 
-/// <summary>One source's output and cost on one day, for stacking the chart.</summary>
+/// <summary>One source's tokens and cost on one day, for stacking the chart.</summary>
 /// <param name="Cost">The source's cost as counted: an excluded subscription source adds nothing (METRICS 9.4).</param>
-public readonly record struct SourceOutput(SourceKind Source, long Output, long Requests = 0, HistoryCost Cost = default);
+/// <param name="Input">Input with its cache reads and writes (METRICS 3.2).</param>
+public readonly record struct SourceOutput(SourceKind Source, long Output, long Requests = 0, HistoryCost Cost = default, long Input = 0)
+{
+    /// <summary><c>total</c> of METRICS 3.2, as the share cards count tokens.</summary>
+    public long Tokens => Input + Output;
+
+    /// <summary>The source's part of a chart metric: tokens, or known micro-USD. Traffic is no part of the token days (0).</summary>
+    public long Value(HistoryChartMetric metric) => metric switch
+    {
+        HistoryChartMetric.Total => Tokens,
+        HistoryChartMetric.Cost => Cost.MicroUsd,
+        HistoryChartMetric.Traffic => 0,
+        _ => Output,
+    };
+}
 
 /// <summary>
 /// One calendar day of usage for the selected source, or summed over every source (METRICS 8). Speeds are always
@@ -12,7 +26,7 @@ public readonly record struct SourceOutput(SourceKind Source, long Output, long 
 /// </summary>
 /// <param name="Peak">Highest stored live peak of the day; only days observed live have one.</param>
 /// <param name="Models">Every model of the day, most output first.</param>
-/// <param name="Sources">Output and cost per source (non-zero output or requests only), in source order, for stacking.</param>
+/// <param name="Sources">Tokens and cost per source (those with tokens, requests or cost only), in source order, for stacking.</param>
 public sealed record DaySummary(
     DateOnly Day,
     long Requests,
@@ -51,6 +65,9 @@ public sealed record DaySummary(
     /// <summary>The day has token usage or measured spending; a day listed only for its traffic has none.</summary>
     public bool HasUsage => Requests > 0 || Output > 0 || Input > 0 || TotalCost?.CostMicroUsd > 0;
 
+    /// <summary><c>total</c> of METRICS 3.2 over the day: input (incl. cache) and output.</summary>
+    public long Tokens => Input + Output;
+
     /// <summary>A day with agent traffic but no token usage (DESIGN 10): listed, every token figure 0.</summary>
     public static DaySummary TrafficOnly(DateOnly day) => new(day, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, [], []);
 
@@ -60,35 +77,35 @@ public sealed record DaySummary(
     /// <summary>Share of input served from the cache (cachedInput ÷ input).</summary>
     public double? CacheHitRatio => Input > 0 ? Math.Clamp((double)CachedInput / Input, 0, 1) : null;
 
-    public long OutputOf(SourceKind source)
-    {
-        foreach (var entry in Sources)
-        {
-            if (entry.Source == source)
-            {
-                return entry.Output;
-            }
-        }
+    public long OutputOf(SourceKind source) => ValueOf(source, HistoryChartMetric.Output);
 
-        return 0;
-    }
+    public long TokensOf(SourceKind source) => ValueOf(source, HistoryChartMetric.Total);
 
     /// <summary>The counted, known cost of <paramref name="source"/> (0 when excluded or unpriced).</summary>
-    public long CostMicroUsdOf(SourceKind source)
+    public long CostMicroUsdOf(SourceKind source) => ValueOf(source, HistoryChartMetric.Cost);
+
+    /// <summary>The part <paramref name="source"/> has in the day's value of a chart metric (0 without one).</summary>
+    public long ValueOf(SourceKind source, HistoryChartMetric metric)
     {
         foreach (var entry in Sources)
         {
             if (entry.Source == source)
             {
-                return entry.Cost.MicroUsd;
+                return entry.Value(metric);
             }
         }
 
         return 0;
     }
 
-    /// <summary>The day's value of a chart metric: output tokens, or known micro-USD.</summary>
-    public double Value(HistoryChartMetric metric) => metric == HistoryChartMetric.Cost ? Cost.MicroUsd : Output;
+    /// <summary>The day's value of a chart metric: output or total tokens, known micro-USD, or bytes.</summary>
+    public double Value(HistoryChartMetric metric) => metric switch
+    {
+        HistoryChartMetric.Total => Tokens,
+        HistoryChartMetric.Cost => Cost.MicroUsd,
+        HistoryChartMetric.Traffic => Traffic?.Shown.Sum ?? 0,
+        _ => Output,
+    };
 
     /// <summary>A model's cost as counted; null for a model the day does not have.</summary>
     public ModelCost? CostOf(string model) => ModelCosts.TryGetValue(model, out var cost) ? cost : null;

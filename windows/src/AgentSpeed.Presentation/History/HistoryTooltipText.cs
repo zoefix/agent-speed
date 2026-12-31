@@ -7,7 +7,7 @@ namespace AgentSpeed.Presentation.History;
 
 /// <summary>A line of the chart's hover card.</summary>
 /// <param name="Source">The source of an indented per-source line (drawn with its color dot).</param>
-/// <param name="Strong">The value the chart shows (output, or cost for the cost metric).</param>
+/// <param name="Strong">The value the chart shows.</param>
 /// <param name="IsNote">A small explanatory line under the one before it (the label is the whole text).</param>
 public sealed record TooltipRow(string Label, string Value, SourceKind? Source = null, bool Strong = false, bool IsNote = false);
 
@@ -23,8 +23,9 @@ public sealed record TooltipContent(
     IReadOnlyList<TooltipModelRow> Models);
 
 /// <summary>
-/// The chart's hover card (DESIGN 4b item 3, DESIGN 9): the chart's metric first with its split by source, the day's other
-/// figures, always a cost line, and the top three models with their share and cost.
+/// The chart's hover card (DESIGN 4b item 3, DESIGN 9): the chart's metric first with its split by source (the total then
+/// followed by its input and output), the day's other figures, always a cost line, and the top three models with their share
+/// of the output and cost.
 /// </summary>
 public static class HistoryTooltipText
 {
@@ -38,20 +39,28 @@ public static class HistoryTooltipText
         ArgumentNullException.ThrowIfNull(money);
         ArgumentNullException.ThrowIfNull(loc);
         var cost = metric == HistoryChartMetric.Cost;
+        var output = new TooltipRow(loc["history.table.output"], SpeedFormat.Tokens(day.Output));
+        var input = new TooltipRow(loc["history.table.input"], SpeedFormat.Tokens(day.Input));
         var rows = new List<TooltipRow>();
-        if (cost)
+        switch (metric)
         {
-            AddCost(rows, day, money, loc, strong: true);
-            AddSources(rows, day, order, allSources, metric, money, loc);
-            rows.Add(new TooltipRow(loc["history.table.output"], SpeedFormat.Tokens(day.Output)));
-        }
-        else
-        {
-            rows.Add(new TooltipRow(loc["history.table.output"], SpeedFormat.Tokens(day.Output), Strong: true));
-            AddSources(rows, day, order, allSources, metric, money, loc);
+            case HistoryChartMetric.Total:
+                rows.Add(new TooltipRow(loc["history.table.total"], SpeedFormat.Tokens(day.Tokens), Strong: true));
+                AddSources(rows, day, order, allSources, metric, money, loc);
+                rows.AddRange([input, output]);
+                break;
+            case HistoryChartMetric.Cost:
+                AddCost(rows, day, money, loc, strong: true);
+                AddSources(rows, day, order, allSources, metric, money, loc);
+                rows.AddRange([output, input]);
+                break;
+            default:
+                rows.Add(output with { Strong = true });
+                AddSources(rows, day, order, allSources, metric, money, loc);
+                rows.Add(input);
+                break;
         }
 
-        rows.Add(new TooltipRow(loc["history.table.input"], SpeedFormat.Tokens(day.Input)));
         rows.Add(new TooltipRow(loc["history.table.requests"], HistoryText.FullNumber(day.Requests, loc)));
         rows.Add(new TooltipRow(loc["history.table.speed"], HistoryText.Speed(day.AverageSpeed, loc)));
         if (day.Peak is { } peak)
@@ -68,7 +77,9 @@ public static class HistoryTooltipText
             .Select(m =>
             {
                 var share = day.Output > 0 ? (double)m.Output / day.Output : 0;
-                var speed = !cost && m.AverageSpeed is { } value && double.IsFinite(value) && value > 0 ? HistoryText.Speed(value, loc) : string.Empty;
+                var speed = metric == HistoryChartMetric.Output && m.AverageSpeed is { } value && double.IsFinite(value) && value > 0
+                    ? HistoryText.Speed(value, loc)
+                    : string.Empty;
                 return new TooltipModelRow(m.Model, share, HistoryText.Percent(share), speed,
                     HistoryText.ModelCostText(day.CostOf(m.Model), money, loc));
             })
@@ -148,7 +159,7 @@ public static class HistoryTooltipText
 
         var cost = metric == HistoryChartMetric.Cost;
         var parts = order
-            .Select(source => (Source: source, Value: cost ? day.CostMicroUsdOf(source) : day.OutputOf(source)))
+            .Select(source => (Source: source, Value: day.ValueOf(source, metric)))
             .Where(p => p.Value > 0)
             .ToArray();
         if (parts.Length < 2)

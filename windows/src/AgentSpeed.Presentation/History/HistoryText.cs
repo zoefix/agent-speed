@@ -236,16 +236,22 @@ public static class HistoryText
         return string.Join(loc["win.history.a11y.join"], parts.Where(p => !string.IsNullOrEmpty(p)));
     }
 
-    /// <summary>Everything a day holds, as one sentence for screen readers; with <paramref name="money"/>, its cost too.</summary>
-    public static string Accessible(DaySummary day, DateOnly today, Localizer loc, HistoryMoney? money = null)
+    /// <summary>
+    /// Everything a day holds, as one sentence for screen readers; with <paramref name="money"/>, its cost too, and with
+    /// <paramref name="total"/> (the chart shows the total) the total first, then the input and the output it adds up.
+    /// </summary>
+    public static string Accessible(DaySummary day, DateOnly today, Localizer loc, HistoryMoney? money = null, bool total = false)
     {
         ArgumentNullException.ThrowIfNull(day);
         ArgumentNullException.ThrowIfNull(loc);
         var title = day.Day == today ? $"{LongDate(day.Day, loc)} {loc["history.inProgress"]}" : LongDate(day.Day, loc);
+        var output = Labelled(loc["history.table.output"], SpeedFormat.Tokens(day.Output), loc);
+        var input = Labelled(loc["history.table.input"], SpeedFormat.Tokens(day.Input), loc);
         var parts = new List<string>
         {
-            Labelled(loc["history.table.output"], SpeedFormat.Tokens(day.Output), loc),
-            Labelled(loc["history.table.input"], SpeedFormat.Tokens(day.Input), loc),
+            total ? Labelled(loc["history.table.total"], SpeedFormat.Tokens(day.Tokens), loc) : string.Empty,
+            total ? input : output,
+            total ? output : input,
             money is null ? string.Empty : Labelled(loc["history.table.cost"], SpokenCost(day.Cost, money, loc), loc),
             Labelled(loc["history.table.requests"], FullNumber(day.Requests, loc), loc),
             Labelled(loc["history.table.cacheHit"], Percent(day.CacheHitRatio), loc),
@@ -281,14 +287,16 @@ public static class HistoryText
 
     /// <summary>
     /// The values of one breakdown bar: <c>輸出：312,345，費用：4.20 美元，佔比：38%，平均速度：88.2 tok/s，請求：151</c> (the cost
-    /// only with <paramref name="money"/>).
+    /// only with <paramref name="money"/>; with <paramref name="total"/>, a source's total and input before the output).
     /// </summary>
-    public static string BreakdownValue(BreakdownRow row, Localizer loc, HistoryMoney? money = null)
+    public static string BreakdownValue(BreakdownRow row, Localizer loc, HistoryMoney? money = null, bool total = false)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(loc);
         return JoinParts(
         [
+            total && row.Tokens is { } tokens ? Labelled(loc["history.table.total"], FullNumber(tokens, loc), loc) : string.Empty,
+            total && row.Input is { } input ? Labelled(loc["history.table.input"], FullNumber(input, loc), loc) : string.Empty,
             Labelled(loc["history.table.output"], FullNumber(row.Output, loc), loc),
             money is null ? string.Empty : Labelled(loc["history.table.cost"], SpokenCost(row.Cost, money, loc), loc),
             row.Traffic is { } traffic ? Labelled(loc["history.table.traffic"], HistoryTrafficText.Spoken(traffic, loc), loc) : string.Empty,
@@ -307,8 +315,8 @@ public static class HistoryText
     }
 
     /// <summary>One breakdown bar for screen readers: its name, then its values.</summary>
-    public static string Accessible(BreakdownRow row, Localizer loc, HistoryMoney? money = null) =>
-        Labelled(BreakdownName(row, loc), BreakdownValue(row, loc, money), loc);
+    public static string Accessible(BreakdownRow row, Localizer loc, HistoryMoney? money = null, bool total = false) =>
+        Labelled(BreakdownName(row, loc), BreakdownValue(row, loc, money, total), loc);
 
     /// <summary>Source names in source order, joined with <c>list.separator</c>.</summary>
     public static string SourceList(IEnumerable<SourceKind> sources, Localizer loc)

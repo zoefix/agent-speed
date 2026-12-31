@@ -61,8 +61,8 @@ internal enum ChartTransition
 internal readonly record struct ChartHover(int? Index, bool Pointer);
 
 /// <summary>
-/// Daily output bars (stacked by source) with the average-speed line on a second axis (DESIGN 4b, item 3), daily cost
-/// bars on a money axis without the speed line (DESIGN 9), or mirrored traffic bars, download above the axis and upload
+/// Daily output bars (stacked by source) with the average-speed line on a second axis (DESIGN 4b, item 3), daily total or
+/// cost bars (on a money axis, DESIGN 9) without the speed line, or mirrored traffic bars, download above the axis and upload
 /// below it (DESIGN 10). Drawn into three layers so hovering never redraws the bars: the slot highlight behind, the
 /// chart, and the crosshair in front.
 /// </summary>
@@ -290,7 +290,7 @@ internal sealed class HistoryChart : FrameworkElement
             _fromBelow = previousMax > 0 ? previousBelow : _targetBelow;
             if (metricChanged && previousMax > 0)
             {
-                // Output, cost and traffic share no unit: the old bars start from their heights on the new scale.
+                // The metrics share no scale: the old bars start from their heights on the new one.
                 var factor = _targetMax / previousMax;
                 _from = previousShown.Scaled(factor);
                 _fromMax = _targetMax;

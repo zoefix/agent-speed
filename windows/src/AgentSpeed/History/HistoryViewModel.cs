@@ -62,6 +62,8 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     private bool _isInProgress;
     private string _chartTitle = string.Empty;
     private bool _hasBreakdown;
+    private BreakdownColumns _breakdownLayout = BreakdownColumns.Standard;
+    private bool _showsModelNote;
     private HistoryChartMetric _metric = HistoryChartMetric.Output;
     private bool _includeSubscriptions;
     private bool _offersSubscriptions;
@@ -213,7 +215,13 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>The single day has bars to show (a day with input but no output has none).</summary>
     public bool HasBreakdown { get => _hasBreakdown; private set => Set(ref _hasBreakdown, value); }
 
-    /// <summary>What the chart and the breakdown measure (DESIGN 9: <c>history.chart.output</c> | <c>history.chart.cost</c>).</summary>
+    /// <summary>The breakdown's columns: the total has one while the bars measure it.</summary>
+    public BreakdownColumns BreakdownLayout { get => _breakdownLayout; private set => Set(ref _breakdownLayout, value); }
+
+    /// <summary>The total is chosen over models, which are sized by output: the history has no input per model.</summary>
+    public bool ShowsModelNote { get => _showsModelNote; private set => Set(ref _showsModelNote, value); }
+
+    /// <summary>What the chart and the breakdown measure (DESIGN 4b, item 3).</summary>
     public HistoryChartMetric Metric => _metric;
 
     /// <summary><c>來源分布</c> / <c>模型分布</c> beside the metric control for one day; empty for several days.</summary>
@@ -222,7 +230,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>The chart's accessible name: the metric it draws.</summary>
     public string ChartName { get => _chartName; private set => Set(ref _chartName, value); }
 
-    /// <summary>The speed line's key: only for the daily output chart (the cost chart has no speed line).</summary>
+    /// <summary>The speed line's key: only for the daily output chart (the others have no speed line).</summary>
     public bool ShowsSpeedKey { get => _showsSpeedKey; private set => Set(ref _showsSpeedKey, value); }
 
     /// <summary>At least one source is marked as a subscription: the toolbar offers <c>history.includeSubscriptions</c>.</summary>
@@ -601,7 +609,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         ChartSpeedUnit = _loc["unit.tokS"];
         OffersSubscriptions = options.OffersSubscriptionToggle;
         ShowsSpeedKey = !Range.IsSingleDay && _metric == HistoryChartMetric.Output;
-        ChartName = _loc[HistoryChartMetrics.TitleKey(_metric)];
+        ChartName = _loc[HistoryChartMetrics.NameKey(_metric)];
         UpdateBreakdown(DayBreakdown.For(usage, Range, _source, _metric, excluded, TrafficAt(Range.Start)), rebuild: kind == HistoryUpdate.Filter);
         UpdateModes(rebuild: false);
 
@@ -663,6 +671,9 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         ChartTitle = _loc[breakdown?.TitleKey ?? HistoryChartMetrics.TitleKey(_metric)];
         BreakdownTitle = breakdown is null ? string.Empty : _loc[breakdown.TitleKey];
         HasBreakdown = breakdown is { Rows.Count: > 0 };
+        var total = breakdown?.Measure == HistoryChartMetric.Total;
+        BreakdownLayout = total ? BreakdownColumns.WithTotal : BreakdownColumns.Standard;
+        ShowsModelNote = HasBreakdown && _metric == HistoryChartMetric.Total && !total;
         if (rebuild || breakdown is null)
         {
             Breakdown.Clear();
@@ -688,7 +699,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
                 Breakdown.Move(at, i);
             }
 
-            view.Apply(row, breakdown.Kind, inProgress, _loc, Money, _metric == HistoryChartMetric.Traffic);
+            view.Apply(row, breakdown.Kind, inProgress, _loc, Money, _metric == HistoryChartMetric.Traffic, total);
         }
 
         foreach (var stale in existing.Values)
@@ -728,7 +739,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Open a range with no token usage on its recorded charge or agent traffic. An explicit metric
-    /// selection remains available, including output, even if its chart is empty.
+    /// selection remains available, including output and total, even if its chart is empty.
     /// </summary>
     private void FollowUsage()
     {
@@ -736,7 +747,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        if (_metric == HistoryChartMetric.Output && ShowSkydiveSummary && Days.Any(d => d.Cost.MicroUsd > 0))
+        if ((_metric is HistoryChartMetric.Output or HistoryChartMetric.Total) && ShowSkydiveSummary && Days.Any(d => d.Cost.MicroUsd > 0))
         {
             SetMetric(HistoryChartMetric.Cost);
         }
