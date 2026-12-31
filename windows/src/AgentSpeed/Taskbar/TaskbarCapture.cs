@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AgentSpeed.Interop;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Orb;
 
 namespace AgentSpeed.Taskbar;
@@ -20,13 +21,15 @@ internal static class TaskbarCapture
         var scene = new BarScene { Redline = redline };
         scene.SetTarget(value, tier);
         scene.Snap();
-        var width = Math.Max(1, renderer.MeasureLength(state, pixels, vertical: false));
+        var sizeFactor = TaskbarSizes.Factor(state.Size, BarHeight, renderer.Extent(state, vertical: false));
+        var width = Math.Max(1, renderer.MeasureLength(state, pixels * sizeFactor, vertical: false));
         var height = (int)Math.Ceiling(BarHeight * pixels);
         var buffer = new byte[width * height * 4];
         var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
         try
         {
-            renderer.Render(state, scene, width, height, pixels, vertical: false, hovered: false, pressed: false, handle.AddrOfPinnedObject(), buffer.Length);
+            renderer.Render(state, scene, width, height, pixels * sizeFactor, vertical: false, hovered: false, pressed: false,
+                handle.AddrOfPinnedObject(), buffer.Length, sizeFactor);
         }
         finally
         {

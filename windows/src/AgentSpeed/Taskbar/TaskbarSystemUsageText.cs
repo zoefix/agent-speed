@@ -56,7 +56,7 @@ internal sealed class TaskbarSystemUsageText
         var capHeight = (_face.CapsHeight > 0 ? _face.CapsHeight : 0.7) * TextSize;
         var first = Snap(centerY - Pitch / 2 + capHeight / 2, scale);
         DrawLine(dc, block.CpuLabel, block.Cpu, block.CpuUnknown, block.CpuCritical, left, numberRight, first, scale);
-        DrawLine(dc, block.MemoryLabel, block.Memory, block.MemoryUnknown, block.MemoryCritical, left, numberRight, first + Pitch, scale);
+        DrawLine(dc, block.MemoryLabel, block.Memory, block.MemoryUnknown, block.MemoryCritical, left, numberRight, Snap(first + Pitch, scale), scale);
     }
 
     private void DrawLine(DrawingContext dc, string label, string number, bool unknown, bool critical, double left, double numberRight,

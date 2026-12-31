@@ -6,6 +6,7 @@ using AgentSpeed.Core;
 using AgentSpeed.Cost;
 using AgentSpeed.Presentation.Heat;
 using AgentSpeed.Presentation.Formatting;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings;
 using AgentSpeed.Presentation.Titles;
@@ -423,6 +424,13 @@ internal sealed class SettingsViewModel : ObservableObject
     {
         get => (int)S.BarMode;
         set => Apply(s => s with { BarMode = (BarDisplayMode)value });
+    }
+
+    /// <summary><c>settings.taskbar.size</c>: compact, standard or large (DESIGN 3, Size).</summary>
+    public int TaskbarSizeIndex
+    {
+        get => (int)S.TaskbarSize;
+        set => Apply(s => s with { TaskbarSize = (TaskbarSize)value });
     }
 
     public bool BarColoredGlyph

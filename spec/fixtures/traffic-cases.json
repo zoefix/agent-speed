@@ -1279,6 +1279,59 @@
         "node",
         "/Users/dev/src/minimax-code/dist/cli.js"
        ]
+      },
+      {
+       "pid": 2100,
+       "ppid": 1,
+       "start": 12000,
+       "exe": "/Applications/Alma.app/Contents/MacOS/Alma",
+       "args": [
+        "/Applications/Alma.app/Contents/MacOS/Alma"
+       ],
+       "bundle": "com.yetone.alma"
+      },
+      {
+       "pid": 2101,
+       "ppid": 2100,
+       "start": 12010,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/go/alma-server",
+       "args": [
+        "/Applications/Alma.app/Contents/Resources/alma-server/go/alma-server",
+        "--port",
+        "23001"
+       ]
+      },
+      {
+       "pid": 2102,
+       "ppid": 2101,
+       "start": 12020,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/runtime/alma-server",
+       "args": [
+        "/Applications/Alma.app/Contents/Resources/alma-server/runtime/alma-server",
+        "/Applications/Alma.app/Contents/Resources/alma-server/server.mjs"
+       ]
+      },
+      {
+       "pid": 2103,
+       "ppid": 2102,
+       "start": 12030,
+       "exe": "/bin/zsh",
+       "args": [
+        "/bin/zsh",
+        "-c",
+        "pnpm test"
+       ]
+      },
+      {
+       "pid": 2104,
+       "ppid": 2102,
+       "start": 12040,
+       "exe": "/Users/dev/.local/share/claude/versions/2.1.308",
+       "args": [
+        "claude",
+        "--output-format",
+        "stream-json"
+       ]
       }
      ]
     }
@@ -1407,7 +1460,11 @@
      "2000": "minimaxCode/agent",
      "2001": "minimaxCode/tool",
      "2002": "minimaxCode/agent",
-     "2003": null
+     "2003": null,
+     "2101": "alma/agent",
+     "2102": "alma/self",
+     "2103": "alma/tool",
+     "2104": "claudeCode/agent"
     }
    }
   },
@@ -1943,6 +2000,35 @@
         "-Command",
         "npm test"
        ]
+      },
+      {
+       "pid": 2100,
+       "ppid": 4,
+       "start": 12000,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Alma\\Alma.exe",
+       "args": [
+        "Alma.exe"
+       ]
+      },
+      {
+       "pid": 2101,
+       "ppid": 2100,
+       "start": 12010,
+       "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\Alma\\alma-server\\go\\alma-server.exe",
+       "args": [
+        "alma-server.exe"
+       ]
+      },
+      {
+       "pid": 2102,
+       "ppid": 2101,
+       "start": 12020,
+       "exe": "C:\\Windows\\System32\\cmd.exe",
+       "args": [
+        "cmd.exe",
+        "/c",
+        "npm test"
+       ]
       }
      ]
     }
@@ -2005,7 +2091,9 @@
      "1900": "commandCode/agent",
      "1901": "commandCode/tool",
      "2000": "minimaxCode/agent",
-     "2001": "minimaxCode/tool"
+     "2001": "minimaxCode/tool",
+     "2101": "alma/agent",
+     "2102": "alma/tool"
     }
    }
   },
@@ -2786,6 +2874,37 @@
         "-c",
         "make"
        ]
+      },
+      {
+       "pid": 300,
+       "ppid": 1,
+       "start": 12000,
+       "exe": "/opt/alma-server/go/alma-server",
+       "args": [
+        "/opt/alma-server/go/alma-server",
+        "--host",
+        "0.0.0.0"
+       ]
+      },
+      {
+       "pid": 301,
+       "ppid": 300,
+       "start": 12010,
+       "exe": "/usr/bin/bash",
+       "args": [
+        "/usr/bin/bash",
+        "-c",
+        "make"
+       ]
+      },
+      {
+       "pid": 302,
+       "ppid": 1,
+       "start": 12020,
+       "exe": "/usr/bin/alma",
+       "args": [
+        "alma"
+       ]
       }
      ]
     }
@@ -2802,7 +2921,9 @@
      "111": "openbitfun/tool",
      "120": null,
      "200": "minimaxCode/agent",
-     "201": "minimaxCode/tool"
+     "201": "minimaxCode/tool",
+     "300": "alma/agent",
+     "301": "alma/tool"
     }
    }
   },
@@ -5482,6 +5603,259 @@
       "1": null,
       "7000": null,
       "7001": null
+     }
+    }
+   }
+  ]
+ },
+ "piDesktop": {
+  "_comment": "Cases of PI-Desktop, part of the source `pi` (METRICS 10.5). Same shape as `cases`; checked by spec/tools/traffic.py.",
+  "cases": [
+   {
+    "platform": "macos",
+    "home": "/Users/dev",
+    "name": "classify-pi-desktop-macos",
+    "_comment": "The app's own executable is an app process, except the one that runs the sidecar script (the model requests); the Rust host runs the tools. The sidecar script on a Node outside pi-host is not a row.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 1,
+        "ppid": 0,
+        "start": 0,
+        "exe": "/sbin/launchd"
+       },
+       {
+        "pid": 100,
+        "ppid": 1,
+        "start": 1000,
+        "exe": "/Applications/PI-Desktop.app/Contents/MacOS/PI-Desktop",
+        "args": [
+         "PI-Desktop"
+        ]
+       },
+       {
+        "pid": 101,
+        "ppid": 100,
+        "start": 1100,
+        "exe": "/Applications/PI-Desktop.app/Contents/Frameworks/PI-Desktop Helper (Renderer).app/Contents/MacOS/PI-Desktop Helper (Renderer)"
+       },
+       {
+        "pid": 102,
+        "ppid": 100,
+        "start": 1200,
+        "exe": "/Applications/PI-Desktop.app/Contents/MacOS/PI-Desktop",
+        "args": [
+         "/Applications/PI-Desktop.app/Contents/MacOS/PI-Desktop",
+         "/Applications/PI-Desktop.app/Contents/Resources/agent-runtime/sidecar.js"
+        ]
+       },
+       {
+        "pid": 103,
+        "ppid": 100,
+        "start": 1300,
+        "exe": "/Applications/PI-Desktop.app/Contents/Resources/bin/pi-desktop-host-core"
+       },
+       {
+        "pid": 104,
+        "ppid": 103,
+        "start": 1400,
+        "exe": "/bin/bash"
+       },
+       {
+        "pid": 105,
+        "ppid": 104,
+        "start": 1500,
+        "exe": "/usr/bin/curl"
+       },
+       {
+        "pid": 106,
+        "ppid": 102,
+        "start": 1600,
+        "exe": "/usr/bin/security"
+       },
+       {
+        "pid": 110,
+        "ppid": 1,
+        "start": 2000,
+        "exe": "/opt/homebrew/bin/node",
+        "args": [
+         "node",
+         "/Users/dev/work/other/agent-runtime/sidecar.js"
+        ]
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "1": null,
+      "100": null,
+      "101": null,
+      "102": "pi/agent",
+      "103": "pi/agent",
+      "104": "pi/tool",
+      "105": "pi/tool",
+      "106": "pi/tool",
+      "110": null
+     }
+    }
+   },
+   {
+    "platform": "windows",
+    "home": "C:\\Users\\dev",
+    "env": {
+     "LOCALAPPDATA": "C:\\Users\\dev\\AppData\\Local",
+     "APPDATA": "C:\\Users\\dev\\AppData\\Roaming"
+    },
+    "name": "classify-pi-desktop-windows",
+    "_comment": "Names compare case-insensitively; `--use-system-ca` stands before the sidecar script.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 4,
+        "ppid": 0,
+        "start": 0,
+        "exe": "System"
+       },
+       {
+        "pid": 200,
+        "ppid": 4,
+        "start": 1000,
+        "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\PI-Desktop\\PI-Desktop.exe",
+        "args": [
+         "PI-Desktop.exe"
+        ]
+       },
+       {
+        "pid": 201,
+        "ppid": 200,
+        "start": 1100,
+        "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\PI-Desktop\\PI-Desktop.exe",
+        "args": [
+         "PI-Desktop.exe",
+         "--type=renderer"
+        ]
+       },
+       {
+        "pid": 202,
+        "ppid": 200,
+        "start": 1200,
+        "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\PI-Desktop\\pi-desktop.exe",
+        "args": [
+         "PI-Desktop.exe",
+         "--use-system-ca",
+         "C:\\Users\\dev\\AppData\\Local\\Programs\\PI-Desktop\\resources\\agent-runtime\\sidecar.js"
+        ]
+       },
+       {
+        "pid": 203,
+        "ppid": 200,
+        "start": 1300,
+        "exe": "C:\\Users\\dev\\AppData\\Local\\Programs\\PI-Desktop\\resources\\bin\\pi-desktop-host-core.exe"
+       },
+       {
+        "pid": 204,
+        "ppid": 203,
+        "start": 1400,
+        "exe": "C:\\Program Files\\Git\\bin\\bash.exe"
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "4": null,
+      "200": null,
+      "201": null,
+      "202": "pi/agent",
+      "203": "pi/agent",
+      "204": "pi/tool"
+     }
+    }
+   },
+   {
+    "platform": "linux",
+    "home": "/home/dev",
+    "name": "classify-pi-desktop-linux",
+    "_comment": "The desktop app's executable is `pi-desktop`; pi-host, the headless runtime, starts the sidecar script and the Rust host from its own folder and is itself no row.",
+    "samples": [
+     {
+      "t": 1792490400000,
+      "processes": [
+       {
+        "pid": 1,
+        "ppid": 0,
+        "start": 0,
+        "exe": "/usr/lib/systemd/systemd"
+       },
+       {
+        "pid": 300,
+        "ppid": 1,
+        "start": 1000,
+        "exe": "/opt/PI-Desktop/pi-desktop",
+        "args": [
+         "/opt/PI-Desktop/pi-desktop"
+        ]
+       },
+       {
+        "pid": 301,
+        "ppid": 300,
+        "start": 1100,
+        "exe": "/opt/PI-Desktop/pi-desktop",
+        "args": [
+         "/opt/PI-Desktop/pi-desktop",
+         "--use-system-ca",
+         "/opt/PI-Desktop/resources/agent-runtime/sidecar.js"
+        ]
+       },
+       {
+        "pid": 310,
+        "ppid": 1,
+        "start": 2000,
+        "exe": "/home/dev/.pi-desktop/pi-host/pi-host-0.26.0-linux-x64/bin/node",
+        "args": [
+         "node",
+         "/home/dev/.pi-desktop/pi-host/current/pi-host.js"
+        ]
+       },
+       {
+        "pid": 311,
+        "ppid": 310,
+        "start": 2100,
+        "exe": "/home/dev/.pi-desktop/pi-host/pi-host-0.26.0-linux-x64/bin/node",
+        "args": [
+         "/home/dev/.pi-desktop/pi-host/pi-host-0.26.0-linux-x64/bin/node",
+         "/home/dev/.pi-desktop/pi-host/pi-host-0.26.0-linux-x64/agent-runtime/sidecar.js"
+        ]
+       },
+       {
+        "pid": 312,
+        "ppid": 310,
+        "start": 2200,
+        "exe": "/home/dev/.pi-desktop/pi-host/pi-host-0.26.0-linux-x64/bin/pi-desktop-host-core"
+       },
+       {
+        "pid": 313,
+        "ppid": 312,
+        "start": 2300,
+        "exe": "/usr/bin/bash"
+       }
+      ]
+     }
+    ],
+    "expected": {
+     "classes": {
+      "1": null,
+      "300": null,
+      "301": "pi/agent",
+      "310": null,
+      "311": "pi/agent",
+      "312": "pi/agent",
+      "313": "pi/tool"
      }
     }
    }

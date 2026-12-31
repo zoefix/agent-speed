@@ -68,7 +68,7 @@ internal sealed class QuotaService : IDisposable
     private const long VendorRoundMs = 15_000;
 
     private readonly Dispatcher _ui;
-    private readonly Func<QuotaSnapshot?> _codex;
+    private readonly Func<long, QuotaSnapshot?> _codex;
     private readonly object _gate = new();
     private readonly Timer _timer;
     private readonly DesktopQuotaReader _desktop;
@@ -106,9 +106,10 @@ internal sealed class QuotaService : IDisposable
     private readonly QuotaEstimator? _estimator;
     private ImmutableDictionary<QuotaEstimateKey, QuotaWindowEstimate> _estimates = ImmutableDictionary<QuotaEstimateKey, QuotaWindowEstimate>.Empty;
 
+    /// <param name="codex">The Codex snapshot shown at a time (QUOTAS 3 <i>Several accounts</i>).</param>
     /// <param name="sandboxed">The developer capture: no browser is read, the ZCode key stays in memory and no vendor is asked.</param>
     /// <param name="estimator">The quota estimate the polls feed and show (QUOTAS 10); null shows the vendor's values alone.</param>
-    public QuotaService(Dispatcher ui, Func<QuotaSnapshot?> codex, bool sandboxed = false, QuotaEstimator? estimator = null)
+    public QuotaService(Dispatcher ui, Func<long, QuotaSnapshot?> codex, bool sandboxed = false, QuotaEstimator? estimator = null)
     {
         _ui = ui;
         _codex = codex;
@@ -470,7 +471,7 @@ internal sealed class QuotaService : IDisposable
         StartVendorRound(now, inputs);
         var readings = _readings;
         var snapshots = ImmutableDictionary.CreateBuilder<SourceKind, QuotaSnapshot>();
-        if (shown.Contains(SourceKind.Codex) && _codex() is { } codex)
+        if (shown.Contains(SourceKind.Codex) && _codex(now) is { } codex)
         {
             snapshots[SourceKind.Codex] = codex;
         }

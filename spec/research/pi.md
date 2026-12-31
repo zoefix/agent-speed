@@ -61,3 +61,44 @@ file was read; the parser rules are derived from the writer's code and checked o
 | No built-in sub-agents | `README.md` 19 |
 | Installers, launcher, Node.js requirement | `README.md` 25–43; `https://pi.dev/install.sh` (launcher written by `write_managed_install_launcher`) |
 | `process.title = "pi"` | `packages/coding-agent/src/cli/setup.ts` 5 |
+
+## PI-Desktop
+
+Read from the source of `vastsa/PI-Desktop` (LGPL-3.0) at `fc88b1a897bc33767bdb6d537d8c84095b822bb2` (2026-12-31,
+v0.26.0-beta.2) and, for the fields older versions write, at the tag v0.24.0. Requested in GitHub issue #138, whose
+reporter runs 0.24.0 on Windows 11 and made a synthetic session with its totals
+(`spec/fixtures/pi-desktop/data/sessions/9f3c1a52-6c1e-4f0a-9a1d-2b7c4d5e6f70.jsonl`). No real transcript was read.
+
+- PI-Desktop runs Pi's agent loop (`@earendil-works/pi-agent-core`) in a Node sidecar and keeps its sessions itself, in
+  `<data>/sessions/<id>.jsonl`; a Rust host writes them and keeps `<data>/pi.sqlite` (projects, session settings, a
+  usage ledger per turn).
+- A row has the time its stream or tool began and durations beside it; only 0.25 and later record each request's own
+  duration, first token and stop reason (`usage.modelCall`).
+- The transcripts were chosen over the ledger: `turns.usage_json` is one merged sum per turn without a time per request.
+  The ledger has more calls (replaced attempts, silent re-runs, cache warming, code-mode calls, sub-agents'
+  compactions); METRICS 4.13 lists them as not counted.
+
+| Fact | Where (repository paths at the commit above) |
+| --- | --- |
+| Data folder `$PI_DESKTOP_DATA_DIR`, else `~/.pi-desktop`; development builds `~/.pi-desktop-dev` | `apps/desktop/electron/main/data-paths.ts` 12–90 |
+| Relocation pointer `storage-location.json` `{version, roots: {data, browser}, backups}` in Electron's app data folder; not used when the variable is set; the old folder stays as a backup | `apps/desktop/electron/main/storage/preferences.ts` 5–35; `storage/bootstrap.ts` 32, 104 |
+| `pi-host` uses `$PI_DESKTOP_DATA_DIR`, else `~/.pi-desktop` | `apps/pi-host/src/config.ts` 85 |
+| Files `<id>.jsonl`, `<id>.inflight.json`, `<id>.jsonl.layout`; retired `<id>.revisions.jsonl` | `crates/host-core/src/transcripts.rs` 7–17, 1581–1592; `transcripts/layout.rs` |
+| Header `{type:"session", schema, sessionId, createdAt}`, schema 2; `storage` when no header is known; schema 1 rewritten at the next append | `transcripts.rs` 42, 117–122, 929–1000; `transcripts/binary_migration.rs` |
+| Rows `message` `{id, role, toolName?, isError?, blocks, meta?, createdAt}`, `compaction` `{id, usage?, modelId?, createdAt, …}`, `tool_review_state` | `transcripts.rs` 47–115 |
+| `meta` and the `tool_call` block | `crates/host-core/src/sessions.rs` 425–560 (`ui_to_record`); `sessions/usage.rs` 34 |
+| Appends, updates of the last row, rewrites through a temporary file | `transcripts.rs` 929–985, 1453 (`update_message`); `transcripts/cut.rs` |
+| A fork gets new row, call and compaction ids and keeps times and usage | `sessions.rs` 956 (`clone_records_for_fork`), 1774 (`fork_session_through`) |
+| An assistant row's `createdAt` is `message_start`, reset by a retry inside the row | `packages/agent-runtime/src/runtime.ts` 8203–8262; `subagent.ts` 834 |
+| `responseDurationMs` is pi-ai's `durationMs` from the request start, else the stream; `modelStreamDurationMs` the streams' sum | `runtime.ts` 8440–8453, 8619–8660, 8863–8885 |
+| `modelCall` `{durationMs, firstTokenMs, stopReason}`, measured from the dispatch; `operationId` per request | `packages/agent-runtime/src/request-usage.ts`; `packages/shared/src/types/messages.ts` 22–54 |
+| `inputTokens` excludes caches, `outputTokens` includes reasoning, `totalTokens` is their sum with the caches | `packages/agent-runtime/src/agent-messages.ts` 66–110; `packages/shared/src/message-usage.ts` 11–16 |
+| Which rows are written, and when (assistant and tool rows at their end, a `Task` row again when its sub-agent settles) | `apps/desktop/electron/main/runtime/event-persistence.ts` 300–470 |
+| Sub-agents' rows carry the `Task` call (`parentToolCallId`); a running `Task` has `details.status` `running` | `packages/shared/src/tool-call-lineage.ts`; `packages/agent-runtime/src/background-handoff.ts` 17–25; `subagent-scheduler.ts` 38 |
+| Image requests' usage in `details.operations[].usage` | `packages/shared/src/event-usage.ts` 11–27; `apps/desktop/electron/main/services/image-generation-service.ts` 107–135 |
+| PI-Desktop's own rate `outputTokens * 1000 / durationMs` | `packages/shared/src/model-statistics.ts` 24–67 |
+| Sessions of Pi's own folder are continued there, not copied | `docs/adr/0254-native-pi-session-continuation.md` |
+| `sessions.thinking_level`, `sessions.project_id` → `projects.path` | `crates/host-core/src/db/migrations.rs` 775–790 |
+| The agent process: the app's executable as Node on `agent-runtime/sidecar.js` (`--use-system-ca` first on Windows and Linux); the Rust host `pi-desktop-host-core` runs the tools | `apps/desktop/electron/main/agent-sidecar.ts` 20–90; `docs/spec/03-runtime/07-process-model.md` 1–30, 356 |
+| `pi-host` on a server: `~/.pi-desktop/pi-host/pi-host-<version>-<platform>/` | `apps/desktop/electron/main/remote/pi-host-release.ts` 77; `pi-host-bootstrap-script.ts` 110, 211 |
+| 0.24.0 writes `operationId` and the `meta` durations but no `modelCall`, and has pi-ai 1.5.2 | the same files at the tag v0.24.0 |

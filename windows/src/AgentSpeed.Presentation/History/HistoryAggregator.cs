@@ -205,6 +205,7 @@ public static class HistoryAggregator
             sources[record.Source] = previous with
             {
                 Output = previous.Output + Math.Max(0, record.Totals.Output),
+                Input = previous.Input + Math.Max(0, record.Totals.Input),
                 Requests = previous.Requests + recordRequests,
                 Cost = previous.Cost.Add(counted),
             };
@@ -257,7 +258,7 @@ public static class HistoryAggregator
             .ThenBy(m => m.Model, StringComparer.Ordinal)
             .ToArray();
         var sourceList = sources.Values
-            .Where(s => s.Output > 0 || s.Requests > 0 || s.Cost.MicroUsd > 0)
+            .Where(s => s.Tokens > 0 || s.Requests > 0 || s.Cost.MicroUsd > 0)
             .OrderBy(s => s.Source)
             .ToArray();
         // A model only subscription sources used has no counted requests (its cost reads cost.subscription.tag).

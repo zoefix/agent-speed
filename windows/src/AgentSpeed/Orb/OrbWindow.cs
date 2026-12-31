@@ -10,11 +10,14 @@ using AgentSpeed.Interop;
 using AgentSpeed.Orb.Render;
 using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Motion;
+using AgentSpeed.Presentation.Tuck;
+using AgentSpeed.Tuck;
 
 namespace AgentSpeed.Orb;
 
 /// <summary>Window options of one orb (DESIGN 2b, per orb).</summary>
-internal readonly record struct OrbWindowOptions(bool AlwaysOnTop, bool ClickThrough, bool FadeWhenIdle, bool HideWhenIdle, bool Dimmed, bool ReduceMotion);
+internal readonly record struct OrbWindowOptions(bool AlwaysOnTop, bool ClickThrough, bool FadeWhenIdle, bool HideWhenIdle, bool Dimmed, bool ReduceMotion,
+    bool TuckAtEdge = false);
 
 /// <summary>
 /// One floating orb window drawn by WPF, the fallback when Direct3D 11 is unavailable (<see cref="Gpu.GpuOrbWindow"/> is the
@@ -22,7 +25,7 @@ internal readonly record struct OrbWindowOptions(bool AlwaysOnTop, bool ClickThr
 /// toggled by cursor position). Dragging asks the owner for the assisted target (edges, other orbs, alignment) and follows it
 /// through a critically damped spring; positions are physical pixels of the disc center.
 /// </summary>
-internal sealed class OrbWindow : Window, IOrbWindow
+internal sealed class OrbWindow : Window, IOrbWindow, IEdgeTuckOwner
 {
     private const double DragSlop = 3;
     private const double DragSettle = 0.12;
@@ -31,6 +34,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
     private readonly DispatcherTimer _passThroughPoll;
     private readonly DispatcherTimer _housekeeping;
     private readonly ScaleTransform _appearScale = new(1, 1);
+    private readonly MatrixTransform _tuckTransform = new();
     private readonly System.Windows.Controls.StackPanel _actions = new()
     {
         Width = 1,
@@ -60,6 +64,13 @@ internal sealed class OrbWindow : Window, IOrbWindow
     private bool _following;
     private MotionFrames _frames;
     private readonly OrbIdle _idle = new();
+    private readonly EdgeTuck _tuck;
+    private OrbEdge? _tuckEdge;
+    private double _tuckOpacity = 1;
+    private bool _tuckQueued;
+    private bool _shown;
+    private bool _closed;
+    private bool _inHandle;
     private bool _away;
     private int _opacityRun;
     private bool _hovering;
@@ -74,7 +85,8 @@ internal sealed class OrbWindow : Window, IOrbWindow
         OrbId = orbId;
         _clock = clock;
         Surface = new OrbSurface(orbClock, seed);
-        var root = new System.Windows.Controls.Grid();
+        _tuck = new EdgeTuck(this, orbClock);
+        var root = new System.Windows.Controls.Grid { RenderTransform = _tuckTransform };
         root.Children.Add(Surface);
         root.Children.Add(_actions);
         Content = root;
@@ -107,6 +119,8 @@ internal sealed class OrbWindow : Window, IOrbWindow
             if (IsVisible)
             {
                 _housekeeping.Start();
+                _shown = true;
+                QueueTuck();
             }
             else
             {
@@ -116,6 +130,8 @@ internal sealed class OrbWindow : Window, IOrbWindow
         };
         Closed += (_, _) =>
         {
+            _closed = true;
+            _tuck.Dispose();
             _housekeeping.Stop();
             _passThroughPoll.Stop();
             _hoverGrace?.Stop();
@@ -129,9 +145,24 @@ internal sealed class OrbWindow : Window, IOrbWindow
 
     IOrbSurface IOrbWindow.Surface => Surface;
 
-    public bool IsAway => _away;
+    public bool IsAway => _away || _tuck.IsTucked;
 
     public event EventHandler? AwayChanged;
+
+    public EdgeTuck Tuck => _tuck;
+
+    public OrbEdge? TuckEdge
+    {
+        get => _tuckEdge;
+        set
+        {
+            if (_tuckEdge != value)
+            {
+                _tuckEdge = value;
+                QueueTuck();
+            }
+        }
+    }
 
     /// <summary>Name plates bind to the window's Opacity property directly.</summary>
     event EventHandler? IOrbWindow.OpacityChanged
@@ -225,7 +256,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         if (!_attachments.Contains(attachment))
         {
             _attachments.Add(attachment);
-            if (_away)
+            if (_away || _inHandle)
             {
                 attachment.SetAway(true);
             }
@@ -255,7 +286,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         Interacted?.Invoke(this, EventArgs.Empty);
         if (clickCount >= 2)
         {
-            _dragging = false;
+            SetDragging(false);
             DashboardRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -326,8 +357,11 @@ internal sealed class OrbWindow : Window, IOrbWindow
             Topmost = options.AlwaysOnTop;
         }
 
+        _tuck.Configure(EdgeHandleLooks.For(config.Appearance, config.SolidBody, config.HighContrast), config.BodyOpacity, options.AlwaysOnTop,
+            options.ReduceMotion);
         var clickThroughChanged = options.ClickThrough != _options.ClickThrough || _hwnd == 0;
         _options = options;
+        QueueTuck();
         var returning = _idle.Hidden;
         if (_idle.Configure(options.FadeWhenIdle, options.HideWhenIdle, options.ReduceMotion, _clock()) && returning && !_idle.Hidden)
         {
@@ -383,6 +417,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         _moveTarget = center;
         _moveDone = done;
         _moving = true;
+        _tuck.Hold(EdgeTuckHold.Move, true);
         StartFrames();
     }
 
@@ -390,6 +425,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
     public void Appear()
     {
         var duration = TimeSpan.FromSeconds(_options.ReduceMotion ? 0.2 : 0.45);
+        _tuck.Enter(duration.TotalSeconds);
         Surface.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, _options.ReduceMotion ? duration : TimeSpan.FromSeconds(0.2)));
         if (_options.ReduceMotion)
         {
@@ -490,7 +526,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         Interacted?.Invoke(this, EventArgs.Empty);
         if (e.ClickCount >= 2)
         {
-            _dragging = false;
+            SetDragging(false);
             DashboardRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
@@ -579,6 +615,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         _batch.Add((_hwnd, new PixelRect(left, top, size, size)));
         CollectAttachments();
         WindowBatch.Move(_batch);
+        QueueTuck();
     }
 
     private void CollectAttachments()
@@ -600,7 +637,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         }
 
         StopMove();
-        _dragging = true;
+        SetDragging(true);
         _dragMoved = false;
         _dragStartCursor = cursor;
         _dragStartCenter = _center;
@@ -644,9 +681,15 @@ internal sealed class OrbWindow : Window, IOrbWindow
         DragMoved?.Invoke(this, EventArgs.Empty);
     }
 
+    private void SetDragging(bool dragging)
+    {
+        _dragging = dragging;
+        _tuck.Hold(EdgeTuckHold.Drag, dragging);
+    }
+
     private void EndDrag()
     {
-        _dragging = false;
+        SetDragging(false);
         _following = false;
         if (!_dragMoved)
         {
@@ -720,6 +763,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
         {
             _moving = false;
             _moveDone = null;
+            _tuck.Hold(EdgeTuckHold.Move, false);
         }
 
         if (!_dragging)
@@ -764,6 +808,7 @@ internal sealed class OrbWindow : Window, IOrbWindow
     /// </summary>
     private void ApplyHover()
     {
+        _tuck.PointerMoved();
         var hovering = _discHover || _plateHover;
         if (hovering || _attachments.Count == 0 || _dragging)
         {
@@ -807,17 +852,21 @@ internal sealed class OrbWindow : Window, IOrbWindow
         if (!insideWindow)
         {
             SetPassThrough(false);
-            return;
         }
-
-        var scale = rect.Width / Math.Max(1, ActualWidth);
-        var local = new Point((cursor.X - rect.Left) / scale, (cursor.Y - rect.Top) / scale);
-        if (IsInsideDisc(local))
+        else if (IsCursorOnDisc(cursor, rect))
         {
             SetPassThrough(false);
             SetDiscHover(true);
             Restore();
         }
+
+        _tuck.PointerMoved();
+    }
+
+    private bool IsCursorOnDisc(POINT cursor, RECT window)
+    {
+        var scale = window.Width / Math.Max(1, ActualWidth);
+        return IsInsideDisc(new Point((cursor.X - window.Left) / scale, (cursor.Y - window.Top) / scale));
     }
 
     private void SetPassThrough(bool enabled)
@@ -879,8 +928,15 @@ internal sealed class OrbWindow : Window, IOrbWindow
     private void Housekeeping()
     {
         Surface.Paused = WindowEffects.IsCloaked(_hwnd);
-        if (_idle.Tick(engaged: Surface.Scene.HoverBlend >= 0.01, _options.ReduceMotion, _clock()))
+        if (_idle.Tick(engaged: Surface.Scene.HoverBlend >= 0.01 || _tuck.HoldsPointer, _options.ReduceMotion, _clock()))
         {
+            if (_idle.Hidden && _inHandle)
+            {
+                // Only its handle is on the screen: it goes at once.
+                Leave();
+                return;
+            }
+
             ApplyOpacity(IdleFade.FadeSeconds, EasingMode.EaseInOut);
         }
     }
@@ -900,9 +956,9 @@ internal sealed class OrbWindow : Window, IOrbWindow
     /// </summary>
     private void ApplyOpacity(double seconds = 0, EasingMode easing = EasingMode.EaseInOut)
     {
-        var target = (_options.Dimmed ? 0.55 : 1) * _idle.Target;
+        var target = (_options.Dimmed ? 0.55 : 1) * _idle.Target * _tuckOpacity;
         var run = ++_opacityRun;
-        if (seconds > 0 && !_options.ReduceMotion)
+        if (seconds > 0 && !_options.ReduceMotion && !_tuck.IsTucked)
         {
             var animation = new DoubleAnimation(target, TimeSpan.FromSeconds(seconds)) { EasingFunction = new CubicEase { EasingMode = easing } };
             animation.Completed += (_, _) =>
@@ -928,25 +984,15 @@ internal sealed class OrbWindow : Window, IOrbWindow
     /// </summary>
     private void Leave()
     {
-        if (_away || !_idle.Hidden || !IsVisible)
+        if (_away || !_idle.Hidden || !(IsVisible || _inHandle))
         {
             return;
         }
 
         _away = true;
-        _passThrough = false;
-        _passThroughPoll.Stop();
-        ApplyTransparentStyle(_options.ClickThrough);
-        _hoverGrace?.Stop();
-        _discHover = false;
-        _plateHover = false;
-        SetHover(false);
-        Hide();
-        foreach (var attachment in _attachments)
-        {
-            attachment.SetAway(true);
-        }
-
+        _inHandle = false;
+        TakeOff();
+        RefreshTuck();
         AwayChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -959,6 +1005,29 @@ internal sealed class OrbWindow : Window, IOrbWindow
         }
 
         _away = false;
+        PutBack();
+        RefreshTuck();
+        AwayChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void TakeOff()
+    {
+        _passThrough = false;
+        _passThroughPoll.Stop();
+        ApplyTransparentStyle(_options.ClickThrough);
+        _hoverGrace?.Stop();
+        _discHover = false;
+        _plateHover = false;
+        SetHover(false);
+        Hide();
+        foreach (var attachment in _attachments)
+        {
+            attachment.SetAway(true);
+        }
+    }
+
+    private void PutBack()
+    {
         _opacityRun++;
         BeginAnimation(OpacityProperty, null);
         Opacity = 0;
@@ -974,7 +1043,122 @@ internal sealed class OrbWindow : Window, IOrbWindow
         {
             attachment.SetAway(false);
         }
+    }
 
+    // ---- Tuck into the edge (IEdgeTuckOwner) ----
+
+    /// <summary>No message says that the pointer is off a disc which snapped away from under it, so its position is checked too.</summary>
+    bool IEdgeTuckOwner.IsPointerOver =>
+        _plateHover || (_discHover && User32.GetCursorPos(out var cursor) && User32.GetWindowRect(_hwnd, out var rect) && IsCursorOnDisc(cursor, rect));
+
+    bool IEdgeTuckOwner.IsLocked => Surface.Locked;
+
+    /// <summary>The box of the disc where it rests, on the window's whole pixels.</summary>
+    private RectD Body
+    {
+        get
+        {
+            var radius = Surface.Diameter / 2 * DisplayScale;
+            return new RectD(DrawnCenter.X - radius, DrawnCenter.Y - radius, 2 * radius, 2 * radius);
+        }
+    }
+
+    public void RefreshTuck()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        EdgeTuckPlace? place = null;
+        if (_options.TuckAtEdge && !_options.ClickThrough && _hasCenter && _hwnd != 0
+            && Monitors.FromPoint(new POINT((int)Math.Round(_center.X), (int)Math.Round(_center.Y))) is { } monitor)
+        {
+            place = EdgeTuckPlace.For(_tuckEdge, Body, monitor.WorkRect, monitor.Scale);
+        }
+
+        _tuck.Update(place, _shown && !_away);
+    }
+
+    /// <summary>Once the change of the orb's place is complete (its size, then its center, then its chosen edge) and it rests.</summary>
+    private void QueueTuck()
+    {
+        if (_tuckQueued || _closed || _dragging || _moving || (!_options.TuckAtEdge && _tuck.IsOff))
+        {
+            return;
+        }
+
+        _tuckQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            _tuckQueued = false;
+            RefreshTuck();
+        });
+    }
+
+    void IEdgeTuckOwner.OnTuckChanged()
+    {
+        DrawTuck(_clock());
         AwayChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    void IEdgeTuckOwner.OnTuckFrame(double now) => DrawTuck(now);
+
+    /// <summary>Into its edge handle the content is drawn squeezed into the handle, and the plates fade with the window.</summary>
+    private void DrawTuck(double now)
+    {
+        var frame = _tuck.Sample(now, Body);
+        _tuckOpacity = frame?.WindowOpacity ?? 1;
+        var matrix = Matrix.Identity;
+        if (frame is { } tuck)
+        {
+            var side = Surface.Diameter * 1.5 * DisplayScale;
+            var canvas = tuck.Canvas(new RectD(DrawnCenter.X - side / 2, DrawnCenter.Y - side / 2, side, side));
+            matrix = new Matrix(canvas.Width / side, 0, 0, canvas.Height / side, canvas.X / DisplayScale, canvas.Y / DisplayScale);
+        }
+
+        _tuckTransform.Matrix = matrix;
+        ApplyOpacity();
+    }
+
+    void IEdgeTuckOwner.EnterHandle()
+    {
+        if (_away || _closed || _inHandle)
+        {
+            return;
+        }
+
+        _inHandle = true;
+        TakeOff();
+        if (_options.FadeWhenIdle || _options.HideWhenIdle)
+        {
+            // The idle rules go on without a window.
+            _housekeeping.Start();
+        }
+    }
+
+    void IEdgeTuckOwner.LeaveHandle(bool toFront)
+    {
+        if (_away || _closed)
+        {
+            return;
+        }
+
+        if (_inHandle)
+        {
+            _inHandle = false;
+            PutBack();
+        }
+
+        if (toFront)
+        {
+            BringToFront();
+        }
+    }
+
+    void IEdgeTuckOwner.OnPointerHeld() => Restore();
+
+    void IEdgeTuckOwner.OnHandleDpiChanged() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => PlaceAt(_center));
+
+    void IEdgeTuckOwner.AnnounceExpanded() => Announce(Surface.AccessibleName);
 }

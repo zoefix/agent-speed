@@ -42,10 +42,17 @@ add_library(agentspeed_base STATIC
     "${AGENTSPEED_PRICES_CPP}"
     "${AGENTSPEED_CURRENCIES_CPP}"
     src/actions.cpp
+    src/alma_calls.cpp
+    src/alma_database.cpp
+    src/alma_history.cpp
+    src/alma_paths.cpp
+    src/alma_source.cpp
+    src/alma_state.cpp
     src/antigravity.cpp
     src/board.cpp
     src/claude_parser.cpp
     src/codebuddy_paths.cpp
+    src/codex_homes.cpp
     src/codex_parser.cpp
     src/commandcode_parser.cpp
     src/commandcode_paths.cpp
@@ -86,10 +93,12 @@ add_library(agentspeed_base STATIC
     src/money.cpp
     src/mode_context.cpp
     src/monitor.cpp
+    src/monitor_codex.cpp
     src/monitor_devin.cpp
     src/monitor_qoder.cpp
     src/monitor_openbitfun.cpp
     src/monitor_minimax.cpp
+    src/monitor_alma.cpp
     src/monitor_hosts.cpp
     src/monitor_remote.cpp
     src/monitor_snapshot.cpp
@@ -109,6 +118,7 @@ add_library(agentspeed_base STATIC
     src/path_text.cpp
     src/perf.cpp
     src/perf_history.cpp
+    src/pi_desktop.cpp
     src/pi_parser.cpp
     src/price_book.cpp
     src/price_validator.cpp
@@ -118,7 +128,11 @@ add_library(agentspeed_base STATIC
     src/qoder_history.cpp
     src/qoder_paths.cpp
     src/qoder_source.cpp
-    # QUOTAS 10.3: the token counts the history keeps per response for the estimate's ledger.
+    # QUOTAS 3 and 10.1: the token count lines the Codex parser hands on, with their rollout's creator as its key; 10.3: the
+    # token counts the history keeps per response for the estimate's ledger.
+    src/quota/codex_line.cpp
+    src/quota/estimate/accounts.cpp
+    src/quota/estimate/model.cpp
     src/quota/estimate/tokens.cpp
     src/report/perf.cpp
     src/report/values.cpp
@@ -126,6 +140,7 @@ add_library(agentspeed_base STATIC
     src/remote/messages.cpp
     src/remote/status.cpp
     src/rfc3339.cpp
+    src/rollout_names.cpp
     src/set_readouts.cpp
     src/tailer.cpp
     src/traffic.cpp
@@ -143,7 +158,8 @@ add_library(agentspeed_base STATIC
     src/zstd_frames.cpp
 )
 target_include_directories(agentspeed_base PUBLIC include)
-target_link_libraries(agentspeed_base PUBLIC agentspeed_json)
+# The status line kit has the quota windows, which the Codex parser reads.
+target_link_libraries(agentspeed_base PUBLIC agentspeed_json agentspeed_statusline_kit)
 if(AGENTSPEED_STATIC)
     target_link_libraries(agentspeed_base PUBLIC ${ZSTD_STATIC_LDFLAGS} ${BROTLI_STATIC_LDFLAGS} ${SQLITE_STATIC_LDFLAGS} OpenSSL::Crypto)
 else()
@@ -172,6 +188,8 @@ add_library(agentspeed_quota STATIC
     src/quota/cli_cache.cpp
     src/quota/cli_join.cpp
     src/quota/codex.cpp
+    src/quota/codex_chains.cpp
+    src/quota/codex_sign_in.cpp
     src/quota/content_decoding.cpp
     src/quota/desktop_entry.cpp
     src/quota/desktop_reader.cpp
@@ -219,14 +237,12 @@ endif()
 # Quota estimates (QUOTAS 10): the app's alone; the relay only sends the keys (REMOTE 11.1).
 if(AGENTSPEED_BUILD_TESTS OR AGENTSPEED_BUILD_APP)
 add_library(agentspeed_estimate STATIC
-    src/quota/estimate/accounts.cpp
     src/quota/estimate/engine.cpp
     src/quota/estimate/engine_codex.cpp
     src/quota/estimate/engine_store.cpp
     src/quota/estimate/entry.cpp
     src/quota/estimate/estimator.cpp
     src/quota/estimate/ledger.cpp
-    src/quota/estimate/model.cpp
     src/quota/estimate/plan_inference.cpp
     src/quota/estimate/segments.cpp
     src/quota/estimate/sign_in.cpp

@@ -128,6 +128,9 @@ public sealed record AppSettings
     /// </summary>
     public double TaskbarOffset { get; init; }
 
+    /// <summary><c>settings.taskbar.size</c> (DESIGN 3, Size), stored as <c>taskbar.size</c>: how large the widget draws its content.</summary>
+    public TaskbarSize TaskbarSize { get; init; } = TaskbarSize.Standard;
+
     /// <summary>
     /// The taskbar's second value (DESIGN 3): with <see cref="CostSettings.LiveUnit"/> tokens, the live money rate after
     /// the value (the live value choice <c>settings.liveUnit.both</c>). Off by default; hidden in glyph-only mode.
@@ -236,6 +239,8 @@ public sealed record AppSettings
     public bool QianwenGoEnabled { get; init; } = true;
 
     public bool MinimaxCodeEnabled { get; init; } = true;
+
+    public bool AlmaEnabled { get; init; } = true;
 
     /// <summary>
     /// The stored <c>sourceLocations</c> value (DESIGN 5, METRICS 2.1); null while it is absent, and then the lists come from
@@ -393,6 +398,7 @@ public sealed record AppSettings
         SourceKind.CommandCode => CommandCodeEnabled,
         SourceKind.QianwenGo => QianwenGoEnabled,
         SourceKind.MinimaxCode => MinimaxCodeEnabled,
+        SourceKind.Alma => AlmaEnabled,
         _ => false,
     };
 
@@ -438,6 +444,7 @@ public sealed record AppSettings
         SourceKind.CommandCode => this with { CommandCodeEnabled = enabled },
         SourceKind.QianwenGo => this with { QianwenGoEnabled = enabled },
         SourceKind.MinimaxCode => this with { MinimaxCodeEnabled = enabled },
+        SourceKind.Alma => this with { AlmaEnabled = enabled },
         _ => this,
     };
 
@@ -490,6 +497,7 @@ public sealed record AppSettings
         RedlineTotal = HeatMath.ClampRedlineTotal(RedlineTotal),
         BarMode = Enum.IsDefined(BarMode) ? BarMode : BarDisplayMode.GlyphAndValue,
         TaskbarOffset = TaskbarPosition.Normalize(TaskbarOffset),
+        TaskbarSize = Enum.IsDefined(TaskbarSize) ? TaskbarSize : TaskbarSize.Standard,
         BarQuota = BarQuotaSettings.Valid(BarQuota),
         BarQuotaPercent = Enum.IsDefined(BarQuotaPercent) ? BarQuotaPercent : BarQuotaPercent.Used,
         OrbSize = double.IsFinite(OrbSize) ? Math.Clamp(Math.Round(OrbSize), MinOrbSize, MaxOrbSize) : DefaultOrbSize,

@@ -103,6 +103,62 @@ internal static class LocationPaths
         : parent[^1] is '/' or '\\' ? parent + child
         : parent + (windows ? '\\' : '/') + child;
 
+    /// <summary>
+    /// An absolute path of the given platform, on Windows a drive or a UNC path: pure string rules, so that a path another program
+    /// stored is judged the same everywhere.
+    /// </summary>
+    public static bool IsAbsolute(string path, bool windows)
+    {
+        if (!windows)
+        {
+            return path.StartsWith('/');
+        }
+
+        var p = path.Replace('/', '\\');
+        return p.StartsWith(@"\\", StringComparison.Ordinal)
+            || (p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && p[2] == '\\');
+    }
+
+    /// <summary>
+    /// Electron's app data folder (METRICS 4.8), where Orca and PI-Desktop keep theirs: Windows <c>%APPDATA%</c> trimmed (unset or
+    /// blank: <c>~\AppData\Roaming</c>), macOS <c>~/Library/Application Support</c>, Linux <c>$XDG_CONFIG_HOME</c> trimmed (unset or
+    /// blank: <c>~/.config</c>). Pure string rules of the given platform.
+    /// </summary>
+    /// <param name="environment">Reads one environment variable; null means unset.</param>
+    public static string ElectronData(Func<string, string?> environment, bool windows, bool macOS, string home)
+    {
+        if (windows)
+        {
+            return environment("APPDATA")?.Trim() is { Length: > 0 } appData ? appData : Join(true, Join(true, home, "AppData"), "Roaming");
+        }
+
+        if (macOS)
+        {
+            return Join(false, Join(false, home, "Library"), "Application Support");
+        }
+
+        return environment("XDG_CONFIG_HOME")?.Trim() is { Length: > 0 } config ? config : Join(false, home, ".config");
+    }
+
+    /// <summary>A folder that exists and is no symbolic link or other reparse point (a junction); the folders above it may be links.</summary>
+    public static bool IsRealFolder(string path)
+    {
+        try
+        {
+            var info = new DirectoryInfo(path);
+            return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) == 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary><paramref name="path"/> lies below <paramref name="folder"/>; both separators count.</summary>
+    public static bool IsBelow(string path, string folder) =>
+        folder.Length > 0 && path.Length > folder.Length && path.StartsWith(folder, Comparison)
+        && (folder[^1] is '/' or '\\' || path[folder.Length] is '/' or '\\');
+
     /// <summary>Normalized roots in order, without a later root whose database resolves to the same file as an earlier one's.</summary>
     public static List<string> UniqueDatabases(IEnumerable<string> roots, Func<string, string> database)
     {

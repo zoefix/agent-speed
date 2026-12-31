@@ -52,7 +52,7 @@ public static class BoardArrangement
                 center = BoardSpace.Resolve(wanted, half, occupied, display.Work, display.Scale);
                 written.Add(new(board.Id, center == wanted
                     ? r.OnDisplay(display.Key)
-                    : BoardPlacement.Record(display.Key, center, board.Size, display.Work, display.Scale)));
+                    : BoardPlacement.Record(display.Key, center, board.Size, display.Work, display.Scale) with { TuckEdge = r.TuckEdge }));
             }
             else
             {
@@ -74,8 +74,12 @@ public static class BoardArrangement
         return new BoardLayoutResult(next, arrangement, locations.ToImmutable());
     }
 
-    /// <summary>Stores a board's center (a finished drag) in the current arrangement.</summary>
-    public static BoardsDocument Commit(BoardsDocument document, IReadOnlyList<OrbDisplay> displays, string boardId, PointD center)
+    /// <summary>
+    /// Stores a board's center (a finished drag) in the current arrangement, with the edge the drag chose
+    /// (<see cref="OrbArrangement.ChosenEdge"/>).
+    /// </summary>
+    public static BoardsDocument Commit(BoardsDocument document, IReadOnlyList<OrbDisplay> displays, string boardId, PointD center,
+        OrbEdge? tuckEdge = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(displays);
@@ -86,7 +90,22 @@ public static class BoardArrangement
         }
 
         var record = BoardPlacement.Record(display.Key, center, board.Size, display.Work, display.Scale);
-        return document.WithPosition(OrbArrangement.Key(connected.Values), boardId, record);
+        return document.WithPosition(OrbArrangement.Key(connected.Values), boardId, record with { TuckEdge = tuckEdge });
+    }
+
+    /// <summary>As <see cref="OrbArrangement.KeepDocked"/>, for a board that tucks and had the size <paramref name="size"/>.</summary>
+    public static BoardsDocument KeepDocked(BoardsDocument document, IReadOnlyList<OrbDisplay> displays, string boardId, PointD center, BoardSize size)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(displays);
+        var arrangement = OrbArrangement.Key(Connected(displays).Values);
+        if (OrbArrangement.DisplayAt(displays, center) is not { } display || document.RecordFor(arrangement, boardId) is not { } record)
+        {
+            return document;
+        }
+
+        var docked = record.Docked(center, BoardPlacement.HalfSide(size, display.Scale), display.Work, display.Scale);
+        return docked == record ? document : document.WithPosition(arrangement, boardId, docked);
     }
 
     /// <summary>

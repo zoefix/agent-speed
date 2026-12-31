@@ -4,6 +4,7 @@ using AgentSpeed.Core;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Presentation.Settings.Locations;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings;
 using AgentSpeed.Presentation.Settings.Orbs;
@@ -24,6 +25,7 @@ public class SettingsSerializerTests
             BarColoredGlyph = false,
             BarShowUnit = false,
             TaskbarOffset = 180.5,
+            TaskbarSize = TaskbarSize.Large,
             ShowOrb = false,
             OrbSize = 196,
             OrbOpacity = 0.65,
@@ -305,6 +307,7 @@ public class SettingsSerializerTests
             SourceKind.Omp, SourceKind.Antigravity, SourceKind.WorkBuddy, SourceKind.WorkBuddyAi, SourceKind.ZCode, SourceKind.Kimi, SourceKind.GrokBuild,
             SourceKind.Pi, SourceKind.OpenClaw, SourceKind.Hermes, SourceKind.Droid, SourceKind.Devin, SourceKind.Qoder, SourceKind.QoderCli,
             SourceKind.CodeBuddyCode, SourceKind.OpenBitFun, SourceKind.CommandCode, SourceKind.QianwenGo, SourceKind.MinimaxCode,
+            SourceKind.Alma,
         ]));
         Assert.Equal([DataLocation.At(Temp("c"))], config.ListOf(LocationFolder.Codex));
         Assert.Equal(LocationLists.AutomaticOnly, config.ListOf(LocationFolder.Claude));
@@ -328,6 +331,7 @@ public class SettingsSerializerTests
             SourceKind.Omp, SourceKind.Antigravity, SourceKind.WorkBuddy, SourceKind.WorkBuddyAi, SourceKind.ZCode, SourceKind.Kimi, SourceKind.GrokBuild,
             SourceKind.Pi, SourceKind.OpenClaw, SourceKind.Hermes, SourceKind.Droid, SourceKind.Devin, SourceKind.Qoder, SourceKind.QoderCli,
             SourceKind.CodeBuddyCode, SourceKind.OpenBitFun, SourceKind.CommandCode, SourceKind.QianwenGo, SourceKind.MinimaxCode,
+            SourceKind.Alma,
         ]));
         Assert.Equal([DataLocation.At(dsh)], config.ListOf(LocationFolder.Dsh));
         Assert.NotEqual(AppSettings.Default.ToMonitorConfiguration(), AppSettings.Default.WithLocations(withDsh).ToMonitorConfiguration());

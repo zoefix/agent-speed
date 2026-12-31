@@ -3,8 +3,9 @@ import AppKit
 import SwiftUI
 
 /// Takes the daily chart's place for a single day (DESIGN 4b, item 1): one horizontal bar per source (all sources) or
-/// per model (one source), most output first, with output, share of the day and average speed. Bars are scaled to the
-/// largest one. Today's bars wear the chart's in-progress hatching. A source row opens that source's model breakdown.
+/// per model (one source), most of the metric first, with output, share of the day and average speed; the total stands
+/// before the output while it is the metric. Bars are scaled to the largest one. Today's bars wear the chart's
+/// in-progress hatching. A source row opens that source's model breakdown.
 struct HistoryBreakdownCard: View {
     let breakdown: DayBreakdown
     let today: DayKey
@@ -13,7 +14,7 @@ struct HistoryBreakdownCard: View {
     let money: HistoryMoney
     let l10n: Localizer
     let reduceMotion: Bool
-    /// Output or cost sorts and sizes the bars (DESIGN 9).
+    /// What sorts and sizes the bars (DESIGN 4b, item 3).
     @Binding var metric: HistoryChartMetric
     let onSelectSource: (SourceKind) -> Void
 
@@ -22,7 +23,8 @@ struct HistoryBreakdownCard: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        let columns = BreakdownColumns(names: breakdown.items.map { HistoryText.breakdownName($0.subject, l10n) })
+        let columns = BreakdownColumns(names: breakdown.items.map { HistoryText.breakdownName($0.subject, l10n) },
+                                       showsTotal: breakdown.measure == .total)
         let inProgress = breakdown.day == today
         // Bars spring to their new lengths; under Reduce Motion the rows crossfade instead.
         let identity = reduceMotion ? "\(breakdown.day)-\(breakdown.kind)-\(breakdown.metric)-\(source?.rawValue ?? "all")" : "breakdown"
@@ -43,6 +45,14 @@ struct HistoryBreakdownCard: View {
                 .id(identity)
                 .transition(.opacity)
                 .animation(reduceMotion ? nil : HistoryMotion.chart, value: breakdown)
+                if breakdown.metric == .total, breakdown.measure != .total {
+                    Text(l10n("history.chart.total.byModel"))
+                        .font(HistoryFont.legend)
+                        .foregroundStyle(.historySecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, BreakdownColumns.inset)
+                        .padding(.top, Spacing.xxs)
+                }
             }
         }
         .animation(reduceMotion ? HistoryMotion.fade : nil, value: identity)
@@ -55,52 +65,69 @@ struct HistoryBreakdownCard: View {
         .accessibilityChartDescriptor(HistoryBreakdownDescriptor(breakdown: breakdown, money: money, l10n: l10n))
     }
 
-    /// The title (with 進行中 for today) over the names, the column captions over the numbers.
+    /// The metric control and the title (with 進行中 for today) over the names, the column captions over the numbers. In a
+    /// narrow window the control takes the line above them.
     private func header(columns: BreakdownColumns, inProgress: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: BreakdownColumns.spacing) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-                Picker(l10n(breakdown.metric.titleKey), selection: $metric) {
-                    ForEach(HistoryChartMetric.allCases) { metric in
-                        Text(l10n(metric.titleKey)).tag(metric)
-                    }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: BreakdownColumns.spacing) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                    HistoryMetricPicker(metric: $metric, l10n: l10n)
+                    title(inProgress: inProgress)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.small)
-                .fixedSize()
-                Text(l10n(breakdown.titleKey))
-                    .font(HistoryFont.sectionTitle)
-                    .fixedSize()
-                    .accessibilityAddTraits(.isHeader)
-                if inProgress {
-                    InProgressBadge(l10n: l10n)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                captions(columns)
+            }
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                HistoryMetricPicker(metric: $metric, l10n: l10n)
+                HStack(alignment: .firstTextBaseline, spacing: BreakdownColumns.spacing) {
+                    title(inProgress: inProgress)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    captions(columns)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Group {
-                Text(l10n("history.table.output"))
-                    .frame(width: BreakdownColumns.output, alignment: .trailing)
-                Text(l10n("history.table.cost"))
-                    .frame(width: BreakdownColumns.cost, alignment: .trailing)
-                Text(l10n("mac.history.breakdown.share"))
-                    .frame(width: BreakdownColumns.share, alignment: .trailing)
-                Text(l10n("history.table.speed"))
-                    .frame(width: BreakdownColumns.speed, alignment: .trailing)
-            }
-            .font(HistoryFont.header)
-            .foregroundStyle(.historySecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .accessibilityHidden(true)
         }
         .padding(.horizontal, BreakdownColumns.inset)
         .padding(.bottom, Spacing.xxs)
     }
 
+    private func title(inProgress: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            Text(l10n(breakdown.titleKey))
+                .font(HistoryFont.sectionTitle)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            if inProgress {
+                InProgressBadge(l10n: l10n)
+            }
+        }
+    }
+
+    private func captions(_ columns: BreakdownColumns) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: BreakdownColumns.spacing) {
+            if columns.showsTotal {
+                Text(l10n("history.table.total"))
+                    .frame(width: BreakdownColumns.total, alignment: .trailing)
+            }
+            Text(l10n("history.table.output"))
+                .frame(width: BreakdownColumns.output, alignment: .trailing)
+            Text(l10n("history.table.cost"))
+                .frame(width: BreakdownColumns.cost, alignment: .trailing)
+            Text(l10n("mac.history.breakdown.share"))
+                .frame(width: BreakdownColumns.share, alignment: .trailing)
+            Text(l10n("history.table.speed"))
+                .frame(width: BreakdownColumns.speed, alignment: .trailing)
+        }
+        .font(HistoryFont.header)
+        .foregroundStyle(.historySecondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .accessibilityHidden(true)
+    }
+
     @ViewBuilder
     private func row(_ item: BreakdownItem, columns: BreakdownColumns, inProgress: Bool, dark: Bool) -> some View {
         let name = HistoryText.breakdownName(item.subject, l10n)
-        let value = HistoryText.accessible(item, money: money, l10n)
+        let value = HistoryText.accessible(item, money: money, total: columns.showsTotal, l10n)
         let content = BreakdownRowContent(
             item: item,
             name: name,
@@ -146,6 +173,7 @@ struct HistoryBreakdownCard: View {
 struct BreakdownColumns {
     static let inset: CGFloat = Spacing.xs
     static let spacing: CGFloat = Spacing.s
+    static let total: CGFloat = 60
     static let output: CGFloat = 60
     static let cost: CGFloat = 80
     static let share: CGFloat = 44
@@ -154,15 +182,18 @@ struct BreakdownColumns {
     static let swatchSpacing: CGFloat = 7
 
     let name: CGFloat
+    /// The total has a column before the output (`DayBreakdown.measure`).
+    let showsTotal: Bool
 
-    init(names: [String]) {
+    init(names: [String], showsTotal: Bool = false) {
+        self.showsTotal = showsTotal
         let font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
         let widest = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         name = (ceil(widest) + Self.swatch + Self.swatchSpacing + 2).clamped(to: 120...210)
     }
 }
 
-/// Swatch and name, the bar, then output, share and speed in fixed columns.
+/// Swatch and name, the bar, then the total while it is the metric, output, cost, share and speed in fixed columns.
 private struct BreakdownRowContent: View {
     let item: BreakdownItem
     let name: String
@@ -189,8 +220,14 @@ private struct BreakdownRowContent: View {
                 .frame(height: 12)
                 .frame(maxWidth: .infinity)
                 .help(item.traffic.map { TrafficText(l10n: l10n, bits: false).pair($0) } ?? "")
+            if columns.showsTotal, let tokens = item.tokens {
+                Text(SpeedFormat.tokens(tokens))
+                    .font(HistoryFont.cell)
+                    .frame(width: BreakdownColumns.total, alignment: .trailing)
+            }
             Text(SpeedFormat.tokens(item.output))
                 .font(HistoryFont.cell)
+                .foregroundStyle(columns.showsTotal ? AnyShapeStyle(.historySecondary) : AnyShapeStyle(.primary))
                 .frame(width: BreakdownColumns.output, alignment: .trailing)
             cost
                 .frame(width: BreakdownColumns.cost, alignment: .trailing)

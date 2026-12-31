@@ -21,6 +21,8 @@ namespace agentspeed {
 
 namespace {
 
+constexpr const char* kPiDesktopDatabase = "pi.sqlite";
+
 std::optional<std::string> variable(const Environment& environment, const std::string& name) {
     auto value = environment(name);
     if (!value || value->empty()) return std::nullopt;
@@ -79,6 +81,17 @@ std::optional<std::string> piSessionDirSetting(const std::string& settingsPath) 
     return custom;
 }
 
+// The folder PI-Desktop's data was moved to: `roots.data` of its relocation pointer, a file of at most 1 MiB and no link.
+std::optional<std::string> movedPiDesktopFolder(const std::string& pointer) {
+    auto text = fsx::readPlainFile(pointer, 1 << 20);
+    if (!text) return std::nullopt;
+    if (text->starts_with("\xEF\xBB\xBF")) text->erase(0, 3);
+    json::Document document;
+    if (!document.parse(*text)) return std::nullopt;
+    auto folder = document.root()["roots"]["data"].string();
+    return folder && folder->starts_with('/') ? folder : std::nullopt;
+}
+
 bool isSameOrInside(const std::string& path, const std::string& root) {
     return path == root || (path.size() > root.size() && path.compare(0, root.size(), root) == 0 && path[root.size()] == '/');
 }
@@ -119,6 +132,7 @@ RootFamily familyOf(SourceKind source) {
         case SourceKind::OpenBitFun: return RootFamily::OpenBitFun;
         case SourceKind::CommandCode: return RootFamily::CommandCode;
         case SourceKind::MiniMaxCode: return RootFamily::MiniMaxCode;
+        case SourceKind::Alma: return RootFamily::Alma;
         default: return RootFamily::Claude;
     }
 }
@@ -159,7 +173,7 @@ std::string piDefaultRoot(const Environment& environment, const std::string& hom
     return fsx::join(piAgentFolder(environment, home), "sessions");
 }
 
-std::vector<std::string> piRoots(const Environment& environment, const std::string& home) {
+std::vector<std::string> piOwnRoots(const Environment& environment, const std::string& home) {
     const auto agent = piAgentFolder(environment, home);
     std::vector<std::string> candidates{fsx::join(agent, "sessions")};
     if (auto custom = piSessionDirSetting(fsx::join(agent, "settings.json"))) candidates.push_back(expandHome(*custom, home));
@@ -171,6 +185,37 @@ std::vector<std::string> piRoots(const Environment& environment, const std::stri
         if (!full.empty() && seen.insert(full).second) roots.push_back(full);
     }
     return roots;
+}
+
+PiDesktopHome PiDesktopHome::of(const Environment& environment, const std::string& home) {
+    auto chosen = trimSpaces(environment("PI_DESKTOP_DATA_DIR").value_or(""));
+    // A relative one depends on PI-Desktop's own working folder.
+    if (!chosen.starts_with('/')) chosen.clear();
+    return {std::move(chosen), fsx::join(orcaDataFolder(environment, home), "PI-Desktop/storage-location.json"), fsx::join(home, ".pi-desktop")};
+}
+
+std::string PiDesktopHome::sessionsNow() const {
+    const auto data = !chosen.empty() ? chosen : movedPiDesktopFolder(pointer).value_or(fallback);
+    return normalizeRoot(fsx::join(data, "sessions"));
+}
+
+std::string piDesktopRoot(const Environment& environment, const std::string& home) {
+    return PiDesktopHome::of(environment, home).sessionsNow();
+}
+
+std::vector<std::string> piRoots(const Environment& environment, const std::string& home) {
+    auto roots = piOwnRoots(environment, home);
+    auto desktop = piDesktopRoot(environment, home);
+    if (std::find(roots.begin(), roots.end(), desktop) == roots.end()) roots.push_back(std::move(desktop));
+    return roots;
+}
+
+std::string piDesktopDatabaseOf(const std::string& transcript) {
+    return fsx::join(fsx::parentOf(fsx::parentOf(transcript)), kPiDesktopDatabase);
+}
+
+std::string piRootOf(const std::string& location) {
+    return fsx::isPlainFile(fsx::join(location, kPiDesktopDatabase)) ? fsx::join(location, "sessions") : location;
 }
 
 std::vector<std::string> withoutPi(const std::vector<std::string>& omp, const std::vector<std::string>& pi) {
@@ -386,6 +431,7 @@ std::string SourceLocations::defaultRoot(SourceKind source, const Environment& e
         case RootFamily::OpenBitFun: return openbitfun::automatic(environment, home).ledger;
         case RootFamily::CommandCode: return commandcode::automaticRoot(environment, home);
         case RootFamily::MiniMaxCode: return minimax::dataFolder(environment, home);
+        case RootFamily::Alma: return alma::automaticFolders(environment, home).front();
     }
     return {};
 }

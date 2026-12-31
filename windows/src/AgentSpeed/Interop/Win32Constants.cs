@@ -92,6 +92,12 @@ internal static class WM
     public const uint APP = 0x8000;
 }
 
+/// <summary>The <c>wParam</c> of a <c>WM_SETTINGCHANGE</c> that <c>SystemParametersInfo</c> sent.</summary>
+internal static class SPI
+{
+    public const int SETWORKAREA = 0x002F;
+}
+
 internal static class MA
 {
     public const nint NOACTIVATE = 3;
@@ -149,6 +155,11 @@ internal static class ABM
 {
     public const uint GETSTATE = 0x00000004;
     public const uint GETTASKBARPOS = 0x00000005;
+}
+
+internal static class ABS
+{
+    public const uint AUTOHIDE = 0x00000001;
 }
 
 internal static class ABE

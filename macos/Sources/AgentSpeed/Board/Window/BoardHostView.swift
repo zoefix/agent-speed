@@ -1,17 +1,16 @@
 import AgentSpeedOrbModel
 import AppKit
 
-/// The board panel's content, back to front: the style's backdrop (glass: `NSVisualEffectView`; timing and neon a
-/// solid slab), neon's warp streaks, the cached content layers. Clipped to the rounded square; forwards the pointer.
+/// The board, back to front: the style's backdrop (glass: `NSVisualEffectView`; timing and neon a solid slab), neon's
+/// warp streaks, the cached content layers. Clipped to the rounded square; forwards the pointer.
 @MainActor
 final class BoardHostView: NSView {
     var onMouseDown: ((NSEvent) -> Void)?
     var onMouseDragged: ((NSEvent) -> Void)?
     var onMouseUp: ((NSEvent) -> Void)?
     var onRightMouseDown: ((NSEvent) -> Void)?
-    /// The pointer moved over the board or left it (hover tooltips and row tint).
+    /// The pointer moved over the board (hover tooltips and row tint).
     var onMouseMoved: ((NSEvent) -> Void)?
-    var onMouseExited: ((NSEvent) -> Void)?
     /// The pointer entered (true) or left (false) the board.
     var onHoverChange: ((Bool) -> Void)?
     /// A key while the board has the keyboard focus; true when it was handled.
@@ -102,11 +101,19 @@ final class BoardHostView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        let local = convert(point, from: superview)
-        guard bounds.contains(local) else { return nil }
+        covers(convert(point, from: superview)) ? self : nil
+    }
+
+    /// Whether a point in screen coordinates is on the rounded square.
+    func contains(screenPoint point: NSPoint) -> Bool {
+        guard let window else { return false }
+        return covers(convert(window.convertPoint(fromScreen: point), from: nil))
+    }
+
+    private func covers(_ point: NSPoint) -> Bool {
+        guard bounds.contains(point) else { return false }
         let corner = CGFloat(style.cornerRadius)
-        let path = CGPath(roundedRect: bounds, cornerWidth: corner, cornerHeight: corner, transform: nil)
-        return path.contains(local) ? self : nil
+        return CGPath(roundedRect: bounds, cornerWidth: corner, cornerHeight: corner, transform: nil).contains(point)
     }
 
     override func mouseDown(with event: NSEvent) { onMouseDown?(event) }
@@ -115,13 +122,11 @@ final class BoardHostView: NSView {
     override func rightMouseDown(with event: NSEvent) { onRightMouseDown?(event) }
     override func mouseEntered(with event: NSEvent) { onHoverChange?(true) }
     override func mouseMoved(with event: NSEvent) {
+        guard covers(convert(event.locationInWindow, from: nil)) else { return }
         onHoverChange?(true)
         onMouseMoved?(event)
     }
-    override func mouseExited(with event: NSEvent) {
-        onHoverChange?(false)
-        onMouseExited?(event)
-    }
+    override func mouseExited(with event: NSEvent) { onHoverChange?(false) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

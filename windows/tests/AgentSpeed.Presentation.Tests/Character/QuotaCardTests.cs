@@ -12,6 +12,7 @@ using AgentSpeed.Presentation.Orb.Gpu.Styles;
 using AgentSpeed.Presentation.Quota;
 using AgentSpeed.Presentation.Settings.Orbs;
 using AgentSpeed.Presentation.Tests.Gpu;
+using AgentSpeed.Presentation.Tests.TestSupport;
 using AgentSpeed.Presentation.Titles;
 
 namespace AgentSpeed.Presentation.Tests.Character;
@@ -183,36 +184,11 @@ public sealed class QuotaCardTests
     [Fact]
     public void AWarmFrameWithTheCardAllocatesNoMoreThanWithout()
     {
-        static long Allocated(OrbQuotaCard card)
-        {
-            var (orb, _) = Run(148, card);
-            var time = 20.0;
-            for (var n = 0; n < 60; n++, time += 1 / 60.0)
-            {
-                orb.Render(time);
-            }
+        static Action Frames(OrbQuotaCard card) => AllocationProbe.Frames(Run(148, card).Orb, 20, 240);
 
-            // The least of three rounds: a round that catches a one-off allocation (a tiered recompile, a pool
-            // growing) says nothing about the frame itself.
-            var least = long.MaxValue;
-            for (var round = 0; round < 3; round++)
-            {
-                var before = GC.GetAllocatedBytesForCurrentThread();
-                for (var n = 0; n < 240; n++, time += 1 / 60.0)
-                {
-                    orb.Render(time);
-                }
-
-                least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-            }
-
-            return least;
-        }
-
-        var without = Allocated(OrbQuotaCard.Empty);
-        var with = Allocated(OrbQuotaCard.Of(State(), _ => true, Now, En, TimeZoneInfo.Utc));
         // Its texts are shared strings: a warm frame adds at most a few bytes for the card.
-        Assert.True(with - without <= 240 * 64, $"{with} B with the card, {without} B without over 240 frames");
+        AllocationProbe.AssertNoMoreThan(Frames(OrbQuotaCard.Empty),
+            Frames(OrbQuotaCard.Of(State(), _ => true, Now, En, TimeZoneInfo.Utc)), 240 * 64);
     }
 
     [Fact]

@@ -411,6 +411,10 @@ final class OrbsController {
         setDocument(OrbEditing.setToggle(\.hideWhenIdle, value, of: id, in: document))
     }
 
+    func setTuckAtEdge(_ value: Bool, of id: String) {
+        setDocument(OrbEditing.setToggle(\.tuckAtEdge, value, of: id, in: document))
+    }
+
     func setAllSpaces(_ value: Bool, of id: String) {
         setDocument(OrbEditing.setToggle(\.allSpaces, value, of: id, in: document))
     }

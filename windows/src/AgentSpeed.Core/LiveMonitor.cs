@@ -68,7 +68,7 @@ public sealed class LiveMonitor : IDisposable
 
     public PriceBook? Pricing { get; }
 
-    /// <summary>The newest Codex limits seen in this computer's rollouts (QUOTAS 3), kept across monitor restarts.</summary>
+    /// <summary>The Codex limits seen in this computer's rollouts (QUOTAS 3), kept across monitor restarts.</summary>
     public Quota.CodexQuotaCollector CodexQuota { get; } = new();
 
     /// <summary>The quota estimate (QUOTAS 10): every response the engine holds and every Codex token count line; set before <c>Start</c>.</summary>
@@ -79,6 +79,7 @@ public sealed class LiveMonitor : IDisposable
         {
             _estimator = value;
             CodexQuota.LineRead = value is null ? null : value.CodexLine;
+            CodexQuota.HomesChanged = value is null ? null : value.CodexHomesChanged;
         }
     }
 
@@ -162,12 +163,18 @@ public sealed class LiveMonitor : IDisposable
 
     /// <summary>
     /// Pi's default sessions folder (<c>%PI_CODING_AGENT_DIR%\sessions</c>, else <c>~/.pi/agent/sessions</c>); unless a
-    /// folder is chosen, the custom session folder of Pi's own settings is read as well (METRICS 2, 4.13).
+    /// folder is chosen, the custom session folder of Pi's own settings and PI-Desktop's are read as well (METRICS 2, 4.13).
     /// </summary>
     public static string DefaultPiRoot => Pi.PiPaths.DefaultRoot();
 
-    /// <summary>Pi's default root followed by its custom session folders.</summary>
-    internal static IReadOnlyList<string> DefaultPiRoots => Pi.PiPaths.AutomaticRoots();
+    /// <summary>
+    /// PI-Desktop's sessions folder: in <c>%PI_DESKTOP_DATA_DIR%</c>, else in the folder the user moved its data to, else
+    /// <c>~/.pi-desktop/sessions</c> (METRICS 2, 4.13).
+    /// </summary>
+    public static string DefaultPiDesktopRoot => Pi.PiDesktopPaths.AutomaticRoot();
+
+    /// <summary>Pi's default root, its custom session folders, then PI-Desktop's sessions folder.</summary>
+    internal static IReadOnlyList<string> DefaultPiRoots => [.. Pi.PiPaths.AutomaticRoots(), DefaultPiDesktopRoot];
 
     /// <summary>
     /// OpenClaw's default state folder (<c>%OPENCLAW_STATE_DIR%</c>, else <c>~/.openclaw</c> under <c>%OPENCLAW_HOME%</c> or the
@@ -248,6 +255,9 @@ public sealed class LiveMonitor : IDisposable
     /// folder <c>~\.minimax-&lt;profile&gt;</c> (METRICS 2, 4.24).
     /// </summary>
     public static IReadOnlyList<string> DefaultMinimaxCodeFolders => MinimaxCode.MinimaxCodePaths.AutomaticFolders();
+
+    /// <summary>Alma's data folder: <c>%ALMA_DATA_DIR%</c>, else <c>%APPDATA%\alma</c> (METRICS 2, 4.25).</summary>
+    public static IReadOnlyList<string> DefaultAlmaFolders => Alma.AlmaPaths.AutomaticFolders();
 
     /// <summary>Every automatic OpenClaw state folder: the override alone, else <c>.openclaw</c> and its profiles.</summary>
     public static IReadOnlyList<string> DefaultOpenClawRoots => OpenClaw.OpenClawPaths.AutomaticStateFolders();

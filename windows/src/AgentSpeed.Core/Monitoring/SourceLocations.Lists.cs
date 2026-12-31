@@ -14,6 +14,12 @@ internal sealed partial record SourceLocations
 
     public IReadOnlyList<string> MoreCodexRoots { get; init; } = [];
 
+    /// <summary>
+    /// The Codex homes Orca keeps, found when the locations were resolved (METRICS 4.2); null without the automatic entry, and nobody
+    /// looks for them then.
+    /// </summary>
+    public OrcaCodexHomes? OrcaHomes { get; init; }
+
     public IReadOnlyList<string> MoreClaudeRoots { get; init; } = [];
 
     public IReadOnlyList<string> MoreDshRoots { get; init; } = [];
@@ -36,6 +42,12 @@ internal sealed partial record SourceLocations
 
     /// <summary>Hermes homes or log folders the user added after the first root; each is a user location.</summary>
     public IReadOnlyList<string> MoreHermesRoots { get; init; } = [];
+
+    /// <summary>PI-Desktop's root among <see cref="PiRoots"/>, followed when its data is moved; null without the automatic entry (METRICS 4.13).</summary>
+    public string? PiDesktopRoot { get; init; }
+
+    /// <summary>The roots Pi's user locations name, which stay whatever the automatic entry stands for.</summary>
+    public IReadOnlyList<string> PiUserRoots { get; init; } = [];
 
     /// <summary>OpenClaw's user locations; with the automatic entry they join the state folders found at every rediscovery.</summary>
     public IReadOnlyList<string> OpenClawUserRoots { get; init; } = [];
@@ -63,6 +75,9 @@ internal sealed partial record SourceLocations
     /// databases are resolved, and the user locations, each once.
     /// </summary>
     public IReadOnlyList<MinimaxCode.MinimaxCodeRoot> MinimaxCodeRoots { get; init; } = [];
+
+    /// <summary>Alma's data folders in list order (METRICS 4.25): the automatic one, then the user locations, each once.</summary>
+    public IReadOnlyList<string> AlmaRoots { get; init; } = [];
 
     /// <summary>OpenBitFun's roots in list order (METRICS 4.21): the automatic ledger and home, then the user locations, each once.</summary>
     public IReadOnlyList<OpenBitFun.OpenBitFunRoot> OpenBitFunRoots { get; init; } = [];
@@ -109,6 +124,7 @@ internal sealed partial record SourceLocations
         Add("qoder", QoderRoots.Select(root => (root.IsDatabase ? "=" : "+") + root.Path));
         Add("openbitfun", OpenBitFunRoots.Select(root => (int)root.Kind + root.Path));
         Add("minimaxCode", MinimaxCodeRoots.Select(root => (int)root.Kind + root.Path));
+        Add("alma", AlmaRoots);
         text.Append(OmpAutomatic).Append(PiAutomatic).Append(OpenClawAutomatic).Append(CodexAutomatic);
         return text.ToString();
     }

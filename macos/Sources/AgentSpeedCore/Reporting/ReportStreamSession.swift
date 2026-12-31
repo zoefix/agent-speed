@@ -40,7 +40,7 @@ public final class ReportStreamSession {
     private var wakeTimerAt: Int64?
 
     public init(
-        scheduler: ReportStreamScheduler, transport: any ReportStreamTransport = URLSessionReportStream(),
+        scheduler: ReportStreamScheduler, transport: any ReportStreamTransport = NetworkReportStream(),
         clock: @escaping @MainActor () -> Int64
     ) {
         self.scheduler = scheduler
@@ -115,10 +115,10 @@ public final class ReportStreamSession {
                                     fatal: failure.fatal), at: t)
         case .message(.other):
             break
-        case .rejected(let status, let retryAfter):
+        case .rejected(let status, let retryAfter, let body):
             ReportLog.network.info("websocket upgrade refused \(status, privacy: .public)")
             ended()
-            let rejection = ReportStreamRejection.classify(status: status, body: nil, retryAfter: retryAfter)
+            let rejection = ReportStreamRejection.classify(status: status, body: body, retryAfter: retryAfter)
             perform(scheduler.rejected(at: t, status: status, code: rejection.code,
                                        retryAfterSeconds: rejection.retryAfterSeconds), at: t)
         case .closed(let code):

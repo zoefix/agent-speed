@@ -138,6 +138,7 @@ enum HistoryAggregator {
             sources[record.source] = SourceOutput(
                 source: record.source,
                 output: (previous?.output ?? 0) + max(0, record.totals.output),
+                input: (previous?.input ?? 0) + max(0, record.totals.input),
                 requests: (previous?.requests ?? 0) + max(0, record.totals.requests),
                 cost: (previous?.cost ?? .none).adding(counted)
             )
@@ -181,7 +182,7 @@ enum HistoryAggregator {
                 return lhs.model < rhs.model
             }
         let sourceList = SourceKind.allCases.compactMap { kind in
-            sources[kind].flatMap { $0.output > 0 || $0.requests > 0 ? $0 : nil }
+            sources[kind].flatMap { $0.tokens > 0 || $0.requests > 0 ? $0 : nil }
         }
         // A model only subscription sources used has no counted requests (its cost shows `cost.subscription.tag`).
         for model in modelList where modelCosts[model.model] == nil { modelCosts[model.model] = ModelCost(cost: nil, requests: 0) }

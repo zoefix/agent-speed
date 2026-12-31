@@ -28,6 +28,16 @@ internal sealed class AgentProcessRules
     private static readonly Regex QianwenMacHost = new(
         "/Qianwen Framework\\.framework/(Versions/[^/]+/)?Helpers/agent_host\\.app/Contents/MacOS/agent_host$", RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// PI-Desktop's agent process runs this script (METRICS 10.5): the desktop app on its own executable, run as Node; the headless
+    /// <c>pi-host</c> on a script host, from its own versioned folder.
+    /// </summary>
+    private const string PiDesktopSidecar = "/agent-runtime/sidecar.js";
+    private static readonly Regex PiHostSidecar = new("/pi-host[^/]*/(?:[^/]+/)*agent-runtime/sidecar\\.js$", RegexOptions.CultureInvariant);
+
+    /// <summary>PI-Desktop's Rust host, whose children are the sessions' tools.</summary>
+    private const string PiDesktopHost = "pi-desktop-host-core";
+
     private static readonly string[] CodexTargets = ["x86_64", "aarch64", "apple-darwin", "linux", "windows"];
     private static readonly string[] OpenCodeTargets = ["darwin", "linux", "windows"];
 
@@ -80,20 +90,38 @@ internal sealed class AgentProcessRules
                 "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
                 "/Applications/Antigravity.app/Contents/MacOS/Antigravity",
                 "/Applications/Devin.app/Contents/MacOS/Devin",
-                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder");
+                "/Applications/Qoder IDE.app/Contents/MacOS/Qoder",
+                "/Applications/Alma.app/Contents/MacOS/Alma");
         _deepseekApp = platform.IsWindows ? [] : platform.Prefixes("/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness");
         _claudeVersions = platform.Prefixes("~/.local/share/claude/versions");
     }
 
     /// <summary>
     /// The rules read a process's arguments only for script hosts, <c>claude</c> executables (the Chrome bridge check),
-    /// WorkBuddy's executables, a plain <c>language_server</c> and <c>antigravity</c>; everything else is decided by the path.
+    /// WorkBuddy's executables, PI-Desktop's, a plain <c>language_server</c> and <c>antigravity</c>; everything else is decided by the
+    /// path.
     /// </summary>
     public bool NeedsArguments(string executable, Func<string?> bundle)
     {
         var name = _platform.Name(executable);
         return IsScriptHostName(name) || IsPythonHostName(name) || name == "claude" || _platform.IsUnder(executable, _claudeVersions)
-            || name == PlainLanguageServer || name == AntigravityCli || WorkBuddyEdition(name, bundle) is not null;
+            || name == PlainLanguageServer || name == AntigravityCli || IsPiDesktopApp(name) || WorkBuddyEdition(name, bundle) is not null;
+    }
+
+    /// <summary>The desktop app's own executable: its main process and helpers are app processes, one of them runs the agents.</summary>
+    private bool IsPiDesktopApp(string name) => name == (_platform.IsWindows ? "pi-desktop" : "PI-Desktop");
+
+    /// <summary>PI-Desktop's two processes: the one that sends every session's model requests, and the Rust host of their tools.</summary>
+    private bool IsPiDesktop(string name, Func<IReadOnlyList<string>?> arguments)
+    {
+        if (name == PiDesktopHost)
+        {
+            return true;
+        }
+
+        var app = IsPiDesktopApp(name);
+        return (app || IsScriptHostName(name)) && arguments() is { Count: > 1 } args && args.Skip(1).Select(_platform.Normalize)
+            .Any(a => app ? a.EndsWith(PiDesktopSidecar, StringComparison.Ordinal) : PiHostSidecar.IsMatch(a));
     }
 
     private static Dictionary<string, SourceKind> Editions(Func<string, SourceKind?> sources, params (string Key, string Source)[] pairs)
@@ -293,7 +321,7 @@ internal sealed class AgentProcessRules
         }
 
         if (name == "pi" || script.Contains("/@earendil-works/pi-coding-agent/", StringComparison.Ordinal)
-            || script.Contains("/@mariozechner/pi-coding-agent/", StringComparison.Ordinal))
+            || script.Contains("/@mariozechner/pi-coding-agent/", StringComparison.Ordinal) || IsPiDesktop(name, arguments))
         {
             return SourceKind.Pi;
         }
@@ -360,6 +388,12 @@ internal sealed class AgentProcessRules
         if (script.Contains("/@minimax-ai/code/", StringComparison.Ordinal))
         {
             return SourceKind.MinimaxCode;
+        }
+
+        // Alma's backend and its Node child of the same name, in the app or as a headless server; Alma's window is an app process.
+        if (name == "alma-server")
+        {
+            return SourceKind.Alma;
         }
 
         // WorkBuddy's embedded CLI, never its app, helper or daemon processes (the same executable without the CLI entry).

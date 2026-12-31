@@ -54,9 +54,11 @@ public struct QuotaEstimateDisplay: Equatable, Sendable {
 }
 
 extension QuotaEstimateBuild {
-    /// The estimate of one source's window at `nowMs`; nil while the account has no value of that window.
-    public func display(source: QuotaEstimateSource, window: QuotaWindow, nowMs: Int64) -> QuotaEstimateDisplay? {
-        guard let minutes = window.minutes, let account = account(of: source),
+    /// The estimate of one source's window at `nowMs`, a window of the shown `snapshot`; nil while the account has no
+    /// value of that window.
+    public func display(source: QuotaEstimateSource, window: QuotaWindow, of snapshot: QuotaSnapshot? = nil,
+                        nowMs: Int64) -> QuotaEstimateDisplay? {
+        guard let minutes = window.minutes, let account = account(of: source, showing: snapshot),
               let base = base(account: account, window: QuotaEstimateWindow.id(kind: window.kind, name: window.name,
                                                                                 minutes: minutes))
         else { return nil }

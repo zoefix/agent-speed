@@ -131,6 +131,8 @@ public struct QuotaSignIn: Sendable {
 
     public let marker: Marker
     public let file: URL
+    /// False for the `auth.json` of Orca's account homes, which counts only as a regular file.
+    private let followsLinks: Bool
     private var stamp: (size: Int64, modifiedNs: Int64)?
     private var readMs: Int64?
     public private(set) var signedIn = false
@@ -139,8 +141,18 @@ public struct QuotaSignIn: Sendable {
     public private(set) var identityMs: Int64?
 
     public init(_ marker: Marker, file: URL) {
+        self.init(marker, file: file, followsLinks: true)
+    }
+
+    private init(_ marker: Marker, file: URL, followsLinks: Bool) {
         self.marker = marker
         self.file = file
+        self.followsLinks = followsLinks
+    }
+
+    /// The sign-in of one Codex home that Orca keeps (METRICS 4.2).
+    public init(codexHome home: String) {
+        self.init(.codex, file: URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent("auth.json"), followsLinks: false)
     }
 
     /// `$CODEX_HOME/auth.json`, else `~/.codex/auth.json`.
@@ -164,7 +176,7 @@ public struct QuotaSignIn: Sendable {
     /// Returns whether the marker says signed in.
     @discardableResult
     public mutating func refresh(nowMs: Int64) -> Bool {
-        guard let stat = FileStat.stat(file.path), stat.isRegularFile else {
+        guard let stat = followsLinks ? FileStat.stat(file.path) : FileStat.lstat(file.path), stat.isRegularFile else {
             stamp = nil
             signedIn = false
             identity = nil

@@ -457,6 +457,11 @@ Warnings Monitor::warnings() const {
         unreadable += miniMax_->unreadableCount();
         if (miniMax_->unsupported()) w.unsupported.push_back(SourceKind::MiniMaxCode);
     }
+    if (alma_) {
+        malformed += alma_->malformedRows();
+        unreadable += alma_->unreadableCount();
+        if (alma_->unsupported()) w.unsupported.push_back(SourceKind::Alma);
+    }
     w.malformedLines = malformed;
     w.unreadableFiles = unreadable;
     return w;

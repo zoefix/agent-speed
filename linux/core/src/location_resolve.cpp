@@ -41,6 +41,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::OpenBitFun: return SourceKind::OpenBitFun;
         case RootFamily::CommandCode: return SourceKind::CommandCode;
         case RootFamily::MiniMaxCode: return SourceKind::MiniMaxCode;
+        case RootFamily::Alma: return SourceKind::Alma;
     }
     return SourceKind::Codex;
 }
@@ -115,6 +116,7 @@ std::string userRoot(const std::string& path, RootFamily family) {
         case RootFamily::QoderCli: return qoder::cliProjectsOf(path);
         case RootFamily::CodeBuddyCode:
         case RootFamily::CommandCode: return codebuddy::projectsOf(path);
+        case RootFamily::Pi: return paths::piRootOf(path);
         default: return path;
     }
 }
@@ -128,6 +130,8 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClawRootsOf(lists, environment, home)))) {
                 roots.push_back(std::move(root));
             }
+            const auto orca = paths::OrcaCodexFolders::of(environment, home).homesNow();
+            roots.insert(roots.end(), orca.roots.begin(), orca.roots.end());
             return roots;
         }
         case RootFamily::Omp: return paths::ompRoots(environment, home);
@@ -160,6 +164,8 @@ std::vector<std::string> automaticRoots(RootFamily list, const LocationLists& li
             for (const auto& folder : minimax::automaticFolders(environment, home)) roots.push_back(paths::normalizeRoot(folder));
             return roots;
         }
+        // The desktop app's data folder, then the server's.
+        case RootFamily::Alma: return unique(alma::automaticFolders(environment, home));
         default: return {main};
     }
 }
@@ -171,7 +177,7 @@ AutomaticKeys automaticKeys(RootFamily list, const LocationLists& lists, const E
         std::string named = root;
         if (list == RootFamily::OpenCode) named = opencode::Database::databasePath(root);
         if (list == RootFamily::ZCode) named = harness::zcodeDatabase(root);
-        if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode) named = locationKey(root, list);
+        if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode || list == RootFamily::Alma) named = locationKey(root, list);
         auto key = list == RootFamily::Devin   ? devin::Root::database(root).locationKey()
                    : list == RootFamily::Qoder ? qoder::Root::database(root).locationKey()
                                                : resolvedPath(named);
@@ -185,12 +191,13 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         return unique(entriesRoots(family, lists, environment, home, user));
     };
     SourceLocations l;
-    // The agent-scoped Codex homes are added where the automatic entry stands by fileRoots(), as OpenClaw finds them.
-    std::vector<std::string> codex;
+    // The Codex homes of OpenClaw and Orca are added where the automatic entry stands by codexRootsWith(), as they are found.
+    std::vector<std::string> codexEntries;
     for (const auto& entry : lists[RootFamily::Codex]) {
-        codex.push_back(entry.automatic ? defaultRoot(SourceKind::Codex, environment, home) : entry.path);
+        codexEntries.push_back(entry.automatic ? defaultRoot(SourceKind::Codex, environment, home) : entry.path);
     }
-    l.codexRoots = unique(codex);
+    l.codexRoots = unique(codexEntries);
+    l.orcaCodex = paths::OrcaCodexFolders::of(environment, home);
     l.claudeRoots = rootsOf(RootFamily::Claude, itself);
     l.dshRoots = rootsOf(RootFamily::DeepSeek, itself);
     l.geminiRoots = rootsOf(RootFamily::Gemini, itself);
@@ -199,11 +206,11 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     l.workBuddyAiRoots = rootsOf(RootFamily::WorkBuddyAi, paths::workBuddyProjectsOf);
     l.kimiRoots = rootsOf(RootFamily::Kimi, harness::sessionsOf);
     l.grokBuildRoots = rootsOf(RootFamily::GrokBuild, harness::sessionsOf);
-    l.piRoots = rootsOf(RootFamily::Pi, itself);
     l.droidRoots = rootsOf(RootFamily::Droid, droid::rootOf);
     l.qoderCliRoots = rootsOf(RootFamily::QoderCli, qoder::cliProjectsOf);
     l.codeBuddyCodeRoots = rootsOf(RootFamily::CodeBuddyCode, codebuddy::projectsOf);
     l.commandCodeRoots = rootsOf(RootFamily::CommandCode, codebuddy::projectsOf);
+    l.almaRoots = rootsOf(RootFamily::Alma, itself);
 
     std::vector<std::string> antigravity;
     for (const auto& entry : lists[RootFamily::Antigravity]) {
@@ -228,6 +235,19 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
         }
         return roots;
     };
+    // PI-Desktop's folder is looked up by fileRoots(), after Pi's own roots.
+    std::vector<std::string> pi;
+    for (const auto& entry : lists[RootFamily::Pi]) {
+        if (!entry.automatic) {
+            pi.push_back(paths::piRootOf(entry.path));
+            continue;
+        }
+        for (auto& root : paths::piOwnRoots(environment, home)) pi.push_back(std::move(root));
+        l.piDesktop = paths::PiDesktopHome::of(environment, home);
+        l.piDesktopPlace = pi.size();
+    }
+    l.piRoots = unique(pi);
+
     l.openCodeRoots = uniqueDatabases(databaseRoots(RootFamily::OpenCode), openCodeDatabase);
     l.zcodeRoots = uniqueDatabases(databaseRoots(RootFamily::ZCode), harness::zcodeDatabase);
 
@@ -308,18 +328,29 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     return l;
 }
 
-std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() const {
+std::vector<std::string> SourceLocations::codexRootsWith(const std::vector<std::string>& openClaw, const paths::OrcaCodexHomes& orca) const {
+    if (!codexAutomatic || codexRoots.empty()) return unique(codexRoots);
+    std::vector<std::string> roots{codexRoots.front()};
+    for (auto& root : paths::openClawCodexRoots(paths::openClawDatabases(openClaw))) roots.push_back(std::move(root));
+    roots.insert(roots.end(), orca.roots.begin(), orca.roots.end());
+    roots.insert(roots.end(), codexRoots.begin() + 1, codexRoots.end());
+    return unique(roots);
+}
+
+bool SourceLocations::isOrcaOnly(const std::string& root, const paths::OrcaCodexHomes& orca) const {
+    const auto isIn = [&](const std::vector<std::string>& roots) { return std::find(roots.begin(), roots.end(), root) != roots.end(); };
+    return isIn(orca.roots) && !isIn(codexRoots);
+}
+
+std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots(const paths::OrcaCodexHomes& orca) const {
     std::vector<std::pair<RootFamily, std::string>> roots;
     const auto add = [&](RootFamily family, const std::vector<std::string>& paths) {
         for (const auto& path : unique(paths)) roots.emplace_back(family, path);
     };
-    const auto pis = unique(piRoots);
-    auto codex = codexRoots;
-    if (codexAutomatic && !codex.empty()) {
-        const auto homes = paths::openClawCodexRoots(paths::openClawDatabases(openClawRoots));
-        codex.insert(codex.begin() + 1, homes.begin(), homes.end());
-    }
-    add(RootFamily::Codex, codex);
+    auto pi = piRoots;
+    if (piDesktop) pi.insert(pi.begin() + static_cast<std::ptrdiff_t>(std::min(piDesktopPlace, pi.size())), piDesktop->sessionsNow());
+    const auto pis = unique(pi);
+    add(RootFamily::Codex, codexRootsWith(openClawRoots, orca));
     add(RootFamily::Claude, claudeRoots);
     add(RootFamily::DeepSeek, dshRoots);
     add(RootFamily::Gemini, geminiRoots);
@@ -335,6 +366,10 @@ std::vector<std::pair<RootFamily, std::string>> SourceLocations::fileRoots() con
     add(RootFamily::CodeBuddyCode, codeBuddyCodeRoots);
     add(RootFamily::CommandCode, commandCodeRoots);
     return roots;
+}
+
+bool SourceLocations::isPiDesktopOnly(const std::string& root) const {
+    return piDesktop && root == piDesktop->sessionsNow() && std::find(piRoots.begin(), piRoots.end(), root) == piRoots.end();
 }
 
 RootLayout SourceLocations::layoutOf(RootFamily family, const std::string& root) const {
@@ -363,7 +398,7 @@ bool SourceLocations::readsSame(const SourceLocations& other) const {
     return fileRoots() == other.fileRoots() && geminiSettings == other.geminiSettings && openCodeRoots == other.openCodeRoots &&
            zcodeRoots == other.zcodeRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
-           openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots &&
+           openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots && almaRoots == other.almaRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&
            piAutomatic == other.piAutomatic && openClawAutomatic == other.openClawAutomatic;
 }

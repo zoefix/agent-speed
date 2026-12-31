@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -58,11 +59,24 @@ public:
     ProcessHandlers handlers;
     std::vector<std::string> written;
     bool inputClosed = false, terminated = false, killed = false, exited = false;
+    // Keeps the completion of every write until releaseWrite (a slow pipe).
+    bool holdsWrites = false;
+    std::deque<std::function<void()>> heldWrites;
 
     void write(std::string data, std::function<void(bool)> done) override {
         const bool ok = !inputClosed && !exited;
         if (ok) written.push_back(std::move(data));
-        if (done) done(ok);
+        if (!done) return;
+        if (holdsWrites) heldWrites.push_back([done = std::move(done), ok] { done(ok); });
+        else done(ok);
+    }
+    // Completes the oldest held write; false when none is waiting.
+    bool releaseWrite() {
+        if (heldWrites.empty()) return false;
+        const auto done = std::move(heldWrites.front());
+        heldWrites.pop_front();
+        done();
+        return true;
     }
     void closeInput() override { inputClosed = true; }
     void terminate() override { terminated = true; }

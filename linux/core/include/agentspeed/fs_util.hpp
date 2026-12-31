@@ -36,11 +36,16 @@ bool isRegularFile(const std::string& path);     // follows links
 bool isPlainFile(const std::string& path);       // a regular file that is not a link
 bool exists(const std::string& path);
 
+// The bytes of a regular file of at most `maxBytes`; nullopt for a symbolic link, a larger file or a failed read.
+std::optional<std::string> readPlainFile(const std::string& path, std::int64_t maxBytes);
+
 std::string join(std::string_view a, std::string_view b);
 std::string parentOf(std::string_view path);
 std::string trimTrailing(std::string_view path);
 // `.` and `..` resolved lexically, duplicate separators and the trailing one removed.
 std::string normalize(std::string_view path);
+// The normalized path lies in the normalized folder, at any depth.
+bool isBelow(std::string_view path, std::string_view folder);
 // The components of `path` below `root`; nullopt when it is not inside it (or is the root itself).
 std::optional<std::vector<std::string>> partsBelow(const std::string& root, const std::string& path);
 // No link on the path itself or on any folder between `root` and it.

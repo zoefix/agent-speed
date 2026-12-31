@@ -5,9 +5,11 @@
 
 #include "agentspeed/quota/cli_cache.hpp"
 #include "agentspeed/quota/cli_quota.hpp"
+#include "agentspeed/quota/codex_sign_in.hpp"
 #include "agentspeed/quota/presence.hpp"
 #include "agentspeed/quota/vendor_service.hpp"
 #include "agentspeed/traffic_linux.hpp"
+#include "codex_accounts.hpp"
 #include "quota_accounts.hpp"
 #include "quota_bridge.hpp"
 #include "quota_lines.hpp"
@@ -68,7 +70,8 @@ QuotaSession::QuotaSession(Output& out, std::set<SourceKind> enabled, QuotaOptio
       clock_(std::move(clock)),
       environment_(options_.environment ? options_.environment : quota::processEnvironment()),
       codex_(std::make_shared<quota::CodexCollector>()),
-      codexPlans_(std::make_shared<CodexPlans>()) {
+      codexPlans_(std::make_shared<CodexPlans>()),
+      codexAccounts_(std::make_shared<CodexAccounts>()) {
     // Nothing is read before the app's config says what (QUOTAS 9.1).
     codex_->setEnabled(false);
 }
@@ -76,9 +79,17 @@ QuotaSession::QuotaSession(Output& out, std::set<SourceKind> enabled, QuotaOptio
 QuotaSession::~QuotaSession() = default;
 
 quota::CodexCollector::Observer QuotaSession::codexObserver() const {
-    return [codex = codex_, plans = codexPlans_](const json::Value& rateLimits, std::int64_t timestampMs) {
-        codex->observe(rateLimits, timestampMs);
-        plans->observe(rateLimits, timestampMs);
+    return [collector = codex_, plans = codexPlans_, accounts = codexAccounts_](const quota::RateLimitLine& line) {
+        collector->observe(line);
+        plans->observe(line);
+        accounts->observe(line);
+    };
+}
+
+std::function<void(const quota::CodexHomes&)> QuotaSession::codexHomesObserver() const {
+    return [collector = codex_, accounts = codexAccounts_](const quota::CodexHomes& homes) {
+        collector->setSeveralHomes(homes.several);
+        accounts->setHomes(homes);
     };
 }
 
@@ -92,6 +103,7 @@ void QuotaSession::build() {
     claudeMarker_ = std::make_unique<quota::SignInMarker>(quota::SignInKind::ClaudeCode, quota::claudeAccountFile(environment_));
     codexAccount_ = std::make_unique<AccountFile>(AccountKind::Codex, quota::codexAuthFile(environment_));
     claudeAccount_ = std::make_unique<AccountFile>(AccountKind::ClaudeCode, quota::claudeAccountFile(environment_));
+    codexHomes_ = std::make_unique<quota::CodexHomeSignIns>(paths::OrcaCodexFolders::of(environment_, quota::homeFolder(environment_)));
     traffic::Env env;
     env.platform = traffic::Platform::Linux;
     env.home = quota::homeFolder(environment_);
@@ -123,6 +135,7 @@ void QuotaSession::setConfig(const QuotaConfig& config) {
     config_ = active;
     codex_->setEnabled(active.sources.contains(SourceKind::Codex));
     codexPlans_->setEnabled(active.sources.contains(SourceKind::Codex));
+    codexAccounts_->setEnabled(active.sources.contains(SourceKind::Codex));
     // The rollouts seeded next count for the account in force; a new salt gives new keys.
     refreshAccounts(clock_());
     bridgeCheckedMs_ = steadyMs();
@@ -184,24 +197,36 @@ void QuotaSession::refresh(std::int64_t nowMs, std::int64_t steady) {
     vendors_->tick(quota::hostInputs(sources, config_->network, config_->grokLive, running_, nowMs));
 }
 
-// QUOTAS 10.1 and 10.2: the keys, plans and tiers of Codex and Claude Code, from their sign-in files.
+// QUOTAS 10.1 and 10.2: the keys, plans and tiers of Codex and Claude Code, from their sign-in files, those of Orca's Codex
+// homes included.
 void QuotaSession::refreshAccounts(std::int64_t nowMs) {
     const auto& sources = config_->sources;
     codexAccount_->refresh(nowMs, sources.contains(SourceKind::Codex), config_->salt);
     claudeAccount_->refresh(nowMs, sources.contains(SourceKind::ClaudeCode), config_->salt);
-    codexPlans_->setAccount(codexAccount_->facts().identity);
+    std::optional<quota::estimate::Salt> salt;
+    if (config_->salt) salt.emplace(config_->salt->begin(), config_->salt->end());
+    codexHomes_->refresh(nowMs, sources.contains(SourceKind::Codex), salt ? &*salt : nullptr);
+    const auto& facts = codexAccount_->facts();
+    codexPlans_->setAccount(facts.identity);
+    codexAccounts_->setKeys({facts.account, facts.identity, codexHomes_->keys(), salt == quota::estimate::accountSalt()});
 }
 
-remote::HostQuota QuotaSession::reportOf(SourceKind source) const {
+remote::HostQuota QuotaSession::reportOf(SourceKind source, std::int64_t nowMs) const {
     remote::HostQuota r;
     std::optional<quota::Snapshot> snapshot;
     const auto& readings = vendors_->readings();
     switch (source) {
         case SourceKind::Codex:
-            snapshot = codex_->snapshot();
-            r.signedIn = codexMarker_->signedIn();
-            r.account = codexAccount_->facts().account;
-            if (snapshot) r.plan = codexPlans_->plan(snapshot->observedMs);
+            snapshot = codex_->snapshot(nowMs);
+            r.signedIn = codexMarker_->signedIn() || codexHomes_->signedIn();
+            if (codexAccounts_->severalHomes()) {
+                const auto facts = snapshot ? codexAccounts_->factsOf(*snapshot) : AccountFacts{};
+                r.account = facts.account;
+                r.plan = facts.plan;
+            } else {
+                r.account = codexAccount_->facts().account;
+                if (snapshot) r.plan = codexPlans_->plan(snapshot->observedMs);
+            }
             break;
         case SourceKind::ClaudeCode: {
             snapshot = quota::cli::joined(cliFile_->snapshot(), cliCache_->snapshot());
@@ -244,7 +269,7 @@ void QuotaSession::report(std::int64_t nowMs) {
             }
             continue;
         }
-        auto r = reportOf(source);
+        auto r = reportOf(source, nowMs);
         std::optional<quota::Snapshot> snapshot;
         if (r.snapshot.observedMs != 0) snapshot = r.snapshot;
         Sent now{snapshot, r.running, r.signedIn, r.status, r.account, r.plan, r.tier};

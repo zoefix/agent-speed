@@ -84,6 +84,7 @@ void Connection::stop(std::optional<Status> finalStatus) {
     cancelTimers();
     closeUpload();
     endProcess();
+    stage_ = Stage::Idle;
     if (finalStatus) report(*finalStatus);
 }
 
@@ -179,7 +180,10 @@ void Connection::launch(Stage next, const std::string& command) {
         case Stage::Probe:
             schedule(Slot::StageLimit, now() + kProbeLimitMs, [](Connection& c) { c.endProcess(Status::of(StatusCode::Unreachable)); });
             break;
-        case Stage::Upload: streamUpload(); break;
+        case Stage::Upload:
+            limitUploadStall();
+            streamUpload();
+            break;
         case Stage::Run: beginSession(); break;
         case Stage::Idle: break;
     }
@@ -284,6 +288,12 @@ void Connection::streamUpload() {
     uploadNextChunk(processToken_);
 }
 
+// Ends an upload that makes no progress; every chunk the pipe takes starts the limit again, so a slow link still gets
+// the relay across.
+void Connection::limitUploadStall() {
+    schedule(Slot::StageLimit, now() + kProbeLimitMs, [](Connection& c) { c.endProcess(Status::of(StatusCode::Unreachable)); });
+}
+
 void Connection::uploadNextChunk(int token) {
     if (token != processToken_ || stage_ != Stage::Upload || !process_ || !upload_) {
         closeUpload();
@@ -291,6 +301,11 @@ void Connection::uploadNextChunk(int token) {
     }
     std::string chunk(kUploadChunkBytes, '\0');
     upload_->read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+    if (upload_->bad()) {
+        closeUpload();
+        endProcess(Status::of(StatusCode::UploadFailed));
+        return;
+    }
     chunk.resize(static_cast<std::size_t>(upload_->gcount()));
     if (chunk.empty()) {
         closeUpload();
@@ -306,6 +321,7 @@ void Connection::uploadNextChunk(int token) {
             c->closeUpload();
             return;
         }
+        c->limitUploadStall();
         c->uploadedBytes_ += size;
         c->reportUploadProgress();
         c->uploadNextChunk(token);

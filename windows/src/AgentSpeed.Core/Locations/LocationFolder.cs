@@ -30,6 +30,7 @@ public enum LocationFolder
     CommandCode,
     QianwenGo,
     MinimaxCode,
+    Alma,
 }
 
 public static class LocationFolders
@@ -65,6 +66,7 @@ public static class LocationFolders
         LocationFolder.CommandCode => "commandCode",
         LocationFolder.QianwenGo => "qianwenGo",
         LocationFolder.MinimaxCode => "minimaxCode",
+        LocationFolder.Alma => "alma",
         _ => throw new ArgumentOutOfRangeException(nameof(folder)),
     };
 
@@ -113,6 +115,7 @@ public static class LocationFolders
         SourceKind.CommandCode => LocationFolder.CommandCode,
         SourceKind.QianwenGo => LocationFolder.QianwenGo,
         SourceKind.MinimaxCode => LocationFolder.MinimaxCode,
+        SourceKind.Alma => LocationFolder.Alma,
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -121,12 +124,12 @@ public static class LocationFolders
         [.. Enum.GetValues<SourceKind>().Where(source => Of(source) == folder)];
 
     /// <summary>
-    /// omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one chosen folder is narrower than the automatic
-    /// set, so adding the default location adds it as a user location instead of bringing the automatic entry back (METRICS 2.1
-    /// Editing 4).
+    /// Codex (the homes of OpenClaw and Orca), omp, Antigravity, Pi, OpenClaw and MiniMax Code (its profile folders): one chosen
+    /// folder is narrower than the automatic set, so adding the default location adds it as a user location instead of bringing the
+    /// automatic entry back (METRICS 2.1 Editing 4).
     /// </summary>
     public static bool AutomaticIsWiderThanDefault(this LocationFolder folder) =>
-        folder is LocationFolder.Omp or LocationFolder.Antigravity or LocationFolder.Pi or LocationFolder.OpenClaw
+        folder is LocationFolder.Codex or LocationFolder.Omp or LocationFolder.Antigravity or LocationFolder.Pi or LocationFolder.OpenClaw
             or LocationFolder.MinimaxCode;
 
     /// <summary>The picker also accepts a database file: <c>openclaw-agent.sqlite</c> (DESIGN 5).</summary>

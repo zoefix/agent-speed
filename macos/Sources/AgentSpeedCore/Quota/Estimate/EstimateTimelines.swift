@@ -93,21 +93,29 @@ struct QuotaTimelines {
     static func host(_ source: QuotaEstimateSource, snapshots: [QuotaEstimateSnapshot],
                      local: [QuotaObservation], salt: Data, install: String) -> [QuotaKeyEntry] {
         let host = source.host ?? ""
-        let entries = QuotaKeyEntry.ordered(snapshots.compactMap { s in
-            s.account.map { QuotaKeyEntry(at: s.observedMs, key: $0, plan: QuotaAccounts.cleanPlan(s.plan),
-                                          tier: QuotaAccounts.cleanPlan(s.tier)) }
-        })
-        guard !entries.isEmpty else {
-            return [QuotaKeyEntry(at: 0, key: ownKey(source, salt: salt, install: install))]
+        let own = ownKey(source, salt: salt, install: install)
+        // Several Codex accounts can be at work on a host: a line the relay knows no account for is that of the lines with its
+        // longest window, else the host's own, and each account is compared by its own lines (QUOTAS 10.1 *Remote hosts*).
+        let codex = source.source == "codex" ? codexAccounts(of: snapshots) : []
+        var named: [QuotaKeyEntry] = []
+        var codexPoints: [String: [QuotaFingerprintPoint]] = [:]
+        for s in snapshots {
+            let other: String? = codex.isEmpty ? nil : account(of: s.windows, among: codex) ?? own
+            guard let key = s.account ?? other else { continue }
+            named.append(QuotaKeyEntry(at: s.observedMs, key: key, plan: QuotaAccounts.cleanPlan(s.plan),
+                                       tier: QuotaAccounts.cleanPlan(s.tier)))
+            if !codex.isEmpty { codexPoints[key, default: []] += s.points }
         }
-        let hostPoints = snapshots.flatMap(\.points)
+        guard !named.isEmpty else { return [QuotaKeyEntry(at: 0, key: own)] }
+        let hostPoints = codex.isEmpty ? snapshots.flatMap(\.points) : []
         var prints: [String: QuotaAccountFingerprint?] = [:]
-        return entries.map { entry in
+        return QuotaKeyEntry.ordered(named).map { entry in
+            guard entry.key != own else { return entry }
             let print: QuotaAccountFingerprint? = prints[entry.key] ?? {
                 let points = local.filter { $0.account == entry.key }.map {
                     QuotaFingerprintPoint(t: $0.t, window: $0.windowID, resetsMs: $0.resetsMs, minutes: $0.minutes)
                 }
-                return points.isEmpty ? nil : QuotaAccountFingerprint(hostPoints, points)
+                return points.isEmpty ? nil : QuotaAccountFingerprint(codexPoints[entry.key] ?? hostPoints, points)
             }()
             prints[entry.key] = print
             guard let print, !QuotaAccounts.keysShare(fingerprint: print.decision(at: entry.at)) else { return entry }
@@ -115,6 +123,24 @@ struct QuotaTimelines {
             apart.key = QuotaAccounts.key(salt: salt, vendor: "host", id: "\(host):\(source.source):\(entry.key)")
             return apart
         }
+    }
+
+    /// The account of each longest window that a host's Codex lines name one for (QUOTAS 3 *Several accounts*).
+    private static func codexAccounts(of snapshots: [QuotaEstimateSnapshot]) -> [(window: QuotaWindow, key: String)] {
+        var accounts: [(window: QuotaWindow, key: String)] = []
+        for s in snapshots {
+            guard let key = s.account, let window = s.windows.longest else { continue }
+            if let at = accounts.firstIndex(where: { window.isInstance(of: $0.window) }) {
+                accounts[at].key = key
+            } else {
+                accounts.append((window, key))
+            }
+        }
+        return accounts
+    }
+
+    private static func account(of windows: [QuotaWindow], among accounts: [(window: QuotaWindow, key: String)]) -> String? {
+        windows.longest.flatMap { window in accounts.first { window.isInstance(of: $0.window) }?.key }
     }
 
     /// The account of a host source that names none, or of a source without ids: the pair (this computer or the

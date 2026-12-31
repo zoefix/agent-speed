@@ -119,7 +119,10 @@ The relay reads the default roots of every source on the host (METRICS 2) from t
 in (`HOME`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, … — the variables a non-interactive SSH command sees): each source's
 automatic entry. The location lists of the desktop app (METRICS 2.1) never apply to hosts. The set of enabled sources
 is the app's (5.3 `start`). The relay is a Linux program, so it has no Qianwen Go (`qianwenGo`, METRICS 4.23: the
-Qianwen desktop app exists only for Windows and macOS): an enabled Qianwen Go reads nothing on a host.
+Qianwen desktop app exists only for Windows and macOS): an enabled Qianwen Go reads nothing on a host. Codex's entry
+includes the homes of Orca's headless runtime, `~/.local/share/orca/codex-accounts/<id>/home` (METRICS 4.2; Orca keeps
+its accounts for a WSL distro there too, 12), and Pi's the folder of PI-Desktop's `pi-host`, `~/.pi-desktop` (METRICS
+4.13).
 
 ### 3.4 Limits
 
@@ -194,6 +197,9 @@ a `Permission denied` / `cannot execute` message → `notExecutable` (a `noexec`
 - Quitting the app, disabling or removing a host closes the relay's stdin and terminates `ssh` (SIGTERM, SIGKILL after
   2 s).
 - A protocol violation (5.6) ends the connection with `protocolError` and normal back-off.
+- **Stalled steps**: a probe without an answer ends as `unreachable` after 150 s, and so does an upload when `ssh` has
+  taken no further chunk for 150 s. The limit starts again with every chunk, so a slow link that keeps moving is never
+  cut off. The app hashes the bytes it sends and ends with `uploadFailed` when they do not match the relay's digest.
 - **Silence**: the relay writes at least a `clock` reply every 60 s (5.3 `ping`); 150 s without any line ends the
   connection as `unreachable`. The other way round, the relay stops with `error silence` when no line has come from the
   app for 150 s after `start` (the app pings every 30 s, 6), so a relay whose network was cut does not stay behind
@@ -473,9 +479,11 @@ Not on hosts:
     changes, at most once a second;
   - `account`: the source's account key (QUOTAS 10.1, from the host's `auth.json` `tokens.account_id` or
     `~/.claude.json` `oauthAccount`), 16 lowercase hex digits, or null; `plan` and `tier` as QUOTAS 10.2, or null.
-    A host's sources and the app's own sources with equal keys are one account unless their fingerprint contradicts it
-    (QUOTAS 10.1); the host's streamed responses (5) feed the ledger of QUOTAS 10.3. Older relays send none of the
-    three: their sources are accounts of their own;
+    While Codex has several homes on the host (QUOTAS 3 *Several accounts*), `windows`, `account` and `plan` are those
+    of one account: the line shown there, with the key that steps 1 and 2 of QUOTAS 10.1 *Codex history* give its
+    chain from the lines the relay has read, else null. A host's sources and the app's own sources with equal keys are
+    one account unless their fingerprint contradicts it (QUOTAS 10.1); the host's streamed responses (5) feed the
+    ledger of QUOTAS 10.3. Older relays send none of the three: their sources are accounts of their own;
   - `{"t": "quotaRemoved", "source"}` when a source's snapshot goes.
 - `windows` is an array of at most 16 `{kind, name, minutes, usedPercent, resetsAtMs, observedMs}` (QUOTAS 2, 9.1).
   - `name` ≤ 64 characters or null.
@@ -498,7 +506,7 @@ Not on hosts:
 
 The relay lists `/proc` every 15 s while `sources` is not empty: each process's `exe`, and for script hosts its
 `cmdline`. Its agent processes match METRICS 10.5's rows. Signed in follows QUOTAS 6 and 9.1 with the host's files
-(`$CODEX_HOME/auth.json`, `~/.claude.json` `oauthAccount`, and so on).
+(`$CODEX_HOME/auth.json` or that of an Orca account home, `~/.claude.json` `oauthAccount`, and so on).
 
 ### 11.3 Claude Code bridge on a host
 

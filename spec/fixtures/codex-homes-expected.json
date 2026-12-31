@@ -1,0 +1,530 @@
+{
+ "_comment": "Orca's Codex homes (METRICS 4.2), written by spec/tools/codex_homes_reference.py --write and checked by reference.py --check-fixtures. Every case is a tree to build in an empty folder: `file` (path, lines, optionally the order of its modification time), `folder`, `link` (a symbolic link; on Windows a junction for a folder) and `hardlink` (path, target). `home` is the user's folder and `data` Electron's app data folder on Linux (`$XDG_CONFIG_HOME`); `codexHome` is `$CODEX_HOME` when set. Expected: the automatic Codex roots in order, the account homes (whose auth.json the quota reads), whether an account shares its history, the files read in order, the skipped names with the name in use, and each file's own response keys with their output. `live`: steps on one tree, each followed by a rediscovery.",
+ "version": 1,
+ "cases": [
+  {
+   "why": "two accounts, one without Orca's marker, and the default home; names that are no account homes",
+   "tree": [
+    [
+     "file",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-1/home/.orca-managed-home",
+     [
+      "acct-1"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-three\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-3\",\"thread_id\":\"s-three\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":70,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/.staging/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-dddd.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-three\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-3\",\"thread_id\":\"s-three\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":70,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-3/sessions/2026/12/01/rollout-2026-12-01T08-00-00-dddd.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-three\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-3\",\"thread_id\":\"s-three\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":70,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "folder",
+     "data/orca/codex-accounts/acct-4/home"
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/notes.json",
+     [
+      "{}"
+     ]
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "home/.codex/sessions",
+     "data/orca/codex-accounts/acct-1/home/sessions",
+     "data/orca/codex-accounts/acct-2/home/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/acct-1/home",
+     "data/orca/codex-accounts/acct-2/home",
+     "data/orca/codex-accounts/acct-4/home"
+    ],
+    "sharedHistory": false,
+    "read": [
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     },
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl": {
+      "resp-2": 60
+     },
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl": {
+      "resp-3": 70
+     }
+    }
+   }
+  },
+  {
+   "why": "a rollout hard-linked between the default home and an account home is one file, read under the first root; the same bytes under another name are another file",
+   "tree": [
+    [
+     "file",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "hardlink",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "home/.codex/sessions",
+     "data/orca/codex-accounts/acct-1/home/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/acct-1/home"
+    ],
+    "sharedHistory": false,
+    "read": [
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl"
+    ],
+    "skipped": {
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    },
+    "owners": {
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     },
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl": {
+      "resp-2": 60
+     }
+    }
+   }
+  },
+  {
+   "why": "a copy resumed in another account's home: two files, the shared response once (the older file is read first), each file's own later responses",
+   "tree": [
+    [
+     "file",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}",
+      "{\"timestamp\":\"2026-12-01T08:04:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:04:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-4\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":10,\"reasoning_output_tokens\":0}}}"
+     ],
+     1
+    ],
+    [
+     "file",
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}",
+      "{\"timestamp\":\"2026-12-01T08:06:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:06:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-6\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":20,\"reasoning_output_tokens\":0}}}"
+     ],
+     2
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "home/.codex/sessions",
+     "data/orca/codex-accounts/acct-1/home/sessions",
+     "data/orca/codex-accounts/acct-2/home/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/acct-1/home",
+     "data/orca/codex-accounts/acct-2/home"
+    ],
+    "sharedHistory": false,
+    "read": [
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50,
+      "resp-4": 10
+     },
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-6": 20
+     }
+    }
+   }
+  },
+  {
+   "why": "shared history: the account's folders are links to ~/.codex, whose rollouts are read there; a linked account folder, home or rollout is never followed",
+   "tree": [
+    [
+     "file",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "home/.codex/archived_sessions/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "folder",
+     "data/orca/codex-accounts/acct-1/home"
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-1/home/sessions",
+     "home/.codex/sessions"
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-1/home/archived_sessions",
+     "home/.codex/archived_sessions"
+    ],
+    [
+     "file",
+     "elsewhere/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-three\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-3\",\"thread_id\":\"s-three\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":70,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-2",
+     "elsewhere"
+    ],
+    [
+     "folder",
+     "data/orca/codex-accounts/acct-3"
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-3/home",
+     "elsewhere/home"
+    ],
+    [
+     "folder",
+     "data/orca/codex-accounts/acct-4/home/sessions/2026/12/01"
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-4/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl",
+     "elsewhere/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl"
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "home/.codex/sessions",
+     "data/orca/codex-accounts/acct-4/home/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/acct-1/home",
+     "data/orca/codex-accounts/acct-4/home"
+    ],
+    "sharedHistory": true,
+    "read": [
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     }
+    }
+   }
+  },
+  {
+   "why": "headless account homes and the runtime home, after the desktop app's accounts",
+   "tree": [
+    [
+     "file",
+     "data/orca/codex-accounts/zz/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "home/.local/share/orca/codex-accounts/aa/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "data/orca/codex-runtime-home/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-three\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:03:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-3\",\"thread_id\":\"s-three\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":70,\"reasoning_output_tokens\":0}}}"
+     ]
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "home/.codex/sessions",
+     "data/orca/codex-accounts/zz/home/sessions",
+     "home/.local/share/orca/codex-accounts/aa/home/sessions",
+     "data/orca/codex-runtime-home/home/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/zz/home",
+     "home/.local/share/orca/codex-accounts/aa/home"
+    ],
+    "sharedHistory": false,
+    "read": [
+     "data/orca/codex-accounts/zz/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "home/.local/share/orca/codex-accounts/aa/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     "data/orca/codex-runtime-home/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "data/orca/codex-accounts/zz/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     },
+     "home/.local/share/orca/codex-accounts/aa/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl": {
+      "resp-2": 60
+     },
+     "data/orca/codex-runtime-home/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-cccc.jsonl": {
+      "resp-3": 70
+     }
+    }
+   }
+  },
+  {
+   "why": "$CODEX_HOME elsewhere: ~/.codex is read too, since Orca shares history through it",
+   "codexHome": "work/codex",
+   "tree": [
+    [
+     "file",
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "folder",
+     "data/orca/codex-accounts/acct-1/home"
+    ],
+    [
+     "link",
+     "data/orca/codex-accounts/acct-1/home/sessions",
+     "home/.codex/sessions"
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "work/codex/sessions",
+     "home/.codex/sessions"
+    ],
+    "accounts": [
+     "data/orca/codex-accounts/acct-1/home"
+    ],
+    "sharedHistory": true,
+    "read": [
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     },
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl": {
+      "resp-2": 60
+     }
+    }
+   }
+  },
+  {
+   "why": "$CODEX_HOME elsewhere without Orca: only that home",
+   "codexHome": "work/codex",
+   "tree": [
+    [
+     "file",
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ],
+    [
+     "file",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ]
+   ],
+   "expected": {
+    "roots": [
+     "work/codex/sessions"
+    ],
+    "accounts": [],
+    "sharedHistory": false,
+    "read": [
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ],
+    "skipped": {},
+    "owners": {
+     "work/codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": {
+      "resp-1": 50
+     }
+    }
+   }
+  }
+ ],
+ "live": [
+  {
+   "why": "one account",
+   "do": [
+    [
+     "file",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-one\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:01:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-1\",\"thread_id\":\"s-one\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":50,\"reasoning_output_tokens\":0}}}"
+     ]
+    ]
+   ],
+   "read": [
+    "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+   ],
+   "skipped": {}
+  },
+  {
+   "why": "Orca links the rollout into ~/.codex: the earlier root does not take it over",
+   "do": [
+    [
+     "hardlink",
+     "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ]
+   ],
+   "read": [
+    "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+   ],
+   "skipped": {
+    "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+   }
+  },
+  {
+   "why": "a new account's home appears",
+   "do": [
+    [
+     "file",
+     "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+     [
+      "{\"timestamp\":\"2026-12-01T08:00:00.000Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-two\",\"cwd\":\"/work/atlas\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:01.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}",
+      "{\"timestamp\":\"2026-12-01T08:02:05.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"response_id\":\"resp-2\",\"thread_id\":\"s-two\",\"usage\":{\"input_tokens\":100,\"cached_input_tokens\":0,\"output_tokens\":60,\"reasoning_output_tokens\":0}}}"
+     ]
+    ]
+   ],
+   "read": [
+    "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl",
+    "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl"
+   ],
+   "skipped": {
+    "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl": "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+   }
+  },
+  {
+   "why": "the account's name goes away: the remaining name is a new file whose responses are owned already",
+   "do": [
+    [
+     "remove",
+     "data/orca/codex-accounts/acct-1/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+    ]
+   ],
+   "read": [
+    "data/orca/codex-accounts/acct-2/home/sessions/2026/12/01/rollout-2026-12-01T08-00-00-bbbb.jsonl",
+    "home/.codex/sessions/2026/12/01/rollout-2026-12-01T08-00-00-aaaa.jsonl"
+   ],
+   "skipped": {}
+  }
+ ]
+}

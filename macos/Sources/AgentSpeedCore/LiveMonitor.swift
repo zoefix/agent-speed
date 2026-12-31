@@ -91,6 +91,12 @@ public final class LiveMonitor {
         TranscriptLocations.defaultCodexRoot
     }
 
+    /// The `codex-accounts` folders of Orca that hold an account's Codex home: the automatic entry of Codex's location
+    /// list reads all accounts in them (METRICS 4.2).
+    public nonisolated static var orcaCodexAccountFolders: [URL] {
+        OrcaCodexHomes.current.accountFolders.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
     public nonisolated static var defaultClaudeRoot: URL {
         TranscriptLocations.defaultClaudeRoot
     }
@@ -99,9 +105,12 @@ public final class LiveMonitor {
     public nonisolated static var defaultKimiRoot: URL { TranscriptLocations.defaultKimiRoot }
     public nonisolated static var defaultGrokBuildRoot: URL { TranscriptLocations.defaultGrokBuildRoot }
 
-    /// Pi's automatic roots: `<agent dir>/sessions`, then Pi's own custom session folder when one is set (the automatic
-    /// entry of Pi's location list).
+    /// Pi's automatic roots: `<agent dir>/sessions`, Pi's own custom session folder when one is set, and PI-Desktop's
+    /// `sessions` folder (the automatic entry of Pi's location list).
     public nonisolated static var defaultPiRoots: [URL] { TranscriptLocations.defaultPiRoots }
+
+    /// PI-Desktop's `sessions` folder, one of `defaultPiRoots`.
+    public nonisolated static var defaultPiDesktopRoot: URL { PiHome.current.desktopRoot }
 
     /// OpenClaw's automatic roots: `$OPENCLAW_STATE_DIR`, else `~/.openclaw` and every `~/.openclaw-<profile>` folder
     /// (the automatic entry of OpenClaw's location list).
@@ -164,6 +173,17 @@ public final class LiveMonitor {
     /// Whether a folder names a MiniMax Code database now: a data folder, its `v2` folder or its `v2/sqlite` folder.
     public nonisolated static func minimaxLocationExists(_ url: URL) -> Bool {
         MinimaxRoot.location(TranscriptDiscovery.normalizedRoot(url.path)).database != nil
+    }
+
+    /// Alma's data folder: `$ALMA_DATA_DIR`, else `~/Library/Application Support/alma` (the automatic entry of its
+    /// location list, METRICS 4.25).
+    public nonisolated static var defaultAlmaRoot: URL {
+        URL(fileURLWithPath: TranscriptLocations.defaultAlmaRoots[0], isDirectory: true)
+    }
+
+    /// Whether a folder has an Alma database now.
+    public nonisolated static func almaLocationExists(_ url: URL) -> Bool {
+        AlmaPaths.database(in: TranscriptDiscovery.normalizedRoot(url.path)) != nil
     }
 
     /// Qoder CLI's `projects` folders: `$QODER_CONFIG_DIR` or `~/.qoder`, then `$QODERCN_CONFIG_DIR` or `~/.qoder-cn`

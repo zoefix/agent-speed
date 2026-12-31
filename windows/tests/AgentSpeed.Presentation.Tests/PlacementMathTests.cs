@@ -248,10 +248,11 @@ public class PlacementMathTests
     }
 
     [Fact]
-    public void TaskbarWidgetMatchesAShorterTray()
+    public void TaskbarWidgetSpansTheVisibleTaskbarWhateverTheTraysHeight()
     {
-        var widget = PlacementMath.TaskbarWidget(new RectD(0, 0, 1920, 48), new RectD(1700, 4, 220, 40), 90, 4, vertical: false);
-        Assert.Equal(new RectD(1606, 4, 90, 40), widget);
+        var visible = new RectD(0, 24, 1920, 48);
+        Assert.Equal(new RectD(1606, 24, 90, 48), PlacementMath.TaskbarWidget(visible, new RectD(1700, 0, 220, 72), 90, 4, vertical: false));
+        Assert.Equal(new RectD(1606, 24, 90, 48), PlacementMath.TaskbarWidget(visible, new RectD(1700, 28, 220, 40), 90, 4, vertical: false));
     }
 
     [Fact]

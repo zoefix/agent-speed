@@ -15,8 +15,8 @@ internal static class LocationRoots
     /// The automatic roots of a folder as read: WorkBuddy's <c>projects</c> folders, OpenCode's and
     /// ZCode's data folders, OpenClaw's state folders, Hermes Agent's home, Devin's CLI database, Qoder IDE's database of each
     /// edition, Qoder CLI's <c>projects</c> folder of each edition, CodeBuddy Code's <c>projects</c> folder, OpenBitFun's ledger and
-    /// home, Command Code's <c>projects</c> folder, MiniMax Code's data folders. Codex's agent-scoped OpenClaw homes are not included; Antigravity's are
-    /// <see cref="LiveMonitor.AutomaticAntigravityRoots"/>.
+    /// home, Command Code's <c>projects</c> folder, MiniMax Code's and Alma's data folders. The Codex homes of OpenClaw and Orca are
+    /// not included; Antigravity's are <see cref="LiveMonitor.AutomaticAntigravityRoots"/>.
     /// </summary>
     public static IReadOnlyList<string> Automatic(LocationFolder folder) => folder switch
     {
@@ -43,20 +43,22 @@ internal static class LocationRoots
         LocationFolder.CommandCode => [LiveMonitor.DefaultCommandCodeRoot],
         LocationFolder.QianwenGo => [LiveMonitor.DefaultQianwenGoRoot],
         LocationFolder.MinimaxCode => LiveMonitor.DefaultMinimaxCodeFolders,
+        LocationFolder.Alma => LiveMonitor.DefaultAlmaFolders,
         _ => [],
     };
 
     /// <summary>
     /// The root a user location names: an Antigravity store as given (its <c>conversations</c> folder is read), a WorkBuddy data
     /// folder's <c>projects</c>, a Kimi Code CLI or Grok Build data directory's <c>sessions</c>, a <c>.factory</c> folder's
-    /// <c>sessions</c>, a Qoder CLI, CodeBuddy Code or Command Code config folder's <c>projects</c>; any other location is the root
-    /// itself.
+    /// <c>sessions</c>, a PI-Desktop data folder's <c>sessions</c>, a Qoder CLI, CodeBuddy Code or Command Code config folder's
+    /// <c>projects</c>; any other location is the root itself.
     /// </summary>
     public static string User(LocationFolder folder, string path) => folder switch
     {
         LocationFolder.WorkBuddy or LocationFolder.WorkBuddyAi => Monitoring.SourceLocations.WorkBuddyRootOf(path),
         LocationFolder.Kimi or LocationFolder.GrokBuild => HarnessPaths.SessionsOf(path),
         LocationFolder.Droid => Droid.DroidPaths.RootOf(path),
+        LocationFolder.Pi => Pi.PiDesktopPaths.RootOf(path),
         LocationFolder.QoderCli => Qoder.QoderCliPaths.RootOf(path),
         LocationFolder.CodeBuddyCode => WorkBuddy.CodeBuddyCodePaths.RootOf(path),
         LocationFolder.CommandCode => CommandCode.CommandCodePaths.RootOf(path),

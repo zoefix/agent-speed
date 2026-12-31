@@ -7,6 +7,7 @@ using AgentSpeed.Core;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Presentation.Settings.Locations;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings.Boards;
 using AgentSpeed.Presentation.Settings.Orbs;
@@ -53,6 +54,7 @@ public static class SettingsSerializer
             w.WriteString("quota", BarQuotaSettings.Key(s.BarQuota));
             w.WriteString("quotaPercent", BarQuotaSettings.PercentKey(s.BarQuotaPercent));
             w.WriteNumber("offset", s.TaskbarOffset);
+            w.WriteString("size", TaskbarSizes.Key(s.TaskbarSize));
             w.WriteEndObject();
 
             w.WriteStartObject("orb");
@@ -132,6 +134,7 @@ public static class SettingsSerializer
             w.WriteBoolean("commandCode", s.CommandCodeEnabled);
             w.WriteBoolean("qianwenGo", s.QianwenGoEnabled);
             w.WriteBoolean("minimaxCode", s.MinimaxCodeEnabled);
+            w.WriteBoolean("alma", s.AlmaEnabled);
             // The single folders of an earlier version go back exactly as loaded, so a downgrade still finds them (METRICS 2.1).
             foreach (var (folder, path) in s.LegacyRoots)
             {
@@ -310,6 +313,7 @@ public static class SettingsSerializer
             BarQuota = BarQuotaSettings.Parse(ReadString(taskbar, "quota")),
             BarQuotaPercent = BarQuotaSettings.ParsePercent(ReadString(taskbar, "quotaPercent")),
             TaskbarOffset = ReadDouble(taskbar, "offset", d.TaskbarOffset),
+            TaskbarSize = TaskbarSizes.Parse(ReadString(taskbar, "size")),
             ShowOrb = ReadBool(orb, "show", d.ShowOrb),
             ShowOrbs = ReadBool(root, "showOrbs", ReadBool(orb, "show", d.ShowOrb)),
             OrbNames = OrbNamesModes.Parse(ReadString(root, "orbNames")),
@@ -351,6 +355,7 @@ public static class SettingsSerializer
             CommandCodeEnabled = ReadBool(sources, "commandCode", d.CommandCodeEnabled),
             QianwenGoEnabled = ReadBool(sources, "qianwenGo", d.QianwenGoEnabled),
             MinimaxCodeEnabled = ReadBool(sources, "minimaxCode", d.MinimaxCodeEnabled),
+            AlmaEnabled = ReadBool(sources, "alma", d.AlmaEnabled),
             LegacyRoots = ReadLegacyRoots(sources),
             StoredLocations = root.TryGetProperty("sourceLocations", out var locations) ? LocationLists.Read(locations) : null,
             HistoryWindow = ReadWindowFrame(history is { } h ? Child(h, "window") : null, WindowFrame.ValidHistory),

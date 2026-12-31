@@ -1,7 +1,7 @@
 import AgentSpeedCore
 import Foundation
 
-/// One segment of a day's bar: a source's output (or cost, in display units) stacked on the ones below it.
+/// One segment of a day's bar: a source's tokens (or cost, in display units) stacked on the ones below it.
 struct ChartSegment: Identifiable, Equatable, Sendable {
     var id: String { "\(day)/\(source.rawValue)" }
     let day: DayKey
@@ -22,15 +22,15 @@ struct ChartSegment: Identifiable, Equatable, Sendable {
 struct HistoryChartModel: Equatable, Sendable {
     let range: DayRange
     let today: DayKey
-    /// Daily output with the speed line, or daily cost without it (DESIGN 9).
+    /// Daily output with the speed line, or another metric without it (DESIGN 4b, item 3).
     var metric: HistoryChartMetric = .output
     /// Bottom first.
     let stack: [SourceKind]
     let isSingleSource: Bool
     let segments: [ChartSegment]
-    /// One value per day of the range (nil where nothing was measured); all nil for the cost metric.
+    /// One value per day of the range (nil where nothing was measured); all nil for every metric but the output.
     let speeds: [Double?]
-    /// The left axis: output tokens, or cost in the display currency.
+    /// The left axis: output or total tokens, or cost in the display currency.
     let outputTicks: AxisTicks
     let speedTicks: AxisTicks
     let days: [DayKey: DaySummary]
@@ -62,7 +62,7 @@ struct HistoryChartModel: Equatable, Sendable {
         speedTicks.max > 0 ? speed / speedTicks.max * outputTicks.max : 0
     }
 
-    /// The left axis label at `value`: output, cost in the display currency, or traffic.
+    /// The left axis label at `value`: tokens, cost in the display currency, or traffic.
     func leadingAxisLabel(_ value: Double) -> String {
         if metric == .traffic {
             // The outermost labels name their side: download above the axis, upload below.
@@ -132,7 +132,7 @@ struct HistoryContent: Equatable, Sendable {
         hosts.isEmpty ? nil : HistoryHosts.csvValue(host, hosts: hosts)
     }
 
-    /// Only traffic to show: a chart of output or cost would be empty (DESIGN 10, Opening on traffic).
+    /// Only traffic to show: a chart of tokens or cost would be empty (DESIGN 10, Opening on traffic).
     var showsOnlyTraffic: Bool { !hasTokenUsage && hasAgentTraffic }
 
     /// Requests of the range whose model has no known price.
@@ -257,7 +257,8 @@ struct HistoryContent: Equatable, Sendable {
         )
     }
 
-    /// Bars of output (with the speed line) or of cost in the display currency (without it), stacked by source.
+    /// Bars of output (with the speed line), or of total tokens or cost in the display currency (without it: the line is
+    /// the speed of the output alone), stacked by source.
     private static func chartModel(
         days: [DaySummary], range: DayRange, today: DayKey, source: SourceKind?, metric: HistoryChartMetric, money: HistoryMoney
     ) -> HistoryChartModel {
@@ -267,6 +268,7 @@ struct HistoryContent: Equatable, Sendable {
         func value(_ day: DaySummary, _ kind: SourceKind) -> Double {
             switch metric {
             case .output: Double(source == nil ? day.output(of: kind) : day.output)
+            case .total: Double(source == nil ? day.tokens(of: kind) : day.tokens)
             case .cost: money.value(source == nil ? day.costMicroUsd(of: kind) : day.cost.microUsd)
             case .traffic: 0
             }

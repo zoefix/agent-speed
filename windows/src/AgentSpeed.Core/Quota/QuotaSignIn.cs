@@ -1,11 +1,12 @@
 using System.Text.Json;
+using AgentSpeed.Core.Locations;
 
 namespace AgentSpeed.Core.Quota;
 
 /// <summary>
-/// The signed-in markers of QUOTAS 6: Codex's <c>auth.json</c> and Claude Code's <c>.claude.json</c>. Only the named
-/// top-level keys are looked at; every other value is skipped unread, and nothing is copied, kept or logged. A file is
-/// read again only when its time or size changes, and at most once a minute. Not thread-safe.
+/// The signed-in markers of QUOTAS 6: Codex's <c>auth.json</c>, the default one or that of one of Orca's account homes, and Claude
+/// Code's <c>.claude.json</c>. Only the named top-level keys are looked at; every other value is skipped unread, and nothing is
+/// copied, kept or logged. A file is read again only when its time or size changes, and at most once a minute. Not thread-safe.
 /// </summary>
 public sealed class QuotaSignIn
 {
@@ -29,12 +30,16 @@ public sealed class QuotaSignIn
 
     private readonly Marker _codex;
     private readonly Marker _claude;
+    private readonly Func<IReadOnlyList<string>> _accountHomes;
+    private readonly Dictionary<string, Marker> _accounts = new(LocationPaths.Comparer);
     private readonly Func<long> _nowMs;
 
-    public QuotaSignIn(string codexAuthFile, string claudeStateFile, Func<long>? nowMs = null)
+    /// <param name="accountHomes">The Codex homes Orca keeps now, one per account; null for none.</param>
+    public QuotaSignIn(string codexAuthFile, string claudeStateFile, Func<long>? nowMs = null, Func<IReadOnlyList<string>>? accountHomes = null)
     {
         _codex = new Marker(codexAuthFile, IsCodexSignedIn);
         _claude = new Marker(claudeStateFile, IsClaudeSignedIn);
+        _accountHomes = accountHomes ?? (static () => []);
         _nowMs = nowMs ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
@@ -42,7 +47,7 @@ public sealed class QuotaSignIn
     public static QuotaSignIn ForThisComputer(Func<string, string?>? environment = null)
     {
         var (codex, claude) = Files(environment);
-        return new QuotaSignIn(codex, claude);
+        return new QuotaSignIn(codex, claude, accountHomes: static () => OrcaCodexHomes.Current().Accounts);
     }
 
     /// <summary>The two files of <see cref="ForThisComputer"/>.</summary>
@@ -55,9 +60,20 @@ public sealed class QuotaSignIn
         return (Path.Combine(codex, "auth.json"), claude);
     }
 
-    public bool Codex => Check(_codex);
+    public bool Codex => Check(_codex) || _accountHomes().Any(IsAccountSignedIn);
 
     public bool ClaudeCode => Check(_claude);
+
+    /// <summary>The <c>auth.json</c> of an account's home counts as a regular file only, never through a link.</summary>
+    private bool IsAccountSignedIn(string home)
+    {
+        if (!_accounts.TryGetValue(home, out var marker))
+        {
+            _accounts.Add(home, marker = new Marker(Path.Combine(home, "auth.json"), IsCodexSignedIn));
+        }
+
+        return LocationPaths.IsRegularFile(marker.Path) && Check(marker);
+    }
 
     private bool Check(Marker marker)
     {

@@ -13,6 +13,7 @@
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/history_analyzer.hpp"
 #include "agentspeed/price_book.hpp"
+#include "agentspeed/quota/estimate/accounts.hpp"
 #include "agentspeed/tz.hpp"
 
 using namespace agentspeed;
@@ -70,12 +71,12 @@ const std::string kLimitsCompact =
     "{\"limit_id\":\"codex\",\"primary\":{\"used_percent\":12.5,\"window_minutes\":300,\"resets_at\":1794897479},"
     "\"secondary\":null,\"note\":\"a b\"}";
 
-// One legacy Codex turn starting at `t0`, with a token count line carrying rate limits.
-std::string codexRollout(std::int64_t t0, const std::string& thread) {
+// One legacy Codex turn starting at `t0`, with a token count line carrying rate limits. `extra` follows in the header.
+std::string codexRollout(std::int64_t t0, const std::string& thread, const std::string& extra = "") {
     const std::string usage =
         "{\"input_tokens\":12000,\"cached_input_tokens\":2000,\"output_tokens\":800,\"reasoning_output_tokens\":100,\"total_tokens\":12800}";
     return line(t0, "\"type\":\"session_meta\",\"payload\":{\"id\":\"" + thread + "\",\"timestamp\":\"" + isoOf(t0) +
-                        "\",\"cwd\":\"/tmp/p\",\"originator\":\"codex_cli_rs\",\"model_provider\":\"openai\",\"source\":\"cli\"}") +
+                        "\",\"cwd\":\"/tmp/p\",\"originator\":\"codex_cli_rs\",\"model_provider\":\"openai\",\"source\":\"cli\"" + extra + "}") +
            line(t0 + 100, "\"type\":\"turn_context\",\"payload\":{\"cwd\":\"/tmp/p\",\"model\":\"gpt-5.5\"}") +
            line(t0 + 500, "\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"t-1\"}") +
            line(t0 + 500, "\"type\":\"event_msg\",\"payload\":{\"type\":\"user_message\",\"message\":\"hi\"}") +
@@ -267,6 +268,7 @@ TEST(HistoryEstimate, StoreRoundTripsTheEstimate) {
     b.cloudRoute = true;
     file.estimate.responses = {a, b};
     file.estimate.lines = {{"/x/rollout.jsonl", 2'001, kLimitsCompact}, {"/x/other \"agent\"\n", 3'000, "not json"}};
+    file.estimate.creators["/x/rollout.jsonl"] = {"0123456789abcdef", 2'001};
     {
         auto store = Store::open(temp.store());
         std::vector<std::pair<StoredFile*, std::vector<std::uint64_t>>> batch{{&file, {}}};
@@ -294,7 +296,7 @@ TEST(HistoryEstimate, StoreRoundTripsTheEstimate) {
 // QUOTAS 10.3: version 2 rows end with the counts and the public flag; a version 1 row is unmeasured, never 0, and a
 // row that breaks the form rejects the file's whole estimate.
 TEST(HistoryEstimate, StoredRowsKeepTheCountsAndOldRowsStayUnmeasured) {
-    EXPECT_EQ(EstimateFile::kVersion, 2);
+    EXPECT_EQ(EstimateFile::kVersion, 3);
     const auto decoded = [](const std::string& tail) {
         return decodeEstimate(R"({"a":["/a"],"r":[[0,"codex","gpt-5.5","openai",1,2,3,990,1,false)" + tail + "]],\"l\":[]}");
     };
@@ -318,6 +320,31 @@ TEST(HistoryEstimate, StoredRowsKeepTheCountsAndOldRowsStayUnmeasured) {
                                ",[1,2,null,null,null]", ",null,true,false"}) {
         EXPECT_FALSE(decoded(broken)) << broken;
     }
+}
+
+// QUOTAS 10.1: version 3 keeps the account that created a Codex rollout, as its key, with the time of its first line.
+TEST(HistoryEstimate, ARolloutsCreatorIsStoredWithItsLines) {
+    Temp temp;
+    const auto t0 = nowMs() - 3'600'000;
+    const auto folder = temp.root / "codex" / "sessions" / "2026" / "11" / "11";
+    const auto made = (folder / "rollout-made.jsonl").string();
+    write(made, codexRollout(t0, "thread-made", ",\"creator_account_id\":\"acct-1\""));
+    write(folder / "rollout-unnamed.jsonl", codexRollout(t0 + 60'000, "thread-unnamed"));
+    const auto old = nowMs() - 10 * kDayMs;
+    write(folder / "rollout-old.jsonl", codexRollout(old, "thread-old", ",\"creator_account_id\":\"acct-2\""));
+    const std::map<std::string, quota::CodexCreator> want{
+        {made, {quota::estimate::accountKey(quota::estimate::accountSalt(), "codex", "acct-1"), t0 + 4000}}};
+    auto store = Store::open(temp.store());
+    {
+        Analyzer analyzer(*store, std::make_shared<pricing::PriceBook>());
+        analyzer.run(locationsIn(temp), kEnabled, TimeZone::utc(), "UTC");
+        EXPECT_EQ(analyzer.estimateSpend(0).creators, want) << "none without a line of the last 8 days";
+    }
+    const Analyzer again(*store, std::make_shared<pricing::PriceBook>());
+    EXPECT_EQ(again.estimateSpend(0).creators, want);
+    EXPECT_FALSE(decodeEstimate(R"({"a":["/a"],"r":[],"l":[],"c":[[0,"0123456789abcdef"]]})"));
+    EXPECT_FALSE(decodeEstimate(R"({"a":["/a"],"r":[],"l":[],"c":[[1,"0123456789abcdef",5]]})"));
+    EXPECT_FALSE(decodeEstimate(R"({"a":["/a"],"r":[],"l":[],"c":[[0,"",5]]})"));
 }
 
 // A file stored at version 1 is analysed again while recent, so its counts come from its logs again.

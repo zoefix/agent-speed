@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "agentspeed/codex_homes.hpp"
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/quota/estimate/accounts.hpp"
 #include "agentspeed/quota/estimate/entry.hpp"
 #include "agentspeed/quota/estimate/ledger.hpp"
@@ -122,6 +124,9 @@ public:
     void add(Response response);
     void add(CodexLine line);
     void addCodexKey(std::int64_t at, std::string key);
+    void addCodexCreator(const std::string& rollout, CodexCreator creator);
+    // Codex's homes, and the account key each of Orca's account homes named last.
+    void setCodexHomes(std::shared_ptr<const CodexHomes> homes, std::map<std::string, std::string> keys);
     void add(ClaudeProfile profile);
     void add(SnapshotEvent snapshot);
     // A store of another version is ignored.
@@ -147,14 +152,14 @@ public:
     std::vector<Entry> entries(std::int64_t nowMs, std::string_view origin, const std::set<std::string>* accounts = nullptr) const;
     Store store() const;
     // The account a displayed source spends on now: Codex its newest line's, the Claude sources their timeline's, a
-    // host's source its relay's key (shared or not), any other the pair key of (machine, source).
-    std::optional<std::string> accountOf(const std::string& machine, const std::string& source) const;
+    // host's source its relay's key (shared or not), any other the pair key of (machine, source). Codex with several homes,
+    // and on a host: that of the line `shown`, the snapshot on display, is of.
+    std::optional<std::string> accountOf(const std::string& machine, const std::string& source, const Snapshot* shown = nullptr) const;
 
 private:
     struct Line {
         CodexLine line;
         std::vector<Window> windows;  // those with a reset
-        std::vector<std::string> tags;
         std::int64_t tLo = 0;
         std::optional<std::string> plan;
         std::string account;
@@ -165,7 +170,13 @@ private:
     void timelines();
     Timeline desktopTimeline(const Timeline& cli) const;
     std::vector<std::pair<WindowPoint, std::optional<std::string>>> windowPoints(const std::string& source) const;
-    void codex();
+    // engine_codex.cpp
+    void codexHistory();
+    void codexAccounts();
+    void codexPlans();
+    std::optional<std::string> shownCodexAccount(const std::string& machine, const Snapshot& shown) const;
+    // By snapshot, the key of a host's line.
+    std::vector<std::optional<std::string>> hostKeys() const;
     std::string hostAccount(const std::string& machine, const std::string& source, const std::optional<std::string>& key);
     const std::string& pairAccount(const std::string& machine, const std::string& source);
     void instancesAt();
@@ -179,6 +190,10 @@ private:
     std::vector<Response> responses_;
     std::vector<CodexLine> lines_;
     std::vector<std::pair<std::int64_t, std::string>> codexAuth_;
+    std::shared_ptr<const CodexHomes> homes_ = std::make_shared<const CodexHomes>();
+    std::map<std::string, std::string> homeKeys_;
+    // By rollout.
+    std::map<std::string, CodexCreator> creators_;
     std::vector<ClaudeProfile> profiles_;
     std::vector<SnapshotEvent> snapshots_;
     Store stored_;
@@ -188,6 +203,9 @@ private:
     Timeline desktopOrgs_;
     std::map<KeyEntry, std::string> orgKeys_;
     std::map<std::pair<std::string, std::string>, Timeline> hostTl_;
+    std::vector<std::optional<std::string>> hostKeys_;
+    // The hosts' Codex lines by snapshot, in the order they came, each with its account.
+    std::vector<std::pair<std::size_t, std::string>> hostCodex_;
     std::map<std::tuple<std::string, std::string, std::string>, std::string> hostShared_;
     std::map<std::pair<std::string, std::string>, std::string> pairKeys_;
     std::vector<Line> parsedLines_;

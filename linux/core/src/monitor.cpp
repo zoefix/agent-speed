@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "agentspeed/antigravity.hpp"
-#include "agentspeed/codex_parser.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
 #include "agentspeed/gemini_parser.hpp"
@@ -16,6 +15,7 @@
 #include "agentspeed/openclaw.hpp"
 #include "agentspeed/opencode_set.hpp"
 #include "agentspeed/parents.hpp"
+#include "agentspeed/pi_parser.hpp"
 #include "agentspeed/price_book.hpp"
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/tz.hpp"
@@ -34,10 +34,15 @@ constexpr std::int64_t kDatabaseReadIntervalMs = 500;
 
 std::int64_t msOf(std::int64_t ns) { return ns / 1'000'000; }
 
-// A WorkBuddy session's id is its transcript's name.
+// The id of a WorkBuddy or PI-Desktop session is its transcript's name.
 std::string sessionIdOf(const std::string& path) {
     const auto name = path.substr(path.find_last_of('/') + 1);
     return name.substr(0, name.find_last_of('.'));
+}
+
+bool isPiDesktop(const TranscriptParser& parser) {
+    const auto* pi = dynamic_cast<const PiParser*>(&parser);
+    return pi && pi->isPiDesktop();
 }
 
 std::int64_t nextEpoch() {
@@ -49,7 +54,7 @@ std::int64_t nextEpoch() {
 
 std::set<SourceKind> MonitorConfig::allSources() {
     std::set<SourceKind> all;
-    for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) all.insert(static_cast<SourceKind>(k));
+    for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) all.insert(static_cast<SourceKind>(k));
     return all;
 }
 
@@ -73,7 +78,8 @@ Monitor::Monitor(MonitorConfig config)
     if (familyEnabled(RootFamily::Gemini)) {
         for (const auto& [root, settings] : config_.locations.geminiSettings) modeContext_.setGeminiSettings(root, settings);
     }
-    for (const auto& [family, path] : config_.locations.fileRoots()) addRoot(family, path);
+    orcaHomes_ = config_.locations.orcaCodex.homesNow();
+    for (const auto& [family, path] : config_.locations.fileRoots(orcaHomes_)) addRoot(family, path);
     initSources();
     refreshAvailability();
 }
@@ -106,6 +112,7 @@ bool Monitor::familyEnabled(RootFamily family) const {
         case RootFamily::OpenBitFun: return e.contains(SourceKind::OpenBitFun);
         case RootFamily::CommandCode: return e.contains(SourceKind::CommandCode);
         case RootFamily::MiniMaxCode: return e.contains(SourceKind::MiniMaxCode);
+        case RootFamily::Alma: return e.contains(SourceKind::Alma);
     }
     return false;
 }
@@ -120,6 +127,9 @@ void Monitor::addRoot(RootFamily family, const std::string& path) {
                              ? paths::workBuddyDataFolderOf(path)
                              : path;
     root.enabled = familyEnabled(family);
+    root.whileFound = (family == RootFamily::Pi && config_.locations.isPiDesktopOnly(path)) ||
+                      (family == RootFamily::Codex && config_.locations.isOrcaOnly(path, orcaHomes_));
+    root.rank = roots_.size();
     if (root.enabled && root.layout == RootLayout::OrcaSlots) {
         modeContext_.addOrcaSessions(path, config_.locations.orcaConfig);
     } else if (root.enabled) {
@@ -132,7 +142,7 @@ bool Monitor::refreshAvailability() {
     bool changed = false;
     std::map<RootFamily, std::set<std::string>> resolved;
     for (auto& root : roots_) {
-        const bool exists = !root.detectionPath.empty() && fsx::isDirectory(root.detectionPath);
+        const bool exists = !root.retired && !root.detectionPath.empty() && fsx::isDirectory(root.detectionPath);
         const bool duplicate = exists && !resolved[root.family].insert(resolvedPath(root.path)).second;
         changed |= root.duplicate != duplicate || root.available != (exists && !duplicate);
         root.duplicate = duplicate;
@@ -165,25 +175,6 @@ Monitor::Tracked& Monitor::track(std::size_t root, const std::string& path) {
     auto& ref = *file;
     files_[path] = std::move(file);
     return ref;
-}
-
-void Monitor::observeRateLimits(Tracked& file) {
-    auto* codex = dynamic_cast<CodexParser*>(file.parser.get());
-    if (!codex || (!rateLimitObserver_ && !rateLimitLineObserver_)) return;
-    codex->setRateLimitObserver([this, agent = codex->agentId()](const json::Value& limits, std::int64_t ts) {
-        if (rateLimitObserver_) rateLimitObserver_(limits, ts);
-        if (rateLimitLineObserver_) rateLimitLineObserver_(agent, limits, ts);
-    });
-}
-
-void Monitor::setRateLimitObserver(std::function<void(const json::Value&, std::int64_t)> observer) {
-    rateLimitObserver_ = std::move(observer);
-    for (auto& [path, file] : files_) observeRateLimits(*file);
-}
-
-void Monitor::setRateLimitLineObserver(std::function<void(const std::string&, const json::Value&, std::int64_t)> observer) {
-    rateLimitLineObserver_ = std::move(observer);
-    for (auto& [path, file] : files_) observeRateLimits(*file);
 }
 
 void Monitor::forEachPriced(const std::function<void(const ParsedResponse&, const std::string&, std::optional<std::int64_t>)>& visit) const {
@@ -223,11 +214,12 @@ std::optional<Monitor::Plan> Monitor::planInitialRead(Tracked& file, const disco
 
 void Monitor::seedRoots(std::int64_t todayStartMs) {
     refreshAvailability();
+    auto rollouts = discoverRollouts();
     std::vector<Plan> plans;
     for (std::size_t r = 0; r < roots_.size(); ++r) {
         auto& root = roots_[r];
         if (!root.enabled || root.seeded || !root.available) continue;
-        for (const auto& found : discovery::enumerate(root.path, root.family, root.layout)) {
+        for (const auto& found : filesOf(r, rollouts)) {
             if (files_.contains(found.path)) continue;
             auto& file = track(r, found.path);
             if (auto plan = planInitialRead(file, found, todayStartMs)) plans.push_back(*plan);
@@ -343,19 +335,27 @@ void Monitor::fillContext(AgentInfo& info, const Tracked& file) const {
     const auto& parser = *file.parser;
     info.configuredModes = modeContext_.configured(root.family, root.path, parser.model());
     info.sessionModes = parser.sessionModes();
+    const auto& path = file.tailer->path();
     if (root.family == RootFamily::WorkBuddy || root.family == RootFamily::WorkBuddyAi) {
-        info.sessionModes = modeContext_.session(root.path, sessionIdOf(file.tailer->path()));
+        info.sessionModes = modeContext_.session(root.path, sessionIdOf(path));
+    } else if (root.family == RootFamily::Pi && isPiDesktop(parser)) {
+        auto session = modeContext_.piDesktop(paths::piDesktopDatabaseOf(path), sessionIdOf(path));
+        info.sessionModes = std::move(session.modes);
+        info.project = session.project ? session.project : parser.project();
     }
 }
 
 bool Monitor::refreshModeContext() {
-    std::map<std::string, std::set<std::string>> sessions;
+    ModeContext::Sessions workBuddy, piDesktop;
     for (const auto& [path, file] : files_) {
         const auto& root = roots_[file->root];
-        if (root.family != RootFamily::WorkBuddy && root.family != RootFamily::WorkBuddyAi) continue;
-        if (file->parser->lastLineMs() && !file->parser->isSubagent()) sessions[root.path].insert(sessionIdOf(path));
+        if (root.family == RootFamily::Pi) {
+            if (isPiDesktop(*file->parser)) piDesktop[paths::piDesktopDatabaseOf(path)].insert(sessionIdOf(path));
+        } else if (root.family == RootFamily::WorkBuddy || root.family == RootFamily::WorkBuddyAi) {
+            if (file->parser->lastLineMs() && !file->parser->isSubagent()) workBuddy[root.path].insert(sessionIdOf(path));
+        }
     }
-    if (!modeContext_.refresh(sessions)) return false;
+    if (!modeContext_.refresh(workBuddy, piDesktop)) return false;
     for (const auto& [path, file] : files_) {
         if (const auto agent = agents_.find(file->parser->agentId()); agent != agents_.end()) fillContext(agent->second, *file);
     }
@@ -412,6 +412,9 @@ std::optional<std::string> Monitor::cwdOf(const std::string& id) const {
     }
     if (miniMax_) {
         if (auto cwd = miniMax_->cwdOf(id)) return cwd;
+    }
+    if (alma_) {
+        if (auto cwd = alma_->cwdOf(id)) return cwd;
     }
     const auto remote = remote_->cwds.find(id);
     return remote == remote_->cwds.end() ? std::nullopt : remote->second;
@@ -484,6 +487,8 @@ std::vector<traffic::AgentFacts> Monitor::trafficAgents(std::int64_t nowMs) {
             f.cwdPath = openBitFun_->cwdOf(id);
         } else if (info.source == SourceKind::MiniMaxCode && miniMax_) {
             f.cwdPath = miniMax_->cwdOf(id);
+        } else if (info.source == SourceKind::Alma && alma_) {
+            f.cwdPath = alma_->cwdOf(id);
         }
         const bool stale = info.lastLineMs && nowMs - *info.lastLineMs > 300'000;
         if (info.phase != Phase::Idle && !stale) f.active.emplace_back(nowMs, nowMs);
@@ -521,11 +526,12 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
     addNewPiRoots();
     if (restartRequested_) return changed;
     addNewOmpRoots();
-    addNewCodexHomeRoots();
+    followCodexHomes();
     changed |= refreshAvailability();
+    auto rollouts = discoverRollouts();
     for (std::size_t r = 0; r < roots_.size(); ++r) {
         if (!roots_[r].enabled) continue;
-        if (roots_[r].duplicate) {
+        if (roots_[r].duplicate || roots_[r].retired) {
             std::vector<std::string> covered;
             for (const auto& [path, file] : files_) {
                 if (file->root == r) covered.push_back(path);
@@ -541,9 +547,10 @@ bool Monitor::rediscover(std::int64_t nowMs, std::int64_t todayStartMs) {
             changed = true;
             continue;
         }
+        // A Codex root that appeared since this round began was seeded with the others just now.
+        if (roots_[r].family == RootFamily::Codex && !rollouts.contains(r)) continue;
         std::set<std::string> seen;
-        const auto root = roots_[r];
-        for (const auto& found : discovery::enumerate(root.path, root.family, root.layout)) {
+        for (const auto& found : filesOf(r, rollouts)) {
             seen.insert(found.path);
             const auto it = files_.find(found.path);
             if (it == files_.end()) {
@@ -581,14 +588,17 @@ void Monitor::addNewOmpRoots() {
 
 void Monitor::addNewPiRoots() {
     if (!config_.locations.piAutomatic) return;
+    const auto automatic = paths::piRoots(environment_, home_);
     std::set<std::string> known;
     std::vector<std::string> omp;
-    for (const auto& r : roots_) {
+    for (auto& r : roots_) {
+        // The folder PI-Desktop's data left is a backup: only the one in force is read.
+        if (r.family == RootFamily::Pi && r.whileFound) r.retired = std::find(automatic.begin(), automatic.end(), r.path) == automatic.end();
         if (r.family == RootFamily::Pi) known.insert(r.path);
         if (r.family == RootFamily::Omp) omp.push_back(r.path);
     }
     std::vector<std::string> added;
-    for (const auto& p : paths::piRoots(environment_, home_)) {
+    for (const auto& p : automatic) {
         if (known.insert(p).second) added.push_back(p);
     }
     if (added.empty()) return;
@@ -597,18 +607,6 @@ void Monitor::addNewPiRoots() {
         return;
     }
     for (const auto& path : added) addRoot(RootFamily::Pi, path);
-}
-
-void Monitor::addNewCodexHomeRoots() {
-    if (!config_.locations.codexAutomatic) return;
-    std::set<std::string> known;
-    for (const auto& r : roots_) {
-        if (r.family == RootFamily::Codex) known.insert(fsx::trimTrailing(r.path));
-    }
-    for (const auto& root : paths::openClawCodexRoots(paths::openClawDatabases(config_.locations.openClawRootsNow(environment_, home_)))) {
-        const auto normalized = paths::normalizeRoot(root);
-        if (known.insert(fsx::trimTrailing(normalized)).second) addRoot(RootFamily::Codex, normalized);
-    }
 }
 
 int Monitor::sessionCount(SourceKind kind, std::int64_t todayStartMs) const {
@@ -629,6 +627,8 @@ int Monitor::sessionCount(SourceKind kind, std::int64_t todayStartMs) const {
     if (kind == SourceKind::OpenBitFun) return openBitFun_ ? openBitFun_->activeSessionCount(todayStartMs) : 0;
     // MiniMax Code: the sessions with a row today, sub-agents not counted (METRICS 4.24).
     if (kind == SourceKind::MiniMaxCode) return miniMax_ ? miniMax_->activeSessionCount(todayStartMs) : 0;
+    // Alma: the threads with a turn or a step today, sub-agents not counted (METRICS 4.25).
+    if (kind == SourceKind::Alma) return alma_ ? alma_->activeSessionCount(todayStartMs) : 0;
     if (kind == SourceKind::OpenCode || kind == SourceKind::ZCode || kind == SourceKind::OpenClaw) {
         int count = 0;
         for (const auto& [id, agent] : agents_) {

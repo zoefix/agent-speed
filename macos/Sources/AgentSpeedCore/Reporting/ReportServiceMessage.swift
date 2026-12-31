@@ -134,7 +134,7 @@ public enum ReportStreamRejection {
         public var retryAfterSeconds: Int?
     }
 
-    /// `body` is nil when the transport cannot read it (URLSession does not expose it); `retryAfter` is the header.
+    /// `body` is nil when it did not arrive whole; `retryAfter` is the header.
     public static func classify(status: Int, body: Data?, retryAfter: String?) -> Result {
         let header = retryAfterHeader(retryAfter)
         var code: String?

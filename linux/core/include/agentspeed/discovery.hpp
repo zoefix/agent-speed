@@ -20,6 +20,8 @@ struct DiscoveredFile {
     std::int64_t length = 0;
     // The time that orders startup reads; Grok Build and Factory Droid take the newer of the session's two files.
     std::int64_t writeNs = 0;
+    // Which file the name is (METRICS 4.2 Same file); an inode of 0 is unknown.
+    std::int64_t device = 0, inode = 0;
 };
 
 // Families without transcript files (OpenCode, ZCode, OpenClaw, Hermes) enumerate nothing.

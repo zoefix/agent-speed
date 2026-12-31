@@ -134,6 +134,22 @@ enum HistoryLogicChecks {
         check("breakdown of a day without usage is empty", HistoryBreakdown.build(dayRecords, day: today.adding(days: -5), source: nil).isEmpty
               && HistoryBreakdown.build(dayRecords, day: today, source: .gemini).isEmpty)
 
+        // Total tokens (DESIGN 4b, item 3): input (incl. cache) + output, sources only.
+        let totalChart = HistoryContent.build(
+            usage: sample, source: nil, rangeKind: .days7, customRange: nil, sort: HistorySort(), today: today, l10n: l10n,
+            costOptions: HistoryCostOptions(metric: .total)
+        ).chart
+        check("total: bars of input and output without the speed line",
+              totalChart.segments.filter { $0.day == DayKey("2026-10-20") }.map(\.value) == [33_000, 11_000]
+              && totalChart.stack == [.claudeCode, .codex] && totalChart.speeds.allSatisfy { $0 == nil })
+        let totalBySource = HistoryBreakdown.build(dayRecords, day: today, source: nil, metric: .total)
+        check("total: a day by source counts input and output", totalBySource.measure == .total
+              && totalBySource.items.map(\.tokens) == [105_000, 63_000, 42_000]
+              && abs(totalBySource.items[0].share - 0.5) < 1e-9)
+        let totalByModel = HistoryBreakdown.build(dayRecords, day: today, source: .codex, metric: .total)
+        check("total: models keep their output, their input is not known", totalByModel.measure == .output
+              && totalByModel.items == byModel.items && totalByModel.items.allSatisfy { $0.tokens == nil })
+
         // Chart math.
         check("nice ticks", HistoryChartMath.ticks(1_380_000) == AxisTicks(step: 500_000, intervals: 3))
         check("aligned ticks", HistoryChartMath.alignedTicks(130, intervals: 3) == AxisTicks(step: 50, intervals: 3))
@@ -189,6 +205,7 @@ enum HistoryLogicChecks {
         check("csv source id of Command Code", HistoryCSV.sourceID(.commandCode) == "command-code")
         check("csv source id of Qianwen Go", HistoryCSV.sourceID(.qianwenGo) == "qianwen-go")
         check("csv source id of MiniMax Code", HistoryCSV.sourceID(.minimaxCode) == "minimax-code")
+        check("csv source id of Alma", HistoryCSV.sourceID(.alma) == "alma")
         check("settings saved before Factory Droid load with it on and its sessions folder", droidSettingsUpgrade())
         check("a Factory Droid folder added in Sources is read next to ~/.factory/sessions", droidFolderSetting())
         let risky = DaySummary(

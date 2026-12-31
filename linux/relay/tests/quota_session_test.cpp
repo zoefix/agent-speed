@@ -6,6 +6,8 @@
 #include <map>
 #include <thread>
 
+#include "agentspeed/codex_homes.hpp"
+#include "agentspeed/quota/codex_line.hpp"
 #include "agentspeed/remote_protocol.hpp"
 #include "fixture_support.hpp"
 #include "net_stub.hpp"
@@ -77,6 +79,14 @@ public:
     std::vector<quota::AntigravityServer> servers() override { return list; }
 };
 
+// The host's environment: its home folder.
+quota::Environment environmentOf(const quota2_test::TempHome& home) {
+    return [path = home.path.string()](const std::string& name) -> std::optional<std::string> {
+        if (name == "HOME") return path;
+        return std::nullopt;
+    };
+}
+
 class Rig {
 public:
     quota2_test::TempHome home;
@@ -111,10 +121,7 @@ public:
         QuotaOptions options;
         options.folder = folder();
         options.version = "9.9.9";
-        options.environment = [home = home.path.string()](const std::string& name) -> std::optional<std::string> {
-            if (name == "HOME") return home;
-            return std::nullopt;
-        };
+        options.environment = environmentOf(home);
         options.vendors = quota::VendorEnvironment::fixed(home.path.string(), {}, files);
         options.self = AGENTSPEED_RELAY_BINARY;
         options.client = client;
@@ -199,6 +206,15 @@ private:
     int fd_ = -1;
     std::unique_ptr<Output> out_;
 };
+
+// A token count line as the monitor's Codex parsers hand it over.
+void feedCodex(const QuotaSession& session, const json::Value& limits, std::int64_t ts, const std::string& file = "/h/.codex/sessions/r.jsonl",
+               std::optional<std::int64_t> turnMs = std::nullopt) {
+    auto line = quota::rateLimitLineOf(file, ts, limits);
+    ASSERT_TRUE(line);
+    line->turnMs = turnMs;
+    session.codexObserver()(*line);
+}
 
 void expectHealthy(const remote::HostQuota& q) {
     EXPECT_TRUE(q.running);
@@ -373,7 +389,7 @@ TEST(RelayQuotaSession, ADisabledSourceReadsNothing) {
     rig.configure({}, true);
     const fixtures::JsonFile codexLine(fixtures::fixtureDir() / "quota-cases.json");
     const auto rateLimits = codexLine.root()["codex"].at(0)["lines"].at(0)["line"]["payload"]["rate_limits"];
-    rig.session->codexObserver()(rateLimits, kNow);
+    feedCodex(*rig.session, rateLimits, kNow);
     rig.settle();
     EXPECT_TRUE(rig.reports(SourceKind::Kimi).empty());
     EXPECT_TRUE(rig.reports(SourceKind::Codex).empty());
@@ -388,7 +404,7 @@ TEST(RelayQuotaSession, ADisabledSourceReadsNothing) {
     disabled.running = {SourceKind::Kimi, SourceKind::Codex};
     disabled.start({});
     disabled.configure({SourceKind::Kimi, SourceKind::Codex}, true);
-    disabled.session->codexObserver()(rateLimits, kNow);
+    feedCodex(*disabled.session, rateLimits, kNow);
     disabled.settle();
     EXPECT_TRUE(disabled.reports(SourceKind::Kimi).empty());
     EXPECT_TRUE(disabled.reports(SourceKind::Codex).empty());
@@ -451,7 +467,7 @@ TEST(RelayQuotaSession, CodexAndTheClaudeCodeBridgeFile) {
     const fixtures::JsonFile cases(fixtures::fixtureDir() / "quota-cases.json");
     const auto codexCase = cases.root()["codex"].at(0);
     const auto line = codexCase["lines"].at(0)["line"];
-    rig.session->codexObserver()(line["payload"]["rate_limits"], *codexCase["expected"]["observedMs"].truncated());
+    feedCodex(*rig.session, line["payload"]["rate_limits"], *codexCase["expected"]["observedMs"].truncated());
     ASSERT_TRUE(rig.runUntil([&] { return rig.hasWindows(SourceKind::Codex) && rig.hasWindows(SourceKind::ClaudeCode); })) << rig.dump();
 
     const auto codex = *rig.last(SourceKind::Codex);
@@ -470,7 +486,7 @@ TEST(RelayQuotaSession, CodexAndTheClaudeCodeBridgeFile) {
     rig.configure({SourceKind::ClaudeCode}, false);
     rig.settle(3);
     EXPECT_EQ(rig.removed(), std::vector<SourceKind>{SourceKind::Codex});
-    rig.session->codexObserver()(line["payload"]["rate_limits"], kNow);
+    feedCodex(*rig.session, line["payload"]["rate_limits"], kNow);
     rig.settle(3);
     EXPECT_EQ(rig.reports(SourceKind::Codex).size(), 1u);
     // An unchanged report is not sent again.
@@ -548,7 +564,7 @@ TEST(RelayQuotaSession, AccountKeysPlansAndTiersFromTheHostsSignIns) {
     const auto promax = codexRateLimits(R"("promax")");
     json::Document limits;
     ASSERT_TRUE(limits.parse(promax));
-    rig.session->codexObserver()(limits.root(), kNow - 60'000);
+    feedCodex(*rig.session, limits.root(), kNow - 60'000);
     ASSERT_TRUE(rig.runUntil([&] { return rig.hasWindows(SourceKind::Codex) && rig.last(SourceKind::ClaudeCode); })) << rig.dump();
     auto codex = *rig.last(SourceKind::Codex);
     EXPECT_FALSE(codex.account);
@@ -577,7 +593,7 @@ TEST(RelayQuotaSession, AccountKeysPlansAndTiersFromTheHostsSignIns) {
     // A newer Codex writes no plan: the account's own stays.
     const auto unnamed = codexRateLimits("null");
     ASSERT_TRUE(limits.parse(unnamed));
-    rig.session->codexObserver()(limits.root(), kNow - 30'000);
+    feedCodex(*rig.session, limits.root(), kNow - 30'000);
     ASSERT_TRUE(rig.runUntil([&] { return rig.last(SourceKind::Codex)->snapshot.observedMs == kNow - 30'000; })) << rig.dump();
     EXPECT_EQ(rig.last(SourceKind::Codex)->plan, "promax");
 
@@ -615,6 +631,58 @@ TEST(RelayQuotaSession, AccountKeysPlansAndTiersFromTheHostsSignIns) {
                                std::string("secret"), std::string("example.com")}) {
         EXPECT_EQ(written.find(secret), std::string::npos) << secret;
     }
+}
+
+// REMOTE 11.1 with several Codex homes: the line shown, its account and its plan, whoever is signed in to the default home;
+// anybody's sign-in counts as signed in.
+TEST(RelayQuotaSession, SeveralCodexHomesReportTheShownAccount) {
+    Rig rig;
+    const std::string accounts = ".local/share/orca/codex-accounts/";
+    rig.home.write(accounts + "a/home/auth.json", R"({"auth_mode":"chatgpt","tokens":{"account_id":"acct-a"}})");
+    rig.home.write(accounts + "b/home/auth.json", R"({"auth_mode":"chatgpt","tokens":{"account_id":"acct-b"}})");
+    rig.running = {SourceKind::Codex};
+    rig.start({SourceKind::Codex});
+    quota::CodexHomes homes;
+    homes.several = true;
+    homes.orcaFolders = paths::OrcaCodexFolders::of(environmentOf(rig.home), rig.home.path.string()).all();
+    rig.session->codexHomesObserver()(homes);
+    rig.configure({SourceKind::Codex}, false, false, fixtureSalt());
+
+    const auto limits = [](const std::string& plan, int percent, std::int64_t resetsAtMs) {
+        return R"({"limit_id":"codex","plan_type":)" + plan + R"(,"primary":{"used_percent":)" + std::to_string(percent) +
+               R"(,"window_minutes":10080,"resets_at":)" + std::to_string(resetsAtMs / 1000) + "}}";
+    };
+    constexpr std::int64_t kDay = 86'400'000;
+    const auto feed = [&](const std::string& account, const std::string& text, std::int64_t ts, std::int64_t turnMs) {
+        json::Document doc;
+        ASSERT_TRUE(doc.parse(text));
+        feedCodex(*rig.session, doc.root(), ts, rig.home.file(accounts + account + "/home/sessions/r.jsonl"), turnMs);
+    };
+    feed("a", limits(R"("pro")", 20, kNow + kDay), kNow - 50'000, kNow - 60'000);
+    feed("b", limits("null", 60, kNow + 3 * kDay), kNow - 30'000, kNow - 40'000);
+    const auto keyOf = [](const char* id) { return accountKey(fixtureSalt(), "codex", id); };
+    ASSERT_TRUE(rig.runUntil([&] { return rig.hasWindows(SourceKind::Codex); })) << rig.dump();
+    auto q = *rig.last(SourceKind::Codex);
+    EXPECT_TRUE(q.signedIn) << "nobody is signed in to ~/.codex";
+    EXPECT_EQ(q.snapshot.observedMs, kNow - 30'000);
+    EXPECT_EQ(q.account, keyOf("acct-b"));
+    EXPECT_FALSE(q.plan) << "the other account's plan is not its";
+
+    // B works on; a turn in A takes the line, with A's windows, account and plan.
+    feed("b", limits("null", 61, kNow + 3 * kDay), kNow - 20'000, kNow - 40'000);
+    feed("a", limits("null", 21, kNow + kDay), kNow - 25'000, kNow - 26'000);
+    ASSERT_TRUE(rig.runUntil([&] { return rig.last(SourceKind::Codex)->account == keyOf("acct-a"); })) << rig.dump();
+    q = *rig.last(SourceKind::Codex);
+    EXPECT_EQ(q.snapshot.observedMs, kNow - 25'000);
+    ASSERT_EQ(q.snapshot.windows.size(), 1u);
+    EXPECT_DOUBLE_EQ(q.snapshot.windows.front().usedPercent, 21);
+    EXPECT_EQ(q.plan, "pro");
+
+    // One home again: the newest line and the default sign-in, as ever.
+    rig.session->codexHomesObserver()(quota::CodexHomes{});
+    ASSERT_TRUE(rig.runUntil([&] { return !rig.last(SourceKind::Codex)->account; })) << rig.dump();
+    EXPECT_EQ(rig.last(SourceKind::Codex)->snapshot.observedMs, kNow - 20'000);
+    for (const auto* id : {"acct-a", "acct-b"}) EXPECT_EQ(rig.dump().find(id), std::string::npos) << id;
 }
 
 TEST(RelayQuotaSession, NoAccountWithoutAnId) {

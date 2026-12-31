@@ -323,6 +323,7 @@ internal sealed partial class RemoteConnection
                 Schedule(TimerSlot.StageLimit, ProbeLimit, () => EndProcess(RemoteStatus.Unreachable));
                 break;
             case Stage.Upload:
+                LimitUploadStall();
                 StreamUpload();
                 break;
             case Stage.Run:
@@ -570,6 +571,13 @@ internal sealed partial class RemoteConnection
         UploadNextChunk(_processToken);
     }
 
+    /// <summary>
+    /// Ends an upload that makes no progress; every chunk the pipe takes starts the limit again, so a slow link still gets
+    /// the relay across.
+    /// </summary>
+    private void LimitUploadStall() =>
+        Schedule(TimerSlot.StageLimit, ProbeLimit, () => EndProcess(RemoteStatus.Unreachable));
+
     private void UploadNextChunk(int token)
     {
         if (token != _processToken || _stage != Stage.Upload || _process is not { } process || _upload is not { } upload)
@@ -619,6 +627,7 @@ internal sealed partial class RemoteConnection
                 return;
             }
 
+            LimitUploadStall();
             _uploadedBytes += count;
             ReportUploadProgress(_relay?.Size ?? 0);
             UploadNextChunk(token);

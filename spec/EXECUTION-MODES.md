@@ -90,6 +90,9 @@ Mode changes affect their native scope and time, not earlier responses. Upserts 
 - MiniMax Code: no effort and no speed are recorded with a call (METRICS 4.24). A session's thinking selection
   (`effectiveModelThinking`) is kept in the session's own settings, not with its steps, and `-highspeed` model ids are
   models of their own.
+- Alma: no effort and no speed are recorded with a request (METRICS 4.25). `chat_threads.reasoning_effort` is the
+  thread's setting at the moment, `medium` until someone changes it, so it says neither what a past request used nor
+  whether it was chosen; fast mode is stored nowhere.
 
 ## Reasoning effort and speed
 
@@ -190,6 +193,8 @@ facts, and one that names no effort has no effort facts.
   context.
   Pi has no local speed data at all: `serviceTier` is only a stream option of its library, unknown to its CLI and
   settings, and the tier a response reports only adjusts `usage.cost`.
+  A PI-Desktop transcript (METRICS 4.13 *PI-Desktop*) has no facts: no row names a level or a tier. Only its
+  session-current effort exists.
 - **omp** (per session file; entries METRICS 4.7 skips contribute nothing): an entry's context is its parent's
   (`parentId`), kept per entry id, so a branch sees only its own selections; a missing or unknown parent is an empty
   context. `service_tier_change.serviceTier` replaces the context's tier facts with one per family it names (keys
@@ -278,6 +283,8 @@ facts, and one that names no effort has no effort facts.
   the app keeps its settings in its own profile, which is not read.
 - **MiniMax Code** (METRICS 4.24): no facts and no current or configured values. Its message and token rows name no
   effort or tier; the session's thinking selection is a setting of the session row, which is read for the model only.
+- **Alma** (METRICS 4.25): no facts and no current or configured values. Its trace and usage rows name no effort or tier,
+  and the thread's `reasoning_effort` setting is not read.
 - **Hermes Agent** (METRICS 4.15): no facts. `API call #` lines have no effort or tier, and the log lines that do name a
   `reasoning_config` carry no session id. Only the session-current effort and the configured values exist.
 - **Kimi Code CLI** (per wire file, METRICS 4.11): the context holds one effort fact and one model-variant fact.
@@ -356,6 +363,7 @@ facts above: it never enters the context, a response's facts, the history analys
 | --- | --- | --- |
 | Grok Build | `summary.json` `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) | with the rest of that file (METRICS 4.12) |
 | WorkBuddy, WorkBuddy AI | `workbuddy.db` `sessions.thought_level` of the session id | METRICS 4.9 |
+| Pi, a PI-Desktop transcript | `pi.sqlite` `sessions.thinking_level` of the session id (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `omit`, the provider's own default, gives none | METRICS 4.13 |
 | Hermes Agent | `state.db` `sessions.model_config.reasoning_config` of the session id: `enabled: false` is `off`, else its `effort` | METRICS 4.15 |
 
 **Configured values.** A value that exists only in a config file (user's decision, 2026-10-30). It is shown as
@@ -409,7 +417,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | OpenCode | recorded per request | served; recorded from `-fast` and `-ultrafast` model ids; OpenAI providers only | tier ids: yes |
 | DeepSeek Harness | recorded per request | no local data | no |
 | Factory Droid | recorded per request | recorded, exact model ids | speed: yes; effort: public recordings |
-| Pi | selected, recorded per request | no local data | yes |
+| Pi | selected, recorded per request; PI-Desktop: session-current | no local data | yes |
 | omp | selected on the branch; recorded where the message has `requestControls` | selected, recorded | yes |
 | OpenClaw | recorded per attempt | selected, `fastMode: true` only | yes |
 | Kimi Code CLI | recorded per attempt, else selected | selected, exact model ids | yes |
@@ -426,6 +434,7 @@ and the mode CSV keep it unknown. `configured` stays forbidden in reports.
 | Command Code | selected, recorded per request | no local data | yes |
 | Qianwen Go | selected session effort from `session_meta` in effect at the call | no local data | Windows: no (5.4.2.326 logs); macOS: the 5.4.5.332 bundle writes the same events |
 | MiniMax Code | no local data | no local data | no (`mcode exec` with a BYOK provider) |
+| Alma | no local data | no local data | no (read from its source) |
 
 What would settle the rules checked only against shipped code:
 
@@ -434,6 +443,7 @@ What would settle the rules checked only against shipped code:
 | Grok `reasoning_effort` | A real `summary.json`, before and after `/effort`. |
 | ZCode `variant`, card `provider_id` | `select query_source, provider_id, model_id, variant, count(*) from model_usage group by 1,2,3,4` over a session with an accelerated turn. |
 | WorkBuddy `thought_level` | `select id, model, thought_level from sessions limit 20`, compared with the file names under `projects`: that `sessions.id` is the transcript's name is inferred. |
+| PI-Desktop `thinking_level` | `select id, thinking_level from sessions limit 20` of a real `pi.sqlite` before and after changing the level in the app: that the column follows the session's selector is read from the source. |
 | WorkBuddy, CodeBuddy Code, Antigravity, Gemini config keys | The real files with the key set; Antigravity's mapping of `vertexServiceTier` to `config.json` is inferred from the descriptor's JSON name. |
 | Antigravity model name and `thinking_level` | One CLI and one IDE database: decode `executor_metadata` 10→1→28, 10→1→56→19 and `gen_metadata` 1→21, polling during a long answer to see when the executor row is written. That `thinking_level` reaches the database at all is inferred. |
 | Antigravity `service_tier` | A database from the Vertex path with `vertexServiceTier = "priority"`: decode `model_usage` field 13 for the real string. |

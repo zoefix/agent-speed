@@ -3,6 +3,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace agentspeed::fsx {
 
@@ -69,6 +70,25 @@ bool isPlainFile(const std::string& path) {
 
 bool exists(const std::string& path) { return !path.empty() && statOf(path, true).has_value(); }
 
+std::optional<std::string> readPlainFile(const std::string& path, std::int64_t maxBytes) {
+    const int descriptor = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (descriptor < 0) return std::nullopt;
+    std::optional<std::string> bytes;
+    struct stat st {};
+    if (::fstat(descriptor, &st) == 0 && S_ISREG(st.st_mode) && st.st_size <= maxBytes) {
+        std::string data(static_cast<std::size_t>(st.st_size), '\0');
+        std::size_t filled = 0;
+        while (filled < data.size()) {
+            const auto read = ::pread(descriptor, data.data() + filled, data.size() - filled, static_cast<off_t>(filled));
+            if (read <= 0) break;
+            filled += static_cast<std::size_t>(read);
+        }
+        if (filled == data.size()) bytes = std::move(data);
+    }
+    ::close(descriptor);
+    return bytes;
+}
+
 std::string join(std::string_view a, std::string_view b) {
     if (a.empty()) return std::string(b);
     std::string out(a);
@@ -115,6 +135,10 @@ std::string normalize(std::string_view path) {
         out += parts[k];
     }
     return out.empty() ? std::string(".") : out;
+}
+
+bool isBelow(std::string_view path, std::string_view folder) {
+    return !folder.empty() && path.size() > folder.size() && path[folder.size()] == '/' && path.starts_with(folder);
 }
 
 std::optional<std::vector<std::string>> partsBelow(const std::string& root, const std::string& path) {

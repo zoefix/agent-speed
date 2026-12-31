@@ -123,6 +123,7 @@ internal sealed class JsonLine
         SourceKind.CommandCode => "commandCode",
         SourceKind.QianwenGo => "qianwenGo",
         SourceKind.MinimaxCode => "minimaxCode",
+        SourceKind.Alma => "alma",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

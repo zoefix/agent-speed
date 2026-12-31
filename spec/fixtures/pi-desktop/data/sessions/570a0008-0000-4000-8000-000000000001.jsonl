@@ -1,0 +1,3 @@
+{"type":"storage","schema":2}
+{"type":"message","role":"assistant","id":"row-01","createdAt":"2026-12-02T08:00:00.000Z","meta":{"status":"complete","modelId":"nova-large","responseDurationMs":1000,"modelStreamDurationMs":1000,"usage":{"aggregation":"operation","inputTokens":100,"outputTokens":10,"cacheReadTokens":0,"cacheWriteTokens":0,"reasoningTokens":0,"totalTokens":110,"usageOrigin":"pi","costStatus":"unknown","providerId":"33333333-4444-4555-8666-777777777777","operationId":"h-1","modelId":"nova-large","modelCall":{"durationMs":1000,"stopReason":"stop"}}},"blocks":[{"type":"text","text":"…"}]}
+{"type":"message","role":"user","id":"row-02","createdAt":"2026-12-02T16:00:00.000Z","meta":{"status":"complete"},"blocks":[{"type":"text","text":"…"}]}

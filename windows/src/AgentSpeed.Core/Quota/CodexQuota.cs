@@ -159,60 +159,111 @@ internal sealed class CodexRateLimits
 }
 
 /// <summary>
-/// The newest Codex snapshot across every Codex location (QUOTAS 3): fed by the Codex parsers of this computer's files,
-/// read by the app. A token count with no usable window replaces nothing. Thread-safe.
+/// The Codex limits across every Codex location (QUOTAS 3): fed by the Codex parsers of this computer's files, read by the app. With one
+/// home the newest line is shown. With several, lines whose longest windows are one instance are one account's; the account whose turn
+/// began last is shown, and never windows of two. A token count with no usable window replaces nothing. Thread-safe.
 /// </summary>
 public sealed class CodexQuotaCollector
 {
-    private readonly object _gate = new();
-    private QuotaSnapshot? _snapshot;
+    private readonly Lock _gate = new();
+    private readonly List<Group> _groups = [];
+    private CodexHomes _homes = CodexHomes.One;
+    private QuotaSnapshot? _newest;
 
-    public QuotaSnapshot? Snapshot
+    /// <summary>
+    /// Every token count line with a window as it is read, with its rollout's creator, for the quota estimate (QUOTAS 10.4); on the
+    /// reading thread.
+    /// </summary>
+    public Action<Estimate.CodexTokenLine, Estimate.CodexCreator?>? LineRead { get; set; }
+
+    /// <summary>What the monitor finds out about Codex's homes, for the quota estimate; on its thread, only when it changed.</summary>
+    public Action<CodexHomes>? HomesChanged { get; set; }
+
+    /// <summary>
+    /// The snapshot shown at <paramref name="nowMs"/>: with one home the newest line. With several the newest line of one group: those
+    /// that have not started over come first, then the one with the latest turn, then the newest line. A group no line named for 8 days
+    /// is dropped unless it is the newest.
+    /// </summary>
+    public QuotaSnapshot? Shown(long nowMs)
     {
-        get
-        {
-            lock (_gate)
-            {
-                return _snapshot;
-            }
-        }
-    }
-
-    /// <summary>Increases whenever <see cref="Snapshot"/> changes.</summary>
-    public int Version { get; private set; }
-
-    /// <summary>Every token count line with a window as it is read, for the quota estimate (QUOTAS 10.4); on the reading thread.</summary>
-    public Action<Estimate.CodexTokenLine>? LineRead { get; set; }
-
-    internal void Observe(CodexRateLimits limits, long timestampMs) => Observe(limits.Windows(timestampMs), timestampMs);
-
-    /// <param name="file">The rollout the line is in (its parser's agent id), for <see cref="LineRead"/>.</param>
-    internal void Observe(IReadOnlyList<QuotaWindow> windows, long timestampMs, string file, string? planType)
-    {
-        if (windows.Count > 0 && LineRead is { } read)
-        {
-            read(new Estimate.CodexTokenLine(file, timestampMs, windows, planType));
-        }
-
-        Observe(windows, timestampMs);
-    }
-
-    internal void Observe(IReadOnlyList<QuotaWindow> windows, long timestampMs)
-    {
-        if (windows.Count == 0)
-        {
-            return;
-        }
-
         lock (_gate)
         {
-            if (_snapshot is { } current && timestampMs <= current.ObservedMs)
+            if (!_homes.Several || _newest is null)
+            {
+                return _newest;
+            }
+
+            Drop(Math.Min(_newest.ObservedMs, nowMs - Estimate.EstimateLimits.KeepMs));
+            return _groups.OrderBy(g => HasStartedOver(g, nowMs)).ThenBy(g => g.ActivityMs is null).ThenByDescending(g => g.ActivityMs)
+                .ThenByDescending(g => g.Snapshot.ObservedMs).First().Snapshot;
+        }
+    }
+
+    /// <summary>Takes the homes as the monitor finds them now.</summary>
+    internal void Follow(CodexHomes homes)
+    {
+        lock (_gate)
+        {
+            if (_homes.SameAs(homes))
             {
                 return;
             }
 
-            _snapshot = new QuotaSnapshot(SourceKind.Codex, timestampMs, windows);
-            Version++;
+            _homes = homes;
         }
+
+        HomesChanged?.Invoke(homes);
+    }
+
+    /// <param name="turnMs">The start of the turn the line is in; null for a sub-agent's line, which is no activity of its account.</param>
+    internal void Observe(Estimate.CodexTokenLine line, long? turnMs, Estimate.CodexCreator? creator)
+    {
+        LineRead?.Invoke(line, creator);
+        var longest = Estimate.CodexTokenLine.Longest(line.Windows);
+        var snapshot = new QuotaSnapshot(SourceKind.Codex, line.Ts, line.Windows);
+        lock (_gate)
+        {
+            if (_newest is null || line.Ts > _newest.ObservedMs)
+            {
+                _newest = snapshot;
+                Drop(line.Ts - Estimate.EstimateLimits.KeepMs);
+            }
+
+            if (_groups.Find(g => Estimate.CodexTokenLine.SameWindow(g.First, longest)) is not { } group)
+            {
+                _groups.Add(group = new Group(longest, snapshot));
+            }
+            else if (line.Ts > group.Snapshot.ObservedMs)
+            {
+                group.Snapshot = snapshot;
+            }
+
+            if (turnMs is { } turn)
+            {
+                group.ActivityMs = Math.Max(group.ActivityMs ?? turn, turn);
+            }
+        }
+    }
+
+    private void Drop(long beforeMs) => _groups.RemoveAll(g => g.Snapshot.ObservedMs < beforeMs);
+
+    /// <summary>
+    /// The group's longest window was reset: its time has passed, or, since the vendor sometimes resets a week early, one of the same
+    /// length began after the group's newest line or at most 2 minutes before it (a response under way still writes the old values).
+    /// </summary>
+    private bool HasStartedOver(Group group, long nowMs) => group.First.ResetsAtMs is { } reset
+        && (nowMs >= reset || _groups.Exists(other => other != group && other.First.Kind == group.First.Kind && other.First.Minutes == group.First.Minutes
+            && other.First.ResetsAtMs is { } next
+            && next - (other.First.Minutes ?? 0) * Estimate.EstimateLimits.Minute + Estimate.EstimateLimits.InstanceJoinMs >= group.Snapshot.ObservedMs));
+
+    /// <summary>The lines of one account: its newest snapshot and the latest turn of its main sessions.</summary>
+    /// <param name="first">The longest window of the group's first line, which every other line's is compared with.</param>
+    private sealed class Group(QuotaWindow first, QuotaSnapshot snapshot)
+    {
+        public QuotaWindow First { get; } = first;
+
+        public QuotaSnapshot Snapshot { get; set; } = snapshot;
+
+        public long? ActivityMs { get; set; }
     }
 }

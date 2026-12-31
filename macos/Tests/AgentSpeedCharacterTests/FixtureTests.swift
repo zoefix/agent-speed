@@ -257,6 +257,6 @@ func close(_ a: Double, _ b: Double, _ tolerance: Double = 1e-6) -> Bool {
             if mismatches.count > 20 { break }
         }
         #expect(next == frames.count)
-        #expect(mismatches.isEmpty, "\(c["name"] as! String): \(mismatches.prefix(20).joined(separator: "\n"))")
+        #expect(mismatches.isEmpty, "\((c["name"] as! String)): \(mismatches.prefix(20).joined(separator: "\n"))")
     }
 }

@@ -381,8 +381,9 @@
                     <DataTemplate DataType="{x:Type history:BreakdownRowView}">
                         <Grid Height="34" Background="Transparent" ToolTip="{Binding ToolTip}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{x:Static history:BreakdownColumns.Name}" />
+                                <ColumnDefinition Width="{Binding Columns.Name}" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="{Binding Columns.Total}" />
                                 <ColumnDefinition Width="{x:Static history:BreakdownColumns.Output}" />
                                 <ColumnDefinition Width="{x:Static history:BreakdownColumns.Cost}" />
                                 <ColumnDefinition Width="{x:Static history:BreakdownColumns.Share}" />
@@ -396,10 +397,25 @@
                             <history:BreakdownBar Grid.Column="1" Height="10" VerticalAlignment="Center" Value="{Binding Fraction}"
                                                   Color="{Binding BarColor}" Hatched="{Binding Hatched}"
                                                   Track="{DynamicResource SubtleFillColorTertiaryBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding OutputText}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right"
+                            <TextBlock Grid.Column="2" Text="{Binding TotalText}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right"
                                        VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                            <!-- The output steps back beside the total (DESIGN 4b, item 3). -->
+                            <TextBlock Grid.Column="3" Text="{Binding OutputText}" FontSize="13" TextAlignment="Right"
+                                       VerticalAlignment="Center" Typography.NumeralAlignment="Tabular">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Columns.ShowsTotal}" Value="True">
+                                                <Setter Property="FontWeight" Value="Normal" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <!-- ≥ small and secondary in front of the amount; – and the subscription tag stay quiet (DESIGN 9). -->
-                            <TextBlock Grid.Column="3" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                            <TextBlock Grid.Column="4" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        Typography.NumeralAlignment="Tabular" Background="Transparent" ToolTip="{Binding CostToolTip}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -415,9 +431,9 @@
                                 <Run Text="{Binding CostPrefix, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /><Run
                                     Text="{Binding CostText, Mode=OneWay}" />
                             </TextBlock>
-                            <TextBlock Grid.Column="4" Text="{Binding ShareText}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="5" Text="{Binding ShareText}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
                                        Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="5" Text="{Binding SpeedText}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="6" Text="{Binding SpeedText}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
                                        Width="{x:Static history:BreakdownColumns.SpeedWidth}" TextTrimming="CharacterEllipsis"
                                        Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </Grid>
@@ -726,14 +742,10 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <!-- The metric control, the legend and the key; in a narrow window the legend has its own line. -->
+                            <history:ChartHeaderPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <!-- 每日輸出 | 費用 | 網路流量 (DESIGN 9, 10): what the bars, or one day's breakdown, measure. -->
+                                    <!-- 每日輸出 | 每日總量 | 費用 | 網路流量 (DESIGN 4b, item 3): what the bars, or one day's breakdown, measure. -->
                                     <Border Style="{StaticResource SegmentedContainer}" VerticalAlignment="Center"
                                             KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
                                             Visibility="{Binding IsSkydive, Converter={StaticResource Visible}}">
@@ -761,6 +773,10 @@
                                         <StackPanel Orientation="Horizontal">
                                             <RadioButton x:Name="MetricOutput" Style="{StaticResource SegmentedItem}" GroupName="HistoryMetric"
                                                          Tag="Output" Content="{loc:Loc history.chart.output}" Checked="OnMetricChecked" />
+                                            <RadioButton x:Name="MetricTotal" Style="{StaticResource SegmentedItem}" GroupName="HistoryMetric"
+                                                         Tag="Total" Content="{loc:Loc history.chart.total}" Checked="OnMetricChecked"
+                                                         ToolTip="{loc:Loc history.chart.total.hint}"
+                                                         AutomationProperties.Name="{loc:Loc history.chart.total.hint}" />
                                             <RadioButton x:Name="MetricCost" Style="{StaticResource SegmentedItem}" GroupName="HistoryMetric"
                                                          Tag="Cost" Content="{loc:Loc history.chart.cost}" Checked="OnMetricChecked"
                                                          AutomationProperties.HelpText="{loc:Loc cost.apiEquivalent}">
@@ -787,7 +803,7 @@
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </Border>
                                 </StackPanel>
-                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Legend}" Margin="14,0,8,0" Focusable="False" VerticalAlignment="Center"
+                                <ItemsControl ItemsSource="{Binding Legend}" Focusable="False" VerticalAlignment="Center"
                                               Visibility="{Binding ShowBreakdown, Converter={StaticResource Hidden}}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -804,23 +820,25 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
-                                            Visibility="{Binding ShowsSpeedKey, Converter={StaticResource Visible}}">
-                                    <Grid Width="18" Height="10" VerticalAlignment="Center">
-                                        <Rectangle Height="1.5" VerticalAlignment="Center" Fill="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.85" />
-                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.85" />
-                                    </Grid>
-                                    <TextBlock FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                        <Run Text="{loc:Loc history.chart.speed}" /><Run Text=" · " /><Run Text="{Binding ChartSpeedUnit, Mode=OneWay}" />
-                                    </TextBlock>
-                                </StackPanel>
-                                <!-- The traffic metric's range total (DESIGN 10): ↓ 4.20 GB · ↑ 312 MB -->
-                                <TextBlock Grid.Column="2" Text="{Binding TrafficTotal}" FontSize="12" VerticalAlignment="Center"
-                                           Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           AutomationProperties.Name="{Binding TrafficTotal}"
-                                           Visibility="{Binding HasTrafficTotal, Converter={StaticResource Visible}}" />
-                            </Grid>
+                                <Grid VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                                Visibility="{Binding ShowsSpeedKey, Converter={StaticResource Visible}}">
+                                        <Grid Width="18" Height="10" VerticalAlignment="Center">
+                                            <Rectangle Height="1.5" VerticalAlignment="Center" Fill="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.85" />
+                                            <Ellipse Width="5" Height="5" Fill="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.85" />
+                                        </Grid>
+                                        <TextBlock FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                            <Run Text="{loc:Loc history.chart.speed}" /><Run Text=" · " /><Run Text="{Binding ChartSpeedUnit, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <!-- The traffic metric's range total (DESIGN 10): ↓ 4.20 GB · ↑ 312 MB -->
+                                    <TextBlock Text="{Binding TrafficTotal}" FontSize="12" VerticalAlignment="Center"
+                                               Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               AutomationProperties.Name="{Binding TrafficTotal}"
+                                               Visibility="{Binding HasTrafficTotal, Converter={StaticResource Visible}}" />
+                                </Grid>
+                            </history:ChartHeaderPanel>
                             <history:HistoryChart x:Name="Chart" Grid.Row="1" Height="260" Margin="0,10,0,0"
                                                   Visibility="{Binding ShowBreakdown, Converter={StaticResource Hidden}}"
                                                   LabelBrush="{DynamicResource TextFillColorSecondaryBrush}"
@@ -837,20 +855,24 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <Grid Margin="0,0,0,4" TextElement.FontSize="11" TextElement.Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="{x:Static history:BreakdownColumns.Name}" />
+                                        <ColumnDefinition Width="{Binding BreakdownLayout.Name}" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{Binding BreakdownLayout.Total}" />
                                         <ColumnDefinition Width="{x:Static history:BreakdownColumns.Output}" />
                                         <ColumnDefinition Width="{x:Static history:BreakdownColumns.Cost}" />
                                         <ColumnDefinition Width="{x:Static history:BreakdownColumns.Share}" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="2" Text="{loc:Loc history.table.output}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="3" Text="{loc:Loc history.table.cost}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="4" Text="{loc:Loc win.history.share}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="5" Text="{loc:Loc history.table.speed}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                    <TextBlock Grid.Column="2" Text="{loc:Loc history.table.total}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding BreakdownLayout.ShowsTotal, Converter={StaticResource Visible}}" />
+                                    <TextBlock Grid.Column="3" Text="{loc:Loc history.table.output}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="4" Text="{loc:Loc history.table.cost}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="5" Text="{loc:Loc win.history.share}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="6" Text="{loc:Loc history.table.speed}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                                                Width="{x:Static history:BreakdownColumns.SpeedWidth}" />
                                 </Grid>
                                 <ListBox x:Name="BreakdownList" Grid.Row="1" Margin="-8,0" ItemsSource="{Binding Breakdown}"
@@ -860,6 +882,10 @@
                                 <TextBlock Grid.Row="1" Text="{loc:Loc history.empty}" FontSize="13" HorizontalAlignment="Center" Margin="0,22,0,22"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            Visibility="{Binding HasBreakdown, Converter={StaticResource Hidden}}" />
+                                <!-- The history has no input per model: with the total, models stay sized by output. -->
+                                <TextBlock Grid.Row="2" Text="{loc:Loc history.chart.total.byModel}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,2"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding ShowsModelNote, Converter={StaticResource Visible}}" />
                             </Grid>
                         </Grid>
                     </Border>

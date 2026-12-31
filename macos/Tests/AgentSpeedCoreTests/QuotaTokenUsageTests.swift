@@ -100,7 +100,7 @@ struct QuotaTokenUsageTests {
     }
 
     @Test func theStoredFormKeepsTheCountsAndOldRowsStayUnmeasured() throws {
-        #expect(QuotaEstimateFile.version == 2)
+        #expect(QuotaEstimateFile.version == 3)
         let counts = QuotaTokenCounts(input: 900, output: 90, cachedInput: 800, cacheWriteInput: nil, reasoning: 9)
         let file = QuotaEstimateFile(spend: [
             QuotaEstimateSpend(source: "codex", model: "gpt-5.5", startMs: 1, endMs: 2, costMicroUsd: 3, tokens: 990,

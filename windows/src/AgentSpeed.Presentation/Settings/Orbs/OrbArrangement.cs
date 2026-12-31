@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AgentSpeed.Presentation.Layout;
+using AgentSpeed.Presentation.Tuck;
 
 namespace AgentSpeed.Presentation.Settings.Orbs;
 
@@ -66,7 +67,7 @@ public static class OrbArrangement
                 center = OrbPlacement.ResolveOverlap(wanted, radius, others, display.Work, display.Scale);
                 written.Add(new(orb.Id, center == wanted
                     ? r.OnDisplay(display.Key)
-                    : OrbPositionRecord.FromCenter(display.Key, center, radius, display.Work, display.Scale)));
+                    : OrbPositionRecord.FromCenter(display.Key, center, radius, display.Work, display.Scale) with { TuckEdge = r.TuckEdge }));
             }
             else
             {
@@ -85,8 +86,12 @@ public static class OrbArrangement
         return new OrbLayoutResult(next, arrangement, locations.ToImmutable());
     }
 
-    /// <summary>Stores a moved orb's center (a finished drag, after the release spring) in the current arrangement.</summary>
-    public static OrbsDocument Commit(OrbsDocument document, IReadOnlyList<OrbDisplay> displays, string orbId, PointD center)
+    /// <summary>
+    /// Stores a moved orb's center (a finished drag, after the release spring) in the current arrangement, with the edge the
+    /// drag chose (<see cref="ChosenEdge"/>).
+    /// </summary>
+    public static OrbsDocument Commit(OrbsDocument document, IReadOnlyList<OrbDisplay> displays, string orbId, PointD center,
+        OrbEdge? tuckEdge = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(displays);
@@ -97,8 +102,38 @@ public static class OrbArrangement
         }
 
         var record = OrbPositionRecord.FromCenter(display.Key, center, orb.RadiusPx(display.Scale), display.Work, display.Scale);
-        return document.WithPosition(Key(connected.Values), orbId, record);
+        return document.WithPosition(Key(connected.Values), orbId, record with { TuckEdge = tuckEdge });
     }
+
+    /// <summary>
+    /// Before an orb that tucks takes another size: its record in the current arrangement holds on to every edge it is docked to
+    /// (<see cref="OrbPositionRecord.Docked"/>).
+    /// </summary>
+    /// <param name="center">Where the orb rests.</param>
+    /// <param name="footprint">Its footprint's diameter in DIPs before the change.</param>
+    public static OrbsDocument KeepDocked(OrbsDocument document, IReadOnlyList<OrbDisplay> displays, string orbId, PointD center, double footprint)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(displays);
+        var arrangement = Key(Connected(displays).Values);
+        if (DisplayAt(displays, center) is not { } display || document.RecordFor(arrangement, orbId) is not { } record)
+        {
+            return document;
+        }
+
+        var docked = record.Docked(center, footprint / 2 * display.Scale, display.Work, display.Scale);
+        return docked == record ? document : document.WithPosition(arrangement, orbId, docked);
+    }
+
+    /// <summary>
+    /// The edge a drag chose for a window that tucks (DESIGN 2, <i>Tuck into the edge</i>): it was released at
+    /// <paramref name="raw"/> and rests at <paramref name="center"/>. Null when it does not rest docked where it was released.
+    /// </summary>
+    /// <param name="half">The disc's radius, or half a board's side, in DIPs.</param>
+    public static OrbEdge? ChosenEdge(IReadOnlyList<OrbDisplay> displays, double half, PointD raw, PointD center) =>
+        DisplayAt(displays, center) is { } display
+            ? EdgeTuckGeometry.ChosenEdge(raw, center, half * display.Scale, display.Work, display.Scale)
+            : null;
 
     /// <summary>
     /// Places a new orb (Add, Duplicate) next to <paramref name="fromId"/> on its display (else on the main display)

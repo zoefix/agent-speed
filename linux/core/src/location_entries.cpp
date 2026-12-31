@@ -21,6 +21,8 @@ bool locationExists(RootFamily list, const std::string& path) {
     if (list == RootFamily::Qoder) return qoder::databaseOf(path).has_value();
     // A MiniMax Code folder counts when it holds the runtime database in one of the runtime's layouts.
     if (list == RootFamily::MiniMaxCode) return minimax::resolveLocation(path).has_value();
+    // An Alma folder counts when it holds the chat database.
+    if (list == RootFamily::Alma) return alma::isDatabaseFile(alma::databaseOf(path));
     // An OpenBitFun folder counts when it names a ledger or a home.
     if (list == RootFamily::OpenBitFun) {
         const auto r = openbitfun::resolveLocation(path);
@@ -31,7 +33,6 @@ bool locationExists(RootFamily list, const std::string& path) {
 
 std::string defaultOf(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
-        case RootFamily::Codex: return SourceLocations::defaultRoot(SourceKind::Codex, environment, home);
         case RootFamily::Claude: return SourceLocations::defaultRoot(SourceKind::ClaudeCode, environment, home);
         case RootFamily::DeepSeek: return SourceLocations::defaultRoot(SourceKind::Deepseek, environment, home);
         case RootFamily::OpenCode: return SourceLocations::defaultRoot(SourceKind::OpenCode, environment, home);
@@ -49,6 +50,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::CodeBuddyCode: return SourceLocations::defaultRoot(SourceKind::CodeBuddyCode, environment, home);
         case RootFamily::CommandCode: return SourceLocations::defaultRoot(SourceKind::CommandCode, environment, home);
         case RootFamily::MiniMaxCode: return SourceLocations::defaultRoot(SourceKind::MiniMaxCode, environment, home);
+        case RootFamily::Alma: return SourceLocations::defaultRoot(SourceKind::Alma, environment, home);
         default: return {};
     }
 }
@@ -57,6 +59,13 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
 
 std::vector<std::string> defaultLocations(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
+        // The default root, then one folder for all of Orca's accounts in it.
+        case RootFamily::Codex: {
+            std::vector<std::string> folders{SourceLocations::defaultRoot(SourceKind::Codex, environment, home)};
+            const auto orca = paths::OrcaCodexFolders::of(environment, home).homesNow();
+            folders.insert(folders.end(), orca.accountFolders.begin(), orca.accountFolders.end());
+            return folders;
+        }
         case RootFamily::Omp: return paths::ompRoots(environment, home);
         case RootFamily::Pi: return paths::piRoots(environment, home);
         // The stores, then Orca's session folder.
@@ -80,6 +89,8 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
         }
         // The data folder, then every profile folder.
         case RootFamily::MiniMaxCode: return minimax::automaticFolders(environment, home);
+        // The desktop app's data folder, then the server's.
+        case RootFamily::Alma: return alma::automaticFolders(environment, home);
         default: {
             const auto root = defaultOf(list, environment, home);
             return root.empty() ? std::vector<std::string>{} : std::vector<std::string>{root};
@@ -90,7 +101,14 @@ std::vector<std::string> defaultLocations(RootFamily list, const Environment& en
 std::vector<std::string> automaticShown(RootFamily list, const Environment& environment, const std::string& home) {
     switch (list) {
         case RootFamily::Omp: return {paths::ompDefaultRoot(environment, home)};
-        case RootFamily::Pi: return {paths::piDefaultRoot(environment, home)};
+        case RootFamily::Pi: {
+            const auto main = paths::piDefaultRoot(environment, home);
+            std::vector<std::string> found;
+            for (const auto& root : {main, paths::piDesktopRoot(environment, home)}) {
+                if (isReadableLocation(list, root)) found.push_back(root);
+            }
+            return found.empty() ? std::vector<std::string>{main} : found;
+        }
         case RootFamily::Antigravity:
         case RootFamily::OpenClaw: {
             const auto defaults = defaultLocations(list, environment, home);

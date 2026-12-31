@@ -31,13 +31,18 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode", "alma")
 # Qianwen Go's agent host (METRICS 10.5), Windows and macOS only: Windows `…/QianwenApp/…/agent_host/agent_host.exe` and
 # `agent_node_launcher.exe`; macOS the `agent_host` helper app inside `Qianwen Framework.framework`, by its versioned
 # path or through the framework's `Helpers` link. The shared browser and its helpers also serve ordinary chats.
 QIANWEN_WINDOWS_NAMES = ("agent_host", "agent_node_launcher")
 QIANWEN_MAC_HOST = re.compile(
     r"/Qianwen Framework\.framework/(?:Versions/[^/]+/)?Helpers/agent_host\.app/Contents/MacOS/agent_host$")
+# PI-Desktop (METRICS 10.5): the agent process is the app's own executable, or a script host for the headless pi-host,
+# running the sidecar script; the Rust host runs the sessions' tools.
+PI_DESKTOP_SIDECAR = "/agent-runtime/sidecar.js"
+PI_HOST_SIDECAR = re.compile(r"/pi-host[^/]*/(?:[^/]+/)*agent-runtime/sidecar\.js$")
+PI_DESKTOP_HOST = "pi-desktop-host-core"
 # OpenBitFun's agent runtime runs in its command-line edition and in the desktop app's own executable (METRICS 10.5).
 OPENBITFUN_NAMES = ("openbitfun", "openbitfun-desktop")
 
@@ -122,7 +127,7 @@ DESKTOP_APPS = {
     "macos": ["/Applications/Claude.app/Contents/MacOS/Claude", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
               "/Applications/Codex.app/Contents/MacOS/Codex", "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
               "/Applications/Antigravity.app/Contents/MacOS/Antigravity", "/Applications/Devin.app/Contents/MacOS/Devin",
-              "/Applications/Qoder IDE.app/Contents/MacOS/Qoder"],
+              "/Applications/Qoder IDE.app/Contents/MacOS/Qoder", "/Applications/Alma.app/Contents/MacOS/Alma"],
     "windows": ["%LOCALAPPDATA%/AnthropicClaude/", "%LOCALAPPDATA%/Programs/Devin/Devin.exe"],
     "linux": [],
 }
@@ -209,6 +214,15 @@ def _is_qianwen_go(env: Env, exe: str, name: str) -> bool:
     return env.platform == "macos" and name == "agent_host" and QIANWEN_MAC_HOST.search(env.norm(exe)) is not None
 
 
+def _is_pi_desktop(env: Env, name: str, args: list[str]) -> bool:
+    if name == PI_DESKTOP_HOST:
+        return True
+    scripts = [env.norm(a) for a in args[1:]]
+    if name == ("PI-Desktop" if env.platform == "macos" else "pi-desktop"):
+        return any(a.endswith(PI_DESKTOP_SIDECAR) for a in scripts)
+    return name.lower() in SCRIPT_HOSTS and any(PI_HOST_SIDECAR.search(a) for a in scripts)
+
+
 def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
     """The source whose agent-process row (METRICS 10.5) matches, or None."""
     exe = proc.get("exe") or ""
@@ -255,6 +269,8 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "grokBuild"
     if name == "pi" or "/@earendil-works/pi-coding-agent/" in script or "/@mariozechner/pi-coding-agent/" in script:
         return "pi"
+    if _is_pi_desktop(env, name, args):
+        return "pi"
     if name == "openclaw" or "/openclaw.mjs" in script or "/openclaw/dist/" in script:
         return "openclaw"
     if _is_hermes(env, proc):
@@ -275,6 +291,8 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "commandCode"
     if "/@minimax-ai/code/" in script:
         return "minimaxCode"
+    if name == "alma-server":
+        return "alma"
     edition = WORKBUDDY_APPS[env.platform].get(proc.get("bundle") if env.platform == "macos" else name)
     if edition and any(WORKBUDDY_CLI in env.norm(a) for a in args[1:]):
         return edition
@@ -645,8 +663,8 @@ def main() -> int:
             failures.append(f"format {row}: got {got!r}")
 
     # Cases of a source some platforms do not have (`qianwenGo`: Windows and macOS only) sit under the source's own key,
-    # so the apps without it skip them.
-    limited = [case for key in ("qianwenGo",) for case in data.get(key, {}).get("cases", [])]
+    # so the apps without it skip them; `piDesktop` holds PI-Desktop's.
+    limited = [case for key in ("qianwenGo", "piDesktop") for case in data.get(key, {}).get("cases", [])]
     for case in data["cases"] + limited:
         result = run_case(case)
         if args.verbose:

@@ -86,19 +86,19 @@ struct SourceLocationsTests {
     }
 
     @Test func theDefaultLocationBringsTheAutomaticEntryBack() {
-        var locations = SourceLocations(legacy: [.codex: "/w/codex/sessions"])
-        #expect(locations.add("/u/.codex/sessions", to: .codex, automatic: Self.codexDefault.value) == .restoredAutomatic)
-        #expect(locations[.codex] == [.automatic, .path("/w/codex/sessions")], "the automatic entry comes back first")
+        var locations = SourceLocations(legacy: [.claude: "/w/claude/projects"])
+        #expect(locations.add("/u/.claude/projects", to: .claude, automatic: .init(keys: ["/u/.claude/projects"])) == .restoredAutomatic)
+        #expect(locations[.claude] == [.automatic, .path("/w/claude/projects")], "the automatic entry comes back first")
     }
 
     @Test func whereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder() {
-        for folder in [TranscriptFolder.omp, .antigravity, .pi, .openclaw, .minimaxCode] {
+        for folder in [TranscriptFolder.codex, .omp, .antigravity, .pi, .openclaw, .minimaxCode] {
             var locations = SourceLocations(legacy: [folder: "/w/other"])
             #expect(locations.add("/u/default", to: folder, automatic: .init(keys: ["/u/default", "/u/profile"])) == .added)
             #expect(locations[folder] == [.path("/w/other"), .path("/u/default")], "\(folder)")
         }
         #expect(TranscriptFolder.allCases.filter(\.automaticIsWiderThanDefault)
-            == [.omp, .antigravity, .pi, .openclaw, .minimaxCode])
+            == [.codex, .omp, .antigravity, .pi, .openclaw, .minimaxCode])
     }
 
     @Test func atMostEightEntriesAndAtLeastOne() {

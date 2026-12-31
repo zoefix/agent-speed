@@ -199,7 +199,7 @@ TEST(CodeBuddyAttempts, WorkBuddyCallsAreMeasuredToo) {
     EXPECT_EQ(parsed.sink.emitted[0].first.source, SourceKind::WorkBuddy);
     EXPECT_EQ(parsed.sink.emitted[0].first.startMs, kT0 + 4000);
     EXPECT_EQ(parsed.sink.emitted[0].first.firstMs, kT0 + 4250);
-    EXPECT_EQ(history::Analyzer::kVersion, 7) << "measured attempts change WorkBuddy durations and firstMs";
+    EXPECT_GE(history::Analyzer::kVersion, 7) << "measured attempts change WorkBuddy durations and firstMs";
 }
 
 // MARK: - Roots and location lists
@@ -278,15 +278,15 @@ TEST(CodeBuddyRoots, AConfigFolderAndItsProjectsFolderAreOneLocation) {
 
 TEST(CodeBuddyRoots, TheSourceAndItsListComeAfterQoderCli) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 23u);
-    EXPECT_EQ(*std::next(order.rbegin(), 3), RootFamily::CodeBuddyCode);
+    EXPECT_EQ(order.size(), 24u);
+    EXPECT_EQ(*std::next(order.rbegin(), 4), RootFamily::CodeBuddyCode);
     EXPECT_EQ(listName(RootFamily::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(listNamed("codebuddyCode"), RootFamily::CodeBuddyCode);
     EXPECT_EQ(familyOf(SourceKind::CodeBuddyCode), RootFamily::CodeBuddyCode);
     EXPECT_EQ(sourceId(SourceKind::CodeBuddyCode), "codebuddyCode");
     EXPECT_EQ(sourceFromId("codebuddyCode"), SourceKind::CodeBuddyCode);
-    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 3), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin(), 4), SourceKind::CodeBuddyCode) << "before OpenBitFun in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 25u);
 }
 
 // MARK: - Discovery

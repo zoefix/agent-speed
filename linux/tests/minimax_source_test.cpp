@@ -72,17 +72,17 @@ std::vector<minimax::Root> rootsOf(const std::string& location) {
 
 // MARK: - Roots and location lists
 
-TEST(MiniMaxRoots, TheSourceAndItsListComeLast) {
+TEST(MiniMaxRoots, TheSourceAndItsListComeAfterCommandCode) {
     const auto& order = locationListOrder();
-    EXPECT_EQ(order.size(), 23u);
-    EXPECT_EQ(order.back(), RootFamily::MiniMaxCode) << "Linux has no Qianwen Go: after Command Code";
+    EXPECT_EQ(order.size(), 24u);
+    EXPECT_EQ(*std::next(order.rbegin()), RootFamily::MiniMaxCode) << "Linux has no Qianwen Go: after Command Code";
     EXPECT_EQ(listName(RootFamily::MiniMaxCode), "minimaxCode");
     EXPECT_EQ(listNamed("minimaxCode"), RootFamily::MiniMaxCode);
     EXPECT_EQ(familyOf(SourceKind::MiniMaxCode), RootFamily::MiniMaxCode);
     EXPECT_EQ(sourceId(SourceKind::MiniMaxCode), "minimaxCode");
     EXPECT_EQ(sourceFromId("minimaxCode"), SourceKind::MiniMaxCode);
-    EXPECT_EQ(*MonitorConfig::allSources().rbegin(), SourceKind::MiniMaxCode) << "last in the source order";
-    EXPECT_EQ(MonitorConfig::allSources().size(), 24u);
+    EXPECT_EQ(*std::next(MonitorConfig::allSources().rbegin()), SourceKind::MiniMaxCode) << "before Alma in the source order";
+    EXPECT_EQ(MonitorConfig::allSources().size(), 25u);
 }
 
 // METRICS 6.9: first tokens from the decode time, reasoning inside the output, tool actions from the steps.

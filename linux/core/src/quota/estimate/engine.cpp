@@ -24,7 +24,7 @@ std::int64_t minutesOf(const Window& w) { return w.minutes.value_or(defaultMinut
 
 int sourceRank(const std::string& source) {
     const auto kind = sourceFromId(source);
-    return kind ? static_cast<int>(*kind) : static_cast<int>(SourceKind::MiniMaxCode) + 1;
+    return kind ? static_cast<int>(*kind) : static_cast<int>(SourceKind::Alma) + 1;
 }
 
 using WindowRank = std::tuple<int, int, std::int64_t, int>;
@@ -72,6 +72,11 @@ Engine::Engine(Salt salt, int priceVersion, std::string install) : salt_(std::mo
 void Engine::add(Response response) { responses_.push_back(std::move(response)); }
 void Engine::add(CodexLine line) { lines_.push_back(std::move(line)); }
 void Engine::addCodexKey(std::int64_t at, std::string key) { codexAuth_.emplace_back(at, std::move(key)); }
+void Engine::addCodexCreator(const std::string& rollout, CodexCreator creator) { creators_[rollout] = std::move(creator); }
+void Engine::setCodexHomes(std::shared_ptr<const CodexHomes> homes, std::map<std::string, std::string> keys) {
+    homes_ = std::move(homes);
+    homeKeys_ = std::move(keys);
+}
 void Engine::add(ClaudeProfile profile) { profiles_.push_back(std::move(profile)); }
 void Engine::add(SnapshotEvent snapshot) { snapshots_.push_back(std::move(snapshot)); }
 
@@ -177,18 +182,21 @@ std::string Engine::hostAccount(const std::string& machine, const std::string& s
     if (!key) return pairAccount(machine, source);
     const auto cacheKey = std::make_tuple(machine, source, *key);
     if (const auto it = hostShared_.find(cacheKey); it != hostShared_.end()) return it->second;
+    // Of several Codex accounts at work on a host each is compared by its own lines.
+    const bool byKey = source == "codex";
     std::vector<WindowPoint> local, host;
     for (const auto& o : obs_) {
         if (o.machine == kLocal && o.account == *key) local.push_back({o.t, o.window(), o.R, o.minutes});
     }
-    for (const auto& s : snapshots_) {
-        if (s.machine != machine || s.source != source) continue;
+    for (std::size_t i = 0; i < snapshots_.size(); ++i) {
+        const auto& s = snapshots_[i];
+        if (s.machine != machine || s.source != source || (byKey && hostKeys_[i] != key)) continue;
         for (const auto& w : s.windows) {
             if (w.resetsAtMs) host.push_back({s.observedMs, windowId(kindId(w.kind), w.name, minutesOf(w)), *w.resetsAtMs, minutesOf(w)});
         }
     }
     for (const auto& o : stored_.observations) {
-        if (o.machine == machine && o.source == source) host.push_back({o.t, o.window(), o.R, o.minutes});
+        if (o.machine == machine && o.source == source && (!byKey || o.hostKey == key)) host.push_back({o.t, o.window(), o.R, o.minutes});
     }
     const auto account = keysShare(Fingerprint(host, local).at(INT64_MAX)) ? *key : *key + "@" + machine;
     hostShared_[cacheKey] = account;
@@ -199,7 +207,7 @@ void Engine::build(std::int64_t nowMs) {
     nowMs_ = nowMs;
     hostShared_.clear();
     timelines();
-    codex();
+    codexHistory();
     ledger_ = std::make_shared<Ledger>();
     responseAccounts_.assign(responses_.size(), std::nullopt);
     const auto take = [&](std::size_t i, const std::string& account) {
@@ -289,15 +297,19 @@ void Engine::build(std::int64_t nowMs) {
     }
 
     // Remote hosts: their timelines, observations and responses, after this computer's evidence is in.
+    hostKeys_ = hostKeys();
     hostTl_.clear();
-    for (const auto& s : snapshots_) {
+    hostCodex_.clear();
+    for (std::size_t i = 0; i < snapshots_.size(); ++i) {
+        const auto& s = snapshots_[i];
         if (s.machine == kLocal) continue;
-        const auto account = hostAccount(s.machine, s.source, s.account);
+        const auto account = hostAccount(s.machine, s.source, hostKeys_[i]);
+        if (s.source == "codex") hostCodex_.emplace_back(i, account);
         hostTl_[{s.machine, s.source}].push_back({s.observedMs, account, s.plan, s.tier});
         for (const auto& w : s.windows) {
             if (!w.resetsAtMs) continue;
             auto o = observationOf(account, s.source, w, s.observedMs, s.observedMs, s.plan, s.tier, s.machine);
-            o.hostKey = s.account;
+            o.hostKey = hostKeys_[i];
             if (seen.insert(seenKey(o)).second) obs_.push_back(std::move(o));
         }
     }
@@ -491,7 +503,10 @@ std::vector<Entry> Engine::entries(std::int64_t nowMs, std::string_view origin, 
     return out;
 }
 
-std::optional<std::string> Engine::accountOf(const std::string& machine, const std::string& source) const {
+std::optional<std::string> Engine::accountOf(const std::string& machine, const std::string& source, const Snapshot* shown) const {
+    if (source == "codex" && shown) {
+        if (auto account = shownCodexAccount(machine, *shown)) return account;
+    }
     if (machine != kLocal) {
         const auto it = hostTl_.find({machine, source});
         const auto* e = it == hostTl_.end() ? nullptr : inForce(it->second, nowMs_);

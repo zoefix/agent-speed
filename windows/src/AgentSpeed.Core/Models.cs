@@ -27,7 +27,7 @@ public enum SourceKind
     Kimi,
     GrokBuild,
 
-    /// <summary>Pi (Pi Coding Agent), the upstream of omp, METRICS 4.13.</summary>
+    /// <summary>Pi (Pi Coding Agent), the upstream of omp, and PI-Desktop, the desktop app around it, METRICS 4.13.</summary>
     Pi,
 
     /// <summary>OpenClaw: agent databases of a Gateway on this computer, one agent per transcript window, METRICS 4.14.</summary>
@@ -62,6 +62,9 @@ public enum SourceKind
 
     /// <summary>MiniMax Code (the <c>mcode</c> CLI, the desktop app's local mode): its runtime database, one agent per session, METRICS 4.24.</summary>
     MinimaxCode,
+
+    /// <summary>Alma (the desktop app and its server <c>alma-server</c>): its chat database, one agent per thread, METRICS 4.25.</summary>
+    Alma,
 }
 
 public enum AgentPhase
@@ -398,7 +401,7 @@ public abstract record SpeedEvent
 /// <param name="AntigravityRoot">One Antigravity store folder (or its <c>conversations</c> folder) in place of its list.</param>
 /// <param name="WorkBuddyRoot">The WorkBuddy data folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="WorkBuddyAiRoot">The WorkBuddy AI data folder or its <c>projects</c> folder in place of its list.</param>
-/// <param name="PiRoot">One Pi sessions folder (without Pi's custom session folder) in place of its list.</param>
+/// <param name="PiRoot">One Pi sessions folder (without Pi's custom session folder) or PI-Desktop data folder in place of its list.</param>
 /// <param name="OpenClawRoot">An OpenClaw state folder, agent folder or database in place of its list.</param>
 /// <param name="HermesRoot">A Hermes home or one <c>logs</c> folder in place of its list.</param>
 /// <param name="DroidRoot">The Factory Droid <c>.factory</c> folder or its <c>sessions</c> folder in place of its list.</param>
@@ -410,6 +413,7 @@ public abstract record SpeedEvent
 /// <param name="CommandCodeRoot">A Command Code config folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="QianwenGoRoot">A Qianwen Go <c>qwen-agent</c> data folder in place of its list.</param>
 /// <param name="MinimaxCodeRoot">A MiniMax Code data folder, its <c>v2</c> folder or its <c>v2/sqlite</c> folder in place of its list.</param>
+/// <param name="AlmaRoot">An Alma data folder (the one that holds <c>chat_threads.db</c>) in place of its list.</param>
 public sealed record MonitorConfiguration(
     IReadOnlySet<SourceKind> EnabledSources,
     string? CodexRoot = null,
@@ -435,7 +439,8 @@ public sealed record MonitorConfiguration(
     string? OpenBitFunRoot = null,
     string? CommandCodeRoot = null,
     string? QianwenGoRoot = null,
-    string? MinimaxCodeRoot = null)
+    string? MinimaxCodeRoot = null,
+    string? AlmaRoot = null)
 {
     public static MonitorConfiguration Default { get; } =
         new(new HashSet<SourceKind>(Enum.GetValues<SourceKind>()));
@@ -476,6 +481,7 @@ public sealed record MonitorConfiguration(
         LocationFolder.CommandCode => CommandCodeRoot,
         LocationFolder.QianwenGo => QianwenGoRoot,
         LocationFolder.MinimaxCode => MinimaxCodeRoot,
+        LocationFolder.Alma => AlmaRoot,
         _ => null,
     };
 

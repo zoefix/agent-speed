@@ -1279,7 +1279,11 @@ def main():
         CASES.write_text(canonical(build_cases()), encoding="utf-8")
         print("wrote", CASES.relative_to(ROOT))
         return 0
-    return check()
+    import codex_accounts  # noqa: E402
+    accounts = codex_accounts.problems()
+    if accounts:
+        print("\n".join(accounts), file=sys.stderr)
+    return check() or bool(accounts)
 
 
 if __name__ == "__main__":

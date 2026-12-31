@@ -112,14 +112,15 @@ public sealed class SourceLocationSettingsTests
         var settings = AppSettings.Default.AddLocation(LocationFolder.Codex, existing).Settings.AddLocation(LocationFolder.Codex, missing).Settings;
         var entries = LocationEntries.Of(LocationFolder.Codex, settings.Locations);
         Assert.Equal([true, false, false], entries.Select(e => e.IsAutomatic));
-        Assert.Equal([LiveMonitor.DefaultCodexRoot], entries[0].Lines.Select(l => l.Path));
+        Assert.Equal([LiveMonitor.DefaultCodexRoot, .. OrcaCodexHomes.Current().AccountFolders], entries[0].Lines.Select(l => l.Path));
         Assert.True(entries[1].Exists);
         Assert.Equal(existing, entries[1].RevealPath);
         Assert.False(entries[2].Exists);
         Assert.Null(entries[2].RevealPath);
         Assert.Equal(LiveMonitor.DefaultGeminiRoot, LocationEntries.Entry(LocationFolder.Gemini, Auto).Lines[0].Path);
         Assert.Equal([LiveMonitor.DefaultOmpRoot], LocationEntries.Entry(LocationFolder.Omp, Auto).Lines.Select(l => l.Path));
-        Assert.Equal([LiveMonitor.DefaultPiRoot], LocationEntries.Entry(LocationFolder.Pi, Auto).Lines.Select(l => l.Path));
+        var pi = new[] { LiveMonitor.DefaultPiRoot, LiveMonitor.DefaultPiDesktopRoot }.Where(Directory.Exists).DefaultIfEmpty(LiveMonitor.DefaultPiRoot);
+        Assert.Equal(pi, LocationEntries.Entry(LocationFolder.Pi, Auto).Lines.Select(l => l.Path));
         Assert.True(LocationFolder.OpenClaw.AcceptsDatabaseFile() && !LocationFolder.Hermes.AcceptsDatabaseFile());
 
         var database = Directory.CreateDirectory(temp.Combine("agent")).FullName;

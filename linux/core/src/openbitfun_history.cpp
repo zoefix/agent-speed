@@ -9,12 +9,6 @@
 
 namespace agentspeed::history {
 
-namespace {
-
-bool isDigit(char c) { return c >= '0' && c <= '9'; }
-
-}  // namespace
-
 std::pair<std::int64_t, std::int64_t> OpenBitFunPlanner::identity(const std::vector<OpenBitFunDate::Part>& files,
                                                                   const std::vector<OpenBitFunDate::Part>& sessions) {
     std::string text;
@@ -124,17 +118,6 @@ std::vector<OpenBitFunDate> OpenBitFunPlanner::plan(const std::vector<openbitfun
     for (const auto& [id, folder] : index) kept.insert(folder);
     std::erase_if(folders_, [&](const auto& item) { return !kept.contains(item.first); });
     return planned;
-}
-
-std::optional<std::pair<std::string, std::string>> openBitFunAgentEntry(const std::string& path) {
-    // `#YYYY-MM-DD|` ends the date's key.
-    for (auto at = path.find('#'); at != std::string::npos; at = path.find('#', at + 1)) {
-        if (at + 12 > path.size() || path[at + 5] != '-' || path[at + 8] != '-' || path[at + 11] != '|') continue;
-        bool digits = true;
-        for (const std::size_t i : {1u, 2u, 3u, 4u, 6u, 7u, 9u, 10u}) digits &= isDigit(path[at + i]);
-        if (digits) return std::make_pair(path.substr(0, at + 11), path.substr(at + 12));
-    }
-    return std::nullopt;
 }
 
 }  // namespace agentspeed::history

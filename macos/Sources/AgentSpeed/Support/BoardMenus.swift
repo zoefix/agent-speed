@@ -90,6 +90,7 @@ enum BoardMenus {
                 switch toggle {
                 case .alwaysOnTop: model?.boards.setAlwaysOnTop(!on, of: id)
                 case .clickThrough: model?.boards.setClickThrough(!on, of: id)
+                case .tuck: model?.boards.setTuckAtEdge(!on, of: id)
                 }
             }
         case .add(let enabled):

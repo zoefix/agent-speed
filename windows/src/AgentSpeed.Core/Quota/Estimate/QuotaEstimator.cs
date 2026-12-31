@@ -17,6 +17,9 @@ public sealed partial class QuotaEstimator
     public const long HeartbeatMs = 60_000;
     public const long WriteIntervalMs = 60_000;
 
+    /// <summary>The next build waits this many times what the last one took, so building never uses more than a twentieth of a core.</summary>
+    internal const long RestFactor = 20;
+
     private readonly Lock _gate = new();
     private readonly Lock _buildGate = new();
     private readonly Lock _latestGate = new();
@@ -24,8 +27,16 @@ public sealed partial class QuotaEstimator
     private readonly string? _storePath;
     private readonly PriceBook? _pricing;
     private readonly Func<long> _clock;
+    private readonly Func<long> _stopwatch;
     private EstimateEvaluation? _latest;
     private EstimateEvaluation? _localCodex;
+
+    /// <summary>
+    /// The snapshot Codex shows on each host, this computer's under the empty name: its windows tell whose it is (QUOTAS 10.1). Under the
+    /// latest gate.
+    /// </summary>
+    private readonly Dictionary<string, QuotaSnapshot> _shownCodex = new(StringComparer.Ordinal);
+
     private IReadOnlyList<SkydiveMinute> _skydive = [];
     private SkydivePricing _skydivePricing;
 
@@ -44,6 +55,7 @@ public sealed partial class QuotaEstimator
         }
     }
     private long _lastBuildMs = long.MinValue;
+    private long _lastBuildTookMs;
     private long _lastWriteMs = long.MinValue;
     private byte[]? _written;
     private bool _dirty = true;
@@ -51,10 +63,13 @@ public sealed partial class QuotaEstimator
     /// <param name="dataDirectory">The app's data folder (<c>quota/estimate-salt</c> with the install id, <c>quota/estimate.json</c>);
     /// null, or an install id that cannot be written, keeps everything in memory.</param>
     /// <param name="signIn">Where the sign-in files are (<see cref="QuotaSignIn.Files"/>); null reads none.</param>
-    public QuotaEstimator(string? dataDirectory, PriceBook? pricing, (string CodexAuth, string ClaudeState)? signIn = null, Func<long>? clock = null)
+    /// <param name="orca">Finds the Codex homes Orca keeps, whose sign-ins name the accounts of the rollouts in them; null looks for none.</param>
+    public QuotaEstimator(string? dataDirectory, PriceBook? pricing, (string CodexAuth, string ClaudeState)? signIn = null, Func<long>? clock = null,
+        Func<Locations.OrcaCodexHomes>? orca = null)
     {
         _pricing = pricing;
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _stopwatch = clock ?? (() => Environment.TickCount64);
         string? install = null;
         if (dataDirectory is not null)
         {
@@ -70,7 +85,7 @@ public sealed partial class QuotaEstimator
         }
 
         _install = install ?? EstimateInstallId.Ephemeral();
-        _signIn = signIn is { } files ? new EstimateSignIn(AccountKeys.Salt, files.CodexAuth, files.ClaudeState) : null;
+        _signIn = signIn is { } files ? new EstimateSignIn(AccountKeys.Salt, files.CodexAuth, files.ClaudeState, orca) : null;
     }
 
     /// <summary>The account salt as the hosts' quota config carries it (REMOTE 11.1): the same in every install.</summary>
@@ -108,13 +123,14 @@ public sealed partial class QuotaEstimator
         try
         {
             var now = _clock();
+            var started = _stopwatch();
             EstimateInput input;
             IReadOnlyList<SkydiveMinute> skydive;
             SkydivePricing pricing;
             lock (_gate)
             {
                 EnsureLoaded();
-                var due = _lastBuildMs == long.MinValue || now - _lastBuildMs >= HeartbeatMs || (_dirty && now - _lastBuildMs >= BuildIntervalMs);
+                var due = _lastBuildMs == long.MinValue || now - _lastBuildMs >= HeartbeatMs || (_dirty && now - _lastBuildMs >= Math.Max(BuildIntervalMs, RestFactor * _lastBuildTookMs));
                 if (!due)
                 {
                     return false;
@@ -130,7 +146,7 @@ public sealed partial class QuotaEstimator
             var model = EstimateModel.Build(input, AccountKeys.Salt, _install, _pricing?.CurrentVersion ?? PriceBook.Bundled.Version);
             var evaluation = EstimateEvaluation.Of(model, now);
             EstimateEvaluation? local = null;
-            if (skydive.Count > 0 && model.CodexAccount is { } account)
+            if (skydive.Count > 0 && model.CodexAccountOf(null, ShownCodex(), now) is { } account)
             {
                 // Avoid attributing usage across an observed account switch.
                 var keys = model.Timeline(SourceKind.Codex);
@@ -147,6 +163,7 @@ public sealed partial class QuotaEstimator
             }
 
             _lastBuildMs = now;
+            _lastBuildTookMs = _stopwatch() - started;
             Write(evaluation, now, force: false);
             return true;
         }
@@ -180,6 +197,22 @@ public sealed partial class QuotaEstimator
         }
     }
 
+    private QuotaSnapshot? ShownCodex()
+    {
+        lock (_latestGate)
+        {
+            return _shownCodex.GetValueOrDefault(string.Empty);
+        }
+    }
+
+    private void ShowCodex(string? host, QuotaSnapshot snapshot)
+    {
+        lock (_latestGate)
+        {
+            _shownCodex[host ?? string.Empty] = snapshot;
+        }
+    }
+
     /// <summary>
     /// What a window of this computer's source (<paramref name="host"/> null) or of a host's shows (QUOTAS 10.7, 10.8): the
     /// newest instance of the account the source spends on now; null without one.
@@ -196,7 +229,8 @@ public sealed partial class QuotaEstimator
                 return null;
             }
 
-            var account = host is null ? latest.Model.AccountOf(source, nowMs) : latest.Model.HostAccountOf(host, source, nowMs);
+            var account = source == SourceKind.Codex ? latest.Model.CodexAccountOf(host, _shownCodex.GetValueOrDefault(host ?? string.Empty), nowMs)
+                : host is null ? latest.Model.AccountOf(source, nowMs) : latest.Model.HostAccountOf(host, source, nowMs);
             if (account is null || latest.EntryFor(account, windowId, nowMs) is not { } entry)
             {
                 return null;

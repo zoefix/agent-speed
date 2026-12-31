@@ -169,8 +169,23 @@ struct QuotaEstimatePipelineTests {
             case "tokenCount":
                 let ts = F.int(event["ts"])!
                 let limits = try F.codexLimits(F.object(event["rateLimits"]))
-                inputs.codexLines.append(QuotaCodexLine(file: F.string(event["file"])!, ts: ts,
-                                                        windows: limits.windows(timestampMs: ts), plan: limits.planType))
+                let file = F.string(event["file"])!
+                inputs.codexLines.append(QuotaCodexLine(file: file, ts: ts, windows: limits.windows(timestampMs: ts),
+                                                        plan: limits.planType))
+                // The rollout's creator, and the account home it lies in with the id that home's auth.json names.
+                func key(_ id: String) -> String { QuotaAccounts.key(salt: salt, vendor: "codex", id: id) }
+                if let creator = F.string(event["creatorId"]) {
+                    let first = event["first"] as? Bool == true ? ts : inputs.codexCreators[file]?.firstLineMs ?? .min
+                    inputs.codexCreators[file] = QuotaCodexCreator(key: key(creator), firstLineMs: first)
+                }
+                if event.keys.contains("home") {
+                    let home = String(file.prefix { $0 != "/" })
+                    if !inputs.codexHomes.orcaFolders.contains(home) { inputs.codexHomes.orcaFolders.append(home) }
+                    inputs.codexHomeKeys[home] = F.string(event["home"]).map(key)
+                }
+            case "codexHomes":
+                inputs.codexHomes.several = event["several"] as? Bool ?? false
+                inputs.codexHomes.sharedHistory = event["sharedHistory"] as? Bool ?? false
             case "codexAuth":
                 inputs.codexKeys.append(QuotaKeyEntry(
                     at: F.int(event["at"])!, key: QuotaAccounts.key(salt: salt, vendor: "codex", id: F.string(event["accountId"])!)))

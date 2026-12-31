@@ -7,6 +7,8 @@ struct QuotaCodexAccounts {
         var line: QuotaCodexLine
         var tLo: Int64
         var tags: [String]
+        /// The instance that finds the line's chain: with several homes its longest window's.
+        var own: String
         var account: String
         var plan: String?
     }
@@ -16,26 +18,33 @@ struct QuotaCodexAccounts {
     /// The line each Codex response of this computer belongs to, by its index in the spend list.
     private(set) var lineOfSpend: [Int: Int] = [:]
 
-    init(lines input: [QuotaCodexLine], spend: [QuotaEstimateSpend], keys: [QuotaKeyEntry], salt: Data) {
+    init(lines input: [QuotaCodexLine], spend: [QuotaEstimateSpend], keys: [QuotaKeyEntry], names: Names = Names(),
+         salt: Data) {
         let sorted = input.filter { !$0.windows.isEmpty }.stableSorted { ($0.file, $0.ts) < ($1.file, $1.ts) }
         var clusters: [String: Set<Int64>] = [:]
         for line in sorted {
             for w in line.windows { clusters[Self.windowID(w), default: []].insert(w.resetsAtMs!) }
         }
+        let several = names.homes.several
         var tagOf: [String: [Int64: String]] = [:]
+        var firstReset: [String: Int64] = [:]
         for (window, resets) in clusters {
             var first: Int64?
             for r in resets.sorted() {
                 if first == nil || r - first! > QuotaEstimateConstants.instanceJoinMs { first = r }
-                tagOf[window, default: [:]][r] = "\(window)@\(first!)"
+                let tag = "\(window)@\(first!)"
+                tagOf[window, default: [:]][r] = tag
+                firstReset[tag] = first!
             }
         }
         var chains = QuotaChains()
         var built: [Line] = sorted.map { line in
             let tags = line.windows.map { tagOf[Self.windowID($0)]![$0.resetsAtMs!]! }
-            chains.link(tags)
-            return Line(line: line, tLo: line.tLo ?? line.ts, tags: tags, account: "", plan: nil)
+            if !several { chains.link(tags) }
+            return Line(line: line, tLo: line.tLo ?? line.ts, tags: tags, own: tags[several ? line.windows.longestIndex ?? 0 : 0],
+                        account: "", plan: nil)
         }
+        if several { Self.link(built, firstReset: firstReset, into: &chains) }
         let index = Dictionary(built.enumerated().map { ($0.element.line.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
 
         // Responses the history already paired keep their line; the others take the next line in their file.
@@ -74,27 +83,32 @@ struct QuotaCodexAccounts {
         }
         self.lineOfSpend = lineOfSpend
 
-        // A chain observed while auth.json gave a key takes the key in force at its newest line.
         let byTime = Array(built.indices).stableSorted { built[$0].line.ts < built[$1].line.ts }
-        var keyed: [String: String] = [:]
-        if let first = keys.first {
-            for at in byTime where built[at].line.ts >= first.at {
-                if let entry = QuotaKeyEntry.inForce(keys, at: built[at].line.ts) {
-                    keyed[chains.find(built[at].tags[0])] = entry.key
+        if several {
+            let accounts = Self.accounts(built, byTime: byTime, chains: &chains, keys: keys, names: names, salt: salt)
+            for at in built.indices { built[at].account = accounts[at] }
+        } else {
+            // A chain observed while auth.json gave a key takes the key in force at its newest line.
+            var keyed: [String: String] = [:]
+            if let first = keys.first {
+                for at in byTime where built[at].line.ts >= first.at {
+                    if let entry = QuotaKeyEntry.inForce(keys, at: built[at].line.ts) {
+                        keyed[chains.find(built[at].own)] = entry.key
+                    }
                 }
             }
-        }
-        var smallest: [String: String] = [:]
-        for tags in tagOf.values {
-            for tag in tags.values {
-                let root = chains.find(tag)
-                if let current = smallest[root], current <= tag { continue }
-                smallest[root] = tag
+            var smallest: [String: String] = [:]
+            for tags in tagOf.values {
+                for tag in tags.values {
+                    let root = chains.find(tag)
+                    if let current = smallest[root], current <= tag { continue }
+                    smallest[root] = tag
+                }
             }
-        }
-        for at in built.indices {
-            let root = chains.find(built[at].tags[0])
-            built[at].account = keyed[root] ?? QuotaAccounts.key(salt: salt, vendor: "codex-chain", id: smallest[root]!)
+            for at in built.indices {
+                let root = chains.find(built[at].own)
+                built[at].account = keyed[root] ?? QuotaAccounts.key(salt: salt, vendor: "codex-chain", id: smallest[root]!)
+            }
         }
 
         // A null plan_type takes the account's nearest earlier plan, else its first later one.

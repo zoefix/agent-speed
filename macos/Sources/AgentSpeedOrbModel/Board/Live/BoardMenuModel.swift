@@ -16,6 +16,7 @@ public enum BoardMenuModel {
     public enum Toggle: String, Equatable, Sendable {
         case alwaysOnTop = "menu.alwaysOnTop"
         case clickThrough = "menu.clickThrough"
+        case tuck = "menu.tuck"
     }
 
     public enum Item: Equatable, Sendable {
@@ -68,6 +69,7 @@ public enum BoardMenuModel {
             .separator,
             .toggle(.alwaysOnTop, on: board.alwaysOnTop),
             .toggle(.clickThrough, on: board.clickThrough),
+            .toggle(.tuck, on: board.tuckAtEdge),
             .separator,
             .add(enabled: document.canAdd),
             .remove,

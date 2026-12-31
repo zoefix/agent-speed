@@ -76,12 +76,15 @@ struct SourceLocationSettingsTests {
         TranscriptFolder.codex.add(missing, in: settings)
         let entries = TranscriptFolder.codex.entries(in: settings)
         #expect(entries.map(\.isAutomatic) == [true, false, false])
-        #expect(entries[0].shownURLs == [LiveMonitor.defaultCodexRoot])
+        #expect(entries[0].shownURLs == [LiveMonitor.defaultCodexRoot] + LiveMonitor.orcaCodexAccountFolders)
         #expect(entries[1].exists && entries[1].revealURL?.path == directory.standardizedFileURL.path)
         #expect(!entries[2].exists && entries[2].revealURL == nil, "a missing location is shown, dimmed, without Show in Finder")
         #expect(TranscriptFolder.gemini.entry(.automatic).shownURLs == LiveMonitor.defaultGeminiRoots,
                 "the automatic entry keeps naming both Gemini CLI folders")
         #expect(TranscriptFolder.omp.entry(.automatic).shownURLs == [LiveMonitor.defaultOmpRoot])
+        let pi = TranscriptFolder.pi.entry(.automatic).shownURLs
+        #expect(!pi.isEmpty && pi.allSatisfy { $0 == TranscriptFolder.pi.defaultURL || $0 == LiveMonitor.defaultPiDesktopRoot },
+                "Pi's default folder and PI-Desktop's, not its custom session folder")
         #expect(TranscriptFolder.openclaw.acceptsDatabaseFile && !TranscriptFolder.hermes.acceptsDatabaseFile)
     }
 

@@ -113,6 +113,12 @@ internal abstract class TranscriptParser
 
     protected SourceKind InitialSource { get; }
 
+    /// <summary>
+    /// The actions outlive <see cref="Reset"/>: the file that replaced this one holds their calls and results again, which must not
+    /// count twice (PI-Desktop, METRICS 4.13).
+    /// </summary>
+    protected virtual bool KeepsActions => false;
+
     public abstract ILineBatch NewBatch();
 
     /// <summary>
@@ -137,7 +143,11 @@ internal abstract class TranscriptParser
         PhaseSinceMs = null;
         InFlightStartMs = null;
         LastLineMs = null;
-        _work?.Clear();
+        if (!KeepsActions)
+        {
+            _work?.Clear();
+        }
+
         Completions?.Clear();
         Version++;
     }
@@ -165,7 +175,7 @@ internal abstract class TranscriptParser
             return;
         }
 
-        _work ??= new WorkLog(_wholeFile ? null : WorkLog.MaxActions) { Completed = OnCallCompleted };
+        _work ??= new WorkLog(_wholeFile ? null : WorkLog.MaxActions, KeepsActions) { Completed = OnCallCompleted };
         if (_work.Apply(tools, atMs, Model, Seeding))
         {
             Version++;
@@ -248,6 +258,20 @@ internal abstract class TranscriptParser
         if (InFlightStartMs != inFlight)
         {
             InFlightStartMs = inFlight;
+            Version++;
+        }
+    }
+
+    /// <summary>
+    /// The phase of a session whose work state is computed as a whole (PI-Desktop's lanes, METRICS 4.13): the time it holds since may
+    /// move while the phase stays, and a generating phase began with its request in flight.
+    /// </summary>
+    protected void SetWorkState(AgentPhase phase, long? sinceMs)
+    {
+        SetPhase(phase, sinceMs ?? 0, sinceMs);
+        if (PhaseSinceMs != sinceMs)
+        {
+            PhaseSinceMs = sinceMs;
             Version++;
         }
     }

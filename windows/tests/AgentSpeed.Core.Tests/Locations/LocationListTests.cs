@@ -21,7 +21,10 @@ public sealed class LocationListTests : IDisposable
 
     private static LocationLists Lists(LocationFolder folder, params DataLocation[] list) => LocationLists.Automatic.With(folder, list);
 
-    /// <summary>A configuration whose OpenClaw list is an empty scratch folder, so Codex's automatic entry is its sessions folder alone.</summary>
+    /// <summary>The Codex roots of Orca's homes on the computer that runs the tests, normally none.</summary>
+    private static IEnumerable<string> Orca() => OrcaCodexHomes.Current().Roots;
+
+    /// <summary>A configuration whose OpenClaw list is an empty scratch folder, so Codex's automatic entry is its sessions folder and Orca's homes.</summary>
     private MonitorConfiguration Isolated(LocationLists lists) =>
         new(new HashSet<SourceKind>(Enum.GetValues<SourceKind>()))
         {
@@ -38,10 +41,10 @@ public sealed class LocationListTests : IDisposable
         Assert.True(lists.IsAutomaticOnly);
         Assert.Equal([SourceKind.ClaudeCode, SourceKind.ClaudeDesktop], LocationFolder.Claude.Sources());
         Assert.All(Enum.GetValues<SourceKind>(), kind => Assert.Contains(kind, LocationFolders.Of(kind).Sources()));
-        Assert.Equal(24, LocationFolders.All.Count);
+        Assert.Equal(25, LocationFolders.All.Count);
         Assert.Equal(["codex", "claude", "dsh", "opencode", "gemini", "omp", "antigravity", "workbuddy", "workbuddyAi", "zcode", "kimi",
             "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo",
-            "minimaxCode"],
+            "minimaxCode", "alma"],
             LocationFolders.All.Select(f => f.Key()));
     }
 
@@ -148,10 +151,10 @@ public sealed class LocationListTests : IDisposable
     [Fact]
     public void TheDefaultLocationBringsTheAutomaticEntryBack()
     {
-        var lists = LocationLists.FromLegacy([new(LocationFolder.Codex, P("codex", "sessions"))]);
-        var (next, outcome) = lists.Add(CodexKeys[0], LocationFolder.Codex, CodexKeys);
+        var lists = LocationLists.FromLegacy([new(LocationFolder.Dsh, P("dsh", "sessions"))]);
+        var (next, outcome) = lists.Add(P("u", ".dsh", "sessions"), LocationFolder.Dsh, [P("u", ".dsh", "sessions")]);
         Assert.Equal(LocationAddOutcome.RestoredAutomatic, outcome);
-        Assert.Equal([Auto, At(P("codex", "sessions"))], next[LocationFolder.Codex]);
+        Assert.Equal([Auto, At(P("dsh", "sessions"))], next[LocationFolder.Dsh]);
         Assert.Equal(LocationAddOutcome.RestoredAutomatic, LocationLists.Automatic.With(LocationFolder.Claude, [At(P("c"))])
             .Add(LiveMonitor.DefaultClaudeRoot, LocationFolder.Claude).Outcome);
     }
@@ -159,7 +162,9 @@ public sealed class LocationListTests : IDisposable
     [Fact]
     public void WhereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder()
     {
-        foreach (var folder in new[] { LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw, LocationFolder.MinimaxCode })
+        LocationFolder[] wider = [LocationFolder.Codex, LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw,
+            LocationFolder.MinimaxCode];
+        foreach (var folder in wider)
         {
             var lists = LocationLists.FromLegacy([new(folder, P("other"))]);
             var (next, outcome) = lists.Add(P("u", "default"), folder, [P("u", "default"), P("u", "profile")]);
@@ -167,8 +172,7 @@ public sealed class LocationListTests : IDisposable
             Assert.Equal([At(P("other")), At(P("u", "default"))], next[folder]);
         }
 
-        Assert.Equal([LocationFolder.Omp, LocationFolder.Antigravity, LocationFolder.Pi, LocationFolder.OpenClaw, LocationFolder.MinimaxCode],
-            LocationFolders.All.Where(f => f.AutomaticIsWiderThanDefault()));
+        Assert.Equal(wider, LocationFolders.All.Where(f => f.AutomaticIsWiderThanDefault()));
     }
 
     [Fact]
@@ -251,7 +255,8 @@ public sealed class LocationListTests : IDisposable
     public void AutomaticKeysFollowTheEnvironment()
     {
         var lists = Lists(LocationFolder.OpenClaw, At(_temp.Combine("no-claw")));
-        Assert.Equal([LocationPaths.Resolved(LiveMonitor.DefaultCodexRoot)], lists.AutomaticKeys(LocationFolder.Codex));
+        Assert.Equal(Orca().Prepend(LiveMonitor.DefaultCodexRoot).Select(LocationPaths.Resolved).Distinct(LocationPaths.Comparer),
+            lists.AutomaticKeys(LocationFolder.Codex));
         Assert.Equal(LocationPaths.Resolved(LiveMonitor.DefaultHermesRoot), lists.AutomaticKeys(LocationFolder.Hermes)[0]);
         Assert.Equal(LocationPaths.Resolved(Path.Combine(LiveMonitor.DefaultOpenCodeRoot, "opencode.db")),
             lists.AutomaticKeys(LocationFolder.OpenCode)[0]);
@@ -269,7 +274,7 @@ public sealed class LocationListTests : IDisposable
         var automatic = LocationPaths.Normalized(LiveMonitor.DefaultCodexRoot);
         var configuration = Isolated(Lists(LocationFolder.Codex, Auto, At(P("codex", "sessions")), At(automatic), At(P("b"))));
         var locations = SourceLocations.Resolve(configuration);
-        Assert.Equal([automatic, P("codex", "sessions"), P("b")], locations.FileRoots().Where(r => r.Family == RootFamily.Codex).Select(r => r.Path));
+        Assert.Equal([automatic, .. Orca(), P("codex", "sessions"), P("b")], locations.FileRoots().Where(r => r.Family == RootFamily.Codex).Select(r => r.Path));
         var without = SourceLocations.Resolve(Isolated(Lists(LocationFolder.Codex, At(P("a")), At(P("b")))));
         Assert.Equal([P("a"), P("b")], without.FileRoots().Where(r => r.Family == RootFamily.Codex).Select(r => r.Path));
         Assert.NotEqual(without.Signature(), locations.Signature());
@@ -303,7 +308,7 @@ public sealed class LocationListTests : IDisposable
         {
             Locations = Lists(LocationFolder.OpenClaw, At(claw)).With(LocationFolder.Codex, [Auto, At(P("codex"))]),
         };
-        Assert.Equal([LocationPaths.Normalized(LiveMonitor.DefaultCodexRoot), home, P("codex")],
+        Assert.Equal([LocationPaths.Normalized(LiveMonitor.DefaultCodexRoot), home, .. Orca(), P("codex")],
             SourceLocations.Resolve(withAutomatic).FileRoots().Where(r => r.Family == RootFamily.Codex).Select(r => LocationPaths.Normalized(r.Path)));
         var userOnly = withAutomatic with { Locations = withAutomatic.Locations.With(LocationFolder.Codex, [At(P("codex"))]) };
         Assert.Equal([P("codex")], SourceLocations.Resolve(userOnly).FileRoots().Where(r => r.Family == RootFamily.Codex).Select(r => r.Path));

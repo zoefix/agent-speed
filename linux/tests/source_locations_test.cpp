@@ -64,7 +64,7 @@ std::vector<std::string> rootsOf(const SourceLocations& l, RootFamily family) {
 
 TEST(LocationLists, EveryListStartsAutomaticOnly) {
     const LocationLists lists;
-    EXPECT_EQ(locationListOrder().size(), 23u);
+    EXPECT_EQ(locationListOrder().size(), 24u);
     for (const auto family : locationListOrder()) {
         EXPECT_EQ(lists[family], LocationList{kAutomatic}) << listName(family);
         EXPECT_EQ(listNamed(listName(family)), family);
@@ -149,13 +149,13 @@ TEST(LocationLists, AddingAppendsAndRefusesWhatIsAlreadyRead) {
 }
 
 TEST(LocationLists, TheDefaultLocationBringsTheAutomaticEntryBack) {
-    auto lists = LocationLists::fromLegacy({{RootFamily::Codex, "/w/codex/sessions"}});
-    EXPECT_EQ(lists.add("/u/.codex/sessions", RootFamily::Codex, keys({"/u/.codex/sessions"})), AddOutcome::RestoredAutomatic);
-    EXPECT_EQ(lists[RootFamily::Codex], (LocationList{kAutomatic, at("/w/codex/sessions")})) << "the automatic entry comes back first";
+    auto lists = LocationLists::fromLegacy({{RootFamily::DeepSeek, "/w/dsh/sessions"}});
+    EXPECT_EQ(lists.add("/u/.dsh/sessions", RootFamily::DeepSeek, keys({"/u/.dsh/sessions"})), AddOutcome::RestoredAutomatic);
+    EXPECT_EQ(lists[RootFamily::DeepSeek], (LocationList{kAutomatic, at("/w/dsh/sessions")})) << "the automatic entry comes back first";
 }
 
 TEST(LocationLists, WhereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder) {
-    for (const auto family : {RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi, RootFamily::OpenClaw}) {
+    for (const auto family : {RootFamily::Codex, RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi, RootFamily::OpenClaw}) {
         auto lists = LocationLists::fromLegacy({{family, "/w/other"}});
         EXPECT_EQ(lists.add("/u/default", family, keys({"/u/default", "/u/profile"})), AddOutcome::Added) << listName(family);
         EXPECT_EQ(lists[family], (LocationList{at("/w/other"), at("/u/default")}));
@@ -164,8 +164,8 @@ TEST(LocationLists, WhereTheAutomaticSetIsWiderTheDefaultIsAddedAsAFolder) {
     for (const auto family : locationListOrder()) {
         if (automaticIsWiderThanDefault(family)) wider.push_back(family);
     }
-    EXPECT_EQ(wider, (std::vector<RootFamily>{RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi, RootFamily::OpenClaw,
-                                              RootFamily::MiniMaxCode}));
+    EXPECT_EQ(wider, (std::vector<RootFamily>{RootFamily::Codex, RootFamily::Omp, RootFamily::Antigravity, RootFamily::Pi,
+                                              RootFamily::OpenClaw, RootFamily::MiniMaxCode}));
 }
 
 TEST(LocationLists, AtMostEightEntriesAndAtLeastOne) {

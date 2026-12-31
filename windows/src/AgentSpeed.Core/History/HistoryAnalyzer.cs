@@ -34,6 +34,9 @@ internal sealed record HistoryOptions
 
     /// <summary>The clock of the quota estimate's 8 days (QUOTAS 10.3); tests fix it.</summary>
     public Func<long> NowMs { get; init; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>Tells Codex rollouts with equal names apart (METRICS 4.2 <i>Same file</i>); null asks the file system.</summary>
+    public Func<string, FileIdentity?>? CodexIdentity { get; init; }
 }
 
 internal readonly record struct HistoryProgress(int FilesDone, int FilesTotal, long BytesDone, long BytesTotal)
@@ -69,9 +72,10 @@ internal sealed partial class HistoryAnalyzer
     /// each response's first-content time and each tool call's result time and model (METRICS 6.11). 10: the effort and speed
     /// of omp, OpenClaw, Kimi, ZCode, Antigravity and Droid responses (EXECUTION-MODES). 11: Grok Build reasoning counted
     /// apart from its output (METRICS 4.12). 12: the measured attempts of WorkBuddy calls, which change their duration and
-    /// <c>firstMs</c> (METRICS 4.9).
+    /// <c>firstMs</c> (METRICS 4.9). 13: PI-Desktop's transcripts (METRICS 4.13), stored without responses by earlier builds when a user
+    /// location named their folder.
     /// </summary>
-    public const int AnalysisVersion = 12;
+    public const int AnalysisVersion = 13;
 
     private const string OpenCodeFamily = "opencode";
     private const string ZoneMeta = "timeZone";
@@ -129,13 +133,13 @@ internal sealed partial class HistoryAnalyzer
     public List<DailyUsage> Days(IReadOnlySet<SourceKind>? sources = null, IReadOnlyDictionary<string, double>? livePeaks = null)
     {
         var totals = new Dictionary<DayKey, DayAggregate>();
-        var hermesAgents = new Dictionary<DayKey, HashSet<string>>();
+        var distinctAgents = new Dictionary<DayKey, HashSet<string>>();
         foreach (var entry in _entries.Values)
         {
-            // A Hermes session spans rotated files, an OpenBitFun session ledger dates: their days count it once (distinct agent ids,
-            // METRICS 8).
-            var hermesAgent = entry.Family == HermesFamily ? HermesAgentOf(entry.Path)
-                : entry.Family == OpenBitFunAgentFamily ? OpenBitFunAgentOf(entry.Path) : null;
+            // A Hermes session spans rotated files, an OpenBitFun session ledger dates and an Alma thread the dates of its database: their
+            // days count it once (distinct agent ids, METRICS 8).
+            var agent = entry.Family == HermesFamily ? HermesAgentOf(entry.Path)
+                : entry.Family is OpenBitFunAgentFamily or AlmaAgentFamily ? DatedAgentOf(entry.Path) : null;
             foreach (var (key, day) in entry.Days)
             {
                 if (sources is not null && !sources.Contains(key.Source))
@@ -149,19 +153,21 @@ internal sealed partial class HistoryAnalyzer
                 }
 
                 total.Merge(day);
-                if (hermesAgent is not null)
+                if (agent is not null)
                 {
                     total.Agents -= day.Agents;
-                    if (day.Requests > 0)
+
+                    // Alma's calls without a thread have no agent (METRICS 4.25).
+                    if (day.Requests > 0 && (entry.Family != AlmaAgentFamily || Alma.AlmaCalls.HasAgent(agent)))
                     {
-                        (hermesAgents.TryGetValue(key, out var agents) ? agents : hermesAgents[key] = new HashSet<string>(StringComparer.Ordinal))
-                            .Add(hermesAgent);
+                        (distinctAgents.TryGetValue(key, out var agents) ? agents : distinctAgents[key] = new HashSet<string>(StringComparer.Ordinal))
+                            .Add(agent);
                     }
                 }
             }
         }
 
-        foreach (var (key, agents) in hermesAgents)
+        foreach (var (key, agents) in distinctAgents)
         {
             totals[key].Agents += agents.Count;
         }
@@ -218,18 +224,18 @@ internal sealed partial class HistoryAnalyzer
         PlanHermes(plan, locations, enabled, zoneChanged, repricing, zone);
         var state = new HistoryProgress(0, plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count
             + plan.HermesLogs.Count + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count
-            + plan.MinimaxCodeSessions.Count, 0,
+            + plan.MinimaxCodeSessions.Count + plan.AlmaDates.Count, 0,
             plan.Files.Sum(f => f.Size) + plan.HermesLogs.Sum(l => l.Size));
         progress?.Invoke(state);
         int analyzed = 0, sessions = 0, unreadable = plan.OpenCodeFailures + plan.ZCodeFailures + plan.DevinFailures + plan.QoderFailures
-            + plan.OpenBitFunFailures + plan.MinimaxCodeFailures;
+            + plan.OpenBitFunFailures + plan.MinimaxCodeFailures + plan.AlmaFailures;
         long bytes = 0;
         var cancelled = false;
         try
         {
             if (plan.Files.Count > 0 || plan.SessionCount > 0 || plan.ZCodeSessions.Count > 0 || plan.OpenClawDatabases.Count > 0
                 || plan.HermesLogs.Count > 0 || plan.DevinSessions.Count > 0 || plan.QoderSessions.Count > 0 || plan.OpenBitFunDates.Count > 0
-                || plan.MinimaxCodeSessions.Count > 0)
+                || plan.MinimaxCodeSessions.Count > 0 || plan.AlmaDates.Count > 0)
             {
                 var ledger = new KeyLedger();
                 var replaced = plan.Files.Select(f => f.Previous?.Id ?? 0).Concat(plan.OpenCode.SelectMany(d => d.Sessions).Select(s => s.Previous?.Id ?? 0)).Concat(plan.ZCodeSessions.Select(s => s.Previous?.Id ?? 0))
@@ -238,7 +244,8 @@ internal sealed partial class HistoryAnalyzer
                     .Concat(plan.DevinSessions.Select(s => s.Previous?.Id ?? 0))
                     .Concat(plan.QoderSessions.Select(s => s.Previous?.Id ?? 0))
                     .Concat(plan.MinimaxCodeSessions.Select(s => s.Previous?.Id ?? 0))
-                    .Concat(OpenBitFunReplacedIds(plan))
+                    .Concat(plan.OpenBitFunDates.SelectMany(d => d.Entry.ReplacedIds))
+                    .Concat(plan.AlmaDates.SelectMany(d => d.Entry.ReplacedIds))
                     .Where(id => id != 0).ToHashSet();
                 _store.LoadKeys(ledger, replaced);
                 var labeler = new DayLabeler(zone);
@@ -301,6 +308,12 @@ internal sealed partial class HistoryAnalyzer
                             progress, cancellationToken);
                     }
 
+                    if (!cancelled)
+                    {
+                        cancelled = !AnalyzeDates(plan.AlmaDates.Select(d => (d.Entry, (IEnumerable<ParsedResponse>)d.Responses)), SourceKind.Alma,
+                            AlmaFamily, AlmaAgentFamily, ledger, labeler, pending, Flush, ref state, ref sessions, progress, cancellationToken);
+                    }
+
                     foreach (var database in plan.OpenCode)
                     {
                         if (cancelled)
@@ -322,6 +335,7 @@ internal sealed partial class HistoryAnalyzer
             if (!cancelled)
             {
                 _lastCompleteStartMs = startedMs;
+                PruneEstimates(startedMs);
                 _store.SetMeta(ZoneMeta, zoneId);
                 _store.SetMeta(PriceVersionMeta, priceVersion);
                 if (plan.HermesZone is { } hermesZone)
@@ -345,7 +359,8 @@ internal sealed partial class HistoryAnalyzer
 
         return new HistoryReport(plan.Discovered,
             plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count + plan.HermesLogs.Count
-            + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count + plan.MinimaxCodeSessions.Count,
+            + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count + plan.MinimaxCodeSessions.Count
+            + plan.AlmaDates.Count,
             analyzed, bytes, sessions, unreadable,
             stopwatch.ElapsedMilliseconds, cancelled);
     }
@@ -374,15 +389,23 @@ internal sealed partial class HistoryAnalyzer
     {
         var plan = new Plan();
         var seen = new HashSet<string>(PathComparer);
-        foreach (var (family, root, naming) in Roots(locations, enabled))
-        {
-            if (!SafeDirectoryExists(root))
-            {
-                continue;
-            }
+        var found = Roots(locations, enabled).Where(root => SafeDirectoryExists(root.Path))
+            .Select(root => (root.Family, root.Path, Files: TranscriptDiscovery.Enumerate(root.Path, root.Naming, cancellationToken, int.MaxValue)))
+            .ToList();
 
+        // The name with stored contributions is the one in use. What is stored under a name that is gone stays and still owns its keys,
+        // like a deleted file's (METRICS 4.2 Same file). An archive is no home of its own.
+        var codexNames = new CodexFileNames(_options.CodexIdentity);
+        if (locations.CodexRoots().Count(SafeDirectoryExists) > 1)
+        {
+            codexNames.Update([.. found.Where(root => root.Family == RootFamily.Codex).Select(root => root.Files)],
+                (path, _) => _entries.ContainsKey(path));
+        }
+
+        foreach (var (family, root, files) in found)
+        {
             var familyName = family.ToString();
-            foreach (var file in TranscriptDiscovery.Enumerate(root, naming, cancellationToken, int.MaxValue))
+            foreach (var file in family == RootFamily.Codex ? codexNames.Read(files) : files)
             {
                 if (!seen.Add(file.Path))
                 {
@@ -426,6 +449,7 @@ internal sealed partial class HistoryAnalyzer
         PlanQoder(plan, locations, enabled, zoneChanged, repricing);
         PlanOpenBitFun(plan, locations, enabled, zoneChanged, repricing);
         PlanMinimaxCode(plan, locations, enabled, zoneChanged, repricing);
+        PlanAlma(plan, locations, enabled, zoneChanged, repricing);
         return plan;
     }
 
@@ -441,7 +465,7 @@ internal sealed partial class HistoryAnalyzer
             }
 
             yield return (family, path, naming);
-            if (family == RootFamily.Codex && SourceLocations.ArchiveRootOf(path) is { Length: > 0 } archive)
+            if (family == RootFamily.Codex && locations.ArchiveOf(path) is { Length: > 0 } archive)
             {
                 yield return (family, archive, naming);
             }
@@ -674,6 +698,9 @@ internal sealed partial class HistoryAnalyzer
         /// <summary>OpenBitFun's changed ledger dates, the ledgers in list order (METRICS 4.21).</summary>
         public List<PlannedOpenBitFunDate> OpenBitFunDates { get; } = [];
 
+        /// <summary>Alma's changed dates with their calls, the databases in list order (METRICS 4.25).</summary>
+        public List<PlannedAlmaDate> AlmaDates { get; } = [];
+
         /// <summary>The zone Hermes's wall times were read in; null when Hermes is not read.</summary>
         public TimeZoneInfo? HermesZone { get; set; }
 
@@ -686,6 +713,8 @@ internal sealed partial class HistoryAnalyzer
         public int OpenBitFunFailures { get; set; }
 
         public int MinimaxCodeFailures { get; set; }
+
+        public int AlmaFailures { get; set; }
 
         public int Discovered { get; set; }
 

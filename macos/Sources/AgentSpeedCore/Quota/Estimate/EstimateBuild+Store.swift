@@ -12,9 +12,9 @@ extension QuotaEstimateBuild {
                                              .int(Int64(slot)), .text(o.plan), .text(o.tier)])
             groups[key, default: []].append(o)
         }
-        var stored: [QuotaEstimateStore.Observation] = []
+        var thinned: [QuotaEstimateStore.Observation] = []
         for key in groups.keys.sorted() {
-            stored += QuotaEstimateStore.thin(groups[key]!).map(QuotaEstimateStore.Observation.init)
+            thinned += QuotaEstimateStore.thin(groups[key]!).map(QuotaEstimateStore.Observation.init)
         }
 
         struct Have: Hashable {
@@ -31,7 +31,7 @@ extension QuotaEstimateBuild {
                 hi: b.hi.isFinite ? b.hi : nil, pMax: b.pMax, tLast: b.tLast))
             have.insert(Have(list: x.capClass.list, account: x.account, resetsMs: x.instance.resetsMs))
         }
-        for s in inputs.stored.instances where !have.contains(Have(list: s.class, account: s.account, resetsMs: s.R)) {
+        for s in stored.instances where !have.contains(Have(list: s.class, account: s.account, resetsMs: s.R)) {
             let key = QuotaCapClass(list: s.class)?.sortKey ?? QuotaPythonText.tuple(s.class.map { .text($0) })
             closed[key, default: []].append(s)
         }
@@ -51,6 +51,6 @@ extension QuotaEstimateBuild {
                                                    orgKey: source == "claudeCode" ? timelines.orgKeys[e] : nil))
             }
         }
-        return QuotaEstimateStore(observations: stored, instances: instances, keys: keys)
+        return QuotaEstimateStore(observations: thinned, instances: instances, keys: keys)
     }
 }

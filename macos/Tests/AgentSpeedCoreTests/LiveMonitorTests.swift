@@ -231,7 +231,7 @@ struct LiveMonitorTests {
         let store = SpeedStore()
         let monitor = LiveMonitor(store: store)
         var configuration = monitor.configuration
-        configuration.setLocation(LiveMonitor.defaultCodexRoot, for: .codex)
+        configuration.setLocation(LiveMonitor.defaultClaudeRoot, for: .claude)
         #expect(!configuration.requiresRescan(comparedTo: monitor.configuration))
         configuration.setLocation(LiveMonitor.defaultDshRoot, for: .dsh)
         #expect(!configuration.requiresRescan(comparedTo: monitor.configuration))

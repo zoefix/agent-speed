@@ -238,7 +238,7 @@ enum TranscriptLocations {
     }
 
     /// Pi's automatic roots (METRICS 2, 4.13) for this process's environment and home folder.
-    static var defaultPiRoots: [URL] { PiHome.current.roots }
+    static var defaultPiRoots: [URL] { PiHome.current.allRoots }
 
     /// OpenClaw's state folders (METRICS 2, 4.14) for this process's environment and home folder.
     static var defaultOpenclawRoots: [URL] { OpenClawHome.current.stateFolders }
@@ -267,6 +267,11 @@ enum TranscriptLocations {
         MinimaxPaths.automaticRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
     }
 
+    /// Alma's automatic data folder (METRICS 2, 4.25).
+    static var defaultAlmaRoots: [String] {
+        AlmaPaths.automaticFolders(environment: ProcessInfo.processInfo.environment, home: home.path)
+    }
+
     /// Qoder CLI's automatic roots (METRICS 2, 4.19): the `projects` folder of each edition's config folder.
     static var defaultQoderCliRoots: [URL] {
         QoderPaths.cliRoots(environment: ProcessInfo.processInfo.environment, home: home.path)
@@ -278,7 +283,7 @@ enum TranscriptLocations {
     }
 
     /// Default roots of a family; Gemini CLI has two, omp one per profile, Antigravity one per store and Orca's session
-    /// folder.
+    /// folder, Pi its own and PI-Desktop's.
     static func defaultRoots(for family: TranscriptFamily) -> [URL] {
         switch family {
         case .codex: [defaultCodexRoot]

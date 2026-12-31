@@ -16,7 +16,7 @@ namespace {
 
 constexpr std::size_t kMaxScanned = 200'000;
 
-DiscoveredFile fileOf(const fsx::Entry& e) { return {e.path, e.stat.length, e.stat.writeNs}; }
+DiscoveredFile fileOf(const fsx::Entry& e) { return {e.path, e.stat.length, e.stat.writeNs, e.stat.device, e.stat.inode}; }
 
 void keepNewest(std::vector<DiscoveredFile>& files, std::size_t limit) {
     if (files.size() <= limit) return;
@@ -37,6 +37,8 @@ bool isDshName(std::string_view name) {
 }
 
 bool isOmpName(std::string_view name) { return fsx::endsWithNoCase(name, ".jsonl") && name.front() != '.'; }
+// Not the answers PI-Desktop retired, `<id>.revisions.jsonl` (METRICS 4.13).
+bool isPiName(std::string_view name) { return isOmpName(name) && !name.ends_with(".revisions.jsonl"); }
 bool isWorkBuddyName(std::string_view name) {
     return name.size() >= 6 && name.substr(name.size() - 6) == ".jsonl" && name.front() != '.';
 }
@@ -251,11 +253,12 @@ bool isTranscriptName(std::string_view name, RootFamily family) {
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return false;
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return false;
         case RootFamily::Kimi: return name == "wire.jsonl";
         case RootFamily::GrokBuild: return name == "updates.jsonl";
-        case RootFamily::Omp:
-        case RootFamily::Pi: return isOmpName(name);
+        case RootFamily::Omp: return isOmpName(name);
+        case RootFamily::Pi: return isPiName(name);
         case RootFamily::Antigravity: return paths::isAntigravityDatabaseName(name);
         case RootFamily::WorkBuddy:
         case RootFamily::WorkBuddyAi:
@@ -279,12 +282,13 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return {};
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return {};
         case RootFamily::Omp:
         case RootFamily::Pi: {
-            const bool flat = family == RootFamily::Pi;
+            const bool isPi = family == RootFamily::Pi;
             auto files = walk(
-                root, capFor(limit), [&](const fsx::Entry& e, int depth) { return isOmpName(e.name) && (flat || depth > 0); },
+                root, capFor(limit), [&](const fsx::Entry& e, int depth) { return isPi ? isPiName(e.name) : isOmpName(e.name) && depth > 0; },
                 [](const fsx::Entry& e) { return e.name.front() != '.'; });
             keepNewest(files, limit);
             return files;
@@ -322,7 +326,7 @@ bool isAcceptablePath(const std::string& root, const std::string& path, RootFami
         }
         case RootFamily::Omp:
         case RootFamily::Pi: {
-            if (!isAcceptablePath(root, path, RootFamily::Claude) || !isOmpName(name)) return false;
+            if (!isAcceptablePath(root, path, RootFamily::Claude) || !isTranscriptName(name, family)) return false;
             const auto parts = fsx::partsBelow(root, path);
             return parts->size() >= (family == RootFamily::Pi ? 1u : 2u) && noDotPart(*parts);
         }
@@ -367,7 +371,8 @@ bool isAcceptablePath(const std::string& root, const std::string& path, RootFami
         case RootFamily::Devin:
         case RootFamily::Qoder:
         case RootFamily::OpenBitFun:
-        case RootFamily::MiniMaxCode: return false;
+        case RootFamily::MiniMaxCode:
+        case RootFamily::Alma: return false;
         default: break;
     }
     return isTranscriptName(name, family) && insideWithin(root, path, kMaxDepth + 1);

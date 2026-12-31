@@ -83,10 +83,14 @@ void MonitorWorker::startMonitor(qint64 now) {
     // A restart (new folders, sources) keeps today's traffic measured so far.
     const TrafficRows carried = monitor_ ? monitor_->trafficToday(now) : TrafficRows{};
     monitor_ = std::make_unique<agentspeed::Monitor>(options_.config);
-    if (options_.codexQuota) monitor_->setRateLimitObserver(options_.codexQuota->observer());
-    if (auto estimator = options_.estimator) {
-        monitor_->setRateLimitLineObserver([estimator](const std::string& agent, const agentspeed::json::Value& limits, std::int64_t ts) {
-            if (auto line = agentspeed::quota::estimate::codexLineOf(agent, ts, limits)) estimator->addCodexLine(std::move(*line));
+    if (options_.codexQuota || options_.estimator) {
+        monitor_->setRateLimitObserver([quota = options_.codexQuota, estimator = options_.estimator](const agentspeed::quota::RateLimitLine& line) {
+            if (quota) quota->observe(line);
+            if (estimator) estimator->observe(line);
+        });
+        monitor_->setCodexHomesObserver([quota = options_.codexQuota, estimator = options_.estimator](const agentspeed::quota::CodexHomes& homes) {
+            if (quota) quota->setSeveralHomes(homes.several);
+            if (estimator) estimator->setCodexHomes(homes);
         });
     }
     monitor_->restoreTraffic(carried);
@@ -140,7 +144,7 @@ QVariantMap MonitorWorker::trafficVariant(const agentspeed::Snapshot& snap) cons
     std::vector<Row> rows;
     double agentsRx = 0, agentsTx = 0;
     bool agentsKnown = false;
-    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::MiniMaxCode); ++k) {
+    for (int k = 0; k <= static_cast<int>(agentspeed::SourceKind::Alma); ++k) {
         const auto kind = static_cast<agentspeed::SourceKind>(k);
         if (!options_.config.enabled.contains(kind)) continue;
         Row row{QString::fromUtf8(agentspeed::sourceId(kind)), 0, 0, 0, 0};

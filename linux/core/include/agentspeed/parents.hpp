@@ -33,6 +33,9 @@ enum class LinkKind {
     CommandCodeSession,
     // MiniMax Code: the thread is the agent id, the parent `<database path>#<parent_session_id>` (METRICS 6.7).
     MiniMaxSession,
+    // Alma: the thread is the agent id, the parent the agent of a sub-agent's thread or of the one a side chat is beside
+    // (METRICS 6.7).
+    AlmaAgent,
 };
 
 // What METRICS 6.7 needs from a tracked agent to find its parent.

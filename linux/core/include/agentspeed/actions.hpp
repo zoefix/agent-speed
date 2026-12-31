@@ -72,7 +72,11 @@ public:
     explicit ActionReader(std::string path, std::size_t cap = ActionLog::kStored) : path_(std::move(path)), log_(cap) {}
 
     void onLine(const TranscriptParser& parser, const json::Value& line, std::string_view raw) override;
-    void onReset(const TranscriptParser&) override { clear(); }
+    // PI-Desktop replaces a transcript whenever an earlier row changes: its actions carry on, so a result read again is not
+    // delivered twice (METRICS 4.13, 6.10).
+    void onReset(const TranscriptParser& parser) override {
+        if (!parser.copyFacts().piDesktop) clear();
+    }
 
     // Lines read while seeding add seeded actions (METRICS 6.10 Storage).
     void setSeeding(bool seeding) { seeding_ = seeding; }
@@ -94,6 +98,7 @@ private:
     Gate claude(const TranscriptParser& p, const json::Value& obj) const;
     Gate codex(const TranscriptParser& p, const json::Value& obj) const;
     Gate piFamily(const TranscriptParser& p, const json::Value& obj);
+    void piDesktop(const TranscriptParser& p, const json::Value& obj);
     Gate droid(const TranscriptParser& p, const json::Value& obj) const;
     Gate commandCode(const TranscriptParser& p, const json::Value& obj) const;
     bool ownedByOther(const TranscriptParser& p, const std::string& key) const;

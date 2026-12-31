@@ -44,6 +44,9 @@ public static class AccountKeys
         return Hmac(salt, vendor + ":" + id);
     }
 
+    /// <summary>The key of a Codex account id of 1–256 characters, from <c>auth.json</c> or a rollout; null for anything else.</summary>
+    internal static string? CodexKey(string? id) => id is { Length: >= 1 and <= 256 } ? Key(Salt, CodexVendor, id) : null;
+
     /// <summary>
     /// The key of an account without an id: the pair (this computer, <see cref="LocalMachine"/>, or one of its hosts, source),
     /// keyed with the install id so that it stays apart between computers.

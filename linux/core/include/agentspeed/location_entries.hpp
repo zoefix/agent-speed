@@ -22,11 +22,13 @@ struct LocationEntry {
     bool isFile = false;
 };
 
-// Every default location of a list in reading order: what its automatic entry reads.
+// Every default location of a list in reading order: what its automatic entry reads. Codex's are its default root and each
+// `codex-accounts` folder of Orca that holds an account's home (METRICS 4.2), without OpenClaw's Codex homes.
 std::vector<std::string> defaultLocations(RootFamily list, const Environment& environment, const std::string& home);
-// What the automatic entry names: omp and Pi their default root only, Antigravity the stores and Orca's session folder
-// found (the three native stores when none is), OpenClaw the state folders found (`~/.openclaw` when none is), MiniMax
-// Code its data folder only (`~/.minimax`), every other list all of its defaults.
+// What the automatic entry names: omp its default root only, Pi its default root and PI-Desktop's folder, those found (the
+// default root when neither is), Antigravity the stores and Orca's session folder found (the three native stores when none
+// is), OpenClaw the state folders found (`~/.openclaw` when none is), MiniMax Code its data folder only (`~/.minimax`),
+// every other list all of its defaults.
 std::vector<std::string> automaticShown(RootFamily list, const Environment& environment, const std::string& home);
 // An existing folder the list reads (never an Antigravity `*-backup` store); a database file for the database lists.
 bool isReadableLocation(RootFamily list, const std::string& path);

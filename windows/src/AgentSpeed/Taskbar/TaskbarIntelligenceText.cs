@@ -70,7 +70,7 @@ internal sealed class TaskbarIntelligenceText
 
         if (!block.ThinkingHidden)
         {
-            DrawLine(dc, block.ThinkingLabel, block.Thinking, block.ThinkingDim, block.Unit, left, numberRight, first + Pitch, scale);
+            DrawLine(dc, block.ThinkingLabel, block.Thinking, block.ThinkingDim, block.Unit, left, numberRight, Snap(first + Pitch, scale), scale);
         }
     }
 

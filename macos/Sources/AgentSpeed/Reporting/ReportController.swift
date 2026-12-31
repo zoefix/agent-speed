@@ -141,7 +141,7 @@ final class ReportController {
     init(
         settings: AppSettings, store: SpeedStore, traffic: TrafficStore, priceBook: PriceBook, appData: URL,
         transport: any ReportTransport = URLSessionReportTransport(),
-        streamTransport: any ReportStreamTransport = URLSessionReportStream(),
+        streamTransport: any ReportStreamTransport = NetworkReportStream(),
         version: String = UpdateConfiguration.bundleVersion
     ) {
         self.settings = settings

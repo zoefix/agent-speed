@@ -129,8 +129,10 @@ final class TranscriptSession {
     private var unreadablePaths: Set<String> = []
     private var removedMalformedLines = 0
     private(set) var partialHistory = false
-    /// The newest Codex account limits across every Codex location (QUOTAS 3); local files only.
-    private(set) var codexQuota: QuotaSnapshot?
+    /// Codex's homes, with the account limits of their rollouts (METRICS 4.2, QUOTAS 3); local files only.
+    private var codex: CodexHomeState
+    /// What the quota estimate was told of them.
+    private var sentCodexHomes: QuotaCodexHomes?
     /// OpenCode's databases, when that source is enabled (METRICS 2.1, 4.5, 5.2).
     let opencode: OpencodeSourceSet?
     let zcode: ZcodeSourceSet?
@@ -150,11 +152,15 @@ final class TranscriptSession {
     /// MiniMax Code's runtime databases, when that source is enabled (METRICS 4.24).
     let minimax: MinimaxSource?
     private var minimaxLinks: [String: String] = [:]
+    /// Alma's databases, when that source is enabled (METRICS 4.25).
+    let alma: AlmaSource?
+    private var almaLinks: [String: String] = [:]
     /// Today's start of the last seed or rediscovery, for databases found while running.
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
     private var opencodeLinks: [String: String] = [:]
-    /// Configured values and WorkBuddy's session-current effort of transcript agents (EXECUTION-MODES, Current values).
+    /// Configured values and session-current facts of transcript agents (EXECUTION-MODES, Current values), and the
+    /// projects of PI-Desktop's sessions.
     private let modeContext: AgentModeContext
     /// Live reporting's watch epoch (METRICS 11.10 *Watch*); nil while it is off.
     private var reportWatch: Int?
@@ -183,10 +189,10 @@ final class TranscriptSession {
         self.spendSink = spendSink
         engine = SpeedEngine(pricing: pricing)
         engine.spendSink = spendSink
-        roots = configuration.allRoots().map { family, path, readable in
-            Root(family: family, path: path, canonicalPath: path, names: family.names(ofRoot: path),
-                 enabled: configuration.reads(family), available: false, readable: readable,
-                 detectionPath: family.isWorkBuddy ? TranscriptLocations.workbuddyDataFolder(ofRoot: path) : nil)
+        let orca: OrcaCodexHomes = configuration.reads(.codex) ? configuration.orcaCodexHomes : .none
+        codex = CodexHomeState(orca)
+        roots = configuration.allRoots(orca: orca).map { family, path, readable in
+            TranscriptSession.root(path, family: family, readable: readable, enabled: configuration.reads(family))
         }
         opencode = configuration.readsOpencode ? OpencodeSourceSet(roots: configuration.resolvedOpencodeRoots) : nil
         zcode = configuration.readsZcode ? ZcodeSourceSet(roots: configuration.resolvedZcodeRoots) : nil
@@ -200,6 +206,7 @@ final class TranscriptSession {
         openbitfun = configuration.readsOpenbitfun
             ? OpenBitFunSource(roots: configuration.resolvedOpenbitfunRoots, clock: clock) : nil
         minimax = configuration.readsMinimax ? MinimaxSource(roots: configuration.resolvedMinimaxRoots) : nil
+        alma = configuration.readsAlma ? AlmaSource(roots: configuration.resolvedAlmaRoots) : nil
         modeContext = AgentModeContext(roots: roots.filter { $0.enabled && $0.readable }.map { ($0.family, $0.path) },
                                        geminiSettings: configuration.resolvedGeminiSettings)
         refreshAvailability()
@@ -210,11 +217,20 @@ final class TranscriptSession {
     var hasAvailableRoot: Bool {
         roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true
             || openclaw?.detected == true || hermes?.detected == true || devin?.detected == true || qoder?.detected == true
-            || openbitfun?.detected == true || minimax?.detected == true
+            || openbitfun?.detected == true || minimax?.detected == true || alma?.detected == true
     }
 
+    /// The available roots and the databases' folders. The homes of all accounts in a `codex-accounts` folder of Orca
+    /// share that folder (METRICS 4.2 *While running*), so another account changes nothing here.
     var watchedPaths: [String] {
-        var paths = roots.filter { $0.enabled && $0.available }.map(\.canonicalPath)
+        var paths: [String] = []
+        for root in roots where root.enabled && root.available {
+            guard root.family == .codex, let folder = codex.watchedFolder(ofRoot: root.path) else {
+                paths.append(root.canonicalPath)
+                continue
+            }
+            if !paths.contains(folder) { paths.append(folder) }
+        }
         for directory in opencode?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in zcode?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in openclaw?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
@@ -267,6 +283,11 @@ final class TranscriptSession {
                 minimax?.detected ?? false)
     }
 
+    /// The Alma row's path (the first data folder that has a database) and whether one has (METRICS 2.1).
+    var almaLocation: (path: String, available: Bool) {
+        (alma?.displayRoot ?? configuration.resolvedAlmaRoots.first ?? "", alma?.detected ?? false)
+    }
+
     /// The OpenCode row's path (the first folder whose `opencode.db` exists) and whether any database exists.
     var opencodeLocation: (path: String, available: Bool) {
         (opencode?.displayRoot ?? configuration.resolvedOpencodeRoots.first ?? "", opencode?.exists ?? false)
@@ -275,6 +296,7 @@ final class TranscriptSession {
     /// Re-checks which roots exist. Returns true when availability changed.
     @discardableResult
     func refreshAvailability() -> Bool {
+        followOrcaHomes()
         var changed = false
         if opencode?.refreshAvailability() == true { changed = true }
         if zcode?.refreshAvailability() == true { changed = true }
@@ -294,25 +316,99 @@ final class TranscriptSession {
             roots[index].available = available
             roots[index].detected = detected
         }
+        codex.rootCount = roots.count { $0.family == .codex && $0.enabled && $0.available }
         return changed
     }
 
-    /// Pi's automatic roots follow Pi's settings, whose custom session folder may change while the app runs (METRICS
-    /// 4.13): true when they no longer match the roots this session reads. The settings file is read, never written.
+    /// The transcripts of every available root, `bounded` to the most recent ones where there are too many. A rollout that
+    /// Orca links into several Codex homes comes once, under the name in use (METRICS 4.2 *Same file*).
+    private func candidates(bounded: Bool) -> [(root: Root, paths: [String])] {
+        var found = roots.filter { $0.enabled && $0.available }.map { (root: $0, paths: bounded ? boundedCandidates($0) : scan($0)) }
+        let rollouts = codex.rootCount > 1 ? found.filter { $0.root.family == .codex }.map(\.paths) : []
+        codex.names.update(rollouts) { path, identity in files[path]?.lastStat.identity == identity }
+        guard !codex.names.aliases.isEmpty else { return found }
+        for index in found.indices where found[index].root.family == .codex {
+            found[index].paths.removeAll { codex.names.aliases[$0] != nil }
+        }
+        return found
+    }
+
+    /// Pi's automatic roots follow Pi's settings, whose custom session folder may change while the app runs, and
+    /// PI-Desktop's relocation pointer (METRICS 4.13): true when they no longer match the roots this session reads. Both
+    /// files are read, never written.
     var piRootsChanged: Bool {
         configuration.resolvedRoots(for: .pi) != roots.filter { $0.family == .pi }.map(\.path)
     }
 
     /// OpenClaw's state folders and the Codex homes next to its agent databases change while the app runs (a new
-    /// profile, a new agent, METRICS 2): true when they no longer match what this session reads.
+    /// profile, a new agent, METRICS 2): true when they no longer match what this session reads. Orca's homes are not
+    /// compared, since `followOrcaHomes` takes them in without a restart.
     var openclawRootsChanged: Bool {
         if let openclaw, openclaw.roots != configuration.resolvedOpenclawRoots { return true }
-        return configuration.resolvedRoots(for: .codex) != roots.filter { $0.family == .codex }.map(\.path)
+        return configuration.resolvedRoots(for: .codex, orca: codex.orca) != roots.filter { $0.family == .codex }.map(\.path)
+    }
+
+    private static func root(_ path: String, family: TranscriptFamily, readable: Bool, enabled: Bool) -> Root {
+        Root(family: family, path: path, canonicalPath: path, names: family.names(ofRoot: path), enabled: enabled,
+             available: false, readable: readable,
+             detectionPath: family.isWorkBuddy ? TranscriptLocations.workbuddyDataFolder(ofRoot: path) : nil)
     }
 
     /// The family's first detected root, else its first root (Gemini CLI, omp, Antigravity and Pi can have several).
     func root(for family: TranscriptFamily) -> Root {
         roots.first { $0.family == family && $0.detected } ?? roots.first { $0.family == family }!
+    }
+
+    // MARK: - Codex's homes (METRICS 4.2, QUOTAS 3)
+
+    /// Orca's accounts come and go while the app runs (METRICS 4.2): their homes join and leave Codex's roots in place, so
+    /// every other file stays as it is.
+    private func followOrcaHomes() {
+        guard configuration.reads(.codex), codex.follow(configuration.orcaCodexHomes) else { return }
+        let paths = configuration.resolvedRoots(for: .codex, orca: codex.orca)
+        let known = roots.filter { $0.family == .codex }
+        guard paths != known.map(\.path) else { return }
+        let at = roots.firstIndex { $0.family == .codex } ?? 0
+        roots.removeAll { $0.family == .codex }
+        roots.insert(contentsOf: paths.map { path in
+            known.first { $0.path == path } ?? Self.root(path, family: .codex, readable: true, enabled: true)
+        }, at: at)
+        for root in known where !paths.contains(root.path) { indexes[root.path] = nil }
+        modeContext.setCodexRoots(paths)
+    }
+
+    /// The rollout read under another name than `path` (METRICS 4.2 *Same file*), also when that name is new. Nil for
+    /// every other path, and once the name in use no longer names the file.
+    private func linkedRollout(_ path: String) -> TrackedFile? {
+        guard codex.rootCount > 1, let identity = FileStat.lstat(path)?.identity, identity.inode != 0 else { return nil }
+        let name = RolloutNames.fileName(path)
+        let named = codex.names.aliases[path].flatMap { files[$0] } ?? files.values.first { file in
+            file.family == .codex && file.lastStat.identity == identity && RolloutNames.fileName(file.path) == name
+        }
+        guard let file = named, FileStat.lstat(file.path)?.identity == identity else { return nil }
+        codex.names.add(path, of: file.path)
+        return file
+    }
+
+    /// A newly found transcript is read whole; a rollout by its age while Codex has several homes, as at startup: Orca
+    /// moves long histories between them (METRICS 4.2 *While running*).
+    private func start(ofNew file: DiscoveredFile, family: TranscriptFamily) -> FileTailer.Start {
+        family == .codex && codex.hasSeveralHomes && file.stat.modifiedMs < todayStartMs - Self.startupLookbackMs
+            ? .end(file.stat.size) : .beginning
+    }
+
+    /// The limits shown at `nowMs`.
+    func codexQuota(nowMs: Int64) -> QuotaSnapshot? {
+        codex.quota(nowMs: nowMs)
+    }
+
+    /// Tells the quota estimate what changed about the homes.
+    private func sendCodexHomes() {
+        guard let spendSink, enabledSources.contains(.codex) else { return }
+        let homes = codex.estimate
+        guard homes != sentCodexHomes else { return }
+        sentCodexHomes = homes
+        spendSink.codexHomes(homes)
     }
 
     // MARK: - Seeding
@@ -332,8 +428,8 @@ final class TranscriptSession {
         var backlog: [(file: DiscoveredFile, tracked: TrackedFile, start: FileTailer.Start)] = []
         var droidBaselines: [TrackedFile] = []
         let threshold = todayStartMs - Self.startupLookbackMs
-        for root in roots where root.enabled && root.available {
-            let discovered = TranscriptDiscovery.files(at: scan(root), family: root.family)
+        for (root, paths) in candidates(bounded: false) {
+            let discovered = TranscriptDiscovery.files(at: paths, family: root.family)
             for file in TranscriptDiscovery.mostRecent(discovered) where files[file.path] == nil {
                 summary.filesDiscovered += 1
                 var readsBacklog = file.stat.modifiedMs >= threshold
@@ -369,6 +465,7 @@ final class TranscriptSession {
                 }
             }
         }
+        sendCodexHomes()
         takeDroidBaselines(droidBaselines)
         backlog.sort { TranscriptDiscovery.startupOrder($0.file, $1.file) }
         let ordered = backlog.map(\.tracked)
@@ -467,6 +564,12 @@ final class TranscriptSession {
             summary.filesRead += minimax.filesRead
             summary.bytesRead += minimax.bytesRead
         }
+        if let alma {
+            apply(alma.seed(todayStartMs: todayStartMs, deduper: &deduper), source: .alma, live: false)
+            summary.filesDiscovered += alma.filesDiscovered
+            summary.filesRead += alma.filesRead
+            summary.bytesRead += alma.bytesRead
+        }
         refreshModeContext()
         summary.partialHistory = partialHistory
         summary.durationMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
@@ -508,7 +611,8 @@ final class TranscriptSession {
 
     /// Reads files reported by the watcher. Unknown transcript paths under a root become new agents.
     @discardableResult
-    func handleChanges(atCanonicalPaths paths: Set<String>) -> Bool {
+    func handleChanges(atCanonicalPaths reported: Set<String>) -> Bool {
+        let paths = codex.orca.accountFolders.isEmpty ? reported : reported.filter(codex.concerns)
         var changed = false
         if let update = opencode?.handleChanges(atCanonicalPaths: paths, deduper: &deduper) {
             changed = apply(update, live: true)
@@ -533,14 +637,21 @@ final class TranscriptSession {
         var handled: Set<String> = []
         for path in paths.sorted() {
             guard let (localPath, root) = localPath(forCanonical: path), handled.insert(localPath).inserted else { continue }
-            if let file = files[localPath] {
+            if let file = files[localPath] ?? (root.family == .codex ? linkedRollout(localPath) : nil) {
                 changed = read(file, live: true) || changed
             } else if let stat = root.family.stat(localPath) {
-                let file = track(DiscoveredFile(path: localPath, stat: stat), family: root.family, root: root.path, start: .beginning)
-                changed = read(file, live: true) || changed
+                changed = add(DiscoveredFile(path: localPath, stat: stat), root: root) || changed
             }
         }
         return changed
+    }
+
+    /// Tracks a transcript found while running and reads what counts of it.
+    private func add(_ found: DiscoveredFile, root: Root) -> Bool {
+        let position = start(ofNew: found, family: root.family)
+        let file = track(found, family: root.family, root: root.path, start: position)
+        if case .end = position { return false }
+        return read(file, live: true)
     }
 
     /// Reads the databases whose changes arrived while their reads were throttled (METRICS 5.4).
@@ -620,6 +731,7 @@ final class TranscriptSession {
         if let qoder { changed = apply(qoder.poll(deduper: &deduper), source: .qoder, live: true) || changed }
         if let openbitfun { changed = apply(openbitfun.poll(), source: .openbitfun, live: true) || changed }
         if let minimax { changed = apply(minimax.poll(deduper: &deduper), live: true) || changed }
+        if let alma { changed = apply(alma.poll(deduper: &deduper), source: .alma, live: true) || changed }
         var hot: [TrackedFile] = []
         for path in Array(hotFilePaths) {
             guard let file = files[path] else {
@@ -666,8 +778,8 @@ final class TranscriptSession {
         let recentSince = clock() - Self.recheckWindowMs
         let turn = FileID(recheckTurn)
         recheckTurn = (recheckTurn + 1) % Self.recheckTurns
-        for root in roots where root.enabled && root.available {
-            for path in boundedCandidates(root) where seen.insert(path).inserted {
+        for (root, paths) in candidates(bounded: true) {
+            for path in paths where seen.insert(path).inserted {
                 if let file = files[path] {
                     guard file.lastStat.modifiedMs >= recentSince || file.fileID % FileID(Self.recheckTurns) == turn,
                           let stat = root.family.stat(path) else { continue }
@@ -682,10 +794,7 @@ final class TranscriptSession {
             changed = true
         }
         fresh.sort { TranscriptDiscovery.startupOrder($0.0, $1.0) }
-        for (discovered, root) in fresh {
-            let file = track(discovered, family: root.family, root: root.path, start: .beginning)
-            changed = read(file, live: true) || changed
-        }
+        for (discovered, root) in fresh { changed = add(discovered, root: root) || changed }
         for file in files.values where file.family == .grokBuild {
             var upserts: [ResponseUpsert] = []
             if file.parser.refreshMetadata(deduper: &deduper, emit: { upserts.append($0) }) {
@@ -725,18 +834,29 @@ final class TranscriptSession {
         if let minimax {
             changed = apply(minimax.rediscover(todayStartMs: todayStartMs, deduper: &deduper), live: true) || changed
         }
+        if let alma {
+            changed = apply(alma.rediscover(todayStartMs: todayStartMs, deduper: &deduper), source: .alma, live: true)
+                || changed
+        }
+        sendCodexHomes()
         return refreshModeContext() || changed
     }
 
-    /// Checks the config files and `workbuddy.db`; agents take what changed.
+    /// Checks the config files, `workbuddy.db` and `pi.sqlite`; agents take what changed.
     @discardableResult
     private func refreshModeContext() -> Bool {
-        var sessions: [String: Set<String>] = [:]
-        for file in files.values where file.family.isWorkBuddy {
-            let state = file.state
-            if state.lastLineMs != nil, !state.isSubagent { sessions[file.root, default: []].insert(Self.sessionId(of: file)) }
+        var workBuddy: [String: Set<String>] = [:]
+        var piDesktop: [String: Set<String>] = [:]
+        for file in files.values {
+            if file.family.isWorkBuddy {
+                let state = file.state
+                if state.lastLineMs != nil, !state.isSubagent { workBuddy[file.root, default: []].insert(Self.sessionId(of: file)) }
+            } else if file.family == .pi, file.parser.isPiDesktop {
+                piDesktop[PiDesktopSession.database(ofTranscript: file.path), default: []]
+                    .insert(PiDesktopSession.id(ofTranscript: file.path))
+            }
         }
-        guard modeContext.refresh(workBuddySessions: sessions) else { return false }
+        guard modeContext.refresh(workBuddySessions: workBuddy, piDesktopSessions: piDesktop) else { return false }
         for file in files.values { syncAgent(file) }
         return true
     }
@@ -756,7 +876,15 @@ final class TranscriptSession {
         var state = file.state
         state.configuredModes = modeContext.configured(family: file.family, root: file.root, model: state.model)
         if file.family.isWorkBuddy { state.sessionModes = modeContext.session(root: file.root, sessionId: Self.sessionId(of: file)) }
+        if let session = piDesktopSession(of: file) {
+            state.sessionModes = session.modes
+            state.project = session.project ?? state.project
+        }
         return state
+    }
+
+    private func piDesktopSession(of file: TrackedFile) -> PiDesktopSession? {
+        file.family == .pi && file.parser.isPiDesktop ? modeContext.piDesktopSession(ofTranscript: file.path) : nil
     }
 
     /// Candidate paths of a root, limited to the most recently modified ones when there are too many.
@@ -898,9 +1026,9 @@ final class TranscriptSession {
         file.wasRead = true
         if let spendSink, file.collectsQuotaLines {
             let lines = file.parser.takeCodexQuotaLines()
-            if !lines.isEmpty { spendSink.codexLines(lines) }
+            if !lines.isEmpty { spendSink.codexLines(lines, creator: file.parser.codexCreator) }
         }
-        if let quota = file.parser.codexQuota, quota.observedMs > codexQuota?.observedMs ?? .min { codexQuota = quota }
+        if file.family == .codex { codex.note(file.parser.codexQuota, file.parser.takeCodexQuotaNotes()) }
         if result.oversized || file.parser.hasPartialHistory { partialHistory = true }
         if result.failed {
             unreadablePaths.insert(file.path)
@@ -940,7 +1068,7 @@ final class TranscriptSession {
         if parentLinksAreStale {
             let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                 .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
-                .merging(minimaxLinks) { first, _ in first }
+                .merging(minimaxLinks) { first, _ in first }.merging(almaLinks) { first, _ in first }
             parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
         }
         var parents = parentLinks
@@ -964,7 +1092,7 @@ final class TranscriptSession {
             if parentLinksAreStale {
                 let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                     .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
-                .merging(minimaxLinks) { first, _ in first }
+                .merging(minimaxLinks) { first, _ in first }.merging(almaLinks) { first, _ in first }
                 parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
             }
             engine.setParents(remote.hasHosts ? parentLinks.merging(remote.parents) { local, _ in local } : parentLinks)
@@ -1011,12 +1139,14 @@ final class TranscriptSession {
         return removedMalformedLines + cachedFileMalformedLines + (opencode?.malformedRows ?? 0)
             + (openclaw?.malformedRows ?? 0) + (hermes?.malformedLines ?? 0) + (devin?.malformedLines ?? 0)
             + (qoder?.malformedLines ?? 0) + (openbitfun?.malformedLines ?? 0) + (minimax?.malformedLines ?? 0)
+            + (alma?.malformedLines ?? 0)
     }
 
     var unreadableFileCount: Int {
         unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0)
             + (openclaw?.unreadableDatabaseCount ?? 0) + (hermes?.unreadableFileCount ?? 0) + (devin?.unreadableCount ?? 0)
             + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0) + (minimax?.unreadableCount ?? 0)
+            + (alma?.unreadableCount ?? 0)
     }
 
     /// Antigravity databases whose connection is open.
@@ -1037,6 +1167,7 @@ final class TranscriptSession {
         if devin?.hasUnsupported == true { sources.append(.devin) }
         if qoder?.hasUnsupported == true { sources.append(.qoder) }
         if minimax?.hasUnsupported == true { sources.append(.minimaxCode) }
+        if alma?.hasUnsupported == true { sources.append(.alma) }
         return sources
     }
 
@@ -1055,6 +1186,7 @@ final class TranscriptSession {
         if let qoder { counts[.qoder] = qoder.activeSessionCount(todayStartMs: todayStartMs) }
         if let openbitfun { counts[.openbitfun] = openbitfun.activeSessionCount(todayStartMs: todayStartMs) }
         if let minimax { counts[.minimaxCode] = minimax.activeSessionCount(todayStartMs: todayStartMs) }
+        if let alma { counts[.alma] = alma.activeSessionCount(todayStartMs: todayStartMs) }
         return counts
     }
 
@@ -1093,7 +1225,7 @@ final class TranscriptSession {
     }
 
     private func projectName(of file: TrackedFile) -> String {
-        file.state.project ?? EngineAgent.fallbackProject(for: file.path)
+        piDesktopSession(of: file)?.project ?? file.state.project ?? EngineAgent.fallbackProject(for: file.path)
     }
 
     // MARK: - OpenCode
@@ -1185,8 +1317,8 @@ final class TranscriptSession {
         return true
     }
 
-    /// Devin's and Qoder IDE's databases and OpenBitFun's ledgers (METRICS 4.17, 4.18, 4.21); Qoder's and OpenBitFun's
-    /// sub-agent sessions name their parent.
+    /// Devin's, Qoder IDE's and Alma's databases and OpenBitFun's ledgers (METRICS 4.17, 4.18, 4.21, 4.25); all but
+    /// Devin's name the parents of sub-agents.
     @discardableResult
     private func apply(_ update: DevinSource.Update, source: SourceKind = .devin, live: Bool) -> Bool {
         guard !update.isEmpty else { return false }
@@ -1198,6 +1330,10 @@ final class TranscriptSession {
             openbitfunLinks = links
             parentLinksAreStale = true
         }
+        if source == .alma, let links = alma?.parentLinks, links != almaLinks {
+            almaLinks = links
+            parentLinksAreStale = true
+        }
         for entry in update.upserts {
             deliver(entry.upsert, project: entry.project, live: live && !entry.seeded,
                     agent: update.agents[entry.upsert.record.agentId])
@@ -1205,8 +1341,7 @@ final class TranscriptSession {
         for id in update.removedAgents { engine.removeAgent(id: id) }
         for (id, state) in update.agents {
             if state.lastLineMs != nil, enabledSources.contains(source) {
-                engine.setAgent(EngineAgent(id: id, state: state,
-                                            parentId: source == .qoder || source == .openbitfun ? parentLinks[id] : nil))
+                engine.setAgent(EngineAgent(id: id, state: state, parentId: source == .devin ? nil : parentLinks[id]))
             } else {
                 engine.removeAgent(id: id)
             }

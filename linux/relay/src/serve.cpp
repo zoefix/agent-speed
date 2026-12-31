@@ -166,6 +166,7 @@ int serve(int inFd, int outFd, const ServeOptions& options) {
         if (start->quota) session.quota->setConfig(*start->quota);
         session.live = std::make_unique<LiveSession>(out, start->sources, options.clock);
         session.live->setRateLimitObserver(session.quota->codexObserver());
+        session.live->setCodexHomesObserver(session.quota->codexHomesObserver());
         session.live->start(start->todayStartMs);
         session.quota->tick();
         auto next = SteadyClock::now() + options.tick;

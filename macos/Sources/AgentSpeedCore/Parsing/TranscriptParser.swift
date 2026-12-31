@@ -32,8 +32,8 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
 
     /// Nil for sources that are not read from transcript files: OpenCode, ZCode and OpenClaw keep databases
     /// (`OpencodeSource`, `ZcodeSource`, `OpenClawSource`); Hermes Agent's log sets share one state per folder
-    /// (`HermesSource`); Devin, Qoder IDE and MiniMax Code read databases (`DevinSource`, `QoderSource`,
-    /// `MinimaxSource`); OpenBitFun reads its ledger and session folders (`OpenBitFunSource`).
+    /// (`HermesSource`); Devin, Qoder IDE, MiniMax Code and Alma read databases (`DevinSource`, `QoderSource`,
+    /// `MinimaxSource`, `AlmaSource`); OpenBitFun reads its ledger and session folders (`OpenBitFunSource`).
     init?(_ source: SourceKind) {
         switch source {
         case .codex: self = .codex
@@ -52,7 +52,7 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
         case .codebuddyCode: self = .codebuddyCode
         case .commandCode: self = .commandCode
         case .qianwenGo: self = .qianwenGo
-        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun, .minimaxCode: return nil
+        case .opencode, .zcode, .openclaw, .hermes, .devin, .qoder, .openbitfun, .minimaxCode, .alma: return nil
         }
     }
 
@@ -99,7 +99,8 @@ enum TranscriptFamily: String, CaseIterable, Sendable {
     }
 
     /// The first lines that may hold the session header, which a read starting past the beginning takes first: omp's
-    /// and Pi's first two, Command Code's first (METRICS 4.7, 4.22); none for the other families.
+    /// and Pi's first two (PI-Desktop's is always the first), Command Code's first (METRICS 4.7, 4.13, 4.22); none for
+    /// the other families.
     var headerLines: Int {
         switch self {
         case .omp, .pi: 2
@@ -156,6 +157,8 @@ enum DecodedLine: Sendable {
     case kimi(LineExtraction<KimiLine>)
     case grokBuild(LineExtraction<GrokBuildLine>)
     case pi(LineExtraction<PiLine>)
+    /// A line of a file of the Pi family that holds PI-Desktop's format.
+    case piDesktop(LineExtraction<PiDesktopLine>)
     case droid(DroidLineRead)
     case commandCode(LineExtraction<CommandCodeLine>)
     case qianwenGo(LineExtraction<QianwenGoLine>)
@@ -174,6 +177,7 @@ enum DecodedLines: Sendable {
     case kimi([LineExtraction<KimiLine>])
     case grokBuild([LineExtraction<GrokBuildLine>])
     case pi([LineExtraction<PiLine>])
+    case piDesktop([LineExtraction<PiDesktopLine>])
     /// With where the reader began (METRICS 4.16 Allocation).
     case droid([DroidLineRead], start: Int64?)
     case commandCode([LineExtraction<CommandCodeLine>])
@@ -181,7 +185,7 @@ enum DecodedLines: Sendable {
 }
 
 /// A family-agnostic per-file parser. Exactly one of the machines is stored in a tagged union so idle tracked files
-/// do not reserve space for all twelve parser types at once.
+/// do not reserve space for every parser type at once.
 struct TranscriptParser: Sendable {
     private enum Machine: Sendable {
         case empty
@@ -195,9 +199,25 @@ struct TranscriptParser: Sendable {
         case kimi(KimiParser)
         case grokBuild(GrokBuildParser)
         case pi(PiParser)
+        /// Takes over from `pi` when the file's first line is PI-Desktop's header (METRICS 4.13).
+        case piDesktop(PiDesktopParser)
         case droid(DroidParser)
         case commandCode(CommandCodeParser)
         case qianwenGo(QianwenGoParser)
+
+        /// Moves PI-Desktop's parser out, made from a Pi parser that has read nothing yet.
+        mutating func takePiDesktop() -> PiDesktopParser? {
+            switch self {
+            case .piDesktop(let p):
+                self = .empty
+                return p
+            case .pi(let p):
+                self = .empty
+                return PiDesktopParser(replacing: p)
+            default:
+                return nil
+            }
+        }
     }
 
     let family: TranscriptFamily
@@ -251,6 +271,7 @@ struct TranscriptParser: Sendable {
         case .kimi(let p): p.state
         case .grokBuild(let p): p.state
         case .pi(let p): p.state
+        case .piDesktop(let p): p.state
         case .droid(let p): p.state
         case .commandCode(let p): p.state
         case .qianwenGo(let p): p.state
@@ -301,10 +322,38 @@ struct TranscriptParser: Sendable {
         case .antigravity: nil
         case .kimi: .kimi(KimiLineExtractor.extract(bytes))
         case .grokBuild: .grokBuild(GrokBuildLine.extract(bytes))
-        case .pi: .pi(PiLineExtractor.extract(bytes))
+        case .pi:
+            readsPiDesktop(bytes) ? .piDesktop(PiDesktopLineExtractor.extract(bytes)) : .pi(PiLineExtractor.extract(bytes))
         case .droid: .droid(DroidLineRead(extraction: DroidLineExtractor.extract(bytes), offset: offset, length: bytes.count))
         case .commandCode: .commandCode(CommandCodeLineExtractor.extract(bytes))
         case .qianwenGo: .qianwenGo(QianwenGoLineExtractor.extract(bytes))
+        }
+    }
+
+    /// A file of the Pi family that turned out to be PI-Desktop's.
+    var isPiDesktop: Bool {
+        if case .piDesktop = machine { return true }
+        return false
+    }
+
+    /// The file's first line decides between Pi's format and PI-Desktop's (METRICS 4.13).
+    private func readsPiDesktop(_ line: UnsafeRawBufferPointer) -> Bool {
+        switch machine {
+        case .piDesktop: true
+        case .pi(let p): !p.hasReadLine && PiDesktopLineExtractor.isHeader(line)
+        default: false
+        }
+    }
+
+    /// PI-Desktop replaces a transcript whenever an earlier row changes (METRICS 4.13): the parser of the new file knows
+    /// the tool calls the old one read, so none of them counts again.
+    mutating func keepPiDesktopActions(of previous: TranscriptParser) {
+        guard case .piDesktop(let old) = previous.machine else { return }
+        withMachine { current in
+            guard case .pi(var p) = current else { return }
+            current = .empty
+            p.keepActions(old.state.actions)
+            current = .pi(p)
         }
     }
 
@@ -326,6 +375,23 @@ struct TranscriptParser: Sendable {
             current = .empty
             p.collectQuotaLines()
             current = .codex(p)
+        }
+    }
+
+    /// The account that created a Codex rollout, for the quota estimate (QUOTAS 10.1).
+    var codexCreator: QuotaCodexCreator? {
+        if case .codex(let p) = machine { return p.creator }
+        return nil
+    }
+
+    /// What a Codex file's token counts since the last take say about its accounts' limits (QUOTAS 3).
+    mutating func takeCodexQuotaNotes() -> [CodexQuotaNote] {
+        withMachine { current in
+            guard case .codex(var p) = current else { return [] }
+            current = .empty
+            let notes = p.takeQuotaNotes()
+            current = .codex(p)
+            return notes
         }
     }
 
@@ -363,6 +429,7 @@ struct TranscriptParser: Sendable {
             case .kimi(var p): current = .empty; p.noteMalformedLine(); current = .kimi(p)
             case .grokBuild(var p): current = .empty; p.noteMalformedLine(); current = .grokBuild(p)
             case .pi(var p): current = .empty; p.noteMalformedLine(); current = .pi(p)
+            case .piDesktop(var p): current = .empty; p.noteMalformedLine(); current = .piDesktop(p)
             case .droid(var p): current = .empty; p.noteMalformedLine(); current = .droid(p)
             case .commandCode(var p): current = .empty; p.noteMalformedLine(); current = .commandCode(p)
             case .qianwenGo(var p): current = .empty; p.noteMalformedLine(); current = .qianwenGo(p)
@@ -402,6 +469,9 @@ struct TranscriptParser: Sendable {
             case .pi(let extraction):
                 guard case .pi(var p) = current else { return }
                 current = .empty; p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .pi(p)
+            case .piDesktop(let extraction):
+                guard var p = current.takePiDesktop() else { return }
+                p.consume(extraction, tools: tools, deduper: &deduper, emit: emit); current = .piDesktop(p)
             case .droid(let line):
                 guard case .droid(var p) = current else { return }
                 current = .empty; p.consume(line, tools: tools, deduper: &deduper); current = .droid(p)
@@ -425,7 +495,11 @@ struct TranscriptParser: Sendable {
         onToolResult: (ToolCompletion) -> Void = { _ in }
     ) {
         guard let line = decode(bytes, offset: offset) else { return }
-        let tools = ToolEventExtractor.reads(family) ? ToolEventExtractor.events(family, bytes) : []
+        let tools: [ToolEvent] = if case .piDesktop = line {
+            ToolEventExtractor.piDesktopEvents(bytes)
+        } else {
+            ToolEventExtractor.reads(family) ? ToolEventExtractor.events(family, bytes) : []
+        }
         consume(line, tools: tools, deduper: &deduper, emit: emit)
         drainToolCompletions(onToolResult)
     }
@@ -504,6 +578,13 @@ struct TranscriptParser: Sendable {
                     for completion in p.takeToolCompletions() { onToolResult(completion) }
                 }
                 current = .pi(p)
+            case .piDesktop(let extractions):
+                guard var p = current.takePiDesktop() else { return }
+                for (index, extraction) in extractions.enumerated() {
+                    p.consume(extraction, tools: toolsOf(index), deduper: &deduper, emit: emit)
+                    for completion in p.takeToolCompletions() { onToolResult(completion) }
+                }
+                current = .piDesktop(p)
             case .droid(let lines, let start):
                 guard case .droid(var p) = current else { return }
                 current = .empty
@@ -543,6 +624,7 @@ struct TranscriptParser: Sendable {
             case .claude(var p): current = .empty; p.setSeeding(seeding); current = .claude(p)
             case .omp(var p): current = .empty; p.setSeeding(seeding); current = .omp(p)
             case .pi(var p): current = .empty; p.setSeeding(seeding); current = .pi(p)
+            case .piDesktop(var p): current = .empty; p.setSeeding(seeding); current = .piDesktop(p)
             case .droid(var p): current = .empty; p.setSeeding(seeding); current = .droid(p)
             case .commandCode(var p): current = .empty; p.setSeeding(seeding); current = .commandCode(p)
             case .qianwenGo(var p): current = .empty; p.setSeeding(seeding); current = .qianwenGo(p)
@@ -559,6 +641,7 @@ struct TranscriptParser: Sendable {
             case .claude(var p): current = .empty; p.keepCompletionsOnly(); current = .claude(p)
             case .omp(var p): current = .empty; p.keepCompletionsOnly(); current = .omp(p)
             case .pi(var p): current = .empty; p.keepCompletionsOnly(); current = .pi(p)
+            case .piDesktop(var p): current = .empty; p.keepCompletionsOnly(); current = .piDesktop(p)
             case .droid(var p): current = .empty; p.keepCompletionsOnly(); current = .droid(p)
             case .commandCode(var p): current = .empty; p.keepCompletionsOnly(); current = .commandCode(p)
             case .qianwenGo(var p): current = .empty; p.keepCompletionsOnly(); current = .qianwenGo(p)
@@ -574,6 +657,7 @@ struct TranscriptParser: Sendable {
             case .claude(var p): current = .empty; let c = p.takeToolCompletions(); current = .claude(p); return c
             case .omp(var p): current = .empty; let c = p.takeToolCompletions(); current = .omp(p); return c
             case .pi(var p): current = .empty; let c = p.takeToolCompletions(); current = .pi(p); return c
+            case .piDesktop(var p): current = .empty; let c = p.takeToolCompletions(); current = .piDesktop(p); return c
             case .droid(var p): current = .empty; let c = p.takeToolCompletions(); current = .droid(p); return c
             case .commandCode(var p): current = .empty; let c = p.takeToolCompletions(); current = .commandCode(p); return c
             case .qianwenGo(var p): current = .empty; let c = p.takeToolCompletions(); current = .qianwenGo(p); return c
@@ -701,7 +785,7 @@ enum TranscriptDecoder {
         case .grokBuild:
             return extract(GrokBuildLine.extract, reader: &reader, family: family, tools: false, wrap: DecodedLines.grokBuild)
         case .pi:
-            return extract(PiLineExtractor.extract, reader: &reader, family: family, tools: readsTools, wrap: DecodedLines.pi)
+            return extractPi(reader: &reader, tools: readsTools)
         case .droid:
             var lines: [DroidLineRead] = []
             var toolLines: [[ToolEvent]] = []
@@ -724,6 +808,39 @@ enum TranscriptDecoder {
             return extract(QianwenGoLineExtractor.extract, reader: &reader, family: family, tools: readsTools,
                            wrap: DecodedLines.qianwenGo)
         }
+    }
+
+    /// A file of the Pi family, in the format its first line names (METRICS 4.13): a reader delivers that line first,
+    /// also when it starts past it.
+    private static func extractPi(reader: inout TranscriptReader, tools: Bool) -> Output {
+        var pi: [LineExtraction<PiLine>] = []
+        var desktop: [LineExtraction<PiDesktopLine>] = []
+        var isDesktop: Bool?
+        var toolLines: [[ToolEvent]] = []
+        let read = reader.read(onLine: { bytes in
+            let readsDesktop = isDesktop ?? PiDesktopLineExtractor.isHeader(bytes)
+            isDesktop = readsDesktop
+            var isValid = true
+            if readsDesktop {
+                let extraction = PiDesktopLineExtractor.extract(bytes)
+                if case .blank = extraction { return }
+                if case .malformed = extraction { isValid = false }
+                desktop.append(extraction)
+            } else {
+                let extraction = PiLineExtractor.extract(bytes)
+                if case .blank = extraction { return }
+                if case .malformed = extraction { isValid = false }
+                pi.append(extraction)
+            }
+            guard tools else { return }
+            guard isValid else {
+                toolLines.append([])
+                return
+            }
+            toolLines.append(readsDesktop ? ToolEventExtractor.piDesktopEvents(bytes, hashes: false)
+                : ToolEventExtractor.events(.pi, bytes, hashes: false))
+        })
+        return Output(lines: isDesktop == true ? .piDesktop(desktop) : .pi(pi), read: read, tools: toolLines)
     }
 
     private static func extract<Line: Sendable>(

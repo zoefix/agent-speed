@@ -30,6 +30,7 @@ struct CopyFacts {
     std::optional<std::int64_t> startOrdinal;  // Codex: subagent_history_start_ordinal
     bool mirrorWindow = false;                 // OpenClaw: a window that only mirrors delegated turns
     bool readsEntries = true;                  // Command Code: false until a header of format 3 was read
+    bool piDesktop = false;                    // Pi: a transcript of PI-Desktop, whose tool rows are call and result in one
 };
 
 // A per-file state machine fed complete lines in order (METRICS 4).
@@ -78,6 +79,8 @@ protected:
     void setSubagent(bool value);
     void setSource(SourceKind source);
     void setPhase(Phase phase, std::int64_t timestampMs, std::optional<std::int64_t> inFlightStartMs);
+    // The phase exactly as given, for a parser that keeps several at once (PI-Desktop's lanes).
+    void showPhase(Phase phase, std::optional<std::int64_t> sinceMs);
     void markChanged() { ++version_; }
     void setModes(const ExecutionModes& modes);
     void setSessionModes(const ExecutionModes& modes);

@@ -8,7 +8,9 @@ using AgentSpeed.Presentation.Boards;
 using AgentSpeed.Presentation.Boards.Effects;
 using AgentSpeed.Presentation.Boards.Live;
 using AgentSpeed.Presentation.Boards.Scene;
+using AgentSpeed.Presentation.Colors;
 using AgentSpeed.Presentation.Cost;
+using AgentSpeed.Presentation.Formatting;
 using AgentSpeed.Presentation.Heat;
 using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
@@ -17,11 +19,13 @@ using AgentSpeed.Presentation.Settings.Boards;
 using AgentSpeed.Presentation.Settings.Orbs;
 using AgentSpeed.Presentation.Perf;
 using AgentSpeed.Presentation.Titles;
+using AgentSpeed.Presentation.Tuck;
 using AgentSpeed.Services;
 using AgentSpeed.Taskbar;
 using AgentSpeed.Perf;
 using AgentSpeed.Theme;
 using AgentSpeed.Titles;
+using AgentSpeed.Tuck;
 
 namespace AgentSpeed.Boards.Live;
 
@@ -89,6 +93,7 @@ internal sealed class BoardManager : IDisposable
         _tipTimer.Stop();
         _cards = new PerfCardPresenter(ui, () => new PerfCardAppearance(_theme.IsDark, _theme.HighContrast, _theme.ReduceMotion,
             _theme.TransparencyEnabled), () => _loc.LanguageCode);
+        _cards.ShownChanged += (_, _) => HoldForCards();
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
         GpuOrbSurface.RendererFailed += OnRendererFailed;
         CompositorTicker.DisplayStateChanged += OnDisplayStateChanged;
@@ -102,9 +107,12 @@ internal sealed class BoardManager : IDisposable
 
     private AppSettings Settings => _settings.Current;
 
-    /// <summary>The shown boards' squares (physical pixels), the obstacles of the other windows' placement.</summary>
+    /// <summary>
+    /// The shown boards' squares (physical pixels), those in their edge handles included: the obstacles of the other windows'
+    /// placement.
+    /// </summary>
     public IReadOnlyDictionary<string, BoardObstacle> Squares =>
-        _entries.Where(e => e.Value.Window.IsVisible).ToDictionary(e => e.Key,
+        _entries.Where(e => e.Value.Window.IsShown).ToDictionary(e => e.Key,
             e => BoardObstacle.Square(e.Value.Window.Center, BoardPlacement.HalfSide(e.Value.Definition.Size, e.Value.Window.DisplayScale)),
             StringComparer.Ordinal);
 
@@ -118,6 +126,7 @@ internal sealed class BoardManager : IDisposable
 
         var settings = Settings;
         var document = settings.Boards;
+        var docked = document;
         var previous = _known;
         _known = document;
         var visible = _failed || GpuDevice.Shared is null ? [] : document.Boards.Where(b => b.Visible).ToArray();
@@ -144,6 +153,11 @@ internal sealed class BoardManager : IDisposable
             else
             {
                 entry.Feed.Configure(board, settings.Metric, redline, NowMs());
+                if (board.TuckAtEdge && entry.Definition.Size != board.Size)
+                {
+                    docked = BoardArrangement.KeepDocked(docked, Displays(), board.Id, entry.Target ?? entry.Window.Center, entry.Definition.Size);
+                }
+
                 if (entry.Look != look || entry.Definition.Style != board.Style)
                 {
                     Reopen(entry, look, board.Style);
@@ -152,6 +166,11 @@ internal sealed class BoardManager : IDisposable
 
             entry.Definition = board;
             Configure(entry);
+        }
+
+        if (!ReferenceEquals(docked, document))
+        {
+            _settings.Update(s => s with { Boards = docked });
         }
 
         Position(created);
@@ -207,6 +226,48 @@ internal sealed class BoardManager : IDisposable
     {
         _clock.RefreshDisplay();
         Position([]);
+        RefreshTucks();
+    }
+
+    /// <summary>A board on the desktop tucks into the screen edges.</summary>
+    public bool Tucks => _entries.Values.Any(e => e.Definition.TuckAtEdge);
+
+    /// <summary>
+    /// The displays' usable areas changed (the taskbar moved, grew or hides itself): the boards go with their edges. Their
+    /// stored positions stay, so they come back with the old areas.
+    /// </summary>
+    public void OnWorkAreaChanged()
+    {
+        Position([], store: false);
+        RefreshTucks();
+    }
+
+    private void RefreshTucks()
+    {
+        foreach (var entry in _entries.Values)
+        {
+            entry.Window.RefreshTuck();
+        }
+    }
+
+    /// <summary>A board's menu opened or closed: the board stays out of its edge handle meanwhile (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    public void HoldForMenu(string boardId, bool open)
+    {
+        if (_entries.TryGetValue(boardId, out var entry))
+        {
+            entry.Window.Tuck.Hold(EdgeTuckHold.Menu, open);
+        }
+    }
+
+    /// <summary>A board stays out while its tooltip or a score card shows beside it.</summary>
+    private void HoldForCards()
+    {
+        var card = (_cards.ShownKey as CardKey)?.Board;
+        var tip = _tooltip is { IsVisible: true } ? _hover?.Board : null;
+        foreach (var (id, entry) in _entries)
+        {
+            entry.Window.Tuck.Hold(EdgeTuckHold.Card, id == card || id == tip);
+        }
     }
 
     /// <summary>
@@ -275,6 +336,7 @@ internal sealed class BoardManager : IDisposable
         window.RowClicked += (_, key) => OnRowClicked(id, key);
         window.Surface.Locked = _locked || CompositorTicker.DisplayOff;
         window.Automation.RowHelp = key => RowHelp(id, key);
+        window.Tuck.Label = () => HandleLabel(entry);
         entry.Window = window;
         entry.Painter = painter;
         entry.Look = look;
@@ -286,10 +348,12 @@ internal sealed class BoardManager : IDisposable
     private void Reopen(Entry entry, BoardLook look, BoardStyle style)
     {
         var center = entry.Window.Center;
-        var shown = entry.Window.IsVisible;
+        var edge = entry.Window.TuckEdge;
+        var shown = entry.Window.IsShown;
         CloseWindow(entry);
         entry.Definition = entry.Definition with { Style = style };
         Open(entry, look);
+        entry.Window.TuckEdge = edge;
         entry.Window.MoveTo(center);
         entry.Target = center;
         if (shown)
@@ -300,7 +364,10 @@ internal sealed class BoardManager : IDisposable
         if (entry.Feed.Last is { } last)
         {
             entry.Window.Apply(last);
+            entry.Window.Tuck.SetReading(EdgeHandleReading.Of(last.Tier, last.Heat));
         }
+
+        HoldForCards();
     }
 
     private void Configure(Entry entry)
@@ -309,7 +376,9 @@ internal sealed class BoardManager : IDisposable
         var board = entry.Definition;
         var config = (Style: board.Style, Size: board.Size,
             Policy: new BoardEffectsPolicy(settings.Effects, _theme.ReduceMotion, _theme.HighContrast, settings.CelebratePeaks),
-            Options: new BoardWindowOptions(board.AlwaysOnTop, board.ClickThrough, board.Opacity, _theme.ReduceMotion, board.FadeWhenIdle));
+            Options: new BoardWindowOptions(board.AlwaysOnTop, board.ClickThrough, board.Opacity, _theme.ReduceMotion, board.FadeWhenIdle,
+                board.TuckAtEdge, EdgeHandleLooks.For(_theme.IsDark ? OrbAppearance.Dark : OrbAppearance.Light, !_theme.TransparencyEnabled,
+                    _theme.HighContrast)));
         if (entry.Config == config)
         {
             return;
@@ -392,6 +461,7 @@ internal sealed class BoardManager : IDisposable
     {
         entry.Window.Apply(tick);
         entry.Window.NoteActivity(tick.Tier != SpeedTier.Idle);
+        entry.Window.Tuck.SetReading(EdgeHandleReading.Of(tick.Tier, tick.Heat));
         var automation = entry.Window.Automation;
         var spokenTitle = entry.Feed.Feed.Reading.State == SubsetState.HostsOffline ? tick.Title : texts.SpokenTitle(entry.Feed.Data.Title);
         automation.Name = BoardAccessibility.Board(entry.Definition, tick, spokenTitle, _loc);
@@ -553,6 +623,7 @@ internal sealed class BoardManager : IDisposable
         var lines = BoardTooltip.Lines(row, _loc);
         _tooltip ??= new HoverTooltip();
         _tooltip.ShowFor(anchor, lines[0], string.Join(Environment.NewLine, lines.Skip(1)), _theme.ReduceMotion);
+        HoldForCards();
     }
 
     private void HideTip()
@@ -560,6 +631,7 @@ internal sealed class BoardManager : IDisposable
         _tipTimer.Stop();
         _hover = null;
         _tooltip?.HideTip();
+        HoldForCards();
     }
 
     // ---- Score cards ----
@@ -579,6 +651,15 @@ internal sealed class BoardManager : IDisposable
         var row = key.Row == BoardScoreCards.HeroKey ? entry.Window.ScoreRect() : entry.Window.RowRect(key.Row);
         return row is { } anchor ? new PerfCardRequest(PerfCard.Build(card.Subject, _loc), card.AgentId, square, anchor.Top, PerfCardHost.Board)
             : null;
+    }
+
+    /// <summary>What screen readers say for a board's edge handle (DESIGN 7): the boards' word with the board's sources, and its speed.</summary>
+    private string HandleLabel(Entry entry)
+    {
+        var board = entry.Definition;
+        var hosts = OrbNaming.HostSuffix(board.Hosts, Presentation.Remote.RemoteHostStates.Choices(Settings.RemoteHosts, _loc), _loc);
+        var name = _loc["boards.title"] + DisplayText.SpokenSeparator(_loc) + OrbNaming.AutomaticName(board.Sources, _loc) + hosts;
+        return _loc.Format("a11y.tuck.handle", name, SpeedFormat.Speed(entry.Feed.Last?.Value ?? 0));
     }
 
     /// <summary>A group row's help text: its score card's full description while the board's 性能 shows.</summary>
@@ -629,7 +710,7 @@ internal sealed class BoardManager : IDisposable
     private static IReadOnlyList<OrbDisplay> Displays() =>
         Monitors.All().Select(m => new OrbDisplay(m.Key, m.WorkRect, m.Scale, m.IsPrimary)).ToArray();
 
-    private void Position(IReadOnlyCollection<string> fresh)
+    private void Position(IReadOnlyCollection<string> fresh, bool store = true)
     {
         if (_entries.Count == 0)
         {
@@ -639,16 +720,21 @@ internal sealed class BoardManager : IDisposable
         var result = BoardArrangement.Resolve(Settings.Boards, Displays(), _orbs());
         foreach (var (id, location) in result.Locations)
         {
+            if (!_entries.TryGetValue(id, out var entry) || entry.Window.IsDragging)
+            {
+                continue;
+            }
+
             // A board settling after a drag already heads for its committed place: only a different place moves it.
-            if (_entries.TryGetValue(id, out var entry) && !entry.Window.IsDragging
-                && (fresh.Contains(id) || entry.Target is not { } target || OrbGeometry.Distance(target, location.Center) > 0.5))
+            entry.Window.TuckEdge = result.Document.RecordFor(result.Arrangement, id)?.TuckEdge;
+            if (fresh.Contains(id) || entry.Target is not { } target || OrbGeometry.Distance(target, location.Center) > 0.5)
             {
                 entry.Target = location.Center;
                 entry.Window.MoveTo(location.Center);
             }
         }
 
-        if (!result.Document.Equals(Settings.Boards))
+        if (store && !result.Document.Equals(Settings.Boards))
         {
             _settings.Update(s => s with { Boards = result.Document });
         }
@@ -672,8 +758,9 @@ internal sealed class BoardManager : IDisposable
         }
 
         entry.Target = center;
-
-        _settings.Update(s => s with { Boards = BoardArrangement.Commit(s.Boards, Displays(), id, center) });
+        var edge = OrbArrangement.ChosenEdge(Displays(), entry.Definition.Side / 2, entry.Window.ReleasedAt, center);
+        entry.Window.TuckEdge = edge;
+        _settings.Update(s => s with { Boards = BoardArrangement.Commit(s.Boards, Displays(), id, center, edge) });
     }
 
     // ---- System state ----
@@ -691,6 +778,7 @@ internal sealed class BoardManager : IDisposable
         foreach (var entry in _entries.Values)
         {
             entry.Window.Surface.Locked = _locked || CompositorTicker.DisplayOff;
+            entry.Window.Tuck.RefreshHandle();
         }
     }
 

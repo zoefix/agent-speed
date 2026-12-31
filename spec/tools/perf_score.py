@@ -28,7 +28,8 @@ FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtur
 
 SOURCE_ORDER = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity",
                 "workbuddy", "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin",
-                "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+                "qoder", "qoderCli", "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode",
+                "alma")
 LATENCY_SOURCES = ("codex", "claudeCode", "claudeDesktop", "devin", "workbuddy", "workbuddyAi", "codebuddyCode",
                    "openbitfun", "qianwenGo", "minimaxCode")  # 4.1, 4.2, 4.17, 4.9, 4.21, 4.23, 4.24: firstMs
 ACTION_SOURCES = ("codex", "claudeCode", "claudeDesktop", "omp", "pi", "openclaw", "droid", "commandCode",

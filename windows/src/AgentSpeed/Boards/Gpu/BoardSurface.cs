@@ -7,6 +7,7 @@ using AgentSpeed.Presentation.Boards;
 using AgentSpeed.Presentation.Boards.Effects;
 using AgentSpeed.Presentation.Boards.Gpu;
 using AgentSpeed.Presentation.Boards.Scene;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Orb;
 
 namespace AgentSpeed.Boards.Gpu;
@@ -174,6 +175,9 @@ internal sealed class BoardSurface : IOrbFrameClient, IDisposable
     }
 
     public void Kick() => _clock.Kick(this);
+
+    /// <summary>Moves the board's picture on the compositor (<see cref="CompositionSurface.SetMotion"/>).</summary>
+    public void SetMotion(RectD? canvas, double opacity) => (_surface ??= new CompositionSurface(Hwnd)).SetMotion(_device, canvas, opacity);
 
     public void Render(double now)
     {

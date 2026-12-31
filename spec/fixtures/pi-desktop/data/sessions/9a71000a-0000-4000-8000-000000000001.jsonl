@@ -1,0 +1,3 @@
+{"type":"session","version":3,"id":"pi-1","timestamp":"2026-12-02T18:00:00.000Z","cwd":"/work/native"}
+{"type":"message","id":"e1","parentId":null,"timestamp":"2026-12-02T18:00:01.000Z","message":{"role":"user","content":"…","timestamp":1796234401000}}
+{"type":"message","id":"e2","parentId":"e1","timestamp":"2026-12-02T18:00:03.000Z","message":{"role":"assistant","content":[{"type":"text","text":"…"}],"api":"nova","provider":"nova","model":"nova-large","usage":{"input":100,"output":25,"cacheRead":0,"cacheWrite":0},"stopReason":"stop","timestamp":1796234401100,"durationMs":1800}}

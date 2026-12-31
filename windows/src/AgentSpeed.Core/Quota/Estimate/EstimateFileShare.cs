@@ -7,33 +7,72 @@ namespace AgentSpeed.Core.Quota.Estimate;
 /// <summary>
 /// One analysed file's share of the spend ledger (QUOTAS 10.3): its responses within 8 days summed per minute (Codex's
 /// whole) and its Codex token count lines with a window (10.4). Kept in the history store beside the file's days; numbers,
-/// model ids and plan names only.
+/// model ids, plan names and an account key only.
 /// </summary>
 public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses, IReadOnlyList<CodexTokenLine> Lines)
 {
     /// <summary>
     /// Bumped when the share's contents change: stored shares of another version are made again while their file is recent.
-    /// 2: token counts (QUOTAS 10.3); version 1 rows decode as unmeasured.
+    /// 2: token counts (QUOTAS 10.3); version 1 rows decode as unmeasured. 3: a Codex rollout's creator (10.1).
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     public static EstimateFileShare Empty { get; } = new([], []);
+
+    /// <summary>The account that created the rollout the lines are from; null when it names none.</summary>
+    public CodexCreator? Creator { get; init; }
 
     public bool IsEmpty => Responses.Count == 0 && Lines.Count == 0;
 
     /// <summary>The share of <paramref name="file"/>: responses that ended within 8 days of <paramref name="nowMs"/>, summed per minute, and its lines.</summary>
-    internal static EstimateFileShare Of(string file, IEnumerable<EstimateResponse> responses, IEnumerable<CodexTokenLine> lines, long nowMs)
+    internal static EstimateFileShare Of(string file, IEnumerable<EstimateResponse> responses, IEnumerable<CodexTokenLine> lines, long nowMs,
+        CodexCreator? creator = null)
     {
         var keep = nowMs - EstimateLimits.KeepMs;
         var spend = EstimateSpend.PerMinute(responses.Where(r => r.EndMs >= keep).Select(r => r.Source == SourceKind.Codex ? r with { File = file } : r));
-        var kept = lines.Where(l => l.Ts >= keep && l.Windows.Count > 0).Select(l => l with { File = file }).ToList();
-        return spend.Count == 0 && kept.Count == 0 ? Empty : new EstimateFileShare(spend, kept);
+        var kept = Compact(lines.Where(l => l.Ts >= keep && l.Windows.Count > 0).Select(l => l with { File = file }));
+        return Of([.. spend], kept, creator);
+    }
+
+    private static EstimateFileShare Of(EstimateResponse[] responses, CodexTokenLine[] lines, CodexCreator? creator) =>
+        responses.Length == 0 && lines.Length == 0 ? Empty
+        : new EstimateFileShare(responses, lines) { Creator = lines.Length > 0 ? creator : null };
+
+    /// <summary>What still counts at <paramref name="keep"/>, for an app that runs for weeks and a store that holds months.</summary>
+    internal EstimateFileShare Since(long keep)
+    {
+        if (Responses.All(r => r.EndMs >= keep) && Lines.All(l => l.Ts >= keep))
+        {
+            return this;
+        }
+
+        EstimateResponse[] responses = [.. Responses.Where(r => r.EndMs >= keep)];
+        CodexTokenLine[] lines = [.. Lines.Where(l => l.Ts >= keep)];
+        return Of(responses, lines, Creator);
+    }
+
+    /// <summary>One list for the windows that neighbouring lines repeat: Codex logs them with every token count.</summary>
+    private static CodexTokenLine[] Compact(IEnumerable<CodexTokenLine> lines)
+    {
+        IReadOnlyList<QuotaWindow> last = [];
+        var kept = new List<CodexTokenLine>();
+        foreach (var line in lines)
+        {
+            if (!line.Windows.SequenceEqual(last))
+            {
+                last = line.Windows;
+            }
+
+            kept.Add(line with { Windows = last });
+        }
+
+        return [.. kept];
     }
 
     /// <summary>
     /// The share as stored: compact JSON, the file implied by its row. Responses are <c>[source, model, start, end, cost, tokens,
     /// requests, provider, cloudRoute, counts, public]</c> with counts <c>[input, output, cachedInput, cacheWriteInput,
-    /// reasoning]</c> or null; version 1 rows end after <c>cloudRoute</c>.
+    /// reasoning]</c> or null; version 1 rows end after <c>cloudRoute</c>. A rollout's creator is <c>[account key, firstMs]</c>.
     /// </summary>
     public byte[] Encode()
     {
@@ -97,19 +136,42 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
             }
 
             w.WriteEndArray();
+            if (Creator is { } creator)
+            {
+                w.WriteStartArray("c");
+                w.WriteStringValue(creator.Key);
+                w.WriteNumberValue(creator.FirstMs);
+                w.WriteEndArray();
+            }
+
             w.WriteEndObject();
         }
 
         return buffer.WrittenSpan.ToArray();
     }
 
-    /// <summary>A stored share of <paramref name="file"/>; null when it does not parse or a count is negative.</summary>
-    public static EstimateFileShare? Decode(ReadOnlySpan<byte> data, string file)
+    /// <summary>
+    /// A stored share of <paramref name="file"/>; null when it does not parse or a count is negative. <paramref name="texts"/>
+    /// shares equal model, provider and plan names between rows and files.
+    /// </summary>
+    public static EstimateFileShare? Decode(ReadOnlySpan<byte> data, string file, HashSet<string>? texts = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (data.IsEmpty)
         {
             return Empty;
+        }
+
+        var pool = texts ?? [];
+        string? Shared(string? text)
+        {
+            if (text is null || pool.Add(text))
+            {
+                return text;
+            }
+
+            pool.TryGetValue(text, out var known);
+            return known;
         }
 
         try
@@ -127,8 +189,8 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
                     11 => (Counts(r[9]), r[10].GetBoolean()),
                     _ => throw new FormatException(),
                 };
-                responses.Add(new EstimateResponse(source, source == SourceKind.Codex ? file : null, Long(r[2]), r[3].GetInt64(), r[1].GetString()!,
-                    Long(r[4]), r[5].GetInt64(), r[7].GetString(), r[8].GetBoolean(), null, r[6].GetInt64(), counts, isPublic));
+                responses.Add(new EstimateResponse(source, source == SourceKind.Codex ? file : null, Long(r[2]), r[3].GetInt64(), Shared(r[1].GetString())!,
+                    Long(r[4]), r[5].GetInt64(), Shared(r[7].GetString()), r[8].GetBoolean(), null, r[6].GetInt64(), counts, isPublic));
             }
 
             var lines = new List<CodexTokenLine>();
@@ -138,20 +200,26 @@ public sealed record EstimateFileShare(IReadOnlyList<EstimateResponse> Responses
                 foreach (var q in l[2].EnumerateArray())
                 {
                     var kind = EstimateNames.ParseKind(q[0].GetString()) ?? throw new FormatException();
-                    windows.Add(new QuotaWindow(kind, q[1].GetString(), q[2].ValueKind == JsonValueKind.Null ? null : q[2].GetInt32(), q[3].GetDouble(),
+                    windows.Add(new QuotaWindow(kind, Shared(q[1].GetString()), q[2].ValueKind == JsonValueKind.Null ? null : q[2].GetInt32(), q[3].GetDouble(),
                         Long(q[4])));
                 }
 
-                lines.Add(new CodexTokenLine(file, l[0].GetInt64(), windows, l[1].GetString()));
+                lines.Add(new CodexTokenLine(file, l[0].GetInt64(), windows.ToArray(), Shared(l[1].GetString())));
             }
 
-            return new EstimateFileShare(responses, lines);
+            return new EstimateFileShare(responses.ToArray(), Compact(lines))
+            {
+                Creator = root.TryGetProperty("c", out var creator) ? CreatorOf(creator) : null,
+            };
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
         {
             return null;
         }
     }
+
+    private static CodexCreator CreatorOf(JsonElement e) =>
+        e[0].GetString() is { } key && AccountKeys.IsKey(key) ? new CodexCreator(key, e[1].GetInt64()) : throw new FormatException();
 
     private static long? Long(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : e.GetInt64();
 

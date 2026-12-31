@@ -31,7 +31,7 @@ public class BoardMenuModelTests
                 En["boards.style.neon"] + " · " + En["orbs.sources.all"], Separator,
                 En["share.menu"], Separator,
                 En["boards.style"], En["orbs.sources"], En["boards.readouts"], En["menu.size"], En["menu.effects"], Separator,
-                En["menu.alwaysOnTop"], En["menu.clickThrough"], Separator,
+                En["menu.alwaysOnTop"], En["menu.clickThrough"], En["menu.tuck"], Separator,
                 En["boards.add"], En["boards.remove"], Separator,
                 En["menu.dashboard"], En["boards.settings"],
             ],
@@ -93,10 +93,12 @@ public class BoardMenuModelTests
     [Fact]
     public void TogglesAndCommandsActOnTheBoard()
     {
-        var menu = Menu(With(new BoardDefinition("b0") { ClickThrough = true }));
+        var menu = Menu(With(new BoardDefinition("b0") { ClickThrough = true, TuckAtEdge = true }));
         Assert.Equal(new MenuAction.SetBoardAlwaysOnTop("b0", false), Row(menu, "menu.alwaysOnTop").Action);
         Assert.Equal(new MenuAction.SetBoardClickThrough("b0", false), Row(menu, "menu.clickThrough").Action);
         Assert.True(Row(menu, "menu.clickThrough").IsChecked);
+        Assert.Equal(new MenuAction.SetBoardTuckAtEdge("b0", false), Row(menu, "menu.tuck").Action);
+        Assert.True(Row(menu, "menu.tuck").IsChecked);
         Assert.Equal(new MenuAction.AddBoard("b0"), Row(menu, "boards.add").Action);
         Assert.Equal(new MenuAction.RemoveBoard("b0"), Row(menu, "boards.remove").Action);
         Assert.Equal(new MenuAction.OpenBoardSettings("b0"), Row(menu, "boards.settings").Action);

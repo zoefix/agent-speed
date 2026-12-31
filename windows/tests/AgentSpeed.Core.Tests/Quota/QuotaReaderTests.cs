@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentSpeed.Core.Parsing;
 using AgentSpeed.Core.Quota;
@@ -11,6 +12,82 @@ public sealed class QuotaReaderTests
     private const string UsageKey = "1/0/https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage";
 
     private static byte[] Entry(string name) => File.ReadAllBytes(FixtureLocator.PathOf("quota/" + name + ".bin"));
+
+    [Fact]
+    public void BridgeReplacesAHelperThatIsRunning()
+    {
+        using var temp = new TempDirectory();
+        var data = Path.Combine(temp.Path, ".claude");
+        Directory.CreateDirectory(Path.Combine(data, "bin"));
+        var paths = new ClaudeCliPaths(Path.Combine(data, "settings.json"), data);
+        File.WriteAllBytes(paths.HelperCopy, [9, 9, 9]);
+        var attempts = 0;
+        var bridge = new ClaudeCliBridge(paths, () => new MemoryStream([1, 2, 3]))
+        {
+            // The copy in place cannot be replaced (it runs), as on Windows; a rename goes.
+            MoveHelper = (from, to) =>
+            {
+                if (to == paths.HelperCopy && attempts++ == 0)
+                {
+                    return false;
+                }
+
+                File.Move(from, to, overwrite: true);
+                return true;
+            },
+        };
+
+        Assert.True(bridge.EnsureHelper());
+
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(paths.HelperCopy));
+        Assert.Equal([9, 9, 9], File.ReadAllBytes(paths.HelperCopy + ".old"));
+        Assert.Empty(Directory.GetFiles(paths.BinFolder, "*.tmp"));
+
+        // A copy left as `.old` goes when nothing runs it, and an equal copy is left alone.
+        Assert.True(bridge.EnsureHelper());
+        Assert.False(File.Exists(paths.HelperCopy + ".old"));
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public void BridgePutsTheOldHelperBackWhenTheNewOneCannotBePlaced()
+    {
+        using var temp = new TempDirectory();
+        var data = Path.Combine(temp.Path, ".claude");
+        Directory.CreateDirectory(Path.Combine(data, "bin"));
+        var paths = new ClaudeCliPaths(Path.Combine(data, "settings.json"), data);
+        File.WriteAllBytes(paths.HelperCopy, [9, 9, 9]);
+        var bridge = new ClaudeCliBridge(paths, () => new MemoryStream([1, 2, 3]))
+        {
+            MoveHelper = (from, to) =>
+            {
+                if (to == paths.HelperCopy && from.EndsWith(".tmp", StringComparison.Ordinal))
+                {
+                    // The new copy never takes; the one in place still renames.
+                    return false;
+                }
+
+                File.Move(from, to, overwrite: true);
+                return true;
+            },
+        };
+
+        Assert.True(bridge.EnsureHelper());
+
+        Assert.Equal([9, 9, 9], File.ReadAllBytes(paths.HelperCopy));
+        Assert.False(File.Exists(paths.HelperCopy + ".old"));
+        Assert.Empty(Directory.GetFiles(paths.BinFolder, "*.tmp"));
+    }
+
+    [Fact]
+    public void SettingsKeepOnlyTheLastStatusLine()
+    {
+        const string text = """{"statusLine":0,"a":1,"statusLine":{"padding":2},"b":3}""";
+        var on = ClaudeCliSettings.On(text, ClaudeCliQuota.HelperName, null);
+        using var settings = JsonDocument.Parse(on.Settings!);
+        Assert.Equal(["a", "statusLine", "b"], settings.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(2, settings.RootElement.GetProperty("statusLine").GetProperty("padding").GetInt32());
+    }
 
     [Fact]
     public void SearchFindsTheNewestUsageEntryAndPollsOnlyChangedOnes()

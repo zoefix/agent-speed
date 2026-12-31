@@ -21,8 +21,8 @@ public readonly record struct HistoryTimeAxis(int FirstMinute, int StepMinutes, 
 }
 
 /// <summary>
-/// What the daily chart draws: one stack of per-source output (or cost in display units) per day of a range (bottom
-/// first) and the day's average speed (none for cost). Traffic is mirrored: download stacks above the axis, upload
+/// What the daily chart draws: one stack of per-source tokens (or cost in display units) per day of a range (bottom
+/// first) and the day's average speed (the output only). Traffic is mirrored: download stacks above the axis, upload
 /// below it, with this computer's total as an outline. Frames are keyed by date and source, so a transition can morph
 /// one range, filter or metric into another.
 /// </summary>
@@ -127,7 +127,7 @@ public sealed class HistoryBars
     public int CurrentIndex(DateOnly today, TimeOnly now) => !Range.Contains(today) ? -1
         : TimeAxis is { } time ? time.IndexAt(now.Hour * 60 + now.Minute) : Range.IndexOf(today);
 
-    /// <summary>Output tokens with the speed line, or cost in the display currency without it.</summary>
+    /// <summary>Output tokens with the speed line; total tokens, cost in the display currency and traffic without it.</summary>
     public HistoryChartMetric Metric { get; }
 
     /// <summary>Stacking order, bottom first.</summary>
@@ -143,7 +143,7 @@ public sealed class HistoryBars
 
     public bool HasSpeed => MaxSpeed > 0;
 
-    /// <summary>Output per source of day <paramref name="index"/>, in <see cref="Order"/>.</summary>
+    /// <summary>The metric per source of day <paramref name="index"/>, in <see cref="Order"/>.</summary>
     public IReadOnlyList<double> Values(int index) => _values[index];
 
     public double? Speed(int index) => _speeds[index];
@@ -227,10 +227,11 @@ public sealed class HistoryBars
             {
                 values[index][k] = cost
                     ? money!.Value(source is null ? day.CostMicroUsdOf(order[k]) : day.Cost.MicroUsd)
-                    : source is null ? day.OutputOf(order[k]) : day.Output;
+                    : source is null ? day.ValueOf(order[k], metric) : day.Value(metric);
             }
 
-            speeds[index] = cost ? null : day.AverageSpeed;
+            // The average speed is that of the output alone (DESIGN 4b, item 3).
+            speeds[index] = metric == HistoryChartMetric.Output ? day.AverageSpeed : null;
         }
 
         return new HistoryBars(range, order, values, speeds, metric, present);
