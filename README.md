@@ -79,6 +79,7 @@ Right-click an orb and choose **Style → Character**: an AI character stands on
 - **Profile and devices (optional API extension)** — preview, change or remove an avatar, and link devices through an approved one-time code. Your receiver must support the [new API schema](spec/report-schema.json); each device keeps its own key and unlinking preserves accounted history.
 - **Native everywhere** — SwiftUI + AppKit on macOS, WPF with Fluent/Mica on Windows, Qt 6 on Linux. Light, dark or automatic theme. English, 繁體中文, 简体中文, 日本語.
 - **Humane** — effects intensity from *Off* to *Max*, respects Reduce Motion and high contrast, click-through mode, magnetic edges, remembers its place on every display, launches at login.
+- **Save screen space on macOS** — drag an orb or floating board to a screen edge and move the pointer away. After half a second, only a small arrow remains. Hover over it to bring the window back, or drag the window away from the edge to keep it open.
 - **Always current** — checks GitHub Releases in the background and updates with one click, verified by SHA-256.
 
 <p align="center"><img src="docs/images/orb-styles.png" width="760" alt="The five orb styles: LED Gauge, Needle Tachometer, Liquid Energy, Reactor and Minimal Ring"></p>

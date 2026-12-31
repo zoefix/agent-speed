@@ -17,6 +17,8 @@ public struct OrbPositionRecord: Equatable, Hashable, Sendable {
 
     public var x: Axis
     public var y: Axis
+    /// Set only by a drag release. An edge anchor alone also describes the default corner.
+    public var tuckEdge: OrbDockedEdge?
 
     public init(x: Axis, y: Axis) {
         self.x = x
@@ -86,7 +88,7 @@ extension OrbPositionRecord.Axis {
 
 extension OrbPositionRecord: Codable {
     enum CodingKeys: String, CodingKey {
-        case xAnchor, x, yAnchor, y
+        case xAnchor, x, yAnchor, y, tuckEdge
     }
 
     public init(from decoder: Decoder) throws {
@@ -99,6 +101,7 @@ extension OrbPositionRecord: Codable {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "invalid position"))
         }
         self.init(x: x, y: y)
+        tuckEdge = try? container.decode(OrbDockedEdge.self, forKey: .tuckEdge)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -107,6 +110,7 @@ extension OrbPositionRecord: Codable {
         try container.encode(x.encoded.value, forKey: .x)
         try container.encode(y.encoded.anchor, forKey: .yAnchor)
         try container.encode(y.encoded.value, forKey: .y)
+        try container.encodeIfPresent(tuckEdge, forKey: .tuckEdge)
     }
 }
 

@@ -16,6 +16,10 @@ final class BoardWindowController {
     /// Faded when idle: both windows at 45 % of the board's opacity.
     private(set) var isDimmed = false
     private(set) var center: CGPoint
+    private(set) var tuckEdge: OrbDockedEdge?
+    let tuck = EdgeTuck()
+    var onFold: (() -> Void)?
+    private var trackingMenu = false
     var dark: Bool {
         didSet { if dark != oldValue { applyLook() } }
     }
@@ -70,7 +74,9 @@ final class BoardWindowController {
         host.onMouseDown = { [weak self] _ in self?.beginDrag() }
         host.onMouseDragged = { [weak self] _ in self?.continueDrag() }
         host.onMouseUp = { [weak self] event in self?.endDrag(event) }
-        host.onRightMouseDown = { [weak self] event in self?.onContextMenu?(event) }
+        host.onRightMouseDown = { [weak self] event in self?.showMenu(event) }
+        tuck.onChange = { [weak self] folded in self?.foldChanged(folded) }
+        tuck.containsContent = { [weak self] point in self?.panel.frame.contains(point) == true }
         visibility = OrbWindowVisibilityMonitor(window: panel)
         visibility?.onChange = { [weak self] in self?.updateRendering() }
         applyLook()
@@ -90,17 +96,40 @@ final class BoardWindowController {
         guard !shown else { return }
         shown = true
         place(at: center)
+        orderIn()
+        configureTuck()
+    }
+
+    private func orderIn() {
+        panel.ignoresMouseEvents = config.clickThrough
+        setAlpha(windowAlpha, motion: nil)
         panel.orderFrontRegardless()
         effectsPanel.orderFrontRegardless()
-        panel.addChildWindow(effectsPanel, ordered: .above)
+        if effectsPanel.parent !== panel { panel.addChildWindow(effectsPanel, ordered: .above) }
         updateRendering()
     }
 
     func hide() {
         guard shown else { return }
         shown = false
+        cancelDrag()
         setHovered(false)
-        panel.removeChildWindow(effectsPanel)
+        if tuck.isFolded {
+            // A pending window-server fade can still write zero after a rapid hide/show.
+            // Retarget both animators even if the current alpha still reads as fully visible.
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                panel.animator().alphaValue = windowAlpha
+                effectsPanel.animator().alphaValue = windowAlpha
+            }
+        }
+        configureTuck()
+        tuck.animate(host: host, center: center, folded: false, duration: 0)
+        orderOut()
+    }
+
+    private func orderOut() {
+        if effectsPanel.parent === panel { panel.removeChildWindow(effectsPanel) }
         effectsPanel.orderOut(nil)
         panel.orderOut(nil)
         updateRendering()
@@ -120,6 +149,7 @@ final class BoardWindowController {
 
     func close() {
         hide()
+        tuck.close()
         animator.stop()
         driver.canRender = false
         panel.close()
@@ -133,15 +163,87 @@ final class BoardWindowController {
         if newConfig.style != old.style || newConfig.size != old.size {
             driver.update { $0.setStyle(newConfig.style) }
             applyLook()
-            place(at: center)
+            if newConfig.size != old.size, tuckEdge != nil {
+                let target = animator.targetState.center
+                let visible = visibleFrame(at: target)
+                let resized = OrbSnap.resized(target, from: CGFloat(old.size.side) / 2, to: side / 2, in: visible)
+                animator.setCenter(FloatingPlacement.resolveOverlap(shape.moved(to: resized), others: obstacles(), visible: visible))
+            } else {
+                place(at: center)
+            }
         }
         applyWindowOptions()
         if newConfig.visible != old.visible { newConfig.visible ? show() : hide() }
+        else { configureTuck() }
         updateRendering()
     }
 
-    func move(to target: CGPoint, animated: Bool) {
+    func move(to target: CGPoint, animated: Bool, tuckEdge: OrbDockedEdge? = nil) {
+        cancelDrag()
+        self.tuckEdge = tuckEdge
         animator.animate(center: target, motion: animated ? (reduceMotion ? .reduced : .layout) : nil)
+        configureTuck()
+    }
+
+    // MARK: Edge tuck
+
+    private func configureTuck() {
+        guard tuckEdge != nil || tuck.handle != nil else { return }
+        let target = animator.targetState.center
+        tuck.configure(edge: tuckEdge, center: target, half: side / 2, visible: visibleFrame(at: target), panel: panel,
+                       enabled: shown && config.visible && !config.clickThrough)
+        refreshPointer()
+    }
+
+    private func refreshPointer() {
+        guard shown, tuckEdge != nil, !tuck.isFolded, !config.clickThrough else { return }
+        let point = pointer()
+        tuck.pointer(at: point, overContent: panel.frame.contains(point))
+    }
+
+    private func foldChanged(_ folded: Bool) {
+        guard shown else { return }
+        let duration = reduceMotion ? 0.0 : 0.18
+        if folded {
+            animator.setCenter(animator.targetState.center)
+            animator.stop()
+            panel.ignoresMouseEvents = true
+            updateRendering()
+            setHovered(false)
+            onFold?()
+            guard duration > 0 else { return orderOut() }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = duration
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0
+                effectsPanel.animator().alphaValue = 0
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.shown, self.tuck.isFolded else { return }
+                    self.orderOut()
+                }
+            }
+        } else {
+            orderIn()
+            if duration > 0 { fadeIn(duration: duration) }
+        }
+        tuck.animate(host: host, center: center, folded: folded, duration: duration)
+    }
+
+    func updateTuckActivity() {
+        let busy = interaction.isDragging || trackingMenu || panel.isKeyWindow
+        if busy != tuck.isBusy { tuck.isBusy = busy }
+        if !tuck.isBusy { refreshPointer() }
+    }
+
+    private func showMenu(_ event: NSEvent) {
+        trackingMenu = true
+        updateTuckActivity()
+        defer {
+            trackingMenu = false
+            updateTuckActivity()
+        }
+        onContextMenu?(event)
     }
 
     private func applyLook() {
@@ -154,8 +256,11 @@ final class BoardWindowController {
     private func applyWindowOptions() {
         panel.apply(alwaysOnTop: config.alwaysOnTop, allSpaces: config.allSpaces)
         BoardPanel.apply(effectsPanel, alwaysOnTop: config.alwaysOnTop, allSpaces: config.allSpaces)
-        panel.ignoresMouseEvents = config.clickThrough
-        if config.clickThrough { setHovered(false) }
+        panel.ignoresMouseEvents = config.clickThrough || tuck.isFolded
+        if config.clickThrough {
+            cancelDrag()
+            setHovered(false)
+        }
         // Only a new opacity sets the alpha, so an unrelated change never cuts a fade short.
         if appliedOpacity != config.opacity {
             appliedOpacity = config.opacity
@@ -167,6 +272,7 @@ final class BoardWindowController {
 
     private func setHovered(_ hovered: Bool) {
         if interaction.isHovered != hovered { interaction.isHovered = hovered }
+        if tuckEdge != nil { tuck.pointer(at: pointer(), overContent: hovered) }
     }
 
     /// The board's opacity, × 45 % while it is faded when idle.
@@ -183,6 +289,7 @@ final class BoardWindowController {
 
     /// Both windows at `alpha`, animated by the window server (no frames of the board's own), or at once.
     private func setAlpha(_ alpha: CGFloat, motion: IdleFade.Motion?) {
+        guard !tuck.isFolded else { return }
         guard let motion, motion.duration > 0 else {
             if panel.alphaValue != alpha { panel.alphaValue = alpha }
             if effectsPanel.alphaValue != alpha { effectsPanel.alphaValue = alpha }
@@ -208,7 +315,7 @@ final class BoardWindowController {
     }
 
     private func updateRendering() {
-        driver.canRender = shown && panel.isVisible && config.visible && config.opacity > 0.01
+        driver.canRender = shown && !tuck.isFolded && panel.isVisible && config.visible && config.opacity > 0.01
             && (visibility?.allowsVisibility ?? true)
         if isRendering, contentStale { contentChanged(animated: false) }
     }
@@ -226,23 +333,32 @@ final class BoardWindowController {
 
     // MARK: Dragging
 
-    private var screens: [OrbSnapScreen] { NSScreen.screens.map(\.orbSnapScreen) }
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    var displays: () -> [OrbSnapScreen] = { NSScreen.screens.map(\.orbSnapScreen) }
 
     private func visibleFrame(at point: CGPoint) -> CGRect {
-        let screen = NSScreen.screens.first { $0.frame.contains(point) } ?? panel.screen ?? NSScreen.main
+        let screen = displays().first { $0.frame.contains(point) } ?? (panel.screen ?? NSScreen.main)?.orbSnapScreen
         return screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
     private func beginDrag() {
         interaction.isDragging = true
+        updateTuckActivity()
         animator.freezeCenter()
-        drag = OrbDragSession(pointer: NSEvent.mouseLocation, center: animator.state.center)
+        drag = OrbDragSession(pointer: pointer(), center: animator.state.center)
+    }
+
+    private func cancelDrag() {
+        guard drag != nil else { return }
+        drag = nil
+        interaction.isDragging = false
+        updateTuckActivity()
     }
 
     private func continueDrag() {
-        guard var session = drag, let raw = session.center(for: NSEvent.mouseLocation) else { return }
+        guard var session = drag, let raw = session.center(for: pointer()) else { return }
         let half = side / 2
-        let banded = OrbSnap.rubberBanded(raw, region: OrbSnap.dragRegion(screens: screens, radius: half), radius: half)
+        let banded = OrbSnap.rubberBanded(raw, region: OrbSnap.dragRegion(screens: displays(), radius: half), radius: half)
         let result = FloatingMagnet.dragTarget(raw: banded, shape: shape.moved(to: banded), others: obstacles(),
                                                visible: visibleFrame(at: banded))
         animator.animate(center: result.target, motion: reduceMotion ? nil : .follow)
@@ -251,18 +367,20 @@ final class BoardWindowController {
     }
 
     private func endDrag(_ event: NSEvent) {
-        interaction.isDragging = false
         guard let session = drag else { return }
-        drag = nil
+        defer { cancelDrag() }
         guard session.isMoving else {
             let local = host.convert(event.locationInWindow, from: nil)
             onClick?(CGPoint(x: local.x, y: side - local.y))
             return
         }
         let current = animator.targetState.center
+        let visible = visibleFrame(at: current)
         let target = FloatingMagnet.releaseTarget(raw: current, shape: shape.moved(to: current), others: obstacles(),
-                                                  visible: visibleFrame(at: current))
+                                                  visible: visible)
+        tuckEdge = EdgeTuck.edge(raw: current, target: target, half: side / 2, visible: visible)
         animator.animate(center: target, motion: reduceMotion ? .reduced : .snap, velocity: session.releaseVelocity())
+        configureTuck()
         onMoved?(target)
     }
 }

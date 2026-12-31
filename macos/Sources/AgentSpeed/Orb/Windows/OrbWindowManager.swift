@@ -109,8 +109,8 @@ final class OrbWindowManager {
                 let window = OrbWindowController(model: model, runtime: runtime, manager: self)
                 windows[orb.id] = window
                 if !pendingPlacement.contains(orb.id) {
-                    let center = launchCenter(for: orb, placed: placedThisPass)
-                    window.jump(to: center)
+                    let placement = launchPlacement(for: orb, placed: placedThisPass)
+                    window.jump(to: placement.center, edge: placement.edge)
                 }
             }
             if let window = windows[orb.id], !pendingPlacement.contains(orb.id) {
@@ -130,7 +130,7 @@ final class OrbWindowManager {
 
     /// Where an orb sits when its window is created at launch or after undo: its entry for this arrangement, else the
     /// arrangement resolver's choice, else the default corner (or the creation rule when another orb is there).
-    private func launchCenter(for orb: OrbConfig, placed: [OrbDisc]) -> CGPoint {
+    private func launchPlacement(for orb: OrbConfig, placed: [OrbDisc]) -> (center: CGPoint, edge: OrbDockedEdge?) {
         let displays = NSScreen.screens.compactMap { screen in
             screen.orbDisplayUUID.map { OrbDisplayInfo(key: $0, visible: screen.visibleFrame) }
         }
@@ -138,8 +138,8 @@ final class OrbWindowManager {
             screen.orbDisplayUUID.map { OrbDisplayInfo(key: $0, visible: screen.visibleFrame) }
         }
         let main = OrbsController.mainDisplay ?? displays.first?.key ?? ""
-        return OrbLaunchPlacement.center(of: orb, document: model.orbs.document, arrangement: arrangement, displays: displays,
-                                         main: main, primary: primary, placed: placed) ?? .zero
+        return OrbLaunchPlacement.placement(of: orb, document: model.orbs.document, arrangement: arrangement, displays: displays,
+                                            main: main, primary: primary, placed: placed) ?? (.zero, nil)
     }
 
     // MARK: Changes
@@ -252,11 +252,11 @@ final class OrbWindowManager {
         var placed: [OrbDisc] = []
         for orb in model.orbs.orbs {
             guard let window = windows[orb.id] else { continue }
-            let center = launchCenter(for: orb, placed: placed)
+            let (center, edge) = launchPlacement(for: orb, placed: placed)
             if window.isShown {
-                window.move(to: center, persist: false)
+                window.move(to: center, persist: false, edge: edge)
             } else {
-                window.jump(to: center)
+                window.jump(to: center, edge: edge)
             }
             placed.append(OrbDisc(center: center, radius: window.radius))
         }
@@ -302,9 +302,11 @@ final class OrbWindowManager {
             guard let window = windows[orb.id] else { continue }
             var center: CGPoint
             var visible: CGRect
+            var edge: OrbDockedEdge?
             if let entry = entries[orb.id] ?? nil, let screen = Self.screen(with: entry.display) ?? Self.primaryScreen {
                 visible = screen.visibleFrame
                 center = entry.record.center(radius: window.radius, visible: visible)
+                edge = entry.record.tuckEdge
             } else if let screen = window.screen ?? Self.primaryScreen {
                 visible = screen.visibleFrame
                 center = OrbSnap.clamped(window.center, radius: window.radius, in: visible)
@@ -317,9 +319,9 @@ final class OrbWindowManager {
             placed.append(OrbDisc(center: center, radius: window.radius))
             // The view's display link cannot drive a move from entirely outside all screens.
             if let frame = window.host.window?.frame, !screens.contains(where: { $0.frame.intersects(frame) }) {
-                window.jump(to: center)
+                window.jump(to: center, edge: edge)
             } else {
-                window.move(to: center, persist: false)
+                window.move(to: center, persist: false, edge: edge)
             }
         }
         nameplates.setNeedsLayout()
@@ -343,7 +345,8 @@ extension OrbWindowManager: OrbWindowManaging {
 
     func orbSettled(_ id: String, center: CGPoint, radius: CGFloat, on screen: NSScreen) {
         guard let display = screen.orbDisplayUUID else { return }
-        let record = OrbPositionRecord(center: center, radius: radius, visible: screen.visibleFrame)
+        var record = OrbPositionRecord(center: center, radius: radius, visible: screen.visibleFrame)
+        record.tuckEdge = windows[id]?.tuckEdge
         model.orbs.setPlacement(OrbLayoutEntry(display: display, record: record), of: id, arrangement: arrangement)
     }
 

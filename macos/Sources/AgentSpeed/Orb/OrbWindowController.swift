@@ -41,6 +41,11 @@ final class OrbWindowController {
     private let panel: OrbPanel
     private let animator: OrbWindowAnimator
     let pointer = OrbWindowPointerTracker()
+    let tuck = EdgeTuck()
+    private(set) var tuckEdge: OrbDockedEdge?
+    /// Screen-space inputs for dragging. Off-screen AppKit tests supply a virtual desktop and pointer.
+    var screenGeometry: (NSScreen) -> OrbSnapScreen = { $0.orbSnapScreen }
+    var mouseLocation: () -> CGPoint = { NSEvent.mouseLocation }
     let fader: OrbWindowFader
     private let visibility: OrbWindowVisibilityMonitor
     private let idleNow: @MainActor () -> TimeInterval
@@ -126,6 +131,11 @@ final class OrbWindowController {
             self.updatePointer(at: location)
         }
         visibility.onChange = { [weak self] in self?.updateVisibleOnScreen() }
+        tuck.onChange = { [weak self] folded in self?.transitionTuck(folded) }
+        tuck.containsContent = { [weak self] point in
+            guard let self else { return false }
+            return self.host.discContains(screenPoint: point) || self.nameplate.contains(screenPoint: point)
+        }
         unitToggle.onToggle = { [weak self] in
             guard let self else { return }
             self.model.orbs.toggleUnit(of: self.id)
@@ -171,6 +181,7 @@ final class OrbWindowController {
     /// Removes the window at once.
     func close() {
         isClosing = true
+        tuck.close()
         unitToggle.cancel()
         unitHoverTimer?.invalidate()
         loops.forEach { $0.cancel() }
@@ -191,6 +202,7 @@ final class OrbWindowController {
     /// Fades the window out (optionally flying toward `target`) and closes it (removed and merged orbs).
     func dismiss(flyingTo target: CGPoint?, reduceMotion: Bool, completion: @escaping @MainActor () -> Void) {
         isClosing = true
+        tuck.close()
         pointer.stop()
         chipPanel.hide()
         if let target, !reduceMotion {
@@ -229,6 +241,7 @@ final class OrbWindowController {
         fader.followerFactor = CGFloat(config.opacity)
         fader.reorderIfShown()
         resize(to: CGFloat(config.footprintDiameter))
+        configureTuck()
         updateTracking()
         refreshBody()
         refreshNameplate()
@@ -273,7 +286,7 @@ final class OrbWindowController {
     var disc: OrbDisc { OrbDisc(center: center, radius: radius) }
     var isShown: Bool { fader.isShown }
     /// Shown, or only hidden while idle: its place stays taken for placement, snapping, magnets and the plates.
-    var holdsPlace: Bool { fader.isShown || (wantsShown && isHiddenWhileIdle && !isClosing) }
+    var holdsPlace: Bool { fader.isShown || (wantsShown && (isHiddenWhileIdle || tuck.isFolded) && !isClosing) }
     var level: NSWindow.Level { panel.level }
     var screen: NSScreen? { Self.screen(containing: center) }
 
@@ -292,15 +305,19 @@ final class OrbWindowController {
     }
 
     /// Puts the disc at `center` at once (launch, arrangement changes while hidden).
-    func jump(to center: CGPoint) {
+    func jump(to center: CGPoint, edge: OrbDockedEdge? = nil) {
         animator.jump(center: center, diameter: appliedDiameter)
+        tuckEdge = edge
+        configureTuck()
     }
 
     /// Moves the disc to `center` (arrangement changes, pushes, a11y corner); `persist` stores it as placed.
-    func move(to center: CGPoint, motion preferred: OrbWindowMotion = .layout, persist: Bool) {
+    func move(to center: CGPoint, motion preferred: OrbWindowMotion = .layout, persist: Bool, edge: OrbDockedEdge? = nil) {
         if center != animator.targetState.center {
             animator.animate(center: center, motion: motion(preferred))
         }
+        tuckEdge = edge
+        configureTuck()
         if persist { settle(at: center) }
     }
 
@@ -350,7 +367,7 @@ final class OrbWindowController {
         guard drag == nil else { return }
         let current = animator.targetState.center
         guard let screen = Self.screen(containing: current) else { return }
-        let center = OrbSnap.resized(current, from: oldRadius, to: diameter / 2, in: screen.visibleFrame)
+        let center = OrbSnap.resized(current, from: oldRadius, to: diameter / 2, in: screenGeometry(screen).visibleFrame)
         animator.animate(center: center, motion: animation)
         settle(at: center)
     }
@@ -380,11 +397,27 @@ final class OrbWindowController {
 
     // MARK: Visibility
 
+    private func configureTuck() {
+        guard !isClosing else { return }
+        tuck.configure(edge: tuckEdge, center: center, half: radius, visible: screen.map(screenGeometry)?.visibleFrame ?? .zero,
+                       panel: panel, enabled: wantsOnScreen && !config.clickThrough)
+    }
+
+    /// Animate just the drawing, never the saved center or the panel's hit region. Scaling towards
+    /// the handle keeps the disc on its own display even when another screen starts at this edge.
+    private func transitionTuck(_ folded: Bool) {
+        guard wantsOnScreen, !isClosing else { return }
+        let duration = reduceMotion ? 0.0 : 0.18
+        present(motion: .init(duration: duration, timing: folded ? .easeIn : .easeOut))
+        tuck.animate(host: host, center: center, folded: folded, duration: duration)
+    }
+
     /// Shows or hides the window (its `visible` flag and the master switch). Shown again, an orb that hides when idle
     /// starts its 60 s again.
     func setShown(_ shown: Bool) {
         if shown, !wantsShown, config.hideWhenIdle { dimmer?.rearm() }
         wantsShown = shown
+        configureTuck()
         present()
     }
 
@@ -397,6 +430,7 @@ final class OrbWindowController {
             return
         }
         isHiddenWhileIdle = hide
+        configureTuck()
         let motion = IdleFade.motion(dimming: hide, reduceMotion: reduceMotion)
         // The dimmed state changes while the panel is off, so its alpha animates once.
         if hide {
@@ -411,7 +445,7 @@ final class OrbWindowController {
     private var wantsOnScreen: Bool { wantsShown && !isHiddenWhileIdle }
 
     private func present(motion: IdleFade.Motion? = nil) {
-        let shown = wantsOnScreen
+        let shown = wantsOnScreen && !tuck.isFolded
         guard !isClosing else { return }
         guard shown != fader.isShown else {
             // Hidden by the user during the idle fade: the pointer goes at once.
@@ -423,7 +457,7 @@ final class OrbWindowController {
             fader.setShown(true, motion: motion)
         } else {
             animator.finish()
-            isLeaving = wantsShown && (motion?.duration ?? 0) > 0
+            isLeaving = wantsShown && !tuck.isFolded && (motion?.duration ?? 0) > 0
             fader.setShown(false, motion: motion) { [weak self] in self?.endLeaving() }
             chipPanel.hide()
             host.setHighlighted(false)
@@ -467,7 +501,7 @@ final class OrbWindowController {
     }
 
     private func refreshPointer() {
-        updatePointer(at: NSEvent.mouseLocation)
+        updatePointer(at: mouseLocation())
     }
 
     /// Re-reads the pointer after a stretch in which no move reached the monitors: a menu or modal session of the
@@ -487,6 +521,7 @@ final class OrbWindowController {
         let onPlate = interactive && !inside && nameplate.contains(screenPoint: location)
         let nearPlate = onPlate || (interactive && interaction.isHovered
             && nameplate.contains(screenPoint: location, slack: nameplate.hoverSlack))
+        if !tuck.isFolded { tuck.pointer(at: location, overContent: inside || nearPlate) }
         if panel.ignoresMouseEvents == inside {
             panel.ignoresMouseEvents = !inside
             OrbWindowLog.debug("\(id.prefix(8)) takes the mouse: \(inside) at \(OrbWindowLog.describe(location))")
@@ -599,6 +634,7 @@ final class OrbWindowController {
 
     private func endDragging() {
         drag = nil
+        tuck.isBusy = false
         dragInterruptedMotion = false
         if interaction.isDragging { interaction.isDragging = false }
         runtime.feed.characterLive.isDragging = false
@@ -618,24 +654,29 @@ final class OrbWindowController {
     /// Ends a tracked press that will not see its mouse-up (a plain move arrived, or a menu took over).
     private func finishPendingDrag() {
         guard let session = drag else { return }
-        if session.isMoving || dragInterruptedMotion { release(velocity: .zero) }
+        if session.isMoving || dragInterruptedMotion { release(velocity: .zero, dragged: session.isMoving) }
         endDragging()
     }
 
     /// Snaps the disc on release: screen edge first, then touching another orb, then alignment; never overlapping
     /// another orb and always fully on screen (DESIGN 2b, Creating, placing and snapping).
-    private func release(velocity: CGVector) {
-        let current = animator.state.center
+    private func release(velocity: CGVector, dragged: Bool) {
+        let current = animator.targetState.center
         guard let screen = Self.screen(containing: current) else { return }
         let others = manager?.otherDiscs(excluding: id, on: screen) ?? []
-        var target = OrbMagnet.releaseTarget(raw: current, radius: radius, others: others, visible: screen.visibleFrame)
+        let visible = screenGeometry(screen).visibleFrame
+        var target = OrbMagnet.releaseTarget(raw: current, radius: radius, others: others, visible: visible)
         let boards = manager?.boardShapes(on: screen) ?? []
         let shape = FloatingShape(OrbDisc(center: target, radius: radius))
         if !FloatingPlacement.isFree(shape, others: boards) {
             target = FloatingMagnet.releaseTarget(raw: target, shape: shape, others: others.map(FloatingShape.init) + boards,
-                                                  visible: screen.visibleFrame)
+                                                  visible: visible)
+        }
+        if dragged {
+            tuckEdge = EdgeTuck.edge(raw: current, target: target, half: radius, visible: visible)
         }
         animator.animate(center: target, motion: motion(.snap), velocity: reduceMotion ? .zero : velocity)
+        configureTuck()
         settle(at: target)
     }
 
@@ -688,6 +729,7 @@ final class OrbWindowController {
     }
 
     private func showChip(refreshOnly: Bool = false) {
+        guard !tuck.isFolded else { return }
         if nameplate.foldsChip {
             chipPanel.hide()
             if !refreshOnly { nameplate.setExpanded(true) }
@@ -788,7 +830,7 @@ final class OrbWindowController {
 
     /// `--orbs-demo`: releases a debug drag.
     func debugRelease() {
-        release(velocity: .zero)
+        release(velocity: .zero, dragged: true)
         interaction.isDragging = false
         manager?.showGuides([], on: nil)
         updateChipVisibility()
@@ -816,7 +858,7 @@ extension OrbWindowController: OrbHostViewDelegate {
             return
         }
         unitToggle.mouseDown(event, onUnit: event.window === panel && isOnUnit(local: host.convert(event.locationInWindow, from: nil)))
-        let press = NSEvent.mouseLocation
+        let press = mouseLocation()
         figureClick.doubleClickInterval = NSEvent.doubleClickInterval
         figureClick.down(time: event.timestamp, x: press.x, y: press.y, clickCount: event.clickCount,
                          armed: config.style == .character && event.window === panel)
@@ -826,14 +868,15 @@ extension OrbWindowController: OrbHostViewDelegate {
             return
         }
         dragInterruptedMotion = animator.isMovingCenter
+        tuck.isBusy = true
         animator.freezeCenter()
-        drag = OrbDragSession(pointer: NSEvent.mouseLocation, center: animator.state.center)
-        dragRegion = OrbSnap.dragRegion(screens: NSScreen.screens.map(\.orbSnapScreen), radius: radius)
+        drag = OrbDragSession(pointer: press, center: animator.state.center)
+        dragRegion = OrbSnap.dragRegion(screens: NSScreen.screens.map(screenGeometry), radius: radius)
     }
 
     func hostMouseDragged(_ event: NSEvent) {
         guard var session = drag else { return }
-        guard let raw = session.center(for: NSEvent.mouseLocation) else { return }
+        guard let raw = session.center(for: mouseLocation()) else { return }
         if !interaction.isDragging { beginDragging() }
         let banded = OrbSnap.rubberBanded(raw, region: dragRegion, radius: radius)
         var target = banded
@@ -841,7 +884,7 @@ extension OrbWindowController: OrbHostViewDelegate {
         if let screen = Self.screen(containing: banded) {
             let others = manager?.otherDiscs(excluding: id, on: screen) ?? []
             if !others.isEmpty {
-                let magnet = OrbMagnet.dragTarget(raw: banded, radius: radius, others: others, visible: screen.visibleFrame)
+                let magnet = OrbMagnet.dragTarget(raw: banded, radius: radius, others: others, visible: screenGeometry(screen).visibleFrame)
                 target = magnet.target
                 guides = magnet.guides
             }
@@ -860,25 +903,29 @@ extension OrbWindowController: OrbHostViewDelegate {
         guard let session = drag else { return }
         let moved = session.isMoving || dragInterruptedMotion
         unitToggle.mouseUp(event, moved: moved)
-        let lift = NSEvent.mouseLocation
+        let lift = mouseLocation()
         if let delay = figureClick.up(time: event.timestamp, x: lift.x, y: lift.y, moved: moved) {
             scheduleFigureClick(after: delay)
         }
         let velocity = session.releaseVelocity()
         drag = nil
-        if moved { release(velocity: velocity) }
+        if moved { release(velocity: velocity, dragged: session.isMoving) }
         endDragging()
     }
 
     func hostShowMenu(_ event: NSEvent?) {
         finishPendingDrag()
+        tuck.isBusy = true
+        defer {
+            tuck.isBusy = false
+            refreshPointer()
+        }
         manager?.orbInteracted(id)
         let menu = MenuFactory.orbContextMenu(model: model, orbId: id)
         // At the pointer for a right-click on the disc or the name plate; at the disc's centre from accessibility.
         let point = event.map { $0.window?.convertPoint(toScreen: $0.locationInWindow) ?? NSEvent.mouseLocation }
             ?? NSPoint(x: panel.frame.midX, y: panel.frame.midY)
         menu.popUpDetached(at: point, appearance: host.effectiveAppearance)
-        refreshPointer()
     }
 
     func hostPress() {
