@@ -344,7 +344,8 @@ internal sealed unsafe class TaskbarHost : IDisposable
 
         SetPresence(TaskbarPresence.Embedded);
         UpdateAccessibleName(force: true);
-        AppLog.Info("Taskbar widget embedded.");
+        User32.GetWindowRect(taskbar, out var window);
+        AppLog.Info($"Taskbar widget embedded: {screen} in the taskbar window {window}.");
         return true;
     }
 

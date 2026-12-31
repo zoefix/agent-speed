@@ -2139,13 +2139,36 @@ Glanceable and calm; it must never jitter in width.
 Windows only. macOS has no equivalent: the system places menu bar items and the user rearranges them with ⌘-drag.
 
 - Default spot: just before the notification area — the widget's trailing edge (the one facing the notification area)
-  4 px × the taskbar's DPI scale before it, spanning the notification area's height when that is shorter than the
-  taskbar. Other programs that draw on the taskbar (for example KuGou Music's taskbar lyrics) may claim the same spot,
-  so the user can move the widget along the taskbar.
+  4 px × the taskbar's DPI scale before it, spanning the visible taskbar (next item). Other programs that draw on the
+  taskbar (for example KuGou Music's taskbar lyrics) may claim the same spot, so the user can move the widget along
+  the taskbar.
+- Visible taskbar: across the taskbar (top and height; left and width on a vertical one) the widget spans the part of
+  the shell's taskbar window that the user sees. Usually that is the whole window. Some Windows 11 builds make the
+  window thicker than the taskbar, with a transparent strip on the side away from the screen edge (issue #135: on
+  26H2, build 26300, the window and the notification area in it are 72 DIP thick around a 48 DIP taskbar); content
+  centred in that window sits too high. The first of these that holds is the visible taskbar:
+  1. the window that holds the task buttons, `ReBarWindow32`; when it cannot be read, `MSTaskSwWClass` below it;
+  2. the strip the taskbar reserves at its screen edge: the monitor less its work area. Not while the taskbar hides
+     itself (`ABM_GETSTATE`): it reserves nothing then, and a strip there belongs to another docked bar;
+  3. on a horizontal taskbar, the notification area when it is shorter than the window;
+  4. the whole window.
+
+  1 and 2 hold only for a rectangle that lies inside the taskbar window, reaches the window's side at the screen edge
+  the taskbar is docked to, is thinner than the window by more than 1 px and is at least 24 DIP thick. The visible
+  taskbar then runs from the rectangle's inner side to that edge, over the taskbar's whole length. Where everything
+  agrees (Windows 11 without the strip) the whole window remains. Windows 10 always shows its whole window, so only 3
+  and 4 are asked there. Another bar docked at the same edge makes the strip of 2 thicker than the taskbar, so 1 goes
+  first, and a strip thicker than the window never holds.
+
+  Every question about where the taskbar is across its length takes the visible one: placing the widget, embedded or
+  floating, dragging it, the neighbours below, and whether an auto-hiding taskbar is slid out (with less than 8 DIP of
+  it on its monitor the floating widget hides). The periodic check below compares it too, so the widget follows a
+  change. Unverified on a build with the strip: a taskbar that hides itself, and one at the top, left or right edge;
+  only the reporter's bottom taskbar has been measured.
 - Other programs' windows on the taskbar: every visible window that another program hosts anywhere inside the taskbar
   window (TrafficMonitor's `TrafficMonitorTaskbarWindow` beside the notification area, taskbar lyrics, other meters) is
   kept clear by the same scaled gap. The shell's own parts and any Agent Speed widget are not counted, nor is a window
-  that does not cross the taskbar or covers more than half of its length (an overlay, not a neighbour). A spot that would
+  that does not cross the visible taskbar or covers over half its length (an overlay, not a neighbour). A spot that would
   come within the gap of one moves toward the taskbar's start until the widget clears every one of them, so neighbours
   in a row are passed together; without room before the limit below it moves back toward the notification area instead;
   with room on neither side the widget is unavailable, as when the taskbar has no room. Drawing, the press that starts a
