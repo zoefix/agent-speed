@@ -1,0 +1,2099 @@
+{
+ "_comment": "Written by spec/tools/alma_fixtures.py; checked by spec/tools/alma_reference.py (METRICS 4.25). Times are Unix ms (2026-12-29 UTC). `automatic`: the folders of the automatic entry for a platform, an environment and a home. `models`: [model id, provider id] of a `model` value. `scenarios`: the startup read of a location list; `others` are the calls whose agent is not tracked. `live`: each state is copied over `database` in turn and read again by the same reader. `history`: likewise for the analysis, keeping what it stored; `fresh` is an analysis that starts with the last state. Responses are in the order of endMs, then key.",
+ "automatic": [
+  {
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {},
+   "folders": [
+    "/Users/dev/Library/Application Support/alma"
+   ]
+  },
+  {
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {
+    "ALMA_DATA_DIR": "/srv/alma-data"
+   },
+   "folders": [
+    "/srv/alma-data"
+   ]
+  },
+  {
+   "platform": "macos",
+   "home": "/Users/dev",
+   "env": {
+    "ALMA_DATA_DIR": ""
+   },
+   "folders": [
+    "/Users/dev/Library/Application Support/alma"
+   ]
+  },
+  {
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {
+    "APPDATA": "C:\\Users\\dev\\AppData\\Roaming"
+   },
+   "folders": [
+    "C:\\Users\\dev\\AppData\\Roaming\\alma"
+   ]
+  },
+  {
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {
+    "APPDATA": ""
+   },
+   "folders": [
+    "C:\\Users\\dev\\AppData\\Roaming\\alma"
+   ]
+  },
+  {
+   "platform": "windows",
+   "home": "C:\\Users\\dev",
+   "env": {
+    "ALMA_DATA_DIR": "D:\\alma",
+    "APPDATA": "C:\\Users\\dev\\AppData\\Roaming"
+   },
+   "folders": [
+    "D:\\alma"
+   ]
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {},
+   "folders": [
+    "/home/dev/.config/alma",
+    "/home/dev/.local/share/alma"
+   ]
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {
+    "XDG_CONFIG_HOME": "/cfg",
+    "XDG_DATA_HOME": "/data"
+   },
+   "folders": [
+    "/cfg/alma",
+    "/data/alma"
+   ]
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {
+    "XDG_CONFIG_HOME": "",
+    "XDG_DATA_HOME": ""
+   },
+   "folders": [
+    "/home/dev/.config/alma",
+    "/home/dev/.local/share/alma"
+   ]
+  },
+  {
+   "platform": "linux",
+   "home": "/home/dev",
+   "env": {
+    "ALMA_DATA_DIR": "/srv/alma-data",
+    "XDG_CONFIG_HOME": "/cfg"
+   },
+   "folders": [
+    "/srv/alma-data"
+   ]
+  }
+ ],
+ "models": {
+  "openai:gpt-6.2-sol": [
+   "gpt-6.2-sol",
+   "openai"
+  ],
+  " home-gpu:gpt-oss:20b ": [
+   "gpt-oss:20b",
+   "home-gpu"
+  ],
+  "plugin:openai-codex-auth:openai-codex:gpt-6.2-sol": [
+   "gpt-6.2-sol",
+   "plugin:openai-codex-auth:openai-codex"
+  ],
+  "plugin:a:b:model:free": [
+   "model:free",
+   "plugin:a:b"
+  ],
+  "plugin:a:b": [
+   "plugin:a:b",
+   null
+  ],
+  "plugin:a:b:": [
+   "plugin:a:b:",
+   null
+  ],
+  ":model": [
+   ":model",
+   null
+  ],
+  "provider:": [
+   "provider:",
+   null
+  ],
+  "bare-model": [
+   "bare-model",
+   null
+  ],
+  "  ": [
+   null,
+   null
+  ]
+ },
+ "scenarios": {
+  "startup": {
+   "locations": [
+    "alma/data",
+    "alma/copy",
+    "alma/data",
+    "alma/none"
+   ],
+   "sinceMs": 1798501500000,
+   "databases": [
+    "alma/data/chat_threads.db",
+    "alma/copy/chat_threads.db"
+   ],
+   "unsupported": [],
+   "agents": {
+    "alma/data/chat_threads.db#th-atlas": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798538706000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:aux_see",
+       "startMs": null,
+       "endMs": 1798538401000,
+       "firstMs": null,
+       "input": 1500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "claude-sonnet-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-atlas"
+      },
+      {
+       "key": "alma:op_th-atlas--m1__1",
+       "startMs": null,
+       "endMs": 1798538406500,
+       "firstMs": null,
+       "input": 12000,
+       "cachedInput": 9000,
+       "cacheWriteInput": 2000,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 120,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-atlas"
+      },
+      {
+       "key": "alma:op_th-atlas--m1__2",
+       "startMs": 1798538406500,
+       "endMs": 1798538409000,
+       "firstMs": null,
+       "input": 12400,
+       "cachedInput": 11000,
+       "cacheWriteInput": 400,
+       "cacheWrite1hInput": 0,
+       "output": 500,
+       "reasoning": 200,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-atlas"
+      },
+      {
+       "key": "alma:aux_title",
+       "startMs": null,
+       "endMs": 1798538410000,
+       "firstMs": null,
+       "input": 800,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 12,
+       "reasoning": 0,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-atlas"
+      },
+      {
+       "key": "alma:op_th-atlas--m2__1",
+       "startMs": null,
+       "endMs": 1798538704000,
+       "firstMs": null,
+       "input": 12900,
+       "cachedInput": 12000,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-atlas"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#op_sub_task-1": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "gpt-oss:20b",
+     "isSubagent": true,
+     "parentId": "alma/data/chat_threads.db#th-atlas",
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798538405210,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_sub_task-1__1",
+       "startMs": null,
+       "endMs": 1798538403000,
+       "firstMs": null,
+       "input": 2000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "gpt-oss:20b",
+       "provider": "ollama",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#op_sub_task-1"
+      },
+      {
+       "key": "alma:op_sub_task-1__2",
+       "startMs": 1798538403000,
+       "endMs": 1798538405200,
+       "firstMs": null,
+       "input": 2100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 110,
+       "reasoning": 30,
+       "model": "gpt-oss:20b",
+       "provider": "ollama",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#op_sub_task-1"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-side": {
+     "project": "beta",
+     "cwdPath": "C:\\work\\beta\\",
+     "model": "gpt-6.2-sol",
+     "isSubagent": false,
+     "parentId": "alma/data/chat_threads.db#th-atlas",
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798539125020,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-side--m1__1",
+       "startMs": 1798539000000,
+       "endMs": 1798539003000,
+       "firstMs": null,
+       "input": 5000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 700,
+       "reasoning": 640,
+       "model": "gpt-6.2-sol",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-side"
+      },
+      {
+       "key": "alma:op_th-side--m2__2",
+       "startMs": null,
+       "endMs": 1798539125000,
+       "firstMs": null,
+       "input": 5200,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 10,
+       "reasoning": 0,
+       "model": "gpt-6.2-sol",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-side"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-steered": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "gpt-oss:20b",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798539620000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-steered--m1__1",
+       "startMs": null,
+       "endMs": 1798539604000,
+       "firstMs": null,
+       "input": 1000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-steered"
+      },
+      {
+       "key": "alma:op_th-steered--m1__2",
+       "startMs": null,
+       "endMs": 1798539608000,
+       "firstMs": null,
+       "input": 1100,
+       "cachedInput": 200,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 10,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-steered"
+      },
+      {
+       "key": "alma:usage_th-steered--m2",
+       "startMs": null,
+       "endMs": 1798539609000,
+       "firstMs": null,
+       "input": 2500,
+       "cachedInput": 700,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 150,
+       "reasoning": 20,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-steered"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-before": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798540384000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-before--m1__1",
+       "startMs": null,
+       "endMs": 1798540202000,
+       "firstMs": null,
+       "input": 9000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 100,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-before"
+      },
+      {
+       "key": "alma:op_th-before--m1__2",
+       "startMs": null,
+       "endMs": 1798540204000,
+       "firstMs": null,
+       "input": 9100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 200,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-before"
+      },
+      {
+       "key": "alma:usage_th-before--m2",
+       "startMs": null,
+       "endMs": 1798540205000,
+       "firstMs": null,
+       "input": 9300,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-before"
+      },
+      {
+       "key": "alma:op_th-before--m3__1",
+       "startMs": 1798540320000,
+       "endMs": 1798540323000,
+       "firstMs": null,
+       "input": 100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 10,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-before"
+      },
+      {
+       "key": "alma:usage_th-before--m4",
+       "startMs": null,
+       "endMs": 1798540380000,
+       "firstMs": null,
+       "input": 150,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 15,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-before"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-cut": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "inFlightStartMs": 1798540805000,
+     "lastLineMs": 1798540805000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-cut--m1__1",
+       "startMs": null,
+       "endMs": 1798540805000,
+       "firstMs": null,
+       "input": 500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-cut"
+      },
+      {
+       "key": "alma:aux_cut",
+       "startMs": null,
+       "endMs": 1798540830000,
+       "firstMs": null,
+       "input": 1000,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-cut"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-retry": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798541160010,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-retry--m1__1",
+       "startMs": null,
+       "endMs": 1798541103000,
+       "firstMs": null,
+       "input": 700,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 30,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-retry"
+      },
+      {
+       "key": "alma:op_th-retry--m1__2",
+       "startMs": 1798541110000,
+       "endMs": 1798541160000,
+       "firstMs": null,
+       "input": 710,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-retry"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-deleted": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798542002030,
+     "malformedLines": 2,
+     "responses": [
+      {
+       "key": "alma:op_th-deleted--m1__1",
+       "startMs": 1798542000000,
+       "endMs": 1798542002000,
+       "firstMs": null,
+       "input": 3300,
+       "cachedInput": 3000,
+       "cacheWriteInput": 200,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 50,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-deleted"
+      }
+     ]
+    },
+    "alma/data/chat_threads.db#th-night": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798502700010,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-night--m1__2",
+       "startMs": 1798501200000,
+       "endMs": 1798502700000,
+       "firstMs": null,
+       "input": 310,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/data/chat_threads.db#th-night"
+      }
+     ]
+    },
+    "alma/copy/chat_threads.db#th-work": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "generating",
+     "inFlightStartMs": 1798549500000,
+     "lastLineMs": 1798549500000,
+     "malformedLines": 0,
+     "responses": []
+    }
+   },
+   "others": [
+    {
+     "key": "alma:usage_th-plain--m1",
+     "startMs": null,
+     "endMs": 1798534800000,
+     "firstMs": null,
+     "input": 200,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 20,
+     "reasoning": 0,
+     "model": "legacy-model",
+     "provider": null,
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/data/chat_threads.db#th-plain"
+    },
+    {
+     "key": "alma:aux_memory",
+     "startMs": null,
+     "endMs": 1798538412000,
+     "firstMs": null,
+     "input": 3000,
+     "cachedInput": 1000,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 80,
+     "reasoning": 0,
+     "model": "claude-haiku-5-5",
+     "provider": "anthropic",
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/data/chat_threads.db#background"
+    },
+    {
+     "key": "alma:aux_bot",
+     "startMs": null,
+     "endMs": 1798545600000,
+     "firstMs": null,
+     "input": 90,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 5,
+     "reasoning": 0,
+     "model": null,
+     "provider": null,
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/data/chat_threads.db#background"
+    },
+    {
+     "key": "alma:aux_later",
+     "startMs": null,
+     "endMs": 1798545660000,
+     "firstMs": null,
+     "input": 60,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 6,
+     "reasoning": 0,
+     "model": "gpt-oss:20b",
+     "provider": "custom",
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/data/chat_threads.db#th-plain"
+    },
+    {
+     "key": "alma:aux_own",
+     "startMs": null,
+     "endMs": 1798549260000,
+     "firstMs": null,
+     "input": 30,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 3,
+     "reasoning": 0,
+     "model": "gpt-oss:20b",
+     "provider": "custom",
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/copy/chat_threads.db#background"
+    }
+   ]
+  },
+  "copyAlone": {
+   "locations": [
+    "alma/copy"
+   ],
+   "sinceMs": 1798501500000,
+   "databases": [
+    "alma/copy/chat_threads.db"
+   ],
+   "unsupported": [],
+   "agents": {
+    "alma/copy/chat_threads.db#th-atlas": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798549202000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-atlas--m1__1",
+       "startMs": null,
+       "endMs": 1798538406500,
+       "firstMs": null,
+       "input": 12000,
+       "cachedInput": 9000,
+       "cacheWriteInput": 2000,
+       "cacheWrite1hInput": 0,
+       "output": 300,
+       "reasoning": 120,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/copy/chat_threads.db#th-atlas"
+      },
+      {
+       "key": "alma:op_th-atlas--m9__1",
+       "startMs": 1798549200000,
+       "endMs": 1798549202000,
+       "firstMs": null,
+       "input": 70,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 7,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/copy/chat_threads.db#th-atlas"
+      }
+     ]
+    },
+    "alma/copy/chat_threads.db#th-work": {
+     "project": "atlas",
+     "cwdPath": "/Users/dev/projects/atlas",
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": "alma/copy/chat_threads.db#th-atlas",
+     "phase": "generating",
+     "inFlightStartMs": 1798549500000,
+     "lastLineMs": 1798549500000,
+     "malformedLines": 0,
+     "responses": []
+    }
+   },
+   "others": [
+    {
+     "key": "alma:aux_memory",
+     "startMs": null,
+     "endMs": 1798538412000,
+     "firstMs": null,
+     "input": 3000,
+     "cachedInput": 1000,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 80,
+     "reasoning": 0,
+     "model": "claude-haiku-5-5",
+     "provider": "anthropic",
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/copy/chat_threads.db#background"
+    },
+    {
+     "key": "alma:aux_own",
+     "startMs": null,
+     "endMs": 1798549260000,
+     "firstMs": null,
+     "input": 30,
+     "cachedInput": 0,
+     "cacheWriteInput": 0,
+     "cacheWrite1hInput": 0,
+     "output": 3,
+     "reasoning": 0,
+     "model": "gpt-oss:20b",
+     "provider": "custom",
+     "final": true,
+     "fast": false,
+     "requestCount": 1,
+     "agentId": "alma/copy/chat_threads.db#background"
+    }
+   ]
+  },
+  "fewTables": {
+   "locations": [
+    "alma/old",
+    "alma/small"
+   ],
+   "sinceMs": 1798501500000,
+   "databases": [
+    "alma/old/chat_threads.db",
+    "alma/small/chat_threads.db"
+   ],
+   "unsupported": [
+    "alma/old/chat_threads.db"
+   ],
+   "agents": {
+    "alma/small/chat_threads.db#th-small": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "claude-opus-5-6",
+     "isSubagent": false,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798552804005,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-small--m1__1",
+       "startMs": 1798552800000,
+       "endMs": 1798552804000,
+       "firstMs": null,
+       "input": 80,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 8,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": null,
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/small/chat_threads.db#th-small"
+      }
+     ]
+    },
+    "alma/small/chat_threads.db#op_sub_task-3": {
+     "project": "Alma",
+     "cwdPath": null,
+     "model": "qwen3-coder:30b",
+     "isSubagent": true,
+     "parentId": null,
+     "phase": "idle",
+     "inFlightStartMs": null,
+     "lastLineMs": 1798552862000,
+     "malformedLines": 0,
+     "responses": [
+      {
+       "key": "alma:op_sub_task-3__1",
+       "startMs": 1798552860000,
+       "endMs": 1798552862000,
+       "firstMs": null,
+       "input": 90,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 9,
+       "reasoning": 0,
+       "model": "qwen3-coder:30b",
+       "provider": "ollama",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/small/chat_threads.db#op_sub_task-3"
+      }
+     ]
+    }
+   },
+   "others": []
+  }
+ },
+ "live": {
+  "database": "alma/live/chat_threads.db",
+  "sinceMs": 1798501500000,
+  "states": [
+   "state-1.db",
+   "state-2.db",
+   "state-3.db",
+   "state-4.db",
+   "state-5.db",
+   "state-6.db"
+  ],
+  "steps": [
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "claude-opus-5-6",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "generating",
+      "inFlightStartMs": 1798534805000,
+      "lastLineMs": 1798534805000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     }
+    },
+    "others": []
+   },
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "claude-opus-5-6",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534808000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m1__2",
+        "startMs": 1798534805000,
+        "endMs": 1798534808000,
+        "firstMs": null,
+        "input": 120,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 60,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     }
+    },
+    "others": [
+     {
+      "key": "alma:aux_t1",
+      "startMs": null,
+      "endMs": 1798534809000,
+      "firstMs": null,
+      "input": 30,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 3,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     }
+    ]
+   },
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "gpt-6.2-sol",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "generating",
+      "inFlightStartMs": 1798534920000,
+      "lastLineMs": 1798534920000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m1__2",
+        "startMs": 1798534805000,
+        "endMs": 1798534808000,
+        "firstMs": null,
+        "input": 120,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 60,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     },
+     "alma/live/chat_threads.db#op_sub_task-9": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "claude-haiku-5-5",
+      "isSubagent": true,
+      "parentId": "alma/live/chat_threads.db#th-live",
+      "phase": "generating",
+      "inFlightStartMs": 1798534924000,
+      "lastLineMs": 1798534924000,
+      "malformedLines": 0,
+      "responses": []
+     }
+    },
+    "others": [
+     {
+      "key": "alma:aux_t1",
+      "startMs": null,
+      "endMs": 1798534809000,
+      "firstMs": null,
+      "input": 30,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 3,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     }
+    ]
+   },
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "gpt-6.2-sol",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534950000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m1__2",
+        "startMs": 1798534805000,
+        "endMs": 1798534808000,
+        "firstMs": null,
+        "input": 120,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 60,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m2__1",
+        "startMs": null,
+        "endMs": 1798534930000,
+        "firstMs": null,
+        "input": 200,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 20,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:usage_th-live--m3",
+        "startMs": null,
+        "endMs": 1798534931000,
+        "firstMs": null,
+        "input": 250,
+        "cachedInput": 100,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 35,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     },
+     "alma/live/chat_threads.db#op_sub_task-9": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "claude-haiku-5-5",
+      "isSubagent": true,
+      "parentId": "alma/live/chat_threads.db#th-live",
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534929000,
+      "malformedLines": 0,
+      "responses": []
+     }
+    },
+    "others": [
+     {
+      "key": "alma:aux_t1",
+      "startMs": null,
+      "endMs": 1798534809000,
+      "firstMs": null,
+      "input": 30,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 3,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     }
+    ]
+   },
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "gpt-6.2-sol",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534950000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m1__2",
+        "startMs": 1798534805000,
+        "endMs": 1798534808000,
+        "firstMs": null,
+        "input": 120,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 60,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m2__1",
+        "startMs": null,
+        "endMs": 1798534930000,
+        "firstMs": null,
+        "input": 200,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 20,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:usage_th-live--m3",
+        "startMs": null,
+        "endMs": 1798534931000,
+        "firstMs": null,
+        "input": 250,
+        "cachedInput": 100,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 35,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     },
+     "alma/live/chat_threads.db#op_sub_task-9": {
+      "project": "atlas",
+      "cwdPath": "/Users/dev/projects/atlas",
+      "model": "claude-haiku-5-5",
+      "isSubagent": true,
+      "parentId": "alma/live/chat_threads.db#th-live",
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534929000,
+      "malformedLines": 0,
+      "responses": []
+     },
+     "alma/live/chat_threads.db#th-next": {
+      "project": "Alma",
+      "cwdPath": null,
+      "model": "gpt-oss:20b",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "generating",
+      "inFlightStartMs": 1798535406000,
+      "lastLineMs": 1798535406000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-next--m1__1",
+        "startMs": null,
+        "endMs": 1798535406000,
+        "firstMs": null,
+        "input": 70,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 7,
+        "reasoning": 0,
+        "model": "gpt-oss:20b",
+        "provider": "custom",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-next"
+       }
+      ]
+     }
+    },
+    "others": [
+     {
+      "key": "alma:aux_t1",
+      "startMs": null,
+      "endMs": 1798534809000,
+      "firstMs": null,
+      "input": 30,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 3,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     }
+    ]
+   },
+   {
+    "agents": {
+     "alma/live/chat_threads.db#th-live": {
+      "project": "Alma",
+      "cwdPath": null,
+      "model": "gpt-6.2-sol",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534950000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-live--m1__1",
+        "startMs": null,
+        "endMs": 1798534805000,
+        "firstMs": null,
+        "input": 100,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 10,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m1__2",
+        "startMs": 1798534805000,
+        "endMs": 1798534808000,
+        "firstMs": null,
+        "input": 120,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 60,
+        "reasoning": 0,
+        "model": "claude-opus-5-6",
+        "provider": "anthropic",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:op_th-live--m2__1",
+        "startMs": null,
+        "endMs": 1798534930000,
+        "firstMs": null,
+        "input": 200,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 20,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       },
+       {
+        "key": "alma:usage_th-live--m3",
+        "startMs": null,
+        "endMs": 1798534931000,
+        "firstMs": null,
+        "input": 250,
+        "cachedInput": 100,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 35,
+        "reasoning": 0,
+        "model": "gpt-6.2-sol",
+        "provider": null,
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-live"
+       }
+      ]
+     },
+     "alma/live/chat_threads.db#op_sub_task-9": {
+      "project": "Alma",
+      "cwdPath": null,
+      "model": "claude-haiku-5-5",
+      "isSubagent": true,
+      "parentId": "alma/live/chat_threads.db#th-live",
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798534929000,
+      "malformedLines": 0,
+      "responses": []
+     },
+     "alma/live/chat_threads.db#th-next": {
+      "project": "Alma",
+      "cwdPath": null,
+      "model": "gpt-oss:20b",
+      "isSubagent": false,
+      "parentId": null,
+      "phase": "idle",
+      "inFlightStartMs": null,
+      "lastLineMs": 1798535420000,
+      "malformedLines": 0,
+      "responses": [
+       {
+        "key": "alma:op_th-next--m1__1",
+        "startMs": null,
+        "endMs": 1798535406000,
+        "firstMs": null,
+        "input": 70,
+        "cachedInput": 0,
+        "cacheWriteInput": 0,
+        "cacheWrite1hInput": 0,
+        "output": 7,
+        "reasoning": 0,
+        "model": "gpt-oss:20b",
+        "provider": "custom",
+        "final": true,
+        "fast": false,
+        "requestCount": 1,
+        "agentId": "alma/live/chat_threads.db#th-next"
+       }
+      ]
+     }
+    },
+    "others": [
+     {
+      "key": "alma:aux_t1",
+      "startMs": null,
+      "endMs": 1798534809000,
+      "firstMs": null,
+      "input": 30,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 3,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     },
+     {
+      "key": "alma:aux_t2",
+      "startMs": null,
+      "endMs": 1798535460000,
+      "firstMs": null,
+      "input": 40,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 4,
+      "reasoning": 0,
+      "model": "gpt-oss:20b",
+      "provider": "custom",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/live/chat_threads.db#background"
+     }
+    ]
+   }
+  ]
+ },
+ "history": {
+  "database": "alma/history/chat_threads.db",
+  "states": [
+   "state-1.db",
+   "state-2.db"
+  ],
+  "steps": [
+   {
+    "2026-11-20": {
+     "ops": 1,
+     "stepCount": 3,
+     "steps": 3,
+     "aux": 1,
+     "usage": 1,
+     "responses": [
+      {
+       "key": "alma:op_th-long--m1__1",
+       "startMs": null,
+       "endMs": 1795168805000,
+       "firstMs": null,
+       "input": 100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 10,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m1__2",
+       "startMs": null,
+       "endMs": 1795168809000,
+       "firstMs": null,
+       "input": 200,
+       "cachedInput": 50,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m1__3",
+       "startMs": 1795168809000,
+       "endMs": 1795168812000,
+       "firstMs": null,
+       "input": 300,
+       "cachedInput": 60,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 30,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:aux_h1",
+       "startMs": null,
+       "endMs": 1795168860000,
+       "firstMs": null,
+       "input": 40,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 4,
+       "reasoning": 0,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#background"
+      },
+      {
+       "key": "alma:usage_th-gone--m1",
+       "startMs": null,
+       "endMs": 1795172400000,
+       "firstMs": null,
+       "input": 500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-gone"
+      }
+     ]
+    },
+    "2026-12-28": {
+     "ops": 1,
+     "stepCount": 2,
+     "steps": 2,
+     "aux": 0,
+     "usage": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-long--m2__1",
+       "startMs": null,
+       "endMs": 1798502398000,
+       "firstMs": null,
+       "input": 400,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m2__2",
+       "startMs": 1798502398000,
+       "endMs": 1798502404000,
+       "firstMs": null,
+       "input": 410,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 41,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      }
+     ]
+    },
+    "2026-12-29": {
+     "ops": 0,
+     "stepCount": 0,
+     "steps": 0,
+     "aux": 1,
+     "usage": 0,
+     "responses": []
+    }
+   },
+   {
+    "2026-11-20": {
+     "ops": 1,
+     "stepCount": 3,
+     "steps": 3,
+     "aux": 1,
+     "usage": 1,
+     "responses": [
+      {
+       "key": "alma:op_th-long--m1__1",
+       "startMs": null,
+       "endMs": 1795168805000,
+       "firstMs": null,
+       "input": 100,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 10,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m1__2",
+       "startMs": null,
+       "endMs": 1795168809000,
+       "firstMs": null,
+       "input": 200,
+       "cachedInput": 50,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 20,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m1__3",
+       "startMs": 1795168809000,
+       "endMs": 1795168812000,
+       "firstMs": null,
+       "input": 300,
+       "cachedInput": 60,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 90,
+       "reasoning": 30,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:aux_h1",
+       "startMs": null,
+       "endMs": 1795168860000,
+       "firstMs": null,
+       "input": 40,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 4,
+       "reasoning": 0,
+       "model": "gpt-oss:20b",
+       "provider": "custom",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#background"
+      },
+      {
+       "key": "alma:usage_th-gone--m1",
+       "startMs": null,
+       "endMs": 1795172400000,
+       "firstMs": null,
+       "input": 500,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 50,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-gone"
+      }
+     ]
+    },
+    "2026-12-28": {
+     "ops": 1,
+     "stepCount": 2,
+     "steps": 2,
+     "aux": 0,
+     "usage": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-long--m2__1",
+       "startMs": null,
+       "endMs": 1798502398000,
+       "firstMs": null,
+       "input": 400,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 40,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      },
+      {
+       "key": "alma:op_th-long--m2__2",
+       "startMs": 1798502398000,
+       "endMs": 1798502404000,
+       "firstMs": null,
+       "input": 410,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 41,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-long"
+      }
+     ]
+    },
+    "2026-12-29": {
+     "ops": 1,
+     "stepCount": 1,
+     "steps": 1,
+     "aux": 1,
+     "usage": 0,
+     "responses": [
+      {
+       "key": "alma:op_th-late--m1__1",
+       "startMs": 1798549200000,
+       "endMs": 1798549206000,
+       "firstMs": null,
+       "input": 600,
+       "cachedInput": 0,
+       "cacheWriteInput": 0,
+       "cacheWrite1hInput": 0,
+       "output": 60,
+       "reasoning": 0,
+       "model": "claude-opus-5-6",
+       "provider": "anthropic",
+       "final": true,
+       "fast": false,
+       "requestCount": 1,
+       "agentId": "alma/history/chat_threads.db#th-late"
+      }
+     ]
+    }
+   }
+  ],
+  "fresh": {
+   "2026-11-20": {
+    "ops": 1,
+    "stepCount": 3,
+    "steps": 1,
+    "aux": 0,
+    "usage": 0,
+    "responses": [
+     {
+      "key": "alma:op_th-long--m1__3",
+      "startMs": 1795168809000,
+      "endMs": 1795168812000,
+      "firstMs": null,
+      "input": 300,
+      "cachedInput": 60,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 90,
+      "reasoning": 30,
+      "model": "claude-opus-5-6",
+      "provider": "anthropic",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/history/chat_threads.db#th-long"
+     },
+     {
+      "key": "alma:op_th-long--m1",
+      "startMs": null,
+      "endMs": 1795168812010,
+      "firstMs": null,
+      "input": 300,
+      "cachedInput": 50,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 30,
+      "reasoning": 0,
+      "model": "claude-opus-5-6",
+      "provider": "anthropic",
+      "final": true,
+      "fast": false,
+      "requestCount": 2,
+      "agentId": "alma/history/chat_threads.db#th-long"
+     }
+    ]
+   },
+   "2026-12-28": {
+    "ops": 1,
+    "stepCount": 2,
+    "steps": 2,
+    "aux": 0,
+    "usage": 0,
+    "responses": [
+     {
+      "key": "alma:op_th-long--m2__1",
+      "startMs": null,
+      "endMs": 1798502398000,
+      "firstMs": null,
+      "input": 400,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 40,
+      "reasoning": 0,
+      "model": "claude-opus-5-6",
+      "provider": "anthropic",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/history/chat_threads.db#th-long"
+     },
+     {
+      "key": "alma:op_th-long--m2__2",
+      "startMs": 1798502398000,
+      "endMs": 1798502404000,
+      "firstMs": null,
+      "input": 410,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 41,
+      "reasoning": 0,
+      "model": "claude-opus-5-6",
+      "provider": "anthropic",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/history/chat_threads.db#th-long"
+     }
+    ]
+   },
+   "2026-12-29": {
+    "ops": 1,
+    "stepCount": 1,
+    "steps": 1,
+    "aux": 1,
+    "usage": 0,
+    "responses": [
+     {
+      "key": "alma:op_th-late--m1__1",
+      "startMs": 1798549200000,
+      "endMs": 1798549206000,
+      "firstMs": null,
+      "input": 600,
+      "cachedInput": 0,
+      "cacheWriteInput": 0,
+      "cacheWrite1hInput": 0,
+      "output": 60,
+      "reasoning": 0,
+      "model": "claude-opus-5-6",
+      "provider": "anthropic",
+      "final": true,
+      "fast": false,
+      "requestCount": 1,
+      "agentId": "alma/history/chat_threads.db#th-late"
+     }
+    ]
+   }
+  }
+ }
+}

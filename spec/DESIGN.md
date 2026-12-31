@@ -306,6 +306,7 @@ White-hot core for highlights: `#FFF7D6`. With overdrive `o > 0`, highlights ble
 | Command Code | `#B675C6` mauve |
 | Qianwen Go | `#793AFA` electric violet |
 | MiniMax Code | `#D10065` raspberry |
+| Alma | `#00766A` deep teal |
 
 Pink is `#EC4899`, not the lighter `#F472B6` (too close to coral and lilac); lime is `#84CC16`, not the lighter `#A3E635`, which nearly vanishes on light backgrounds.
 
@@ -385,6 +386,13 @@ least 0.10 from every other source color and from the slate `#7C8798` (closest: 
 lobster red 0.104, Antigravity pink 0.108, Kimi rose 0.150) and reads on both appearances (contrast against `#1E1E1E`:
 3.1; against white: 5.4). Like every source it has no icon and no short name: its dot and `source.minimaxCode`
 "MiniMax Code", in source order (METRICS 1) after Qianwen Go (on Linux, which has no Qianwen Go, after Command Code).
+
+Alma takes deep teal `#00766A` (OKLCH L 0.51, C 0.09, h 183°). Alma's own mark is black-and-white line art, so there is no
+brand hue to keep. With twenty-five colors taken, deep teal lies in the widest gap left among the colors that read on both
+appearances: at least 0.11 (OKLab) from every other source color and from the slate `#7C8798` (closest: Devin's fern
+0.116, WorkBuddy AI's ocean 0.117, the slate 0.143, WorkBuddy's jade 0.144); contrast against `#1E1E1E`: 3.0; against
+white: 5.5. Like every source it has no icon and no short name: its dot and `source.alma` "Alma" in every language, in
+source order (METRICS 1) after MiniMax Code.
 
 The two WorkBuddy editions share one app icon, teal-green (`#0EC8A8` → `#05C890`), which is nearly Codex mint (OKLab
 distance about 0.04; the closest existing pair, coral and amber, is 0.11 apart). So both take a darker member of that teal family,
@@ -2496,6 +2504,7 @@ rows, section 10); the file name is `agent-speed-history-<code>-<first date>-<la
 | `commandCode` | `command-code` |
 | `qianwenGo` | `qianwen-go` |
 | `minimaxCode` | `minimax-code` |
+| `alma` | `alma` |
 
 Empty state (the range has neither token usage nor agent traffic, section 10): centered muted gauge glyph,
 `history.empty` and `history.empty.hint`. First launch after upgrading:
@@ -2986,9 +2995,13 @@ with Mica). Sections:
     sub-agents not counted (METRICS 4.24; its automatic entry is the database of `~/.minimax` and of every profile
     folder `~/.minimax-<profile>`, named in the list by `~/.minimax`; caption `settings.sources.minimaxCodeHint`, which
     also says that the CLI's and the desktop app's local sessions count but not cloud tasks, that the database is only
-    read, and that a step that runs tools shows its speed once its tools finish). Pi, OpenClaw, Hermes Agent, Factory
-    Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command Code, Qianwen Go and MiniMax Code sit in
-    source order after Grok Build. Devin's
+    read, and that a step that runs tools shows its speed once its tools finish). Alma its threads with a turn or a step
+    today, sub-agents not counted (METRICS 4.25; its automatic entry is the database of its data folder, named in the
+    list by that folder, `~/Library/Application Support/alma`, `%APPDATA%\alma` or, on Linux, both `~/.config/alma` and
+    `~/.local/share/alma`; caption `settings.sources.almaHint`, which also says that chats handed to another agent count
+    under that agent, that the database is only read, and that a step that runs tools counts its tokens but shows no
+    speed). Pi, OpenClaw, Hermes Agent, Factory Droid, Devin, Qoder IDE, Qoder CLI, CodeBuddy Code, OpenBitFun, Command
+    Code, Qianwen Go, MiniMax Code and Alma sit in source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
   - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
@@ -3003,7 +3016,8 @@ with Mica). Sections:
     Command Code a config folder (`.commandcode`) or its `projects` folder (`mac.settings.sources.chooseCommandCode`);
     Qianwen Go its data folder (`qwen-agent`) or one account's `projects` folder, a folder named `projects` being read
     as one account's (`mac.settings.sources.chooseQianwenGo`); MiniMax Code a data folder (`.minimax`, a profile's
-    `.minimax-<profile>`), its `v2` folder or its `v2/sqlite` folder (`mac.settings.sources.chooseMinimaxCode`);
+    `.minimax-<profile>`), its `v2` folder or its `v2/sqlite` folder (`mac.settings.sources.chooseMinimaxCode`); Alma
+    its data folder, the one that holds `chat_threads.db` (`mac.settings.sources.chooseAlma`);
     Antigravity one store folder or its `conversations` folder;
     WorkBuddy the data folder or its `projects` folder.
   - **Storage**: one settings value `sourceLocations`, the JSON document

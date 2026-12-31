@@ -31,7 +31,7 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode", "alma")
 # Qianwen Go's agent host (METRICS 10.5), Windows and macOS only: Windows `…/QianwenApp/…/agent_host/agent_host.exe` and
 # `agent_node_launcher.exe`; macOS the `agent_host` helper app inside `Qianwen Framework.framework`, by its versioned
 # path or through the framework's `Helpers` link. The shared browser and its helpers also serve ordinary chats.
@@ -122,7 +122,7 @@ DESKTOP_APPS = {
     "macos": ["/Applications/Claude.app/Contents/MacOS/Claude", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
               "/Applications/Codex.app/Contents/MacOS/Codex", "/Applications/OpenCode.app/Contents/MacOS/OpenCode",
               "/Applications/Antigravity.app/Contents/MacOS/Antigravity", "/Applications/Devin.app/Contents/MacOS/Devin",
-              "/Applications/Qoder IDE.app/Contents/MacOS/Qoder"],
+              "/Applications/Qoder IDE.app/Contents/MacOS/Qoder", "/Applications/Alma.app/Contents/MacOS/Alma"],
     "windows": ["%LOCALAPPDATA%/AnthropicClaude/", "%LOCALAPPDATA%/Programs/Devin/Devin.exe"],
     "linux": [],
 }
@@ -275,6 +275,8 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
         return "commandCode"
     if "/@minimax-ai/code/" in script:
         return "minimaxCode"
+    if name == "alma-server":
+        return "alma"
     edition = WORKBUDDY_APPS[env.platform].get(proc.get("bundle") if env.platform == "macos" else name)
     if edition and any(WORKBUDDY_CLI in env.norm(a) for a in args[1:]):
         return edition
