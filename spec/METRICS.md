@@ -8,8 +8,8 @@ shared fixtures in `spec/fixtures/`.
 
 | Term | Meaning |
 | --- | --- |
-| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23), `minimaxCode` (MiniMax Code: the `mcode` CLI and the desktop app's local mode, 4.24). This is the append-only *source order*. |
-| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21; MiniMax Code: one per session of a runtime database, 4.24.) |
+| Source | `codex`, `claudeCode`, `claudeDesktop`, `deepseek` (display name **DSH**, DeepSeek Harness), `opencode`, `gemini` (Gemini CLI), `omp` (oh-my-pi), `antigravity` (Google Antigravity), `workbuddy` (Tencent WorkBuddy, China edition), `workbuddyAi` (WorkBuddy AI, international edition), `zcode` (ZCode), `kimi` (Kimi Code CLI), `grokBuild` (Grok Build), `pi` (Pi Coding Agent), `openclaw` (OpenClaw), `hermes` (Hermes Agent, Nous Research), `droid` (Factory Droid), `devin` (Devin CLI, Cognition), `qoder` (Qoder IDE, Alibaba), `qoderCli` (Qoder CLI), `codebuddyCode` (CodeBuddy Code, Tencent's CLI), `openbitfun` (OpenBitFun), `commandCode` (Command Code), `qianwenGo` (Qianwen Go, 千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS only, 4.23), `minimaxCode` (MiniMax Code: the `mcode` CLI and the desktop app's local mode, 4.24), then on macOS `almaSideChat`, `alma`, `almaTool` (4.25). This is the append-only *source order*. |
+| Agent | One transcript file. Agent id = absolute file path. Sub-agents have their own files and are separate agents. (OpenCode: one per session row, 4.5; Antigravity: one per conversation database, 4.8; OpenClaw: one per transcript window, 4.14; Hermes Agent: one per session id of a log folder, 4.15; Factory Droid: one per session transcript with its settings file, 4.16; Devin: one per session of a CLI database, 4.17; Qoder IDE: one per chat session of a database, 4.18; OpenBitFun: one per session, 4.21; MiniMax Code: one per session of a runtime database, 4.24. Alma: one per source and thread, 4.25.) |
 | Response | One model API call that produced a usage record. |
 | Phase | `generating` (a request is in flight), `tools` (model finished, waiting for tool results), `idle` |
 
@@ -46,6 +46,7 @@ from cumulative session counters (4.16).
 | Command Code (`cmd`, `cmdc`, `command-code`: interactive, `-p`, `cmd acp`; its VS Code extension) | `<home>/.commandcode/projects`, with `<home>` = `$HOME` when it is not blank (4.9 *Blank*; also on Windows), else `~`; no variable moves it (4.22) | a config folder or its `projects` folder: that `projects` folder |
 | Qianwen Go (千问 Go!: the Qianwen desktop app's local agent tasks; Windows and macOS) | the data root `qwen-agent` in the app's Chromium user data folder: Windows `%LOCALAPPDATA%\Qianwen\User Data\qwen-agent`, macOS `~/Library/Application Support/Qianwen/qwen-agent` (no `User Data` level); no variable moves it. Linux has no Qianwen app and no such source (4.23) | a folder named `projects` (compared case-insensitively): one account's `projects` folder; any other folder: a data root (4.23) |
 | MiniMax Code (`mcode`: interactive, `exec`, `acp`; the desktop app's local mode) | the database `<data>/v2/sqlite/runtime-state.sqlite` of the data folder `$MINIMAX_DATA_DIR`, else `$MAVIS_DATA_DIR`, else `~/.minimax`, and of every profile folder `~/.minimax-<profile>` (4.24) | a data folder, its `v2` folder or its `v2/sqlite` folder: one database (4.24) |
+| Alma (macOS) | `~/Library/Application Support/Alma/chat_threads.db` (4.25) | the folder containing the database |
 
 `~` is `HOME` on macOS and `%USERPROFILE%` on Windows. Claude Code and Claude Desktop share one root; each file is
 assigned to a source by its `entrypoint` field (section 4.1). Ordinary Claude Desktop chat conversations are not stored
@@ -76,10 +77,10 @@ response today, sub-agents not counted (4.21), and MiniMax Code its sessions wit
 ### 2.1 Location lists
 
 Every source group of the settings (DESIGN 5) has a *location list* (issue #45): Claude Code and Claude Desktop share
-one, every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
+one, the three Alma sources share one and every other source has its own. The lists are named `codex`, `claude`, `dsh`, `opencode`, `gemini`,
 `omp`, `antigravity`, `workbuddy`, `workbuddyAi`, `zcode`, `kimi`, `grokBuild`, `pi`, `openclaw`, `hermes`, `droid`,
 `devin`, `qoder`, `qoderCli`, `codebuddyCode`, `openbitfun`, `commandCode`, on Windows and macOS `qianwenGo`
-(Linux has no Qianwen Go, so its app has no such list), and `minimaxCode`.
+(Linux has no Qianwen Go, so its app has no such list), `minimaxCode` and on macOS `alma`.
 
 - **Entries.** An entry is either `automatic` — every root of the table's *Root* column, derived from the environment
   whenever roots are resolved, exactly as before lists existed (Codex: the sessions root and the agent-scoped Codex home
@@ -3158,6 +3159,33 @@ earlier version analyzed is read once more, and no other source is.
   `~/.minimax/v2/sqlite/runtime-state.sqlite` (confirmed on Windows 11 by the reporter of issue #119, 2026-12-19,
   whose measured speed and first-token latency matched the app's own within 3 %). The advisor's `details` were read
   from the code (`advisor-tool.ts`, `advisor-review-display.ts`) and from that reporter's desktop sample.
+
+### 4.25 Alma (macOS)
+
+A short read-only SQLite snapshot of `chat_threads.db`. The three sources share a location list and have separate
+switches. They do not signal a request in flight. Poll the database and WAL once per second. On change read
+the current day plus the maximum interval for live data, all dates for history. Compare responses by key and
+replace changed ones. History stores one contribution per source and thread, including timing in the identity.
+
+- **Chat.** Join `agent_op_trace_steps` to its operation and thread. For the chat surface, a `sideChat` object
+  or true in thread metadata selects **Alma Side Chat**, otherwise **Alma Chat**. Each finished `call_llm` or
+  `call_tool` with finish reason `stop`, `length` or `tool-calls` contributes once by step id. A provider
+  response id suppresses copies without changing the step key. A later cancellation does not undo a completed step. Ignore turn totals, including
+  `usage_records`. End at `created_at`. Use a positive `duration_ms` within 15 minutes for a language model step.
+  A tool step can include time spent running tools, so its duration alone cannot measure speed.
+- **Alma Tools.** Only separate `aux_usage_records` with purpose `tool`, by row id. Use `timestamp` and group
+  threadless calls together. These records do not identify the machine running the model. No duration by default.
+- **Usage.** Require nonnegative integer input and output with a positive sum. Cache reads and writes are parts
+  of input and reasoning is part of output. Strip the provider prefix through the first colon from the model.
+- **Optional OpenCodex timing.** With the automatic entry, tail complete lines of `~/.opencodex/usage.jsonl`
+  (last 16 MiB at live startup, full file for history). Only HTTP 200 with reported usage and client `unknown`
+  or `alma` qualify, once per request id. Require exact model, input and output counts and a unique match in
+  both directions across all three ledgers before filtering enabled sources. A signature with over 128 requests
+  starting or ending in one five-second bucket is too crowded for timing. Compare Unix millisecond starts within 5 s and ends within 2 s (proxy at most 250 ms later).
+  Tool execution can delay the step end, so allow longer delays when the start matches. With no start require
+  ends within 1 s. Use the matched timestamp, duration and in-range first output offset. Proxy lines alone
+  never contribute tokens or requests, including Codex and Herdr traffic. Timing arriving later updates the
+  original key without a new completion.
 
 ## 5. Reading files
 

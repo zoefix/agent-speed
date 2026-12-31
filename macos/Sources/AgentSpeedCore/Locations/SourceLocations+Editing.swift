@@ -112,6 +112,7 @@ extension SourceLocations {
             case .qoder: roots = (configuration.qoderAutomaticRoots ?? TranscriptLocations.defaultQoderRoots).map(\.locationKey)
             case .openbitfun:
                 roots = (configuration.openbitfunAutomaticRoots ?? TranscriptLocations.defaultOpenbitfunRoots).map(\.locationKey)
+            case .alma: roots = [LiveMonitor.defaultAlmaRoot.path]
             case .minimaxCode:
                 roots = (configuration.minimaxAutomaticRoots ?? TranscriptLocations.defaultMinimaxRoots).map(\.locationKey)
             default: roots = []

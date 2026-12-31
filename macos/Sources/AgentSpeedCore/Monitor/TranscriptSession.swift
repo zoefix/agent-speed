@@ -150,6 +150,7 @@ final class TranscriptSession {
     /// MiniMax Code's runtime databases, when that source is enabled (METRICS 4.24).
     let minimax: MinimaxSource?
     private var minimaxLinks: [String: String] = [:]
+    let alma: AlmaSource?
     /// Today's start of the last seed or rediscovery, for databases found while running.
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
@@ -199,6 +200,7 @@ final class TranscriptSession {
         qoder = configuration.readsQoder ? QoderSource(roots: configuration.resolvedQoderRoots) : nil
         openbitfun = configuration.readsOpenbitfun
             ? OpenBitFunSource(roots: configuration.resolvedOpenbitfunRoots, clock: clock) : nil
+        alma = AlmaSource(configuration, live: true)
         minimax = configuration.readsMinimax ? MinimaxSource(roots: configuration.resolvedMinimaxRoots) : nil
         modeContext = AgentModeContext(roots: roots.filter { $0.enabled && $0.readable }.map { ($0.family, $0.path) },
                                        geminiSettings: configuration.resolvedGeminiSettings)
@@ -210,7 +212,7 @@ final class TranscriptSession {
     var hasAvailableRoot: Bool {
         roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true
             || openclaw?.detected == true || hermes?.detected == true || devin?.detected == true || qoder?.detected == true
-            || openbitfun?.detected == true || minimax?.detected == true
+            || openbitfun?.detected == true || minimax?.detected == true || alma?.location.available == true
     }
 
     var watchedPaths: [String] {
@@ -467,6 +469,11 @@ final class TranscriptSession {
             summary.filesRead += minimax.filesRead
             summary.bytesRead += minimax.bytesRead
         }
+        if let alma {
+            apply(alma.poll(todayStartMs: todayStartMs, seed: true), source: .alma, live: false)
+            summary.filesDiscovered += alma.discovered
+            summary.filesRead += alma.discovered - alma.unreadable
+        }
         refreshModeContext()
         summary.partialHistory = partialHistory
         summary.durationMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
@@ -620,6 +627,11 @@ final class TranscriptSession {
         if let qoder { changed = apply(qoder.poll(deduper: &deduper), source: .qoder, live: true) || changed }
         if let openbitfun { changed = apply(openbitfun.poll(), source: .openbitfun, live: true) || changed }
         if let minimax { changed = apply(minimax.poll(deduper: &deduper), live: true) || changed }
+        if let alma {
+            let update = alma.poll(todayStartMs: todayStartMs, seed: false)
+            for key in alma.withdrawn { engine.withdrawLocalResponse(key) }
+            changed = apply(update, source: .alma, live: true) || changed
+        }
         var hot: [TrackedFile] = []
         for path in Array(hotFilePaths) {
             guard let file = files[path] else {
@@ -1017,6 +1029,7 @@ final class TranscriptSession {
         unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0)
             + (openclaw?.unreadableDatabaseCount ?? 0) + (hermes?.unreadableFileCount ?? 0) + (devin?.unreadableCount ?? 0)
             + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0) + (minimax?.unreadableCount ?? 0)
+            + (alma?.unreadable ?? 0)
     }
 
     /// Antigravity databases whose connection is open.
@@ -1055,6 +1068,11 @@ final class TranscriptSession {
         if let qoder { counts[.qoder] = qoder.activeSessionCount(todayStartMs: todayStartMs) }
         if let openbitfun { counts[.openbitfun] = openbitfun.activeSessionCount(todayStartMs: todayStartMs) }
         if let minimax { counts[.minimaxCode] = minimax.activeSessionCount(todayStartMs: todayStartMs) }
+        if let alma {
+            for state in alma.agents.values where (state.lastLineMs ?? 0) >= todayStartMs {
+                counts[state.source, default: 0] += 1
+            }
+        }
         return counts
     }
 
@@ -1204,7 +1222,7 @@ final class TranscriptSession {
         }
         for id in update.removedAgents { engine.removeAgent(id: id) }
         for (id, state) in update.agents {
-            if state.lastLineMs != nil, enabledSources.contains(source) {
+            if state.lastLineMs != nil, enabledSources.contains(state.source) {
                 engine.setAgent(EngineAgent(id: id, state: state,
                                             parentId: source == .qoder || source == .openbitfun ? parentLinks[id] : nil))
             } else {

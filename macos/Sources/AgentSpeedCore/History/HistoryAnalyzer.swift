@@ -101,6 +101,8 @@ final class HistoryAnalyzer {
     private let qoderPlanner = QoderHistoryPlanner()
     /// OpenBitFun's ledgers and sessions as last read by this analyser (METRICS 4.21 *History*).
     private let openbitfunPlanner = OpenBitFunHistoryPlanner()
+    private var almaConfiguration: MonitorConfiguration?
+    private var alma: AlmaSource?
     /// MiniMax Code's databases as last read by this analyser (METRICS 4.24 *History*).
     private let minimaxPlanner = MinimaxHistoryPlanner()
     /// Bumped whenever performance records are written.
@@ -229,6 +231,9 @@ final class HistoryAnalyzer {
         var qoder: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var openbitfun: [(entry: OpenBitFunHistoryEntry, previous: HistoryDatabase.Entry?)] = []
         var minimax: [MinimaxHistoryDatabase] = []
+        var alma: [SourceKind: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)]] = [:]
+        var almaUnreadable = 0
+        var almaSessions: Int { alma.values.reduce(0) { $0 + $1.count } }
 
         var minimaxSessions: Int { minimax.reduce(0) { $0 + $1.sessions.count } }
 
@@ -313,6 +318,30 @@ final class HistoryAnalyzer {
             }
             plan.discovered += openbitfunPlanner.discovered
             plan.openbitfun = planned.map { ($0, entries[$0.key]) }
+        }
+        if configuration != almaConfiguration {
+            almaConfiguration = configuration
+            alma = AlmaSource(configuration, live: false)
+        }
+        if let alma {
+            alma.refresh(since: nil)
+            plan.discovered += alma.discovered
+            plan.almaUnreadable = alma.unreadable
+            // A late response id can suppress the last step in another thread. Replace its old
+            // contribution (including keys and performance) only with explicit evidence of a copy.
+            for (key, source) in alma.duplicateSessions.sorted(by: { $0.key < $1.key }) {
+                guard let previous = entries[key], previous.size > 0 else { continue }
+                let empty = DevinHistoryEntry(key: key, records: [], size: 0, modified: 0, fileID: .min / 64)
+                plan.alma[source, default: []].append((empty, previous))
+            }
+            for entry in alma.history() {
+                guard let source = entry.records.first?.source else { continue }
+                let previous = entries[entry.key]
+                if let previous, !zoneChanged, previous.version == options.analysisVersion,
+                   previous.size == entry.size, previous.modified == entry.modified,
+                   !(repricing && previous.hasUnpriced) { continue }
+                plan.alma[source, default: []].append((entry, previous))
+            }
         }
         if configuration.readsMinimax {
             let version = options.analysisVersion
@@ -557,27 +586,29 @@ final class HistoryAnalyzer {
         let repricing = !entries.isEmpty && storedPriceVersion != priceVersion
         let plan = try plan(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing)
         report.filesDiscovered = plan.discovered
+        report.filesUnreadable += plan.almaUnreadable
         let sessions = plan.opencode.flatMap(\.sessions)
         var state = Progress(filesTotal: plan.files.count + sessions.count + plan.zcode.count + plan.openclawWindows
                                 + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count
-                                + plan.minimaxSessions,
+                                + plan.minimaxSessions + plan.almaSessions,
                              bytesTotal: plan.bytes)
         progress(state)
         func elapsedMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
 
         if plan.files.isEmpty && sessions.isEmpty && plan.zcode.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
-            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty {
+            && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty && plan.alma.isEmpty {
             try finish(plan: plan, zone: zone, priceVersion: priceVersion)
             report.durationMs = elapsedMs()
             return report
         }
 
         var deduper = Deduper.hashed()
-        let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
+        var replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
             + plan.openclaw.flatMap { $0.windows.compactMap(\.previous?.id) } + plan.hermes.compactMap(\.previous?.id)
             + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id)
             + plan.openbitfun.compactMap(\.previous?.id)
             + plan.minimax.flatMap { database in database.sessions.compactMap { entries[database.path + "#" + $0.id]?.id } })
+        for entries in plan.alma.values { replaced.formUnion(entries.compactMap(\.previous?.id)) }
         try database.loadKeys(excluding: replaced, into: &deduper)
         var labeler = DayLabeler(timeZone: options.timeZone)
         var pending: [(path: String, entry: HistoryDatabase.Entry, keys: [UInt64])] = []
@@ -829,9 +860,12 @@ final class HistoryAnalyzer {
             }
         }
 
-        // Devin and Qoder IDE: one entry per session of a database (METRICS 4.17, 4.18).
-        for (source, family, sessions) in [(SourceKind.devin, Self.devinFamily, plan.devin), (.qoder, Self.qoderFamily, plan.qoder)]
-        where !report.cancelled {
+        // One entry per session of a database (METRICS 4.17, 4.18, 4.25).
+        var groups = [(SourceKind.devin, Self.devinFamily, plan.devin), (.qoder, Self.qoderFamily, plan.qoder)]
+        for kind in TranscriptFolder.alma.sources {
+            if let sessions = plan.alma[kind] { groups.append((kind, kind.rawValue, sessions)) }
+        }
+        for (source, family, sessions) in groups where !report.cancelled {
             for (planned, previous) in sessions {
                 if isCancelled() { report.cancelled = true; break }
                 let records = planned.records.filter { deduper.claim($0.key, for: planned.fileID) != .otherFile }

@@ -122,6 +122,12 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
 | Qianwen Go (千问 Go!, the desktop app's local tasks; Windows and macOS) | `qwen-agent` in the app's data folder (Windows `%LOCALAPPDATA%\Qianwen\User Data`, macOS `~/Library/Application Support/Qianwen`), or one account's `projects` folder |
 | MiniMax Code (`mcode` CLI and the desktop app's local mode) | `~/.minimax/v2/sqlite/runtime-state.sqlite` (Windows `%USERPROFILE%\.minimax`; or `$MINIMAX_DATA_DIR`, `$MAVIS_DATA_DIR`) and every profile folder `~/.minimax-<profile>` |
+| Alma Side Chat, Alma Chat and Alma Tools (macOS) | `~/Library/Application Support/Alma/chat_threads.db` |
+
+**Alma on macOS** updates after each completed model call. Choose the three sources separately in Data Sources
+and click a dashboard row to see its history. Speed uses completed intervals, so a short burst can appear after
+the text arrives. At the automatic location, matching timing metadata from `~/.opencodex/usage.jsonl` can separate
+a model request from tool execution. Unmatched tool calls contribute tokens only. [Counting rules](spec/METRICS.md#425-alma-macos).
 
 **OpenAI Skydive on Windows** appears under Codex in Sources. Select Skydive to chart commands, active time and estimated cost. Choose a day to view, sort and export hourly or minute details as CSV. Daily totals remain after the local events expire. Estimates from [local events](spec/METRICS.md#13-skydive-commands-windows) contribute to Codex costs today, in Usage History and in the local weekly quota estimate. The taskbar, orbs, boards and share cards also include these costs. Choose the speed and price per 1,000 credits in **Settings → Data Sources → Codex · Skydive**. Silent listening may be missing. Actual charges depend on your plan and credits.
 

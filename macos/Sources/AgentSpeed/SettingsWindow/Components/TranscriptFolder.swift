@@ -48,6 +48,7 @@ extension TranscriptFolder {
         case .commandCode: [LiveMonitor.defaultCommandCodeRoot]
         case .qianwenGo: [LiveMonitor.defaultQianwenGoRoot]
         case .minimaxCode: LiveMonitor.defaultMinimaxRoots
+        case .alma: [LiveMonitor.defaultAlmaRoot]
         }
     }
 
@@ -79,6 +80,7 @@ extension TranscriptFolder {
         case .commandCode: "mac.settings.sources.chooseCommandCode"
         case .qianwenGo: "mac.settings.sources.chooseQianwenGo"
         case .minimaxCode: "mac.settings.sources.chooseMinimaxCode"
+        case .alma: "mac.settings.sources.chooseAlma"
         }
     }
 
@@ -109,6 +111,7 @@ extension TranscriptFolder {
         case .commandCode: "settings.sources.commandCodeHint"
         case .qianwenGo: "settings.sources.qianwenGoHint"
         case .minimaxCode: "settings.sources.minimaxCodeHint"
+        case .alma: "settings.sources.almaHint"
         }
     }
 
@@ -156,7 +159,7 @@ extension TranscriptFolder {
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found
         case .codex, .claude, .dsh, .opencode, .gemini, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .hermes, .droid,
-             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode, .qianwenGo:
+             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode, .qianwenGo, .alma:
             return defaultURLs
         }
     }
@@ -169,6 +172,7 @@ extension TranscriptFolder {
     /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE and MiniMax Code the
     /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24).
     func locationExists(_ url: URL) -> Bool {
+        if self == .alma { return LiveMonitor.almaLocationExists(url) }
         if self == .devin { return LiveMonitor.devinLocationExists(url) }
         if self == .qoder { return LiveMonitor.qoderLocationExists(url) }
         if self == .openbitfun { return LiveMonitor.openbitfunLocationExists(url) }

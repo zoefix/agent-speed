@@ -231,7 +231,7 @@ enum PreviewData {
             case .deepseek: source.available = false
             case .claudeDesktop: source.enabled = false
             case .codex, .claudeCode, .opencode, .gemini, .omp, .antigravity, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .pi, .openclaw, .hermes, .droid, .devin, .qoder, .qoderCli,
-                 .codebuddyCode, .openbitfun, .commandCode, .qianwenGo, .minimaxCode: return source
+                 .codebuddyCode, .openbitfun, .commandCode, .qianwenGo, .minimaxCode, .almaSideChat, .alma, .almaTool: return source
             }
             source.sessionCount = 0
             source.live = .zero
@@ -305,6 +305,7 @@ enum PreviewData {
         case .commandCode: 4
         case .qianwenGo: 3
         case .minimaxCode: 3
+        case .alma: 0
         }
     }
 }

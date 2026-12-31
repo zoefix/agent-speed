@@ -1,5 +1,35 @@
 {
   "_comment": "macOS-only UI strings. Every key needs zh-Hant, zh-Hans, en and ja. Run macos/scripts/sync-strings.py after editing.",
+  "source.almaSideChat": {
+    "zh-Hant": "Alma 側聊",
+    "zh-Hans": "Alma 旁聊",
+    "en": "Alma Side Chat",
+    "ja": "Alma サイドチャット"
+  },
+  "source.alma": {
+    "zh-Hant": "Alma 聊天",
+    "zh-Hans": "Alma 聊天",
+    "en": "Alma Chat",
+    "ja": "Alma チャット"
+  },
+  "source.almaTool": {
+    "zh-Hant": "Alma 工具",
+    "zh-Hans": "Alma 工具",
+    "en": "Alma Tools",
+    "ja": "Alma ツール"
+  },
+  "mac.settings.sources.chooseAlma": {
+    "zh-Hant": "選擇含有 chat_threads.db 的 Alma 資料夾",
+    "zh-Hans": "选择包含 chat_threads.db 的 Alma 文件夹",
+    "en": "Choose the Alma folder containing chat_threads.db",
+    "ja": "chat_threads.db がある Alma フォルダを選択"
+  },
+  "settings.sources.almaHint": {
+    "zh-Hant": "以唯讀方式讀取 chat_threads.db。每步完成後更新用量和平均速度。工具等待時間無法分離時只計用量。預設位置也會比對 ~/.opencodex/usage.jsonl 來補足計時。",
+    "zh-Hans": "只读访问 chat_threads.db。每步完成后更新用量和平均速度。无法排除工具等待时间时只计用量。默认位置还会比对 ~/.opencodex/usage.jsonl 补充计时。",
+    "en": "Reads chat_threads.db in read-only mode. Usage and average speed update after each step. When tool wait time cannot be separated, only usage counts. The default location also checks ~/.opencodex/usage.jsonl for matching timings.",
+    "ja": "chat_threads.db を読み取り専用で開き、各ステップの完了後に使用量と平均速度を更新します。ツールの待ち時間を分離できない場合は使用量のみ集計します。既定の場所では ~/.opencodex/usage.jsonl も照合して時間を補います。"
+  },
   "mac.launchAtLogin.requiresApproval": {
     "zh-Hant": "請在「系統設定」›「一般」›「登入項目」中允許 Agent Speed。",
     "zh-Hans": "请在“系统设置”›“通用”›“登录项”中允许 Agent Speed。",

@@ -42,6 +42,9 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case qianwenGo
     /// MiniMax Code (`mcode` and the desktop app's local mode): its runtime database, one agent per session.
     case minimaxCode
+    case almaSideChat
+    case alma
+    case almaTool
 
     public var id: String { rawValue }
 }
@@ -467,6 +470,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
     var openbitfunAutomaticRoots: [OpenBitFunRoot]?
     /// Tests: MiniMax Code's automatic roots (its data folder and profile folders), instead of the process's own.
     var minimaxAutomaticRoots: [MinimaxRoot]?
+    var almaHome: URL?
 
     /// `locations`, with each named URL as that source's only user location (`[path]`, no automatic entry): the
     /// one-folder form tests and the probe use.
