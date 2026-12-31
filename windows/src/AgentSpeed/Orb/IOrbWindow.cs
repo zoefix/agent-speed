@@ -6,6 +6,7 @@ using AgentSpeed.Orb.Render;
 using AgentSpeed.Presentation.Heat;
 using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Orb;
+using AgentSpeed.Tuck;
 
 namespace AgentSpeed.Orb;
 
@@ -105,13 +106,25 @@ internal interface IOrbWindow
 
     bool IsVisible { get; }
 
-    /// <summary>Hide when idle took the orb off the screen (DESIGN 2); it keeps its place and its feed.</summary>
+    /// <summary>
+    /// Off the desktop: hidden while idle, or in its edge handle or on the way there (DESIGN 2). The orb keeps its place and
+    /// its feed.
+    /// </summary>
     bool IsAway { get; }
 
-    /// <summary>Raised when the orb leaves the screen or comes back (<see cref="IsAway"/>).</summary>
+    /// <summary>Raised when the orb leaves the desktop or comes back (<see cref="IsAway"/>).</summary>
     event EventHandler? AwayChanged;
 
-    /// <summary>The window's opacity (the unavailable dim, the idle fade or hide); name plates follow it.</summary>
+    /// <summary>Tucks the orb into a handle at the screen edge it rests docked to (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    EdgeTuck Tuck { get; }
+
+    /// <summary>The edge the last drag chose (its position record's <c>tuckEdge</c>); null: none, the orb's place tells.</summary>
+    OrbEdge? TuckEdge { get; set; }
+
+    /// <summary>Works out again where the orb tucks (its display's usable area may have changed).</summary>
+    void RefreshTuck();
+
+    /// <summary>The window's opacity (the unavailable dim, the idle fade or hide, the way into its handle); name plates follow it.</summary>
     double Opacity { get; }
 
     /// <summary>Raised when <see cref="Opacity"/> changes (every frame of a fade).</summary>

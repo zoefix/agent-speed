@@ -99,6 +99,9 @@ internal static class MenuBuilder
             case MenuAction.SetOrbClickThrough a:
                 commands.SetOrbClickThrough(a.OrbId, a.On);
                 break;
+            case MenuAction.SetOrbTuckAtEdge a:
+                commands.SetOrbTuckAtEdge(a.OrbId, a.On);
+                break;
             case MenuAction.SetOrbVisible a:
                 commands.SetOrbVisible(a.OrbId, a.Visible);
                 break;
@@ -152,6 +155,9 @@ internal static class MenuBuilder
                 break;
             case MenuAction.SetBoardClickThrough a:
                 commands.SetBoardClickThrough(a.BoardId, a.On);
+                break;
+            case MenuAction.SetBoardTuckAtEdge a:
+                commands.SetBoardTuckAtEdge(a.BoardId, a.On);
                 break;
             case MenuAction.AddBoard a:
                 commands.AddBoard(a.FromId);

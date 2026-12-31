@@ -21,6 +21,7 @@ using AgentSpeed.Presentation.Settings;
 using AgentSpeed.Presentation.Settings.Orbs;
 using AgentSpeed.Presentation.Perf;
 using AgentSpeed.Presentation.Titles;
+using AgentSpeed.Presentation.Tuck;
 using AgentSpeed.Services;
 using AgentSpeed.Theme;
 using AgentSpeed.Titles;
@@ -83,6 +84,7 @@ internal sealed partial class OrbManager : IDisposable
     private string? _preferred;
     private uint _seed = 1;
     private bool _platesDirty;
+    private string? _highlighted;
     private SourceAvailability? _availability;
     private TrafficSnapshot _traffic = TrafficSnapshot.Off;
 
@@ -126,6 +128,7 @@ internal sealed partial class OrbManager : IDisposable
         foreach (var entry in _entries.Values)
         {
             entry.Window.Surface.Locked = _locked;
+            entry.Window.Tuck.RefreshHandle();
         }
     });
 
@@ -157,6 +160,7 @@ internal sealed partial class OrbManager : IDisposable
         foreach (var entry in _entries.Values)
         {
             entry.Window.Surface.Locked = _locked || CompositorTicker.DisplayOff;
+            entry.Window.Tuck.RefreshHandle();
         }
     }
 
@@ -231,6 +235,7 @@ internal sealed partial class OrbManager : IDisposable
 
         var settings = Settings;
         var document = settings.Orbs;
+        var docked = document;
         var previous = _known;
         _known = document;
         var visible = settings.ShowOrbs ? document.Orbs.Where(o => o.Visible).ToArray() : [];
@@ -264,6 +269,11 @@ internal sealed partial class OrbManager : IDisposable
                 {
                     resourced.Add(orb.Id);
                 }
+
+                if (orb.TuckAtEdge && Math.Abs(entry.Definition.Footprint - orb.Footprint) > 0.01 && entry.Window.HasCenter)
+                {
+                    docked = OrbArrangement.KeepDocked(docked, Displays(), orb.Id, entry.Target ?? entry.Window.Center, entry.Definition.Footprint);
+                }
             }
 
             entry.Definition = orb;
@@ -293,6 +303,12 @@ internal sealed partial class OrbManager : IDisposable
             }
         }
 
+        if (!ReferenceEquals(docked, document))
+        {
+            Commit(docked);
+        }
+
+        HoldOrbsOut();
         PositionAll(created);
 
         _started = true;
@@ -439,14 +455,71 @@ internal sealed partial class OrbManager : IDisposable
         _clock.RefreshDisplay();
         PositionAll([]);
         ResolvePlates();
+        RefreshTucks();
     }
 
-    /// <summary>Rings one orb on the desktop while its Settings row is hovered, selected or focused (null: none).</summary>
+    /// <summary>An orb on the desktop tucks into the screen edges.</summary>
+    public bool Tucks => _entries.Values.Any(e => e.Definition.TuckAtEdge);
+
+    /// <summary>
+    /// The displays' usable areas changed (the taskbar moved, grew or hides itself): the orbs go with their edges. Their
+    /// stored positions stay, so they come back with the old areas.
+    /// </summary>
+    public void OnWorkAreaChanged()
+    {
+        PositionAll([], store: false);
+        ResolvePlates();
+        RefreshTucks();
+    }
+
+    private void RefreshTucks()
+    {
+        foreach (var entry in _entries.Values)
+        {
+            entry.Window.RefreshTuck();
+        }
+    }
+
+    /// <summary>
+    /// Rings one orb on the desktop while its Settings row is hovered, selected or focused (null: none); an orb in its edge
+    /// handle comes out for it.
+    /// </summary>
     public void Highlight(string? orbId)
     {
+        _highlighted = orbId;
         foreach (var (id, entry) in _entries)
         {
             entry.Window.Surface.Highlighted = id == orbId;
+        }
+
+        HoldOrbsOut();
+    }
+
+    /// <summary>An orb's menu opened or closed: the orb stays out of its edge handle meanwhile (DESIGN 2, <i>Tuck into the edge</i>).</summary>
+    public void HoldForMenu(string orbId, bool open)
+    {
+        if (_entries.TryGetValue(orbId, out var entry))
+        {
+            entry.Window.Tuck.Hold(EdgeTuckHold.Menu, open);
+        }
+    }
+
+    /// <summary>The ring from Settings and the undo chip bring their orb out of its edge handle and keep it out.</summary>
+    private void HoldOrbsOut()
+    {
+        foreach (var (id, entry) in _entries)
+        {
+            entry.Window.Tuck.Hold(EdgeTuckHold.Highlight, id == _highlighted);
+            entry.Window.Tuck.Hold(EdgeTuckHold.Undo, id == PendingUndo?.AnchorId);
+        }
+    }
+
+    /// <summary>An orb stays out while its source chip, or its name plate with the chip folded in, shows.</summary>
+    private void HoldForChip(string? orbId)
+    {
+        foreach (var (id, entry) in _entries)
+        {
+            entry.Window.Tuck.Hold(EdgeTuckHold.Card, id == orbId && !entry.Window.IsAway && (_plates.Owns(id) || ChipApplies(entry)));
         }
     }
 
@@ -669,6 +742,7 @@ internal sealed partial class OrbManager : IDisposable
         window.DragReleased += (_, raw) => OnDragReleased(orb.Id, raw);
         window.UnitToggleRequested += (_, _) => ToggleUnit(orb.Id);
         window.AwayChanged += (_, _) => RefreshChip();
+        window.Tuck.Label = () => HandleLabel(entry);
         window.SetUnitHint(_loc["orbs.unit.toggleHint"]);
         SetActions(window, orb.Id);
         _entries[orb.Id] = entry;
@@ -733,7 +807,7 @@ internal sealed partial class OrbManager : IDisposable
             _theme.HighContrast, !_theme.TransparencyEnabled, orb.Opacity, settings.ResponsePulses, settings.CelebratePeaks,
             orb.EffectiveRedline(settings.Metric, settings), texts, sources, unavailable);
         var options = new OrbWindowOptions(orb.AlwaysOnTop, orb.ClickThrough, orb.FadeWhenIdle, orb.HideWhenIdle, entry.Feed.IsUnavailable,
-            _theme.ReduceMotion);
+            _theme.ReduceMotion, orb.TuckAtEdge);
         if (entry.Config is { } last && last with { Sources = null } == config with { Sources = null }
             && (last.Sources ?? []).SequenceEqual(config.Sources ?? []) && (last.Sources is null) == (config.Sources is null) && entry.Options == options)
         {
@@ -809,6 +883,7 @@ internal sealed partial class OrbManager : IDisposable
         surface.SetIdentity(orb.TrackedSources?.ToArray(), UnavailableOf(entry));
         entry.Window.SetDimmed(unavailableTitle is not null);
         entry.Window.NoteActivity(feed.Tier != SpeedTier.Idle);
+        entry.Window.Tuck.SetReading(EdgeHandleReading.Of(feed.Tier, HeatMath.Heat(feed.Value, feed.Redline)));
 
         var name = OrbNaming.DisplayName(orb, _loc, HostChoices);
         string accessible;
@@ -855,6 +930,14 @@ internal sealed partial class OrbManager : IDisposable
         }
     }
 
+    /// <summary>What screen readers say for an orb's edge handle (DESIGN 7): a single orb of all sources is named after the app.</summary>
+    private string HandleLabel(Entry entry)
+    {
+        var orb = entry.Definition;
+        var name = Settings.Orbs.Orbs.Length == 1 && orb.TrackedSources is null ? _loc["app.name"] : OrbNaming.DisplayName(orb, _loc, HostChoices);
+        return _loc.Format("a11y.tuck.handle", name, SpeedFormat.Speed(entry.Feed.Value));
+    }
+
     private void TickFeeds()
     {
         var now = _speed.Now;
@@ -894,7 +977,7 @@ internal sealed partial class OrbManager : IDisposable
     private static IReadOnlyList<OrbDisplay> Displays() =>
         Monitors.All().Select(m => new OrbDisplay(m.Key, m.WorkRect, m.Scale, m.IsPrimary)).ToArray();
 
-    private void PositionAll(IReadOnlyCollection<string> fresh)
+    private void PositionAll(IReadOnlyCollection<string> fresh, bool store = true)
     {
         if (_entries.Count == 0)
         {
@@ -910,6 +993,7 @@ internal sealed partial class OrbManager : IDisposable
                 continue;
             }
 
+            entry.Window.TuckEdge = result.Document.RecordFor(result.Arrangement, id)?.TuckEdge;
             entry.Target = location.Center;
             if (fresh.Contains(id) || !entry.Window.HasCenter || entry.Silent)
             {
@@ -935,7 +1019,7 @@ internal sealed partial class OrbManager : IDisposable
             entry.Silent = false;
         }
 
-        if (!ReferenceEquals(result.Document, Settings.Orbs) && !result.Document.Equals(Settings.Orbs))
+        if (store && !ReferenceEquals(result.Document, Settings.Orbs) && !result.Document.Equals(Settings.Orbs))
         {
             Commit(result.Document);
         }
@@ -1033,11 +1117,13 @@ internal sealed partial class OrbManager : IDisposable
 
         var target = OrbArrangement.Release(Settings.Orbs, Displays(), Centers, id, raw);
         var center = target?.Center ?? raw;
+        var edge = OrbArrangement.ChosenEdge(Displays(), entry.Definition.Footprint / 2, raw, center);
         entry.Target = center;
+        entry.Window.TuckEdge = edge;
         entry.Window.AnimateTo(center, done: () =>
         {
             entry.Target = entry.Window.Center;
-            Commit(OrbArrangement.Commit(Settings.Orbs, Displays(), id, entry.Window.Center));
+            Commit(OrbArrangement.Commit(Settings.Orbs, Displays(), id, entry.Window.Center, edge));
             ResolvePlates();
             LandChip(entry);
             RefreshChip();
@@ -1181,6 +1267,7 @@ internal sealed partial class OrbManager : IDisposable
 
         // While a name plate shows, the chip is folded into it instead of drawn as a second capsule.
         _plates.Fold(id);
+        HoldForChip(id);
         if (id is null || _plates.Owns(id) || !_entries.TryGetValue(id, out var entry) || entry.Window.IsAway || !ChipApplies(entry))
         {
             if (_hoverOrb is null && (_chipOrb is null || DateTime.UtcNow >= _chipUntil))
@@ -1251,6 +1338,7 @@ internal sealed partial class OrbManager : IDisposable
     private void SetUndo(OrbUndo? undo)
     {
         PendingUndo = undo;
+        HoldOrbsOut();
         UndoChanged?.Invoke(this, EventArgs.Empty);
         if (undo is null)
         {

@@ -315,6 +315,9 @@ internal sealed class GpuOrbSurface : IOrbSurface, IOrbFrameClient, IDisposable
     /// <summary>Asks for a frame now (window motion started).</summary>
     public void Kick() => _clock.Kick(this);
 
+    /// <summary>Moves the orb's picture on the compositor (<see cref="CompositionSurface.SetMotion"/>).</summary>
+    public void SetMotion(RectD? canvas, double opacity) => (_surface ??= new CompositionSurface(Hwnd)).SetMotion(_device, canvas, opacity);
+
     /// <summary>
     /// Whether a canvas point (DIP from the window's top-left) is on the unit's hit area (DESIGN 9 Switching): the unit text,
     /// or the value without a unit line (<c>minimal</c>, orbs below 96 DIP), grown to at least 44 × 20 and clipped to the disc.

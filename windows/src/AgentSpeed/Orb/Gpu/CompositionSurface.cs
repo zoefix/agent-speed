@@ -1,3 +1,6 @@
+using System.Numerics;
+using AgentSpeed.App;
+using AgentSpeed.Presentation.Layout;
 using SharpGen.Runtime;
 using Vortice.Direct3D11;
 using Vortice.DirectComposition;
@@ -31,6 +34,8 @@ internal sealed class CompositionSurface : IDisposable
     private IDCompositionVisual? _visual;
     private IDXGISwapChain1? _swapChain;
     private ID3D11RenderTargetView? _view;
+    private IDCompositionEffectGroup? _fade;
+    private (RectD? Canvas, double Opacity) _motion = (null, 1);
     private int _generation = -1;
 
     public CompositionSurface(nint hwnd)
@@ -103,6 +108,65 @@ internal sealed class CompositionSurface : IDisposable
         return result.Success ? PresentResult.Shown : PresentResult.Lost;
     }
 
+    /// <summary>
+    /// Lets the compositor draw the window's last frame scaled and moved to <paramref name="canvas"/> (the window's pixels;
+    /// null: in place) and at <paramref name="opacity"/>, without a new one: the way into its edge handle and out of it
+    /// (DESIGN 2, <i>Tuck into the edge</i>).
+    /// </summary>
+    public void SetMotion(GpuDevice device, RectD? canvas, double opacity)
+    {
+        if (_motion == (canvas, opacity))
+        {
+            return;
+        }
+
+        _motion = (canvas, opacity);
+        if (_visual is not { } visual || _generation != device.Generation || device.IsLost)
+        {
+            // Applied when the next frame makes the visual.
+            return;
+        }
+
+        try
+        {
+            ApplyMotion(device.Current.Composition, visual);
+            device.Current.Composition.Commit();
+        }
+        catch (SharpGenException ex)
+        {
+            AppLog.Warn("The compositor did not take a window's motion.", ex);
+        }
+    }
+
+    private void ApplyMotion(IDCompositionDevice composition, IDCompositionVisual visual)
+    {
+        if (_motion is (null, 1))
+        {
+            if (_fade is not null)
+            {
+                visual.SetTransform(Matrix3x2.Identity);
+                visual.SetEffect(null!);
+                _fade.Dispose();
+                _fade = null;
+            }
+
+            return;
+        }
+
+        if (_fade is null)
+        {
+            // Nearest neighbor is the default; a scaled picture needs smoothing.
+            visual.SetBitmapInterpolationMode(BitmapInterpolationMode.Linear);
+            _fade = composition.CreateEffectGroup();
+            visual.SetEffect(_fade);
+        }
+
+        visual.SetTransform(_motion.Canvas is { } canvas
+            ? new Matrix3x2((float)(canvas.Width / Width), 0, 0, (float)(canvas.Height / Height), (float)canvas.X, (float)canvas.Y)
+            : Matrix3x2.Identity);
+        _fade.SetOpacity((float)_motion.Opacity);
+    }
+
     private void Create(GpuDevice device, int width, int height)
     {
         var r = device.Current;
@@ -135,9 +199,10 @@ internal sealed class CompositionSurface : IDisposable
         _visual = r.Composition.CreateVisual();
         _visual.SetContent(_swapChain).CheckError();
         _target.SetRoot(_visual).CheckError();
-        r.Composition.Commit().CheckError();
         Width = width;
         Height = height;
+        ApplyMotion(r.Composition, _visual);
+        r.Composition.Commit().CheckError();
         _generation = device.Generation;
     }
 
@@ -145,6 +210,8 @@ internal sealed class CompositionSurface : IDisposable
     {
         _view?.Dispose();
         _view = null;
+        _fade?.Dispose();
+        _fade = null;
         _visual?.Dispose();
         _visual = null;
         _target?.Dispose();

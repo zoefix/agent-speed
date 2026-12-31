@@ -79,6 +79,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     private TaskbarWidget? _taskbar;
     private HoverTooltip? _tooltip;
     private MenuHost? _menu;
+    private (System.Windows.Controls.ContextMenu Menu, Action<bool> Hold)? _heldMenu;
     private OrbClock? _orbClock;
     private OrbManager? _orbs;
     private DevCapture? _capture;
@@ -94,6 +95,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
     private bool _updateDoneShown;
     private DispatcherTimer? _dashboardTimer;
     private bool _dashboardDirty;
+    private bool _workAreaQueued;
     private bool _tooltipShown;
     private long _lastSettingsLiveUpdate;
     private bool _started;
@@ -166,6 +168,7 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         _shell = new ShellMessageWindow();
         _shell.TaskbarCreated += (_, _) => _taskbar?.Reembed();
         _shell.DisplayChanged += (_, _) => OnDisplayChanged();
+        _shell.WorkAreaChanged += (_, _) => OnWorkAreaChanged();
         _shell.SettingChanged += (_, area) => OnSystemSettingChanged(area);
         _shell.SessionEnding += (_, _) => Quit();
         _app.SessionEnding += (_, _) => Quit();
@@ -1546,6 +1549,29 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         _dashboard?.Dismiss();
     }
 
+    /// <summary>
+    /// A window that tucks into a screen edge has to follow it at once, and the others keep clear of it. Windows tells each
+    /// display's usable area on its own: a burst moves them once.
+    /// </summary>
+    private void OnWorkAreaChanged()
+    {
+        if (_workAreaQueued)
+        {
+            return;
+        }
+
+        _workAreaQueued = true;
+        _ui.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _workAreaQueued = false;
+            if (_orbs?.Tucks == true || _boards?.Tucks == true)
+            {
+                _orbs?.OnWorkAreaChanged();
+                _boards?.OnWorkAreaChanged();
+            }
+        });
+    }
+
     private void OnSystemSettingChanged(string? area)
     {
         _theme.QueueRefresh();
@@ -1722,7 +1748,31 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
         if (OrbMenu.Build(this, orbId, Settings, SourceAvailability.From(_speed.Snapshot.Sources), _loc, SourceTrafficAvailable,
                 _remoteHosts?.MenuStates(_loc)) is { } menu)
         {
-            _menu.Show(menu);
+            ShowHeld(menu, open => _orbs?.HoldForMenu(orbId, open));
+        }
+    }
+
+    /// <summary>Shows the menu of an orb or a board, which stays out of its edge handle until the menu closes.</summary>
+    private void ShowHeld(System.Windows.Controls.ContextMenu menu, Action<bool> hold)
+    {
+        // A menu that was still open tells only later that it closed.
+        _heldMenu?.Hold(false);
+        _heldMenu = (menu, hold);
+        hold(true);
+        menu.Closed += (_, _) => ReleaseHeld(menu);
+        _menu?.Show(menu);
+        if (!menu.IsOpen)
+        {
+            ReleaseHeld(menu);
+        }
+    }
+
+    private void ReleaseHeld(System.Windows.Controls.ContextMenu menu)
+    {
+        if (_heldMenu is { } held && held.Menu == menu)
+        {
+            _heldMenu = null;
+            held.Hold(false);
         }
     }
 
