@@ -460,7 +460,8 @@ TEST(CodexHomes, TheHistoryKeepsTheNameItHasStored) {
 // A home's archive is no second home, so the names of one home are not compared.
 TEST(CodexHomes, TheArchiveOfOneHomeIsNoSecondHome) {
     const Tree tree;
-    const auto sessions = kStore + "/" + rollout("a"), archived = "home/.codex/archived_sessions/rollout-2026-12-01T08-00-00-a.jsonl";
+    const auto sessions = kStore + "/" + rollout("a");
+    const std::string archived = "home/.codex/archived_sessions/rollout-2026-12-01T08-00-00-a.jsonl";
     tree.write(sessions, {header("s"), response("r-1", 1, 10)});
     tree.hardLink(archived, sessions);
     auto store = history::Store::open(tree.store());
