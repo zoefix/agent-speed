@@ -13,12 +13,20 @@ using AgentSpeed.Presentation.Settings;
 namespace AgentSpeed.Taskbar;
 
 /// <summary>
-/// Draws the taskbar widget (DESIGN section 3) with WPF into a premultiplied BGRA buffer. Runs on the taskbar
-/// thread; every WPF object here belongs to that thread.
+/// Draws the taskbar widget (DESIGN section 3) with WPF into a premultiplied BGRA buffer. Its measures are DIPs at the
+/// standard size; the <c>scale</c> it is given is pixels per such DIP and already holds the size setting's factor, so text
+/// is always rasterized at its final size. Runs on the taskbar thread; every WPF object here belongs to that thread.
 /// </summary>
 internal sealed class TaskbarRenderer
 {
     private const double ValueSize = 15;
+
+    /// <summary>A two-line block across the taskbar: two lines as tall as their text size, a pitch apart.</summary>
+    private const double BlockSize = TaskbarTrafficText.Pitch + TaskbarTrafficText.TextSize;
+
+    /// <summary>The value's usual widest form, so the size on a vertical taskbar never follows the digits.</summary>
+    private const string WidestValue = BarIntelligenceBlock.WidestNumber;
+
     private const double UnitSize = 11;
     private const double GlyphStroke = 1.75;
     private const double Padding = 8;
@@ -116,6 +124,68 @@ internal sealed class TaskbarRenderer
     }
 
     /// <summary>
+    /// What the content takes across the taskbar (DIPs at the standard size), which limits the size setting's factor
+    /// (DESIGN 3, Size): its tallest part, or on a vertical taskbar its widest, a block without its gap.
+    /// </summary>
+    public double Extent(TaskbarState state, bool vertical)
+    {
+        if (state.Mode == BarDisplayMode.GlyphOnly)
+        {
+            return GlyphSize;
+        }
+
+        if (!vertical)
+        {
+            var hasBlock = state.SkydiveRate is not null || ShowsSecondary(state) || ShowsTraffic(state) || ShowsSystemUsage(state)
+                || ShowsIntelligence(state) || ShowsQuota(state);
+            return hasBlock ? BlockSize : ValueSize;
+        }
+
+        // Widths in DIPs are the same at every scale, so the caches keep theirs.
+        var (primary, secondary) = Palette(state);
+        var scale = _cacheScale > 0 ? _cacheScale : 1;
+        EnsureCache(scale, primary, secondary, state);
+        var extent = TabularWidth(WidestValue, 0);
+        void Fit(double width) => extent = Math.Max(extent, width);
+        if (state.ShowUnit && _unit is not null)
+        {
+            Fit(_unit.WidthIncludingTrailingWhitespace);
+        }
+
+        if (_skydiveRate is not null)
+        {
+            Fit(SkydiveWidth);
+        }
+
+        if (ShowsSecondary(state))
+        {
+            Fit(_secondary.Width(state.Secondary!, 0, scale, primary, secondary) - TaskbarSecondaryText.Gap);
+        }
+
+        if (ShowsTraffic(state))
+        {
+            Fit(_traffic.Width(state.Traffic!, scale, primary, secondary) - TaskbarTrafficText.Gap);
+        }
+
+        if (ShowsSystemUsage(state))
+        {
+            Fit(_systemUsage.Width(state.SystemUsage!, scale, primary, secondary, state.HighContrast, state.TaskbarDark) - TaskbarSystemUsageText.Gap);
+        }
+
+        if (ShowsIntelligence(state))
+        {
+            Fit(_intelligence.Width(state.Intelligence!, scale, primary, secondary, state.HighContrast) - TaskbarIntelligenceText.Gap);
+        }
+
+        if (ShowsQuota(state))
+        {
+            Fit(_quota.Width(state.Quota!, default, scale, primary, secondary, state.HighContrast, state.TaskbarDark) - TaskbarQuotaText.Gap);
+        }
+
+        return extent;
+    }
+
+    /// <summary>
     /// Width (DIP) of glyph + value + unit with padding. Digits are tabular, so this only changes when the number of
     /// characters changes; the host delays shrinking so the widget never flickers.
     /// </summary>
@@ -180,9 +250,10 @@ internal sealed class TaskbarRenderer
     }
 
     /// <summary>Renders into <paramref name="destination"/> (top-down, premultiplied BGRA, stride = width * 4).</summary>
+    /// <param name="sizeFactor">The size setting's factor within <paramref name="scale"/>; the hover plate does not take it.</param>
     public void Render(
         TaskbarState state, BarScene scene, int widthPx, int heightPx, double scale, bool vertical,
-        bool hovered, bool pressed, nint destination, int destinationBytes)
+        bool hovered, bool pressed, nint destination, int destinationBytes, double sizeFactor = 1)
     {
         var colors = Palette(state);
         EnsureCache(scale, colors.Primary, colors.Secondary, state);
@@ -199,15 +270,20 @@ internal sealed class TaskbarRenderer
             if (hovered || pressed)
             {
                 var fill = Color.FromArgb((byte)(pressed ? 0x0A : 0x12), colors.Primary.R, colors.Primary.G, colors.Primary.B);
+
+                // The plate matches the taskbar's own at every size, so it is laid out in the taskbar's DIPs.
+                var dip = 1 / sizeFactor;
                 var inset = vertical
-                    ? new Rect(3, 2, width - 6, height - 4)
-                    : new Rect(contentLeft + 2, Math.Max(2, (height - 40) / 2), width - contentLeft - 4, Math.Min(height - 4, 40));
-                dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, inset, 4, 4);
+                    ? new Rect(3 * dip, 2 * dip, width - 6 * dip, height - 4 * dip)
+                    : new Rect(contentLeft + 2 * dip, Math.Max(2 * dip, (height - 40 * dip) / 2), width - contentLeft - 4 * dip,
+                        Math.Min(height - 4 * dip, 40 * dip));
+                dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, inset, 4 * dip, 4 * dip);
             }
 
             if (vertical)
             {
-                DrawVertical(dc, state, scene, colors, width, height);
+                // The standard size keeps its positions on whole DIPs; a scaled DIP is no whole pixel, so the others snap to pixels.
+                DrawVertical(dc, state, scene, colors, width, sizeFactor == 1 ? 1 : scale);
             }
             else
             {
@@ -302,13 +378,13 @@ internal sealed class TaskbarRenderer
     }
 
     private void DrawVertical(DrawingContext dc, TaskbarState state, BarScene scene, (Color Primary, Color Secondary) colors,
-        double width, double height)
+        double width, double scale)
     {
         var y = Padding;
         if (state.Mode != BarDisplayMode.ValueOnly)
         {
             var rect = new Rect((width - GlyphSize) / 2, y, GlyphSize, GlyphSize);
-            DrawGlyph(dc, state, scene, colors.Primary, rect, 1);
+            DrawGlyph(dc, state, scene, colors.Primary, rect, scale);
             y += 20;
         }
 
@@ -321,7 +397,7 @@ internal sealed class TaskbarRenderer
         var role = state.Tier == SpeedTier.Idle || state.Value <= 0 || state.ValueMuted ? 1 : 0;
         var total = TabularWidth(text, role);
         var sample = Glyph('8', role);
-        DrawTabular(dc, text, (width + total) / 2, y + sample.Baseline, role, 1);
+        DrawTabular(dc, text, (width + total) / 2, y + sample.Baseline, role, scale);
         y += sample.Height;
         if (state.ShowUnit && _unit is not null)
         {
@@ -332,9 +408,9 @@ internal sealed class TaskbarRenderer
         if (ShowsSecondary(state))
         {
             // Stacked under the value, centered across the bar (the gap is part of the block's width).
-            var blockWidth = _secondary.Width(state.Secondary!, SecondaryCell, 1, colors.Primary, colors.Secondary) - TaskbarSecondaryText.Gap;
+            var blockWidth = _secondary.Width(state.Secondary!, SecondaryCell, scale, colors.Primary, colors.Secondary) - TaskbarSecondaryText.Gap;
             _secondary.Draw(dc, state.Secondary!, (width - blockWidth) / 2 - TaskbarSecondaryText.Gap, y + TaskbarSecondaryText.Height / 2,
-                SecondaryCell, 1, colors.Primary, colors.Secondary);
+                SecondaryCell, scale, colors.Primary, colors.Secondary);
             y += TaskbarSecondaryText.Height;
         }
 
@@ -346,34 +422,34 @@ internal sealed class TaskbarRenderer
 
         if (ShowsTraffic(state))
         {
-            var blockWidth = _traffic.Width(state.Traffic!, 1, colors.Primary, colors.Secondary) - TaskbarTrafficText.Gap;
-            _traffic.Draw(dc, state.Traffic!, (width - blockWidth) / 2 - TaskbarTrafficText.Gap, y + TaskbarTrafficText.Height / 2, 1,
+            var blockWidth = _traffic.Width(state.Traffic!, scale, colors.Primary, colors.Secondary) - TaskbarTrafficText.Gap;
+            _traffic.Draw(dc, state.Traffic!, (width - blockWidth) / 2 - TaskbarTrafficText.Gap, y + TaskbarTrafficText.Height / 2, scale,
                 colors.Primary, colors.Secondary);
             y += TaskbarTrafficText.Height;
         }
 
         if (ShowsSystemUsage(state))
         {
-            var blockWidth = _systemUsage.Width(state.SystemUsage!, 1, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark)
+            var blockWidth = _systemUsage.Width(state.SystemUsage!, scale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark)
                 - TaskbarSystemUsageText.Gap;
             _systemUsage.Draw(dc, state.SystemUsage!, (width - blockWidth) / 2 - TaskbarSystemUsageText.Gap, y + TaskbarSystemUsageText.Height / 2,
-                1, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
+                scale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
             y += TaskbarSystemUsageText.Height;
         }
 
         if (ShowsIntelligence(state))
         {
-            var blockWidth = _intelligence.Width(state.Intelligence!, 1, colors.Primary, colors.Secondary, state.HighContrast) - TaskbarIntelligenceText.Gap;
+            var blockWidth = _intelligence.Width(state.Intelligence!, scale, colors.Primary, colors.Secondary, state.HighContrast) - TaskbarIntelligenceText.Gap;
             _intelligence.Draw(dc, state.Intelligence!, (width - blockWidth) / 2 - TaskbarIntelligenceText.Gap,
-                y + TaskbarIntelligenceText.Height / 2, 1, colors.Primary, colors.Secondary, state.HighContrast);
+                y + TaskbarIntelligenceText.Height / 2, scale, colors.Primary, colors.Secondary, state.HighContrast);
             y += TaskbarIntelligenceText.Height;
         }
 
         if (ShowsQuota(state))
         {
-            var blockWidth = _quota.Width(state.Quota!, QuotaCells, 1, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark)
+            var blockWidth = _quota.Width(state.Quota!, QuotaCells, scale, colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark)
                 - TaskbarQuotaText.Gap;
-            _quota.Draw(dc, state.Quota!, (width - blockWidth) / 2 - TaskbarQuotaText.Gap, y + TaskbarQuotaText.Height / 2, QuotaCells, 1,
+            _quota.Draw(dc, state.Quota!, (width - blockWidth) / 2 - TaskbarQuotaText.Gap, y + TaskbarQuotaText.Height / 2, QuotaCells, scale,
                 colors.Primary, colors.Secondary, state.HighContrast, state.TaskbarDark);
         }
     }

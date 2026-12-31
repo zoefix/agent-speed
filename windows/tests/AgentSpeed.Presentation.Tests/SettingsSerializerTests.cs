@@ -4,6 +4,7 @@ using AgentSpeed.Core;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Presentation.Settings.Locations;
 using AgentSpeed.Presentation.Heat;
+using AgentSpeed.Presentation.Layout;
 using AgentSpeed.Presentation.Localization;
 using AgentSpeed.Presentation.Settings;
 using AgentSpeed.Presentation.Settings.Orbs;
@@ -24,6 +25,7 @@ public class SettingsSerializerTests
             BarColoredGlyph = false,
             BarShowUnit = false,
             TaskbarOffset = 180.5,
+            TaskbarSize = TaskbarSize.Large,
             ShowOrb = false,
             OrbSize = 196,
             OrbOpacity = 0.65,

@@ -889,7 +889,8 @@ internal sealed partial class AppController : IAppCommands, IOrbHost, IDisposabl
             quota,
             s.TaskbarOffset,
             systemUsage,
-            skydive is null ? null : SkydiveText.CompactRate(skydive));
+            skydive is null ? null : SkydiveText.CompactRate(skydive),
+            s.TaskbarSize);
         _taskbar.Update(_lastTaskbarState);
     }
 

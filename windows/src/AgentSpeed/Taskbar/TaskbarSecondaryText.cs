@@ -55,7 +55,7 @@ internal sealed class TaskbarSecondaryText
         var capHeight = (_face.CapsHeight > 0 ? _face.CapsHeight : 0.7) * TextSize;
         var first = Math.Round((centerY - Pitch / 2 + capHeight / 2) * scale) / scale;
         DrawLine(dc, block.Live, left, numberRight, first, scale);
-        DrawLine(dc, block.Today, left, numberRight, first + Pitch, scale);
+        DrawLine(dc, block.Today, left, numberRight, Snap(first + Pitch, scale), scale);
     }
 
     /// <summary>The block's height (vertical taskbars stack it under the value).</summary>

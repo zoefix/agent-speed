@@ -2131,6 +2131,22 @@ Glanceable and calm; it must never jitter in width.
   source's subscription quota (`5h` / `7d`, `settings.bar.quota`; QUOTAS), and this computer's CPU and memory
   (`settings.bar.system`, section 15). They are fixed-width two-line blocks after the value and the money block, shown
   alone or together (section 10, *Menu bar and taskbar*).
+- Size (Windows only; `settings.taskbar.size`, section 5; issue #135): compact, standard (default) or large scales all
+  content alike by 0.88, 1 or 1.2 — glyph, value, unit, money block, readout blocks and the gaps between them. The
+  taskbar measures in this document are the standard size's. Large makes the value 18 DIP and two-line text 12 DIP,
+  close to the system clock beside them.
+  - The factor is lowered where the visible taskbar (*Position on the taskbar*, below) has less room: the tallest
+    content — a two-line block, 22 DIP at the standard size, or without one the value, 15 DIP — keeps at least 3 DIP
+    above and below it. It never goes below 0.8. So a 40 or 48 DIP taskbar shows every size in full, a 30 DIP one
+    (small taskbar buttons on Windows 10) shows large at 1.09 with a two-line block, and standard gives way only below
+    28 DIP.
+  - A vertical taskbar takes the same factors, limited by its width against the widest content: the value at its usual
+    widest (`8.88k`), the unit, or a block without the gap before it. The digits of the moment never count, so the
+    size does not follow them. A wide block makes standard give way there too, instead of touching or crossing the
+    taskbar's sides.
+  - The content is measured, laid out and rasterized at the resulting scale and stays on whole pixels; a finished
+    image is never stretched. The hover plate (40 DIP high), the gap to the notification area and the stored position
+    belong to the taskbar and keep their measures at every size.
 - Click: open/close the dashboard. Right-click (Windows) / ⌥-click (macOS): quick menu.
 - The widget follows the system/taskbar light or dark theme for text; the glyph keeps heat colors.
 
@@ -2925,6 +2941,10 @@ with Mica). Sections:
   `settings.bar.show`, the card `settings.taskbar.position` with the hint `settings.taskbar.position.hint` and the
   button `settings.taskbar.position.reset`: it puts the widget back at its default spot (`taskbar.offset` 0, section
   3, Position on the taskbar) and is disabled while the widget is already there, whether or not the widget is shown.
+  Right after the display mode, Windows also adds the popup `settings.taskbar.size` (大小) with
+  `settings.taskbar.size.compact`, `.standard` and `.large` (緊湊 / 標準 / 飽滿; section 3, *Size*). The widget on the
+  taskbar changes at once, so it is the preview. Storage: `taskbar.size` in the settings file, `compact`, `standard`
+  (default) or `large`; an unknown value reads as `standard`.
 - **懸浮窗 Floating orbs** — the orb list and the per-orb editor (Floating orb pane, below).
 - **特效 Effects** — Intensity (Off / Soft / Standard / Max), Celebrate new peaks, Response pulses,
   **Preview effects** button: runs the demo driver for 20 s sweeping through every tier.
@@ -3704,7 +3724,7 @@ Order, left to right: the value, the money block (section 3) when shown, the net
 changes width with the values.
 
 - **Block**: after the value and after the money block when section 3 shows one, 8 pt gap; two lines centred on the
-  bar, 9 pt (menu bar) / 10 px (taskbar), weight 500, tabular digits, 10 pt / 11 px pitch; numbers in the label color
+  bar, 9 pt (menu bar) / 10 px (taskbar), weight 500, tabular digits, 10 pt / 12 px pitch; numbers in the label color
   at 85 %, everything else in the secondary color; fixed cells — so the item's width never changes with the values
   and section 3's width rule is untouched. Display mode "glyph only" hides it.
 - **Network** (`settings.bar.traffic` = `machine` or `agents`): `↓ 1.28 MB/s` over `↑ 64.0 KB/s`. It stays visible at `0 B/s` (a system meter is
