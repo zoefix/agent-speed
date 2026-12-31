@@ -73,6 +73,9 @@ final class OrbWindowController {
     private var cursorPushed = false
     private var appliedDiameter: CGFloat
     private var wantsShown = false
+    /// False while the user is on a Space without the orb (`allSpaces` off): nothing under the pointer is the orb's
+    /// then, and nothing of it may come up there.
+    private(set) var isOnUsersSpace = true
     /// Off the screen after 60 s idle (DESIGN 2, hide when idle); never written to `visible`.
     private(set) var isHiddenWhileIdle = false
     /// Fading out while idle: it still takes the pointer, so a hover or a drag brings it back, until it is ordered out.
@@ -130,7 +133,7 @@ final class OrbWindowController {
             if isPlainMove, self.drag != nil { self.finishPendingDrag() }
             self.updatePointer(at: location)
         }
-        visibility.onChange = { [weak self] in self?.updateVisibleOnScreen() }
+        visibility.onChange = { [weak self] in self?.visibilityChanged() }
         tuck.onChange = { [weak self] folded in self?.transitionTuck(folded) }
         tuck.containsContent = { [weak self] point in
             guard let self else { return false }
@@ -237,7 +240,9 @@ final class OrbWindowController {
         host.setHitShape(config.style.hitShape)
         panel.apply(alwaysOnTop: config.alwaysOnTop, allSpaces: config.allSpaces)
         chipPanel.panel.level = panel.level
+        chipPanel.panel.collectionBehavior = panel.collectionBehavior
         nameplate.setLevel(panel.level, behavior: panel.collectionBehavior)
+        updateUsersSpace()
         fader.followerFactor = CGFloat(config.opacity)
         fader.reorderIfShown()
         resize(to: CGFloat(config.footprintDiameter))
@@ -462,6 +467,7 @@ final class OrbWindowController {
             chipPanel.hide()
             host.setHighlighted(false)
         }
+        updateUsersSpace()
         nameplate.setOrbShown(shown)
         manager?.nameplatesNeedLayout()
         updateTracking()
@@ -480,6 +486,18 @@ final class OrbWindowController {
     private func updateVisibleOnScreen() {
         let visible = fader.isShown && visibility.allowsVisibility
         if interaction.isVisibleOnScreen != visible { interaction.isVisibleOnScreen = visible }
+    }
+
+    /// The orb was covered or uncovered, or the user went to another Space.
+    private func visibilityChanged() {
+        updateUsersSpace()
+        updateVisibleOnScreen()
+        nameplate.spaceChanged()
+        refreshPointer()
+    }
+
+    private func updateUsersSpace() {
+        isOnUsersSpace = config.allSpaces || !panel.isVisible || panel.isOnVisibleSpace
     }
 
     /// Re-applies front ordering (z-order: the last dragged or clicked orb in front).
@@ -514,7 +532,7 @@ final class OrbWindowController {
     /// everything else clicks through.
     private func updatePointer(at location: NSPoint) {
         guard drag == nil else { return }
-        let interactive = takesPointer && !config.clickThrough && !pointer.isForeignDragActive && !isClosing
+        let interactive = takesPointer && isOnUsersSpace && !config.clickThrough && !pointer.isForeignDragActive && !isClosing
         let live = runtime.feed.characterLive
         if live.pointerAllowed != interactive { live.pointerAllowed = interactive }
         let inside = interactive && host.discContains(screenPoint: location)
@@ -729,7 +747,7 @@ final class OrbWindowController {
     }
 
     private func showChip(refreshOnly: Bool = false) {
-        guard !tuck.isFolded else { return }
+        guard !tuck.isFolded, isOnUsersSpace else { return }
         if nameplate.foldsChip {
             chipPanel.hide()
             if !refreshOnly { nameplate.setExpanded(true) }
@@ -741,7 +759,8 @@ final class OrbWindowController {
         }
         if refreshOnly, !chipPanel.isShown { return }
         let appearance = host.effectiveAppearance
-        chipPanel.show(OrbChipView(items: items), level: panel.level, appearance: appearance) { [weak self] size in
+        chipPanel.show(OrbChipView(items: items), level: panel.level, allSpaces: config.allSpaces,
+                       appearance: appearance) { [weak self] size in
             self?.chipFrame(size) ?? .zero
         }
     }

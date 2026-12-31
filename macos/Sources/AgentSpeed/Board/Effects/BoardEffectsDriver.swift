@@ -3,20 +3,21 @@ import AppKit
 
 /// Runs a board's `BoardEffects` on the shared frame clock (DESIGN 2c Frame policy): the overlay canvas advances the
 /// simulation and draws it while the board can be seen and asks for nothing otherwise, so an idle, hidden or occluded
-/// board renders nothing. Neon's warp under the rows is animated by the render server (`BoardWarpLayer`) from the
-/// tick's heat: a second surface presented on every frame would cost as much again.
+/// board renders nothing. A board that stops being seen leaves its canvas empty. Neon's warp under the rows is animated
+/// by the render server (`BoardWarpLayer`) from the tick's heat: a second surface presented on every frame would cost
+/// as much again.
 @MainActor
 final class BoardEffectsDriver {
     let overlay = OrbCanvasView(frame: .zero)
     let warp = BoardWarpLayer()
     private(set) var effects: BoardEffects
-    /// Visible, not occluded and not faded out.
+    /// Visible, not occluded and not faded out. Turning false draws one empty frame, so no glow stays behind.
     var canRender = true {
         didSet {
             guard canRender != oldValue else { return }
             if canRender { lastTime = nil }
             updateRequests()
-            if canRender { refresh() }
+            if canRender { refresh() } else { overlay.setNeedsFrame() }
             updateWarp()
         }
     }
@@ -36,11 +37,13 @@ final class BoardEffectsDriver {
     init(style: BoardStyle, side: Double) {
         effects = BoardEffects(style: style, side: side) { HeatPalette.color($0).simd }
         effects.simulatesWarp = false
-        overlay.sceneProvider = { [unowned self] scene, _, _, time in
-            advance(to: time)
-            BoardEffectsRenderer.overlay(effects, into: &scene, highContrast: highContrast)
+        // Weak: the frame that empties the canvas of a closing board may come after its driver is gone.
+        overlay.sceneProvider = { [weak self] scene, _, _, time in
+            guard let self, self.canRender else { return scene.reset() }
+            self.advance(to: time)
+            BoardEffectsRenderer.overlay(self.effects, into: &scene, highContrast: self.highContrast)
         }
-        overlay.onFrame = { [unowned self] in updateRequests() }
+        overlay.onFrame = { [weak self] in self?.updateRequests() }
         updateRequests()
     }
 

@@ -84,14 +84,14 @@ final class BoardPresenter {
         accessibility.onFocus = { [weak self] key in self?.focusFromAccessibility(key) }
         window.host.onKeyDown = { [weak self] event in self?.keyDown(event) ?? false }
         window.panel.onKeyChange = { [weak self] isKey in self?.keyChanged(isKey) }
-        window.onFold = { [weak self] in
+        window.onPointerLeft = { [weak self] in self?.pointerLeft() }
+        window.onConceal = { [weak self] in
             self?.pointerLeft()
             self?.cards?.dismiss()
         }
         window.contentProvider = { [unowned self] in items() }
         window.onClick = { [weak self] point in self?.click(at: point) }
         window.host.onMouseMoved = { [weak self] event in self?.pointerMoved(event) }
-        window.host.onMouseExited = { [weak self] _ in self?.pointerLeft() }
         let down = window.host.onMouseDown
         window.host.onMouseDown = { [weak self] event in
             self?.hideTooltip()
@@ -227,7 +227,7 @@ final class BoardPresenter {
 
     private func publishAccessibility(force: Bool = false) {
         accessibility.update(model: model, runtime: runtime, layout: layoutStale ? nil : layout,
-                             frameInScreen: window.panel.frame, now: Clock.now, force: force)
+                             frameInScreen: window.frame, now: Clock.now, force: force)
     }
 
     // MARK: Pointer
@@ -302,10 +302,10 @@ final class BoardPresenter {
         }
         tooltipGroup = id
         let lines = BoardTooltip.lines(group, metric: tick.metric, l10n: model.l10n)
-        let board = window.panel.frame
+        let board = window.frame
         let screen = (window.panel.screen ?? NSScreen.main)?.visibleFrame ?? board
         tooltip.show(BoardTooltipView(lines: lines), level: NSWindow.Level(rawValue: window.panel.level.rawValue + 1),
-                     appearance: NSAppearance(named: look.dark ? .darkAqua : .aqua)) { size in
+                     allSpaces: window.config.allSpaces, appearance: NSAppearance(named: look.dark ? .darkAqua : .aqua)) { size in
             let rowTop = board.maxY - row.minY
             var x = board.maxX + 4
             if x + size.width > screen.maxX { x = board.minX - 4 - size.width }
@@ -355,7 +355,7 @@ final class BoardPresenter {
             rect = layout.groupRows[key]?.row ?? layout.subRows[key]
         }
         guard let model, let rect else { return nil }
-        let board = window.panel.frame
+        let board = window.frame
         let row = CGRect(x: board.minX + rect.minX, y: board.maxY - rect.maxY, width: rect.width, height: rect.height)
         let visible = (window.panel.screen ?? NSScreen.main)?.visibleFrame ?? board
         return PerfCardRequest(model: model, anchor: PerfCardAnchor(row: row, container: board, visibleFrame: visible,

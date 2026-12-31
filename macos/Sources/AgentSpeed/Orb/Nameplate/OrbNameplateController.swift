@@ -38,6 +38,8 @@ final class OrbNameplateController {
     private var previous: NameplateFace?
     private var expanded: NameplateFace?
     private var movingToNewSlot = false
+    /// The plate should be up, but its orb is on a Space no display shows.
+    private var waitsForSpace = false
 
     init(parent: NSWindow, delegate: OrbHostViewDelegate) {
         self.parent = parent
@@ -372,13 +374,27 @@ final class OrbNameplateController {
 
     // MARK: Window
 
+    /// Puts the plate on its orb's Space. Ordered in while the user is on another one, it would come up there without
+    /// its orb, so it waits for `spaceChanged`.
     private func attach() {
         guard let parent, window.parent == nil else { return }
-        parent.addChildWindow(window, ordered: .above)
-        window.orderFront(nil)
+        waitsForSpace = parent.isVisible && !parent.isOnVisibleSpace
+        guard !waitsForSpace else { return }
+        FloatingWindowSpaces.orderIn(window) { window in
+            parent.addChildWindow(window, ordered: .above)
+            window.orderFront(nil)
+        }
+    }
+
+    /// The user went to another Space, maybe the orb's.
+    func spaceChanged() {
+        guard waitsForSpace else { return }
+        attach()
+        if !waitsForSpace { layout() }
     }
 
     private func detach() {
+        waitsForSpace = false
         window.parent?.removeChildWindow(window)
         window.orderOut(nil)
     }

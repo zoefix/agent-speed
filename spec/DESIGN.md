@@ -1301,7 +1301,7 @@ Persisted as one JSON value in the settings store (key `orbs`), written atomical
 | `character` | `character` style only: a character pack id (CHARACTERS 1), or absent = Auto, following the fastest model vendor (CHARACTERS 7). An id that is not installed counts as Auto. |
 | `characterReadouts` | `character` style only: the cards beside her (2a.6, *Readouts*), an object of booleans `intelligence`, `thinking`, `latency`, `network`, `cost`, `agents`, `models`, `quota` (default true) and `model` (default false). A missing key or a value that is not a boolean takes its default; written only when it differs from the defaults. Copied by Add, Duplicate and Split; Merge keeps the target's. |
 | `opacity` | 0.4–1.0. |
-| `alwaysOnTop`, `clickThrough`, `fadeWhenIdle`, `allSpaces` | As the former global settings, now per orb (`allSpaces` macOS only). |
+| `alwaysOnTop`, `clickThrough`, `fadeWhenIdle`, `allSpaces` | As the former global settings, now per orb (`allSpaces` macOS only; *Spaces*, below). |
 | `hideWhenIdle` | Section 2, *hide when idle*; default `false`. Added without a format change: absent or not a boolean reads `false`, and older builds ignore it. Copied by Add, Duplicate and Split; Merge keeps the target's. |
 | `visible` | Hides one orb without removing it. |
 | `redlineOutput`, `redlineTotal` | `null` = the General redline of that metric; otherwise this orb's redline (same ranges). Heat, tiers and titles of the orb use it. |
@@ -1320,6 +1320,18 @@ already sets an orb's character.
 of the new arrangement; if the arrangement is new, an orb keeps its record from the last arrangement when its display is
 still connected, else moves to the main display keeping its anchors. Overlaps are then resolved in list order: a later
 orb slides to the nearest free touching position (below). Nothing is ever placed off-screen.
+
+**Spaces** (macOS, `allSpaces`; the same for a board, 2c). On, the default: the orb shows on every Space and over
+full-screen apps. Off: it belongs to one Space, the one the user is on when it is created or shown again, and stays
+there. It follows the user neither to another Space nor into a full-screen app's Space, no settings change brings it
+to them, and with *always on top* off other windows cover it like any window. In Mission Control it is a window like
+any other, so the user can move it to another Space there. Shown while the user is in a full-screen app's Space, it
+appears on the desktop instead (which one is up to macOS; not verified). What belongs to an orb or a board — name
+plate, source chip, undo chip, a board's effects, tooltip and score card — goes with it and is never on screen where
+its orb or board is not (issue #137). Implementation: off is the collection behaviour `managed`, never `transient` (it
+floats in Spaces), `moveToActiveSpace` (anything that orders the window then brings it to the user) or
+`fullScreenAuxiliary`; a window ordered in again joins all Spaces for just that moment, because AppKit may otherwise
+bring it back to the Space it was last on.
 
 **Migration** (first launch of the multi-orb version, when `orbs` is absent): create one orb — new id, `name null`,
 `sources "all"`, `style "led"`, `size` = old `orbSize`, `opacity` = `orbOpacity`, the four toggles from the old keys,
@@ -2053,7 +2065,8 @@ The board shares the orbs' frame clock and budgets (2a, Frame policy) with these
 no effect alive) — static, no frames; cruise/boost — 30 fps; overdrive/redline or any burst, wave, bolt, celebration,
 row move or digit roll alive — 60 fps until it ends; value flashes and dims run in the current class (30 fps at
 cruise). "60 fps" and "30 fps" are the divisors of the display's refresh rate of 2a (72 and 36 on 144 Hz). Hidden,
-occluded or faded boards render nothing. Budgets per board (M, Standard, release build, measured after start-up and
+occluded or faded boards render nothing, and a board that stops being seen leaves its effects canvas empty rather than
+holding its last glow. Budgets per board (M, Standard, release build, measured after start-up and
 JIT warm-up): idle ≤ 0.3 % CPU; cruise ≤ 3 % (macOS) / ≤ 5.5 % (Windows, whose presents cost about 0.45 ms of CPU
 each on the reference machine; the user chose to keep digit rolls at 60 fps during cruise, which costs about 1.5 % on
 Windows); redline with bursts ≤ 6 % (macOS) / ≤ 8 % (Windows); GPU ≤ 1.5 ms per frame at 2× / 200 %;
@@ -2066,7 +2079,10 @@ memory the board owns (layer textures, swap chain or drawable surfaces, instance
   allocation, no blur passes, no per-frame text layout.
 - **macOS**: an `NSPanel` (non-activating, like the orbs); rows as Core Animation layers (positions animated by the
   render server), effects in a `CAMetalLayer` overlay driven by the shared display link. The glass backdrop is
-  `NSVisualEffectView` (Liquid Glass on macOS 26).
+  `NSVisualEffectView` (Liquid Glass on macOS 26). Board and effects share one window, 40 pt larger than the board on
+  every side for the effects: as a window of their own they could stay in front after their board was covered or left
+  behind on another Space (issue #137). As an orb's, the window takes the mouse only while the pointer is over the
+  rounded square, so clicks beside the board go to what is behind it.
 - **Windows**: no WPF layered window for animated content (2a). The board draws with Direct2D/DirectWrite and Direct3D
   11 into a composition swap chain hosted by DirectComposition in a `WS_EX_NOREDIRECTIONBITMAP` window, like the GPU
   orbs; rows are cached D2D bitmaps redrawn on data change. Glass on Windows 11 uses an acrylic-like blur of the

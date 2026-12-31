@@ -15,6 +15,7 @@ final class BoardWindowManager {
     private var loops: [ObservationLoop] = []
     private var arrangement: String
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
+    private var blackouts: PointerBlackoutMonitor?
     private var appearanceObservation: NSKeyValueObservation?
     private var pendingPlacement: Set<String> = []
 
@@ -42,6 +43,9 @@ final class BoardWindowManager {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
+        }
+        blackouts = PointerBlackoutMonitor { [weak self] in
+            self?.presenters.values.forEach { $0.window.pointerMayHaveMoved() }
         }
     }
 

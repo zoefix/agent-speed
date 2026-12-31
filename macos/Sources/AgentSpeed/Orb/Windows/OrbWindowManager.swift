@@ -26,8 +26,7 @@ final class OrbWindowManager {
     private var loops: [ObservationLoop] = []
     private var arrangement: String
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
-    nonisolated(unsafe) private var menuObserver: NSObjectProtocol?
-    nonisolated(unsafe) private var closeObserver: NSObjectProtocol?
+    private var blackouts: PointerBlackoutMonitor?
     /// Ids created by an operation, placed by `handle(_:)` rather than by `sync()`.
     private var pendingPlacement: Set<String> = []
     /// The shown leaderboard boards, which orbs keep clear of (DESIGN 2c).
@@ -49,26 +48,11 @@ final class OrbWindowManager {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
-        // While any menu of the app tracks (an orb's or a board's context menu, the menu bar menu) it takes every mouse
-        // event, so no orb sees the pointer move; the click that closes it is used up. Every orb re-reads the pointer
-        // when the menu ends, so the next right-click on an orb the pointer now rests on reaches it.
-        menuObserver = NotificationCenter.default.addObserver(
-            forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMayHaveMoved() }
-        }
-        // A closing window may end a modal session (the remove confirmation) that hid the moves the same way.
-        closeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.pointerMayHaveMoved() } }
-        }
+        blackouts = PointerBlackoutMonitor { [weak self] in self?.pointerMayHaveMoved() }
     }
 
     deinit {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
-        if let menuObserver { NotificationCenter.default.removeObserver(menuObserver) }
-        if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
     }
 
     /// Every orb re-reads the pointer (after a menu or modal session that hid its moves).
@@ -384,7 +368,7 @@ extension OrbWindowManager: OrbWindowManaging {
     private func updateUndoChip() {
         let orbs = model.orbs
         guard let banner = orbs.undoBanner, let anchor = banner.anchorOrb.flatMap({ windows[$0] }) ?? windows.values.first,
-              anchor.isShown else {
+              anchor.isShown, anchor.isOnUsersSpace else {
             undoChip.hide()
             plateUndoChip.hide()
             return
@@ -394,7 +378,8 @@ extension OrbWindowManager: OrbWindowManaging {
         if anchor.nameplate.restFrame != nil, let metrics = anchor.nameplate.content?.metrics {
             undoChip.hide()
             plateUndoChip.show(message: message, action: l10n("orbs.undo"), metrics: metrics, tokens: anchor.nameplate.tokens,
-                               level: anchor.level, onAction: { [weak orbs] in orbs?.undo() }) { [weak self] size in
+                               level: anchor.level, allSpaces: anchor.config.allSpaces,
+                               onAction: { [weak orbs] in orbs?.undo() }) { [weak self] size in
                 self?.plateUndoChipFrame(size) ?? .zero
             }
             return
@@ -402,7 +387,8 @@ extension OrbWindowManager: OrbWindowManaging {
         plateUndoChip.hide()
         let view = OrbChipView(items: [OrbChipItem(id: "undo", color: nil, text: message, secondary: false)],
                                trailing: (l10n("orbs.undo"), { [weak orbs] in orbs?.undo() }))
-        undoChip.show(view, level: anchor.level, appearance: anchor.host.effectiveAppearance) { [weak self] size in
+        undoChip.show(view, level: anchor.level, allSpaces: anchor.config.allSpaces,
+                      appearance: anchor.host.effectiveAppearance) { [weak self] size in
             self?.undoChipFrame(size) ?? .zero
         }
     }

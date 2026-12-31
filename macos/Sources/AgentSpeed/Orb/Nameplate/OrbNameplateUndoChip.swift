@@ -23,14 +23,14 @@ final class OrbNameplateUndoChip {
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.animationBehavior = .none
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+        panel.collectionBehavior = FloatingWindowSpaces.behavior(allSpaces: true)
         panel.alphaValue = 0
         panel.contentView = view
     }
 
-    /// Shows the chip; `place` turns the capsule's size into its frame in screen points.
+    /// Shows the chip on its orb's Spaces; `place` turns the capsule's size into its frame in screen points.
     func show(message: String, action: String, metrics: NameplateMetrics, tokens: NameplateTokens, level: NSWindow.Level,
-              onAction: @escaping () -> Void, place: (CGSize) -> CGRect) {
+              allSpaces: Bool, onAction: @escaping () -> Void, place: (CGSize) -> CGRect) {
         let typesetter = NameplateTypesetter.shared
         let face = NameplateFace.expanded(
             [NameplateFace.Item(dot: nil, text: message, role: .text), NameplateFace.Item(dot: nil, text: action, role: .accent)],
@@ -39,11 +39,12 @@ final class OrbNameplateUndoChip {
         capsuleSize = CGSize(width: face.width, height: metrics.height)
         view.configure(face: face, metrics: metrics, tokens: tokens, onAction: onAction)
         panel.level = level
+        panel.collectionBehavior = FloatingWindowSpaces.behavior(allSpaces: allSpaces)
         reposition(place: place)
         generation &+= 1
         if !isShown {
             isShown = true
-            panel.orderFrontRegardless()
+            FloatingWindowSpaces.orderFront(panel)
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
                 panel.animator().alphaValue = 1

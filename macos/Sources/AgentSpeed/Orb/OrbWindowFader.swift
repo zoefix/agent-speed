@@ -36,7 +36,7 @@ final class OrbWindowFader {
         if shown {
             if !panel.isVisible {
                 panel.alphaValue = 0
-                panel.orderFrontRegardless()
+                FloatingWindowSpaces.orderFront(panel)
             }
             fade(to: targetAlpha, duration: duration, timing: timing)
         } else {
@@ -72,9 +72,9 @@ final class OrbWindowFader {
         }
     }
 
-    /// Re-applies front ordering after a level or Spaces change.
+    /// Re-applies front ordering after a level or Spaces change; a window on another Space is left alone there.
     func reorderIfShown() {
-        guard isShown, let panel else { return }
+        guard isShown, let panel, panel.isOnVisibleSpace else { return }
         panel.orderFrontRegardless()
     }
 
