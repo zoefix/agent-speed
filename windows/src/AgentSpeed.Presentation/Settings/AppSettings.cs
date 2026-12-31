@@ -236,6 +236,7 @@ public sealed record AppSettings
     public bool QianwenGoEnabled { get; init; } = true;
 
     public bool MinimaxCodeEnabled { get; init; } = true;
+    public bool AlmaEnabled { get; init; } = true;
 
     /// <summary>
     /// The stored <c>sourceLocations</c> value (DESIGN 5, METRICS 2.1); null while it is absent, and then the lists come from
@@ -393,6 +394,7 @@ public sealed record AppSettings
         SourceKind.CommandCode => CommandCodeEnabled,
         SourceKind.QianwenGo => QianwenGoEnabled,
         SourceKind.MinimaxCode => MinimaxCodeEnabled,
+        SourceKind.Alma => AlmaEnabled,
         _ => false,
     };
 
@@ -438,6 +440,7 @@ public sealed record AppSettings
         SourceKind.CommandCode => this with { CommandCodeEnabled = enabled },
         SourceKind.QianwenGo => this with { QianwenGoEnabled = enabled },
         SourceKind.MinimaxCode => this with { MinimaxCodeEnabled = enabled },
+        SourceKind.Alma => this with { AlmaEnabled = enabled },
         _ => this,
     };
 

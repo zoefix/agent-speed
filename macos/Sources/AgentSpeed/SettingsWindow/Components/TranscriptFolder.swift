@@ -33,6 +33,7 @@ extension TranscriptFolder {
         case .antigravity: LiveMonitor.defaultAntigravityStores
         case .workbuddy: [LiveMonitor.defaultWorkBuddyDataFolder]
         case .zcode: [LiveMonitor.defaultZcodeRoot]
+        case .alma: [LiveMonitor.defaultAlmaRoot]
         case .kimi: [LiveMonitor.defaultKimiRoot]
         case .grokBuild: [LiveMonitor.defaultGrokBuildRoot]
         case .workbuddyAi: [LiveMonitor.defaultWorkBuddyAiDataFolder]
@@ -64,6 +65,7 @@ extension TranscriptFolder {
         case .antigravity: "mac.settings.sources.chooseAntigravity"
         case .workbuddy: "mac.settings.sources.chooseWorkbuddy"
         case .zcode: "mac.settings.sources.chooseZcode"
+        case .alma: "mac.settings.sources.chooseAlma"
         case .kimi: "mac.settings.sources.chooseKimi"
         case .grokBuild: "mac.settings.sources.chooseGrokBuild"
         case .workbuddyAi: "mac.settings.sources.chooseWorkbuddyAi"
@@ -94,6 +96,7 @@ extension TranscriptFolder {
         case .antigravity: "settings.sources.antigravityHint"
         case .workbuddy: "settings.sources.workbuddyHint"
         case .zcode: "settings.sources.zcodeHint"
+        case .alma: "settings.sources.almaHint"
         case .kimi: "settings.sources.kimiHint"
         case .grokBuild: "settings.sources.grokBuildHint"
         case .workbuddyAi: "settings.sources.workbuddyAiHint"
@@ -156,7 +159,7 @@ extension TranscriptFolder {
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? [defaultURL] : found
         case .codex, .claude, .dsh, .opencode, .gemini, .workbuddy, .workbuddyAi, .zcode, .kimi, .grokBuild, .hermes, .droid,
-             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode, .qianwenGo:
+             .devin, .qoder, .qoderCli, .codebuddyCode, .openbitfun, .commandCode, .qianwenGo, .alma:
             return defaultURLs
         }
     }
@@ -166,12 +169,13 @@ extension TranscriptFolder {
         locationExists(url) && (self != .antigravity || LiveMonitor.isReadableAntigravityStore(url))
     }
 
-    /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE and MiniMax Code the
-    /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24).
+    /// The folder exists; for OpenClaw an agent database file counts too; for Devin, Qoder IDE, MiniMax Code and Alma the
+    /// folder must name the database, for OpenBitFun a ledger or a home (METRICS 4.17, 4.18, 4.21, 4.24, 4.25).
     func locationExists(_ url: URL) -> Bool {
         if self == .devin { return LiveMonitor.devinLocationExists(url) }
         if self == .qoder { return LiveMonitor.qoderLocationExists(url) }
         if self == .openbitfun { return LiveMonitor.openbitfunLocationExists(url) }
+        if self == .alma { return LiveMonitor.almaLocationExists(url) }
         if self == .minimaxCode { return LiveMonitor.minimaxLocationExists(url) }
         return Self.exists(url) || (acceptsDatabaseFile && FolderChooser.isOpenClawDatabase(url))
     }

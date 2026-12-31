@@ -20,7 +20,7 @@ internal sealed class RootWatcher : IDisposable
         {
             var database = naming is TranscriptNaming.OpenCodeDatabase or TranscriptNaming.AntigravityDatabase or TranscriptNaming.ZCodeDatabase
                 or TranscriptNaming.HermesLog or TranscriptNaming.DevinDatabase or TranscriptNaming.QoderDatabase
-                or TranscriptNaming.MinimaxCodeDatabase;
+                or TranscriptNaming.MinimaxCodeDatabase or TranscriptNaming.AlmaDatabase;
             watcher = new FileSystemWatcher(root)
             {
                 IncludeSubdirectories = !database,
@@ -58,6 +58,7 @@ internal sealed class RootWatcher : IDisposable
         TranscriptNaming.CodexRollout => ["*.jsonl", "*.zst"],
         TranscriptNaming.GeminiSession => ["*.jsonl", "*.json"],
         TranscriptNaming.OpenCodeDatabase => [OpenCode.OpenCodeDatabase.FileName, OpenCode.OpenCodeDatabase.FileName + "-wal"],
+        TranscriptNaming.AlmaDatabase => ["chat_threads.db", "chat_threads.db-wal"],
         TranscriptNaming.ZCodeDatabase => ["db.sqlite", "db.sqlite-wal"],
         TranscriptNaming.OpenClawDatabase => [OpenClaw.OpenClawPaths.DatabaseName, OpenClaw.OpenClawPaths.DatabaseName + "-wal"],
         TranscriptNaming.KimiSession => ["wire.jsonl"],

@@ -36,6 +36,10 @@ namespace zcode {
 class SourceSet;
 struct Update;
 }
+namespace alma {
+class SourceSet;
+struct Update;
+}
 namespace openclaw {
 class Source;
 struct Update;
@@ -230,6 +234,7 @@ private:
     bool refreshSources(bool discover, std::int64_t nowMs, std::int64_t todayStartMs);
     bool applyOpenCode(const opencode::Update& update, bool seeded);
     bool applyZCode(const zcode::Update& update, bool seeded);
+    bool applyAlma(const alma::Update& update, bool seeded);
     bool applyOpenClaw(const openclaw::Update& update, bool seeded);
     bool applyHermes(const hermes::Update& update, bool seeded);
     // Devin CLI (monitor_devin.cpp).
@@ -281,6 +286,7 @@ private:
 
     std::unique_ptr<opencode::SourceSet> openCode_;
     std::unique_ptr<zcode::SourceSet> zcode_;
+    std::unique_ptr<alma::SourceSet> alma_;
     std::unique_ptr<openclaw::Source> openClaw_;
     std::unique_ptr<hermes::Source> hermes_;
     std::unique_ptr<devin::Source> devin_;
@@ -317,7 +323,7 @@ private:
     void scoreAgents(Snapshot& snap, const std::vector<engine::Response>& recent, const std::vector<engine::Agent>& agents,
                      std::int64_t nowMs);
     void addRestingRows(Snapshot& snap, const std::vector<engine::Response>& recent, std::int64_t nowMs, std::int64_t todayStartMs);
-    bool openCodeSeeded_ = false, zcodeSeeded_ = false, openClawSeeded_ = false, hermesSeeded_ = false, devinSeeded_ = false,
+    bool openCodeSeeded_ = false, zcodeSeeded_ = false, almaSeeded_ = false, openClawSeeded_ = false, hermesSeeded_ = false, devinSeeded_ = false,
          qoderSeeded_ = false, openBitFunSeeded_ = false, miniMaxSeeded_ = false;
     const std::int64_t epoch_;
     std::shared_ptr<const report::Counters> reportCounters_ = std::make_shared<report::Counters>();

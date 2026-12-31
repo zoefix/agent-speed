@@ -80,6 +80,11 @@ public static class AutomaticLocations
             return Qoder.QoderPaths.DatabaseOf(path) is not null;
         }
 
+        if (folder == LocationFolder.Alma)
+        {
+            return File.Exists(Alma.AlmaDatabase.DatabasePath(path));
+        }
+
         if (folder == LocationFolder.MinimaxCode)
         {
             return MinimaxCode.MinimaxCodePaths.DatabaseOf(path) is not null;
@@ -108,10 +113,10 @@ public static class AutomaticLocations
         }
     }
 
-    /// <summary>The folder or file exists at all (Show in File Explorer works for it); a Devin, Qoder IDE or MiniMax Code folder holds the database.</summary>
+    /// <summary>The folder or file exists at all (Show in File Explorer works for it); a Devin, Qoder IDE, MiniMax Code or Alma folder holds the database.</summary>
     public static bool Exists(LocationFolder folder, string path)
     {
-        if (folder is LocationFolder.Devin or LocationFolder.Qoder or LocationFolder.MinimaxCode)
+        if (folder is LocationFolder.Devin or LocationFolder.Qoder or LocationFolder.MinimaxCode or LocationFolder.Alma)
         {
             return IsReadable(folder, path);
         }

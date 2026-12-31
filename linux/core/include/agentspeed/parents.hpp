@@ -20,6 +20,7 @@ enum class LinkKind {
     WorkBuddyAiPath,
     CodeBuddyCodePath,
     ZCodeSession,
+    AlmaSession,
     KimiSession,
     GrokBuildSession,
     PiPath,

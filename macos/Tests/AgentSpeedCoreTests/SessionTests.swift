@@ -5,6 +5,15 @@ import Testing
 
 @Suite("Transcript session")
 struct SessionTests {
+    /// Never probe the developer's real databases, even when a new source is registered.
+    static func missingLocations(in directory: TempDirectory) -> SourceLocations {
+        var locations = SourceLocations()
+        for folder in TranscriptFolder.allCases {
+            locations[folder] = [.path(directory.file("missing-\(folder.rawValue)").path)]
+        }
+        return locations
+    }
+
     /// Copies the shared fixtures into a scratch root with modification times that follow the fixture order.
     static func makeFixtureRoots() throws -> (TempDirectory, MonitorConfiguration) {
         let directory = try TempDirectory()
@@ -15,22 +24,12 @@ struct SessionTests {
             try directory.write(relative, bytes: Array(bytes), modified: start.addingTimeInterval(TimeInterval(index)))
         }
         let configuration = MonitorConfiguration(
+            locations: missingLocations(in: directory),
             codexRoot: directory.file("codex/sessions"),
             claudeRoot: directory.file("claude/projects"),
             dshRoot: directory.file("dsh/sessions"),
             opencodeRoot: directory.file("opencode"),
-            geminiRoot: directory.file("gemini"),
-            ompRoot: directory.file("missing-omp"),
-            antigravityRoot: directory.file("missing-antigravity"),
-            piRoot: directory.file("missing-pi"),
-            openclawRoot: directory.file("missing-openclaw"),
-            hermesRoot: directory.file("missing-hermes"),
-            droidRoot: directory.file("missing-droid"),
-            qoderRoot: directory.file("missing-qoder"),
-            qoderCliRoot: directory.file("missing-qoder-cli"),
-            openbitfunRoot: directory.file("missing-openbitfun"),
-            commandCodeRoot: directory.file("missing-command-code"),
-            qianwenGoRoot: directory.file("missing-qianwen-go")
+            geminiRoot: directory.file("gemini")
         )
         return (directory, configuration)
     }

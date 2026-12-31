@@ -407,6 +407,7 @@ TEST(CharacterVendors, UnknownModelsFallBackToTheSourcesVendor) {
     const auto codebuddy = VendorReading::of({agent(SourceKind::CodeBuddyCode, "balanced-model", 9)}, nullptr);
     EXPECT_EQ(codebuddy.rates, (std::map<std::string, double>{{"tencent", 9}}));
     EXPECT_EQ(vendors::fallback(SourceKind::MiniMaxCode), "minimax");
+    EXPECT_FALSE(vendors::fallback(SourceKind::Alma));
 }
 
 // Every roster character's spec names the vendor its models resolve to, so Auto picks her.

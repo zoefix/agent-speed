@@ -220,6 +220,11 @@ enum TranscriptLocations {
         (TranscriptDiscovery.normalizedRoot(root) as NSString).deletingLastPathComponent
     }
 
+    static var defaultAlmaRoot: URL {
+        environment("ALMA_DATA_DIR").map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? home.appendingPathComponent("Library/Application Support/alma", isDirectory: true)
+    }
+
     static var defaultZcodeRoot: URL {
         let base = environment("ZCODE_DATA_BASE_DIR").map { URL(fileURLWithPath: $0, isDirectory: true) } ?? home
         return base.appendingPathComponent(".zcode/cli/db", isDirectory: true)

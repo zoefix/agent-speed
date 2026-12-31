@@ -57,7 +57,9 @@ TEST_F(MiniMaxSettings, TheSourceSitsLastWithItsOwnListAndCaption) {
     EXPECT_TRUE(stored.contains(SourceKind::CommandCode)) << "its own switch";
 
     SourceLocationsView view(prefs);
-    const auto group = view.groups().back().toMap();
+    const auto groups = view.groups();
+    ASSERT_GE(groups.size(), 2);
+    const auto group = groups[groups.size() - 2].toMap();
     EXPECT_EQ(group.value(QStringLiteral("list")).toString(), QStringLiteral("minimaxCode"));
     EXPECT_EQ(group.value(QStringLiteral("sources")).toStringList(), QStringList{QStringLiteral("minimaxCode")});
     EXPECT_EQ(group.value(QStringLiteral("hint")).toString(), QStringLiteral("settings.sources.minimaxCodeHint"));
@@ -112,7 +114,7 @@ TEST_F(MiniMaxSettings, ColorCsvIdAndStrings) {
             << qml << ": the CSV id (DESIGN 4b)";
     }
     for (const auto* qml : {"/qml/HistoryWindow.qml", "/qml/Dashboard.qml", "/qml/BoardsGroup.qml"}) {
-        EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR) + QLatin1String(qml)).contains(QStringLiteral("\"commandCode\", \"minimaxCode\"]")))
+        EXPECT_TRUE(readText(QStringLiteral(AGENTSPEED_APP_DIR) + QLatin1String(qml)).contains(QStringLiteral("\"commandCode\", \"minimaxCode\", \"alma\"]")))
             << qml << ": the source order (Linux has no Qianwen Go)";
     }
 

@@ -62,6 +62,7 @@ public enum SourceKind
 
     /// <summary>MiniMax Code (the <c>mcode</c> CLI, the desktop app's local mode): its runtime database, one agent per session, METRICS 4.24.</summary>
     MinimaxCode,
+    Alma,
 }
 
 public enum AgentPhase
@@ -409,6 +410,7 @@ public abstract record SpeedEvent
 /// <param name="OpenBitFunRoot">An OpenBitFun user data folder, its <c>data/token_usage</c> folder or a home in place of its list.</param>
 /// <param name="CommandCodeRoot">A Command Code config folder or its <c>projects</c> folder in place of its list.</param>
 /// <param name="QianwenGoRoot">A Qianwen Go <c>qwen-agent</c> data folder in place of its list.</param>
+/// <param name="AlmaRoot">Alma desktop data folder or chat_threads.db (METRICS 4.25).</param>
 /// <param name="MinimaxCodeRoot">A MiniMax Code data folder, its <c>v2</c> folder or its <c>v2/sqlite</c> folder in place of its list.</param>
 public sealed record MonitorConfiguration(
     IReadOnlySet<SourceKind> EnabledSources,
@@ -435,7 +437,8 @@ public sealed record MonitorConfiguration(
     string? OpenBitFunRoot = null,
     string? CommandCodeRoot = null,
     string? QianwenGoRoot = null,
-    string? MinimaxCodeRoot = null)
+    string? MinimaxCodeRoot = null,
+    string? AlmaRoot = null)
 {
     public static MonitorConfiguration Default { get; } =
         new(new HashSet<SourceKind>(Enum.GetValues<SourceKind>()));
@@ -476,6 +479,7 @@ public sealed record MonitorConfiguration(
         LocationFolder.CommandCode => CommandCodeRoot,
         LocationFolder.QianwenGo => QianwenGoRoot,
         LocationFolder.MinimaxCode => MinimaxCodeRoot,
+        LocationFolder.Alma => AlmaRoot,
         _ => null,
     };
 

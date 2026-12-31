@@ -411,9 +411,9 @@ TEST(RelayEndToEnd, ServesTheFixturesAsTheDesktopReadsThem) {
     EXPECT_EQ(sources.size(), MonitorConfig::allSources().size());
     for (const auto& s : sources) {
         const auto id = *s["source"].string();
-        // The harness, Devin, Qoder IDE, OpenBitFun and MiniMax Code fixtures are not laid out in this fake home.
+        // The harness, Devin, Qoder IDE, OpenBitFun, MiniMax Code and Alma fixtures are not laid out in this fake home.
         const bool fixtureSource = id != "zcode" && id != "kimi" && id != "grokBuild" && id != "devin" && id != "qoder" && id != "openbitfun" &&
-                                   id != "minimaxCode";
+                                   id != "minimaxCode" && id != "alma";
         EXPECT_EQ(s["available"].isTrue(), fixtureSource) << id;
         if (id == "antigravity") {
             EXPECT_TRUE(s["unsupported"].isTrue());
@@ -777,6 +777,73 @@ TEST(RelayEndToEnd, ReadsMiniMaxCodeFromItsDataAndProfileFolders) {
         gotDays[*d->root()["day"].string()] = {*fixtures::optInt(aggregate["requests"]), *fixtures::optInt(aggregate["output"])};
     }
     EXPECT_EQ(gotDays, wantDays);
+
+    relay.closeInput();
+    EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);
+    // Reading created nothing next to the databases.
+    for (const auto& name : fixtures::listFiles(fs::path(home.path()))) {
+        EXPECT_FALSE(name.ends_with("-wal") || name.ends_with("-shm") || name.ends_with("-journal")) << name;
+    }
+    fs::remove_all(temp);
+}
+
+// Alma's automatic XDG data location, including model normalization and the same exclusions over the relay.
+TEST(RelayEndToEnd, ReadsAlmaWithoutCountingMirroredCalls) {
+    const auto temp = makeTempDir("agentspeed-relay-alma");
+    const FakeHome home(temp / "home", {{"alma", ".local/share/alma"}}, "alma-expected.json");
+    const auto folder = temp / "relay";
+    fs::create_directories(folder);
+    fixtures::JsonFile expected(fixtures::fixtureDir() / "alma-expected.json");
+    ASSERT_TRUE(expected.ok);
+    const auto startup = expected.root();
+    const auto utc = fixtures::readText("/usr/share/zoneinfo/UTC");
+    ASSERT_FALSE(utc.empty()) << "tzdata is needed for the zone of the start line";
+    fixtures::JsonFile history(fixtures::fixtureDir() / "history-expected.json");
+    ASSERT_TRUE(history.ok);
+    const fixtures::JsonFile table(fixtures::fixtureDir() / *history.root()["prices"]["tables"].elements().back().string());
+    ASSERT_TRUE(table.ok);
+
+    const auto dayStart = *startup["sinceMs"].truncated() + 15 * 60'000;
+    RelayProcess relay(AGENTSPEED_RELAY_BINARY, {"serve", "--folder", folder.string()}, {"HOME=" + home.path(), "TZ=UTC", "LC_ALL=C"});
+    ASSERT_TRUE(relay.send(std::string(R"({"t":"start","protocol":1,"todayStartMs":)") + std::to_string(dayStart) +
+                           R"(,"sources":["alma"],"zone":{"id":"UTC","tzif":")" + base64(utc) + R"("},"prices":)" +
+                           fixtures::compactJson(table.root()) + R"(,"later":1})"));
+    Received received;
+    bool ready = false;
+    while (auto line = next(relay, kLong)) {
+        if (line->type() == "ready") {
+            ready = true;
+            break;
+        }
+        received.take(line);
+    }
+    ASSERT_TRUE(ready);
+    const auto status = next(relay, std::chrono::seconds(10));
+    ASSERT_TRUE(status);
+    ASSERT_EQ(status->type(), "status");
+    const auto sources = status->root()["sources"].elements();
+    ASSERT_EQ(sources.size(), 1u);
+    EXPECT_TRUE(sources[0]["source"].equals("alma"));
+    EXPECT_TRUE(sources[0]["available"].isTrue());
+    const auto calls = startup["restart"].elements();
+    ASSERT_EQ(received.responses.size(), calls.size());
+    for (const auto& call : calls) {
+        const auto key = *call["key"].string();
+        const auto line = received.responses.find(key);
+        ASSERT_NE(line, received.responses.end()) << key;
+        expectResponse(line->second->root()["r"], call);
+    }
+
+    ASSERT_TRUE(relay.send(R"({"t":"history","digests":{}})"));
+    const auto answer = readHistory(relay);
+    ASSERT_TRUE(answer.done);
+    ASSERT_EQ(answer.days.size(), 2u);
+    int requests = 0;
+    for (const auto& day : answer.days) {
+        EXPECT_TRUE(day->root()["source"].equals("alma"));
+        requests += static_cast<int>(*fixtures::optInt(day->root()["aggregate"]["requests"]));
+    }
+    EXPECT_EQ(requests, static_cast<int>(startup["history"].elements().size()));
 
     relay.closeInput();
     EXPECT_EQ(relay.wait(std::chrono::seconds(15)), 0);

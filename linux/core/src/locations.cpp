@@ -106,6 +106,7 @@ RootFamily familyOf(SourceKind source) {
         case SourceKind::WorkBuddy: return RootFamily::WorkBuddy;
         case SourceKind::WorkBuddyAi: return RootFamily::WorkBuddyAi;
         case SourceKind::ZCode: return RootFamily::ZCode;
+        case SourceKind::Alma: return RootFamily::Alma;
         case SourceKind::Kimi: return RootFamily::Kimi;
         case SourceKind::GrokBuild: return RootFamily::GrokBuild;
         case SourceKind::Pi: return RootFamily::Pi;
@@ -385,6 +386,14 @@ std::string SourceLocations::defaultRoot(SourceKind source, const Environment& e
         case RootFamily::CodeBuddyCode: return codebuddy::automaticRoot(environment, home);
         case RootFamily::OpenBitFun: return openbitfun::automatic(environment, home).ledger;
         case RootFamily::CommandCode: return commandcode::automaticRoot(environment, home);
+        case RootFamily::Alma: {
+            if (const auto custom = env("ALMA_DATA_DIR")) return *custom;
+            const auto data = fsx::join(env("XDG_DATA_HOME").value_or(home + "/.local/share"), "alma");
+            const auto config = fsx::join(env("XDG_CONFIG_HOME").value_or(home + "/.config"), "alma");
+            return !fsx::isRegularFile(fsx::join(data, "chat_threads.db")) &&
+                           fsx::isRegularFile(fsx::join(config, "chat_threads.db"))
+                       ? config : data;
+        }
         case RootFamily::MiniMaxCode: return minimax::dataFolder(environment, home);
     }
     return {};

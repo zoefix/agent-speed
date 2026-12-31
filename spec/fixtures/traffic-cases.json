@@ -1238,6 +1238,24 @@
        ]
       },
       {
+       "pid": 2100,
+       "ppid": 1,
+       "start": 11000,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/go/alma-server"
+      },
+      {
+       "pid": 2101,
+       "ppid": 2100,
+       "start": 11001,
+       "exe": "/Applications/Alma.app/Contents/Resources/alma-server/runtime/alma-server"
+      },
+      {
+       "pid": 2102,
+       "ppid": 1,
+       "start": 11002,
+       "exe": "/usr/local/bin/alma-server"
+      },
+      {
        "pid": 2000,
        "ppid": 101,
        "start": 11000,
@@ -1407,7 +1425,10 @@
      "2000": "minimaxCode/agent",
      "2001": "minimaxCode/tool",
      "2002": "minimaxCode/agent",
-     "2003": null
+     "2003": null,
+     "2100": "alma/agent",
+     "2101": "alma/self",
+     "2102": null
     }
    }
   },

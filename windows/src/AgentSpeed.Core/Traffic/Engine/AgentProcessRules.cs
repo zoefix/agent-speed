@@ -214,6 +214,17 @@ internal sealed class AgentProcessRules
             return SourceKind.QianwenGo;
         }
 
+        if (name == "alma-server")
+        {
+            var path = _platform.Normalize(executable);
+            var suffix = _platform.IsWindows ? "alma-server.exe" : "alma-server";
+            if (path.EndsWith("/alma-server/go/" + suffix, StringComparison.Ordinal)
+                || path.EndsWith("/alma-server/runtime/" + suffix, StringComparison.Ordinal))
+            {
+                return SourceKind.Alma;
+            }
+        }
+
         if (name == "claude")
         {
             if (_platform.IsUnder(executable, _claudeDesktopCode) || ancestorExecutables.Any(IsClaudeDesktopApp))

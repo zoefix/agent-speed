@@ -151,6 +151,11 @@ extension MonitorConfiguration {
                                       database: ZcodeDatabase.databasePath(forRoot:))
     }
 
+    var resolvedAlmaRoots: [String] {
+        LocationPaths.uniqueDatabases(locations[.alma].map { $0.path ?? TranscriptLocations.defaultAlmaRoot.path },
+                                      database: AlmaDatabase.databasePath(forRoot:))
+    }
+
     /// OpenClaw's roots: every automatic state folder and every user location (a state folder, an agent folder or a
     /// database), each once (METRICS 2, 4.14).
     var resolvedOpenclawRoots: [String] {
@@ -243,6 +248,7 @@ extension MonitorConfiguration {
     var readsHermes: Bool { enabledSources.contains(.hermes) }
     var readsOpencode: Bool { enabledSources.contains(.opencode) }
     var readsZcode: Bool { enabledSources.contains(.zcode) }
+    var readsAlma: Bool { enabledSources.contains(.alma) }
     var readsDevin: Bool { enabledSources.contains(.devin) }
     var readsQoder: Bool { enabledSources.contains(.qoder) }
     var readsOpenbitfun: Bool { enabledSources.contains(.openbitfun) }
@@ -260,6 +266,7 @@ extension MonitorConfiguration {
             || resolvedGeminiSettings != other.resolvedGeminiSettings
             || resolvedOpencodeRoots != other.resolvedOpencodeRoots
             || resolvedZcodeRoots != other.resolvedZcodeRoots
+            || resolvedAlmaRoots != other.resolvedAlmaRoots
             || resolvedOpenclawRoots != other.resolvedOpenclawRoots
             || resolvedHermesRoots != other.resolvedHermesRoots
             || resolvedDevinRoots != other.resolvedDevinRoots

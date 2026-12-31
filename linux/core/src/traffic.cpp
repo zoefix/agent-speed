@@ -275,6 +275,11 @@ std::optional<SourceKind> matchSource(const Env& env, const Process& p, const st
     if (isDesktopApp(env, p)) return std::nullopt;
     const auto name = env.name(p.exe);
     const auto script = scriptArgs(env, p);
+    if (name == "alma-server") {
+        const auto path = env.norm(p.exe);
+        const std::string suffix = env.platform == Platform::Windows ? "alma-server.exe" : "alma-server";
+        if (path.ends_with("/alma-server/go/" + suffix) || path.ends_with("/alma-server/runtime/" + suffix)) return SourceKind::Alma;
+    }
     if (name == "claude") {
         if (under(env, p.exe, claudeDesktopCode(env.platform)) ||
             std::any_of(ancestors.begin(), ancestors.end(), [&](const Process* a) { return isClaudeDesktopApp(env, *a); })) {
@@ -627,7 +632,7 @@ void Engine::tick(const Sample& sample, const std::vector<AgentFacts>& agents) {
             src.unassignedTx += acc.v[1] + acc.v[3];
         }
     }
-    for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) {
+    for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) {
         const auto source = static_cast<SourceKind>(k);
         const auto it = totals.find(source);
         const std::array<std::uint64_t, 4> v = it == totals.end() ? std::array<std::uint64_t, 4>{} : it->second;
@@ -666,7 +671,7 @@ std::vector<HistoryRow> Engine::history() const {
     std::vector<HistoryRow> rows;
     for (const auto& [date, d] : days_) {
         rows.push_back({date, "machine", d.machine.rx, d.machine.tx, 0, 0, d.machine.sampledMs});
-        for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) {
+        for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) {
             const auto source = static_cast<SourceKind>(k);
             const auto it = d.sources.find(source);
             if (it == d.sources.end()) continue;

@@ -26,6 +26,7 @@ final class HistoryAnalyzer {
     /// Meta key prefixes of an analysed OpenCode or ZCode database's identity, one per database (METRICS 2.1).
     static let opencodeMetaPrefix = "opencode:"
     static let zcodeMetaPrefix = "zcode:"
+    static let almaMetaPrefix = "alma:"
     static let hermesFamily = "hermes"
     static let devinFamily = "devin"
     static let qoderFamily = "qoder"
@@ -155,7 +156,8 @@ final class HistoryAnalyzer {
         var previous: HistoryDatabase.Entry?
     }
 
-    private struct PlannedZcodeSession {
+    private struct PlannedDatabaseSession {
+        var source: SourceKind
         var path: String
         var records: [ResponseRecord]
         var modified: Int64
@@ -220,9 +222,9 @@ final class HistoryAnalyzer {
         var files: [PlannedFile] = []
         var discovered = 0
         var opencode: [PlannedOpencodeDatabase] = []
-        var zcode: [PlannedZcodeSession] = []
-        /// Meta key → identity of every ZCode database read this run.
-        var zcodeIdentities: [String: String] = [:]
+        var databaseSessions: [PlannedDatabaseSession] = []
+        /// Meta key → identity of every ZCode or Alma database read this run.
+        var databaseIdentities: [String: String] = [:]
         var openclaw: [PlannedOpenClawDatabase] = []
         var hermes: [PlannedHermesFile] = []
         var devin: [(entry: DevinHistoryEntry, previous: HistoryDatabase.Entry?)] = []
@@ -274,6 +276,9 @@ final class HistoryAnalyzer {
         }
         if configuration.readsZcode {
             try planZcode(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing, into: &plan)
+        }
+        if configuration.readsAlma {
+            try planAlma(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing, into: &plan)
         }
         if configuration.readsOpenclaw {
             try planOpenclaw(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing, into: &plan)
@@ -432,7 +437,7 @@ final class HistoryAnalyzer {
         }
     }
 
-    /// The databases of OpenCode's or ZCode's list that exist, with their identities (METRICS 2.1, 8).
+    /// The databases of the OpenCode, ZCode or Alma list that exist, with their identities (METRICS 2.1, 8).
     private func listedDatabases(_ paths: [String], metaPrefix: String, options: Options, zoneChanged: Bool,
                                  reprices: Bool) throws -> [ListedDatabase] {
         var listed: [ListedDatabase] = []
@@ -466,16 +471,43 @@ final class HistoryAnalyzer {
                 continue
             }
             guard let source = try? ZcodeDatabase(path: listed.path), let batch = try? source.read() else { continue }
-            plan.zcodeIdentities[listed.metaKey] = listed.identity
+            plan.databaseIdentities[listed.metaKey] = listed.identity
             let wal = FileStat.stat(listed.path + "-wal")
             let grouped = Dictionary(grouping: batch.rows, by: \.sessionId)
             for session in batch.sessions.sorted(by: { $0.id < $1.id }) where seen.insert(session.id).inserted {
                 let key = source.agentId(session.id)
                 let records = (grouped[session.id] ?? []).compactMap(source.record)
-                plan.zcode.append(PlannedZcodeSession(path: key, records: records,
+                plan.databaseSessions.append(PlannedDatabaseSession(source: .zcode, path: key, records: records,
                                                       modified: max(listed.stat.modifiedNs, wal?.modifiedNs ?? 0),
                                                       previous: entries[key],
                                                       fileID: TranscriptSession.zcodeFileID(listed.position)))
+            }
+        }
+    }
+
+    private func planAlma(configuration: MonitorConfiguration, options: Options, zoneChanged: Bool,
+                           repricing: Bool, into plan: inout Plan) throws {
+        let reprices = repricing && entries.values.contains { $0.family == "alma" && $0.hasUnpriced }
+        let paths = configuration.resolvedAlmaRoots.map(AlmaDatabase.databasePath(forRoot:))
+        var seen: Set<String> = []
+        for listed in try listedDatabases(paths, metaPrefix: Self.almaMetaPrefix, options: options,
+                                          zoneChanged: zoneChanged, reprices: reprices) {
+            plan.discovered += 1
+            let prefix = listed.path + "#"
+            if listed.unchanged {
+                seen.formUnion(entries.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
+                continue
+            }
+            guard let source = try? AlmaDatabase(path: listed.path), let batch = try? source.read() else { continue }
+            plan.databaseIdentities[listed.metaKey] = listed.identity
+            let wal = FileStat.stat(listed.path + "-wal")
+            let grouped = Dictionary(grouping: batch.rows, by: \.sessionId)
+            for id in grouped.keys.sorted() where id == "@aux" || seen.insert(id).inserted {
+                let key = listed.path + "#" + id
+                let records = grouped[id]?.compactMap(\.record) ?? []
+                plan.databaseSessions.append(PlannedDatabaseSession(source: .alma, path: key, records: records,
+                    modified: max(listed.stat.modifiedNs, wal?.modifiedNs ?? 0), previous: entries[key],
+                    fileID: TranscriptSession.almaFileID(listed.position)))
             }
         }
     }
@@ -558,14 +590,14 @@ final class HistoryAnalyzer {
         let plan = try plan(configuration: configuration, options: options, zoneChanged: zoneChanged, repricing: repricing)
         report.filesDiscovered = plan.discovered
         let sessions = plan.opencode.flatMap(\.sessions)
-        var state = Progress(filesTotal: plan.files.count + sessions.count + plan.zcode.count + plan.openclawWindows
+        var state = Progress(filesTotal: plan.files.count + sessions.count + plan.databaseSessions.count + plan.openclawWindows
                                 + plan.hermes.count + plan.devin.count + plan.qoder.count + plan.openbitfun.count
                                 + plan.minimaxSessions,
                              bytesTotal: plan.bytes)
         progress(state)
         func elapsedMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
 
-        if plan.files.isEmpty && sessions.isEmpty && plan.zcode.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
+        if plan.files.isEmpty && sessions.isEmpty && plan.databaseSessions.isEmpty && plan.openclaw.isEmpty && plan.hermes.isEmpty
             && plan.devin.isEmpty && plan.qoder.isEmpty && plan.openbitfun.isEmpty && plan.minimax.isEmpty {
             try finish(plan: plan, zone: zone, priceVersion: priceVersion)
             report.durationMs = elapsedMs()
@@ -573,7 +605,7 @@ final class HistoryAnalyzer {
         }
 
         var deduper = Deduper.hashed()
-        let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.zcode.compactMap(\.previous?.id)
+        let replaced = Set(plan.files.compactMap(\.previous?.id) + sessions.compactMap(\.previous?.id) + plan.databaseSessions.compactMap(\.previous?.id)
             + plan.openclaw.flatMap { $0.windows.compactMap(\.previous?.id) } + plan.hermes.compactMap(\.previous?.id)
             + plan.devin.compactMap(\.previous?.id) + plan.qoder.compactMap(\.previous?.id)
             + plan.openbitfun.compactMap(\.previous?.id)
@@ -741,15 +773,15 @@ final class HistoryAnalyzer {
         }
 
         if !report.cancelled {
-            for session in plan.zcode {
+            for session in plan.databaseSessions {
                 if isCancelled() { report.cancelled = true; break }
                 let records = session.records.filter { deduper.claim($0.key, for: session.fileID) != .otherFile }
                 let keys = deduper.finishFile()
-                pendingPerf[session.path] = Self.perfRecords(responses: records, source: .zcode, timeZone: options.timeZone)
+                pendingPerf[session.path] = Self.perfRecords(responses: records, source: session.source, timeZone: options.timeZone)
                 noteEstimate(session.path, records)
-                let entry = HistoryDatabase.Entry(id: session.previous?.id, family: "zcode", size: Int64(records.count),
+                let entry = HistoryDatabase.Entry(id: session.previous?.id, family: session.source.rawValue, size: Int64(records.count),
                                                   modified: session.modified, version: options.analysisVersion,
-                                                  days: DayAggregate.contributions(of: records, source: .zcode, labeler: &labeler, pricing: pricing))
+                                                  days: DayAggregate.contributions(of: records, source: session.source, labeler: &labeler, pricing: pricing))
                 entries[session.path] = entry
                 pending.append((session.path, entry, keys))
                 report.sessionsAnalyzed += 1
@@ -988,7 +1020,7 @@ final class HistoryAnalyzer {
         for opencode in plan.opencode where completeOpencode?.contains(opencode.metaKey) ?? true {
             try database.setMeta(opencode.metaKey, opencode.identity)
         }
-        for (key, identity) in plan.zcodeIdentities { try database.setMeta(key, identity) }
+        for (key, identity) in plan.databaseIdentities { try database.setMeta(key, identity) }
         for planned in plan.openclaw { try database.setMeta(Self.openclawMetaPrefix + planned.path, planned.identity) }
     }
 

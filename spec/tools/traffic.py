@@ -31,7 +31,7 @@ HERMES_SCRIPTS = {"hermes", "hermes-agent", "hermes-acp"}
 QODER_CORE = re.compile(r"/resources/bin/[^/]+/[^/]+$", re.IGNORECASE)
 SOURCES = ("codex", "claudeCode", "claudeDesktop", "deepseek", "opencode", "gemini", "omp", "antigravity", "workbuddy",
            "workbuddyAi", "zcode", "kimi", "grokBuild", "pi", "openclaw", "hermes", "droid", "devin", "qoder", "qoderCli",
-           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode")
+           "codebuddyCode", "openbitfun", "commandCode", "qianwenGo", "minimaxCode", "alma")
 # Qianwen Go's agent host (METRICS 10.5), Windows and macOS only: Windows `…/QianwenApp/…/agent_host/agent_host.exe` and
 # `agent_node_launcher.exe`; macOS the `agent_host` helper app inside `Qianwen Framework.framework`, by its versioned
 # path or through the framework's `Helpers` link. The shared browser and its helpers also serve ordinary chats.
@@ -215,6 +215,10 @@ def match_source(env: Env, proc: dict, ancestors: list[dict]) -> str | None:
     if _is_desktop_app(env, proc):
         return None
     name = env.name(exe)
+    if name == "alma-server":
+        suffix = "alma-server.exe" if env.platform == "windows" else "alma-server"
+        if env.norm(exe).endswith(("/alma-server/go/" + suffix, "/alma-server/runtime/" + suffix)):
+            return "alma"
     if _is_qianwen_go(env, exe, name):
         return "qianwenGo"
     args = proc.get("args") or []

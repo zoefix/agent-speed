@@ -22,6 +22,7 @@
 #include "agentspeed/perf_history.hpp"
 #include "agentspeed/tz.hpp"
 #include "agentspeed/zcode.hpp"
+#include "agentspeed/alma.hpp"
 
 namespace agentspeed::history {
 
@@ -29,6 +30,7 @@ namespace {
 
 constexpr const char* kOpenCodeFamily = "opencode";
 constexpr const char* kZCodeFamily = "zcode";
+constexpr const char* kAlmaFamily = "alma";
 constexpr const char* kOpenClawFamily = "openclaw";
 constexpr const char* kOpenClawDatabaseFamily = "openclawDatabase";
 constexpr const char* kHermesFamily = "hermes";
@@ -51,6 +53,7 @@ const char* familyName(RootFamily family) {
         case RootFamily::WorkBuddyAi: return "WorkBuddyAi";
         case RootFamily::OpenCode: return "OpenCode";
         case RootFamily::ZCode: return "ZCode";
+        case RootFamily::Alma: return "Alma";
         case RootFamily::Kimi: return "Kimi";
         case RootFamily::GrokBuild: return "GrokBuild";
         case RootFamily::Pi: return "Pi";
@@ -215,14 +218,14 @@ struct Analyzer::Work {
         bool done = false;
     };
     std::vector<OpenCodeWork> openCode;
-    struct ZCodeWork {
+    struct DatabaseWork {
         std::string path;
         std::int64_t size = 0, modified = 0;
         std::set<std::string> skip;
         std::string metaKey, identity;
         bool done = false;
     };
-    std::vector<ZCodeWork> zcode;
+    std::vector<DatabaseWork> zcode, alma;
     struct OpenClawWork {
         std::string path;
         sqlite::DatabaseStamp stamp;
@@ -371,13 +374,15 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
     planFiles(locations, enabled, zoneChanged, work, report);
     planOpenClaw(locations, enabled, zoneChanged, work, report);
     planHermes(locations, enabled, zoneChanged, work, report);
-    planZCode(locations, enabled, zoneChanged, zoneId, work, report);
+    for (auto source : {SourceKind::ZCode, SourceKind::Alma}) {
+        if (enabled.contains(source)) planSessionDatabases(source, locations, zoneChanged, zoneId, work, report);
+    }
     planOpenCode(locations, enabled, zoneChanged, zoneId, work, report);
     planDevin(locations, enabled, zoneChanged, work, report);
     planQoder(locations, enabled, zoneChanged, work, report);
     planOpenBitFun(locations, enabled, zoneChanged, work, report);
     planMiniMax(locations, enabled, zoneChanged, work, report);
-    report.filesPlanned = static_cast<int>(work.files.size() + work.openClaw.size() + work.hermes.size() + work.zcode.size() +
+    report.filesPlanned = static_cast<int>(work.files.size() + work.openClaw.size() + work.hermes.size() + work.zcode.size() + work.alma.size() +
                                            work.openCode.size() + work.devin.size() + work.qoder.size() + work.openBitFun.size() +
                                            work.miniMax.size());
     progress_ = progress;
@@ -395,6 +400,7 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
         if (!report.cancelled) analyzeOpenClaw(work, ledger, labeler, report);
         if (!report.cancelled) analyzeHermes(work, ledger, labeler, report);
         if (!report.cancelled) analyzeZCode(work, ledger, labeler, report);
+        if (!report.cancelled) analyzeAlma(work, ledger, labeler, report);
         if (!report.cancelled) analyzeOpenCode(work, ledger, labeler, report);
         if (!report.cancelled) analyzeDevin(work, ledger, labeler, report);
         if (!report.cancelled) analyzeQoder(work, ledger, labeler, report);
@@ -413,6 +419,9 @@ Report Analyzer::run(const SourceLocations& locations, const std::set<SourceKind
             if (database.done) store_.setMeta(database.metaKey, database.identity);
         }
         for (const auto& database : work.zcode) {
+            if (database.done) store_.setMeta(database.metaKey, database.identity);
+        }
+        for (const auto& database : work.alma) {
             if (database.done) store_.setMeta(database.metaKey, database.identity);
         }
     }
@@ -614,13 +623,18 @@ void Analyzer::analyzeOpenCode(Work& work, KeyLedger& ledger, const DayLabeler& 
     }
 }
 
-void Analyzer::planZCode(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, const std::string& zoneId,
-                         Work& work, Report& report) {
-    if (!enabled.contains(SourceKind::ZCode)) return;
+// Both stores own per-session entries invalidated by the database and WAL together.
+void Analyzer::planSessionDatabases(SourceKind source, const SourceLocations& locations, bool force, const std::string& zoneId,
+                                    Work& work, Report& report) {
+    const bool isAlma = source == SourceKind::Alma;
+    const auto& roots = isAlma ? locations.almaRoots : locations.zcodeRoots;
+    const auto pathOf = isAlma ? alma::databasePath : harness::zcodeDatabase;
+    const auto family = isAlma ? kAlmaFamily : kZCodeFamily;
+    auto& databases = isAlma ? work.alma : work.zcode;
     // The sessions of the unchanged databases earlier in the list; changed ones add theirs while analysed.
     std::set<std::string> seen;
-    for (const auto& root : locations.zcodeRoots) {
-        const auto path = harness::zcodeDatabase(root);
+    for (const auto& root : roots) {
+        const auto path = pathOf(root);
         const auto stamp = sqlite::stampOf(path);
         if (!stamp) continue;
         ++report.filesDiscovered;
@@ -628,12 +642,12 @@ void Analyzer::planZCode(const SourceLocations& locations, const std::set<Source
         bool storedUnchanged = true, unpriced = false;
         const auto prefix = path + "#";
         for (const auto& [p, e] : entries_) {
-            if (e.family != kZCodeFamily || p.rfind(prefix, 0) != 0) continue;
+            if (e.family != family || p.rfind(prefix, 0) != 0) continue;
             stored.insert(p.substr(prefix.size()));
-            storedUnchanged &= unchanged(&e, kZCodeFamily, stamp->length(), stamp->lastWriteNs(), false, stamp->lastWriteNs());
+            storedUnchanged &= unchanged(&e, family, stamp->length(), stamp->lastWriteNs(), false, stamp->lastWriteNs());
             unpriced |= e.hasUnpriced();
         }
-        Work::ZCodeWork item{path, stamp->length(), stamp->lastWriteNs(), seen, std::string(kZCodeFamily) + ":" + path,
+        Work::DatabaseWork item{path, stamp->length(), stamp->lastWriteNs(), seen, std::string(family) + ":" + path,
                              path + "|" + std::to_string(stamp->length()) + ":" + std::to_string(stamp->lastWriteNs()) + "|v" +
                                  std::to_string(kVersion) + estimateTag() + "|" + zoneId};
         // A database whose every session another database provides has no entries: its identity says it was read.
@@ -643,9 +657,9 @@ void Analyzer::planZCode(const SourceLocations& locations, const std::set<Source
             continue;
         }
         for (const auto& [p, e] : entries_) {
-            if (e.family == kZCodeFamily && p.rfind(prefix, 0) == 0) work.replaced.insert(e.id);
+            if (e.family == family && p.rfind(prefix, 0) == 0) work.replaced.insert(e.id);
         }
-        work.zcode.push_back(std::move(item));
+        databases.push_back(std::move(item));
     }
 }
 
@@ -699,6 +713,55 @@ void Analyzer::analyzeZCode(Work& work, KeyLedger& ledger, const DayLabeler& lab
             advance(report);
         }
         database.done = true;
+    }
+}
+
+void Analyzer::analyzeAlma(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report) {
+    std::set<std::string> analysed;
+    for (auto& database : work.alma) {
+        std::vector<alma::Row> rows;
+        try {
+            rows = alma::read(database.path);
+        } catch (const alma::UnsupportedSchema&) {
+            continue;
+        } catch (...) {
+            ++report.filesUnreadable;
+            continue;
+        }
+        std::vector<std::string> order;
+        std::map<std::string, std::vector<const alma::Row*>> sessions;
+        for (const auto& row : rows) {
+            auto& group = sessions[row.sessionId];
+            if (group.empty()) order.push_back(row.sessionId);
+            group.push_back(&row);
+        }
+        for (const auto& sessionId : order) {
+            const auto id = database.path + "#" + sessionId;
+            // Another database of the list provides it: this database's former entry, if any, keeps nothing.
+            const bool skipped = sessionId != "@aux" && (database.skip.contains(sessionId) || analysed.contains(sessionId));
+            if (skipped && !previousOf(id)) continue;
+            std::vector<ParsedResponse> responses;
+            if (!skipped) {
+                analysed.insert(sessionId);
+                for (const auto* row : sessions[sessionId]) {
+                    if (!row->response) continue;
+                    std::string owner;
+                    if (ledger.tryClaim(row->response->key, id, &owner) || owner == id) responses.push_back(*row->response);
+                }
+            }
+            StoredFile entry;
+            entry.path = id;
+            entry.family = kAlmaFamily;
+            entry.size = database.size;
+            entry.modified = database.modified;
+            entry.version = kVersion;
+            contribute(entry, responses, SourceKind::Alma, labeler);
+            entry.perf = emittedRecords(responses, SourceKind::Alma, labeler);
+            keep(std::move(entry), ledger.finish(id));
+            ++report.sessionsAnalyzed;
+        }
+        database.done = true;
+        advance(report);
     }
 }
 

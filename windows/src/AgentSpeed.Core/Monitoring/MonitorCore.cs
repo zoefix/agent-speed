@@ -119,6 +119,7 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         InitializeZCode(locations);
+        InitializeAlma(locations);
         InitializeDevin(locations);
         InitializeQoder(locations);
         InitializeOpenBitFun(locations);
@@ -188,6 +189,7 @@ internal sealed partial class MonitorCore : IDisposable
     /// <summary>Every folder a file watcher should observe, including the OpenCode database folder.</summary>
     public IEnumerable<SourceRoot> WatchRoots => _roots
         .Concat(_zcodeWatchRoots)
+        .Concat(_almaWatchRoots)
         .Concat(_openCodeWatchRoots)
         .Concat(_openClawWatchRoots)
         .Concat(_hermesWatchRoots)
@@ -197,7 +199,7 @@ internal sealed partial class MonitorCore : IDisposable
         .Concat(_minimaxCodeWatchRoots);
 
     public bool AnyEnabledRootAvailable => _roots.Any(r => r.Enabled && r.Available) || _openCodeWatchRoots.Any(r => r.Available)
-        || _zcode?.Available == true || _openClaw?.Available == true || _hermes?.Available == true || _devin?.Available == true
+        || _zcode?.Available == true || _alma?.Available == true || _openClaw?.Available == true || _hermes?.Available == true || _devin?.Available == true
         || _qoder?.Available == true || _openBitFun?.Available == true || _minimaxCode?.Available == true;
 
     public int TrackedFileCount => _files.Count;
@@ -211,6 +213,7 @@ internal sealed partial class MonitorCore : IDisposable
     public void RefreshAvailability()
     {
         RefreshZCodeAvailability();
+        RefreshAlmaAvailability();
         RefreshOpenClawWatchRoots();
         RefreshHermesWatchRoots();
         RefreshDevinWatchRoots();
@@ -394,6 +397,7 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         SeedZCode(todayStartMs);
+        SeedAlma(todayStartMs);
         SeedOpenClaw(todayStartMs, cancellationToken, ref discovered, ref filesRead, ref bytesRead);
         SeedHermes(todayStartMs, cancellationToken, ref discovered, ref filesRead, ref bytesRead);
         SeedDevin(todayStartMs, ref discovered, ref filesRead, ref bytesRead);
@@ -416,6 +420,7 @@ internal sealed partial class MonitorCore : IDisposable
         var changed = false;
         List<string>? openCodePaths = null;
         var zcodeChanged = false;
+        var almaChanged = false;
         var openClawChanged = false;
         var openClawNew = false;
         var hermesChanged = false;
@@ -439,6 +444,11 @@ internal sealed partial class MonitorCore : IDisposable
             if (_zcode?.IsWatchedPath(path) == true)
             {
                 zcodeChanged = true;
+                continue;
+            }
+            if (_alma?.IsWatchedPath(path) == true)
+            {
+                almaChanged = true;
                 continue;
             }
             if (_openCode?.IsWatchedPath(path) == true)
@@ -514,6 +524,10 @@ internal sealed partial class MonitorCore : IDisposable
         {
             changed |= RefreshZCode();
         }
+        if (almaChanged && _almaSeeded)
+        {
+            changed |= RefreshAlma();
+        }
 
         if (openCodePaths is not null && _openCodeSeeded && _openCode is { } openCode)
         {
@@ -576,6 +590,7 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         changed |= _zcodeSeeded && RefreshZCode();
+        changed |= _almaSeeded && RefreshAlma();
         changed |= RefreshOpenClaw(discover: false);
         changed |= RefreshHermes(discover: false);
         changed |= RefreshDevin();
@@ -633,9 +648,14 @@ internal sealed partial class MonitorCore : IDisposable
         }
 
         RefreshZCodeAvailability();
+        RefreshAlmaAvailability();
         if (_zcodeSeeded)
         {
             changed |= RefreshZCode();
+        }
+        if (_almaSeeded)
+        {
+            changed |= RefreshAlma();
         }
 
         if (_devin is not null && !_devinSeeded)
@@ -771,6 +791,10 @@ internal sealed partial class MonitorCore : IDisposable
         {
             return _zcode?.ActiveSessionCount(todayStartMs) ?? 0;
         }
+        if (kind == SourceKind.Alma)
+        {
+            return _alma?.ActiveSessionCount(todayStartMs) ?? 0;
+        }
 
         if (kind == SourceKind.OpenClaw)
         {
@@ -846,6 +870,10 @@ internal sealed partial class MonitorCore : IDisposable
         {
             warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.ZCode));
         }
+        if (_alma?.Unsupported == true)
+        {
+            warnings.Add(new MonitorWarning.UnsupportedFormat(SourceKind.Alma));
+        }
 
         if (_openCode?.Unsupported == true)
         {
@@ -888,7 +916,7 @@ internal sealed partial class MonitorCore : IDisposable
     public long OversizedLineCount => _removedOversizedLines + _files.Values.Sum(f => f.Tailer.OversizedLines) + (_hermes?.OversizedLines ?? 0);
 
     public int UnreadableFileCount =>
-        _files.Values.Count(f => f.Unreadable) + (_openCode?.UnreadableCount ?? 0) + (_zcode?.UnreadableCount ?? 0)
+        _files.Values.Count(f => f.Unreadable) + (_openCode?.UnreadableCount ?? 0) + (_zcode?.UnreadableCount ?? 0) + (_alma?.UnreadableCount ?? 0)
         + (_openClaw?.UnreadableCount ?? 0) + (_hermes?.UnreadableCount ?? 0) + (_devin?.UnreadableCount ?? 0)
         + (_qoder?.UnreadableCount ?? 0) + (_openBitFun?.UnreadableCount ?? 0) + (_minimaxCode?.UnreadableCount ?? 0);
 
@@ -1035,6 +1063,11 @@ internal sealed partial class MonitorCore : IDisposable
         {
             (path, available) = ZCodeStatus();
             rootEnabled = _zcode is not null;
+        }
+        else if (kind == SourceKind.Alma)
+        {
+            (path, available) = AlmaStatus();
+            rootEnabled = _alma is not null;
         }
         else if (kind == SourceKind.OpenClaw)
         {

@@ -42,6 +42,7 @@ public enum SourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case qianwenGo
     /// MiniMax Code (`mcode` and the desktop app's local mode): its runtime database, one agent per session.
     case minimaxCode
+    case alma
 
     public var id: String { rawValue }
 }
@@ -496,7 +497,8 @@ public struct MonitorConfiguration: Equatable, Sendable {
         openbitfunRoot: URL? = nil,
         commandCodeRoot: URL? = nil,
         qianwenGoRoot: URL? = nil,
-        minimaxCodeRoot: URL? = nil
+        minimaxCodeRoot: URL? = nil,
+        almaRoot: URL? = nil
     ) {
         self.enabledSources = enabledSources
         self.locations = locations
@@ -506,7 +508,7 @@ public struct MonitorConfiguration: Equatable, Sendable {
             (.zcode, zcodeRoot), (.kimi, kimiRoot), (.grokBuild, grokBuildRoot), (.pi, piRoot), (.openclaw, openclawRoot),
             (.hermes, hermesRoot), (.droid, droidRoot), (.devin, devinRoot), (.qoder, qoderRoot), (.qoderCli, qoderCliRoot),
             (.codebuddyCode, codebuddyCodeRoot), (.openbitfun, openbitfunRoot), (.commandCode, commandCodeRoot),
-            (.qianwenGo, qianwenGoRoot), (.minimaxCode, minimaxCodeRoot),
+            (.qianwenGo, qianwenGoRoot), (.minimaxCode, minimaxCodeRoot), (.alma, almaRoot),
         ]
         for case let (folder, url?) in single { self.locations[folder] = [.path(url.path)] }
     }

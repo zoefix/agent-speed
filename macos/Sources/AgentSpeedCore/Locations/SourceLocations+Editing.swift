@@ -89,6 +89,7 @@ extension SourceLocations {
         switch folder {
         case .opencode: return OpencodeDatabase.databasePath(forRoot: path)
         case .zcode: return ZcodeDatabase.databasePath(forRoot: path)
+        case .alma: return AlmaDatabase.databasePath(forRoot: path)
         case .openclaw:
             let database = (path as NSString).appendingPathComponent(OpenClawHome.databaseName)
             return FileStat.lstat(database)?.isRegularFile == true ? database : path
@@ -106,6 +107,7 @@ extension SourceLocations {
             switch folder {
             case .opencode: roots = [OpencodeDatabase.databasePath(forRoot: TranscriptLocations.defaultOpencodeRoot.path)]
             case .zcode: roots = [ZcodeDatabase.databasePath(forRoot: TranscriptLocations.defaultZcodeRoot.path)]
+            case .alma: roots = [AlmaDatabase.databasePath(forRoot: TranscriptLocations.defaultAlmaRoot.path)]
             case .openclaw: roots = (configuration.openclawHome ?? .current).stateFolders.map { namedRoot($0.path, folder: .openclaw) }
             case .hermes: roots = [(configuration.hermesHome ?? .current).folder]
             case .devin: roots = (configuration.devinAutomaticRoots ?? TranscriptLocations.defaultDevinRoots).map(\.locationKey)

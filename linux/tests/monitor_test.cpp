@@ -37,6 +37,7 @@ MonitorConfig fixtureConfig(std::set<SourceKind> enabled) {
     s.codeBuddyCode = fixturePath("codebuddy");
     s.openBitFun = fixturePath("openbitfun/both");
     s.commandCode = fixturePath("commandcode");
+    s.alma = fixturePath("missing-alma");
     s.miniMaxCode = fixturePath("minimax/home/.minimax");
     MonitorConfig config;
     config.locations = SourceLocations::resolve(s, processEnvironment(), "/nonexistent-home");

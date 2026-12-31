@@ -246,6 +246,7 @@ bool isTranscriptName(std::string_view name, RootFamily family) {
         case RootFamily::Gemini: return isGeminiName(name);
         case RootFamily::OpenCode:
         case RootFamily::ZCode:
+        case RootFamily::Alma:
         case RootFamily::OpenClaw:
         case RootFamily::Hermes:
         case RootFamily::Devin:
@@ -274,6 +275,7 @@ std::vector<DiscoveredFile> enumerate(const std::string& root, RootFamily family
         case RootFamily::Gemini: return gemini(root, limit);
         case RootFamily::OpenCode:
         case RootFamily::ZCode:
+        case RootFamily::Alma:
         case RootFamily::OpenClaw:
         case RootFamily::Hermes:
         case RootFamily::Devin:
@@ -362,6 +364,7 @@ bool isAcceptablePath(const std::string& root, const std::string& path, RootFami
         }
         case RootFamily::OpenCode:
         case RootFamily::ZCode:
+        case RootFamily::Alma:
         case RootFamily::OpenClaw:
         case RootFamily::Hermes:
         case RootFamily::Devin:

@@ -27,6 +27,8 @@ internal sealed partial record SourceLocations
 
     /// <summary>ZCode data folders (or database files) after the first, each naming another database.</summary>
     public IReadOnlyList<string> MoreZCodeRoots { get; init; } = [];
+    /// <summary>Alma data folders (or database files) after the first, each naming another database.</summary>
+    public IReadOnlyList<string> MoreAlmaRoots { get; init; } = [];
 
     public IReadOnlyList<string> MoreKimiRoots { get; init; } = [];
 
@@ -78,6 +80,8 @@ internal sealed partial record SourceLocations
 
     /// <summary>One root per ZCode database, in list order.</summary>
     public IReadOnlyList<string> ZCodeRoots => NonEmpty([ZCodeRoot, .. MoreZCodeRoots]);
+    /// <summary>One root per Alma database, in list order.</summary>
+    public IReadOnlyList<string> AlmaRoots => NonEmpty([AlmaRoot, .. MoreAlmaRoots]);
 
     /// <summary>Hermes Agent's roots in list order: the automatic home (not chosen) or a user location (chosen).</summary>
     public IReadOnlyList<(string Path, bool Chosen)> HermesRoots =>
@@ -102,6 +106,7 @@ internal sealed partial record SourceLocations
 
         Add("opencode", OpenCodeRoots.Select(LocationPaths.Normalized));
         Add("zcode", ZCodeRoots.Select(LocationPaths.Normalized));
+        Add("alma", AlmaRoots.Select(LocationPaths.Normalized));
         Add("openclaw", (OpenClawRoots ?? []).Select(LocationPaths.Normalized));
         Add("hermes", HermesRoots.Select(root => (root.Chosen ? "+" : "-") + LocationPaths.Normalized(root.Path)));
         Add("gemini", GeminiRoots.Select(root => GeminiSettingsOf(root)));

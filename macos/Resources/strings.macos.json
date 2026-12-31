@@ -612,6 +612,12 @@
     "en": "Choose MiniMax Code's data folder (.minimax, or a .minimax-<name> folder made with --profile), its v2 folder, or its v2/sqlite folder",
     "ja": "MiniMax Code のデータフォルダ（.minimax、または --profile で作成された .minimax-<name> フォルダ）、その v2 フォルダ、またはその v2/sqlite フォルダを選択"
   },
+  "mac.settings.sources.chooseAlma": {
+    "zh-Hant": "選擇含有 chat_threads.db 的 Alma 資料夾",
+    "zh-Hans": "选择包含 chat_threads.db 的 Alma 文件夹",
+    "en": "Choose the Alma folder containing chat_threads.db",
+    "ja": "chat_threads.db がある Alma フォルダを選択"
+  },
   "mac.update.relaunching": {
     "zh-Hant": "正在重新啟動…",
     "zh-Hans": "正在重新启动…",

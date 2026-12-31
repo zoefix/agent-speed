@@ -288,6 +288,21 @@ public sealed class LiveMonitor : IDisposable
             ? WorkBuddyPaths.DefaultDataFolder(source, UserHome)
             : WorkBuddyPaths.DataFolderOf(setting);
 
+    public static string DefaultAlmaRoot
+    {
+        get
+        {
+            var custom = Environment.GetEnvironmentVariable("ALMA_DATA_DIR");
+            if (!string.IsNullOrWhiteSpace(custom))
+            {
+                return custom;
+            }
+
+            var roaming = Environment.GetEnvironmentVariable("APPDATA");
+            return Path.Combine(string.IsNullOrWhiteSpace(roaming) ? Path.Combine(UserHome, "AppData", "Roaming") : roaming, "alma");
+        }
+    }
+
     public static string DefaultZCodeRoot
     {
         get

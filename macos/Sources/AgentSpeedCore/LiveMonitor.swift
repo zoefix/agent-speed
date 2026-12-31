@@ -96,6 +96,10 @@ public final class LiveMonitor {
     }
 
     public nonisolated static var defaultZcodeRoot: URL { TranscriptLocations.defaultZcodeRoot }
+    public nonisolated static func almaLocationExists(_ url: URL) -> Bool {
+        FileStat.stat(AlmaDatabase.databasePath(forRoot: url.path))?.isRegularFile == true
+    }
+    public nonisolated static var defaultAlmaRoot: URL { TranscriptLocations.defaultAlmaRoot }
     public nonisolated static var defaultKimiRoot: URL { TranscriptLocations.defaultKimiRoot }
     public nonisolated static var defaultGrokBuildRoot: URL { TranscriptLocations.defaultGrokBuildRoot }
 

@@ -9,8 +9,9 @@
 #include "agentspeed/opencode_set.hpp"
 #include "agentspeed/tz.hpp"
 #include "agentspeed/zcode_set.hpp"
+#include "agentspeed/alma.hpp"
 
-// The database and log sources (METRICS 4.5, 4.10, 4.14, 4.15, 4.17, 4.18, 4.21, 4.24): each keeps its own state and hands the monitor
+// The database and log sources (METRICS 4.5, 4.10, 4.14, 4.15, 4.17, 4.18, 4.21, 4.24, 4.25): each keeps its own state and hands the monitor
 // updates.
 namespace agentspeed {
 
@@ -30,6 +31,9 @@ void Monitor::initSources() {
     }
     if (config_.enabled.contains(SourceKind::ZCode) && !l.zcodeRoots.empty()) {
         zcode_ = std::make_unique<zcode::SourceSet>(l.zcodeRoots, deduper_);
+    }
+    if (config_.enabled.contains(SourceKind::Alma) && !l.almaRoots.empty()) {
+        alma_ = std::make_unique<alma::SourceSet>(l.almaRoots, deduper_);
     }
     if (config_.enabled.contains(SourceKind::OpenClaw) && (l.openClawAutomatic || !l.openClawUserRoots.empty())) {
         openClaw_ = std::make_unique<openclaw::Source>(
@@ -59,6 +63,10 @@ void Monitor::seedSources(std::int64_t todayStartMs) {
         applyZCode(zcode_->seed(todayStartMs), true);
         zcodeSeeded_ = true;
     }
+    if (alma_ && !almaSeeded_) {
+        applyAlma(alma_->seed(todayStartMs), true);
+        almaSeeded_ = true;
+    }
     if (openClaw_ && !openClawSeeded_) {
         applyOpenClaw(openClaw_->seed(todayStartMs), true);
         openClawSeeded_ = true;
@@ -87,6 +95,7 @@ bool Monitor::refreshSources(bool discover, std::int64_t nowMs, std::int64_t tod
         }
     }
     if (zcode_ && zcodeSeeded_) changed |= applyZCode(zcode_->refresh(), false);
+    if (alma_ && almaSeeded_) changed |= applyAlma(alma_->refresh(), false);
     if (openClaw_ && openClawSeeded_) changed |= applyOpenClaw(openClaw_->refresh(discover), false);
     if (hermes_ && hermesSeeded_) changed |= applyHermes(hermes_->refresh(discover), false);
     changed |= refreshDevin(discover, todayStartMs);
@@ -136,6 +145,24 @@ bool Monitor::applyZCode(const zcode::Update& update, bool seeded) {
         info.lastLineMs = agent.lastMs;
         info.modes = agent.modes;
         pushInfo(std::move(info), {agent.id, LinkKind::ZCodeSession, agent.sessionId, agent.parentSessionId, agent.createdMs, 0});
+    }
+    for (const auto& [response, completion] : update.responses) upsert(response, completion, seeded);
+    return update.changed();
+}
+
+bool Monitor::applyAlma(const alma::Update& update, bool seeded) {
+    for (const auto& id : update.removed) removeAgent(id);
+    for (const auto& agent : update.agents) {
+        AgentInfo info;
+        info.id = agent.id;
+        info.source = SourceKind::Alma;
+        info.project = agent.project;
+        info.model = agent.model;
+        info.isSubagent = agent.parentSessionId.has_value();
+        info.phase = agent.phase;
+        info.inFlightStartMs = agent.startMs;
+        info.lastLineMs = agent.lastMs;
+        pushInfo(std::move(info), {agent.id, LinkKind::AlmaSession, agent.sessionId, agent.parentSessionId, 0, 0});
     }
     for (const auto& [response, completion] : update.responses) upsert(response, completion, seeded);
     return update.changed();
@@ -212,6 +239,9 @@ std::pair<std::string, bool> Monitor::sourceStatus(SourceKind kind) const {
         case SourceKind::ZCode:
             if (zcode_) return {zcode_->displayRoot(), zcode_->available()};
             return firstOf(l.zcodeRoots, [](const std::string& r) { return fsx::isRegularFile(harness::zcodeDatabase(r)); });
+        case SourceKind::Alma:
+            if (alma_) return {alma_->displayRoot(), alma_->available()};
+            return firstOf(l.almaRoots, [](const std::string& r) { return fsx::isRegularFile(alma::databasePath(r)); });
         case SourceKind::OpenCode:
             if (openCode_) return {openCode_->displayRoot(), openCode_->databaseExists()};
             return firstOf(l.openCodeRoots, [](const std::string& r) { return fsx::isRegularFile(opencode::Database::databasePath(r)); });

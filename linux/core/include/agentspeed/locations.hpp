@@ -87,7 +87,7 @@ struct SourceLocations {
     std::vector<std::string> codexRoots, claudeRoots, dshRoots, geminiRoots, ompRoots, antigravityRoots, workBuddyRoots,
         workBuddyAiRoots, kimiRoots, grokBuildRoots, piRoots, droidRoots, qoderCliRoots, codeBuddyCodeRoots, commandCodeRoots;
     // One root per database: a root naming the database file of an earlier root is left out.
-    std::vector<std::string> openCodeRoots, zcodeRoots;
+    std::vector<std::string> openCodeRoots, zcodeRoots, almaRoots;
     // OpenClaw's roots as resolved (the state folders found, then the user locations), and the user locations alone.
     std::vector<std::string> openClawRoots, openClawUserRoots;
     std::vector<HermesRoot> hermesRoots;

@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**看見你的 AI agent 全速奔跑。** 為 Codex、Claude Code、Claude Desktop、DSH（DeepSeek Harness）、OpenCode、Gemini CLI、omp、Antigravity、WorkBuddy、WorkBuddy AI、ZCode、Kimi Code CLI、Grok Build 與 MiniMax Code 打造的原生即時 token 速度儀表——閒置時安靜，衝到紅線時全面燃燒。
+**看見你的 AI agent 全速奔跑。** 為 Codex、Claude Code、Claude Desktop、DSH（DeepSeek Harness）、OpenCode、Gemini CLI、omp、Antigravity、WorkBuddy、WorkBuddy AI、ZCode、Kimi Code CLI、Grok Build、MiniMax Code 與 Alma 打造的原生即時 token 速度儀表——閒置時安靜，衝到紅線時全面燃燒。
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -117,6 +117,9 @@ Agent Speed 只讀取 agent 本來就寫在你電腦上的紀錄：
 | Command Code（`cmd`、`cmdc`；CLI 與 VS Code 擴充功能） | `~/.commandcode/projects`（有設定 `HOME` 時為 `$HOME/.commandcode/projects`，Windows 也一樣） |
 | 千問 Go!（桌面版的本機任務，Windows 與 macOS） | 應用程式資料夾中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可以選擇單一帳號的 `projects` 資料夾 |
 | MiniMax Code（`mcode` 命令列與桌面版的本機模式） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows 為 `%USERPROFILE%\.minimax`；或 `$MINIMAX_DATA_DIR`、`$MAVIS_DATA_DIR`），以及每個設定檔資料夾 `~/.minimax-<設定檔>` |
+| Alma（桌面版） | macOS `~/Library/Application Support/alma/chat_threads.db` · Windows `%APPDATA%\alma\chat_threads.db` · Linux `~/.local/share/alma/chat_threads.db` ([`ALMA_DATA_DIR`, XDG](spec/METRICS.md#425-alma)) |
+
+Alma 僅對未呼叫工具的模型步驟測速。呼叫工具的步驟和輔助請求只計入用量與預估費用。委派給 ACP 代理程式的請求由原生工具統計，避免重複計入。
 
 **OpenAI Skydive（Windows）** 在「來源 → Codex」下顯示今日指令數與最近 5 秒的平均速度。點選 Skydive 可切換指令、活動時間和費用圖表。點選日期長條可按小時或分鐘檢視、排序並匯出 CSV。本機明細到期後保留每日彙總。依[本機紀錄](spec/METRICS.md#13-skydive-commands-windows)估算的費用計入 Codex 的今日費用、用量歷史與本機每週額度估算。工作列、懸浮球、看板和分享卡的費用也包含這部分用量。可在「設定 → 資料來源 → Codex · Skydive」調整速度與積分單價。靜默聆聽可能沒有紀錄，實際扣款以帳單為準。
 

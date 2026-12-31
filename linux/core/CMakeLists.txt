@@ -138,6 +138,7 @@ add_library(agentspeed_base STATIC
     src/tz.cpp
     src/unpriced.cpp
     src/workbuddy_parser.cpp
+    src/alma.cpp
     src/zcode.cpp
     src/zcode_set.cpp
     src/zstd_frames.cpp

@@ -46,7 +46,8 @@ internal sealed partial record SourceLocations(
     bool CodexAutomatic = true,
     string HermesRoot = "",
     bool HermesChosen = false,
-    string DroidRoot = "")
+    string DroidRoot = "",
+    string AlmaRoot = "")
 {
     /// <summary>The roots of every source's location list, each list's union in list order (METRICS 2.1).</summary>
     public static SourceLocations Resolve(MonitorConfiguration configuration)
@@ -65,6 +66,7 @@ internal sealed partial record SourceLocations(
         var droid = Roots(LocationFolder.Droid);
         var openCode = DatabaseRoots(configuration, LocationFolder.OpenCode, OpenCode.OpenCodeDatabase.DatabasePath);
         var zcode = DatabaseRoots(configuration, LocationFolder.ZCode, Harnesses.HarnessPaths.ZCodeDatabase);
+        var alma = DatabaseRoots(configuration, LocationFolder.Alma, Alma.AlmaDatabase.DatabasePath);
         var hermes = HermesRootsOf(configuration);
         var openClawUser = LocationPaths.Unique(configuration.ListOf(LocationFolder.OpenClaw).Select(e => e.Path).OfType<string>());
         return new SourceLocations(
@@ -79,6 +81,7 @@ internal sealed partial record SourceLocations(
             WorkBuddyRoot: First(workBuddy),
             WorkBuddyAiRoot: First(workBuddyAi),
             ZCodeRoot: First(zcode),
+            AlmaRoot: First(alma),
             KimiRoot: First(kimi),
             GrokBuildRoot: First(grokBuild),
             PiRoots: Roots(LocationFolder.Pi),
@@ -97,6 +100,7 @@ internal sealed partial record SourceLocations(
             MoreWorkBuddyRoots = Rest(workBuddy),
             MoreWorkBuddyAiRoots = Rest(workBuddyAi),
             MoreZCodeRoots = Rest(zcode),
+            MoreAlmaRoots = Rest(alma),
             MoreKimiRoots = Rest(kimi),
             MoreGrokBuildRoots = Rest(grokBuild),
             MoreDroidRoots = Rest(droid),

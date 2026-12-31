@@ -19,22 +19,7 @@ struct LiveMonitorTests {
         let directory = try TempDirectory()
         let store = SpeedStore()
         let monitor = LiveMonitor(store: store, configuration: MonitorConfiguration(
-            codexRoot: directory.file("missing-codex"),
-            claudeRoot: directory.file("missing-claude"),
-            dshRoot: directory.file("missing-dsh"),
-            opencodeRoot: directory.file("missing-opencode"),
-            geminiRoot: directory.file("missing-gemini"),
-            ompRoot: directory.file("missing-omp"),
-            antigravityRoot: directory.file("missing-antigravity"),
-            piRoot: directory.file("missing-pi"),
-            openclawRoot: directory.file("missing-openclaw"),
-            hermesRoot: directory.file("missing-hermes"),
-            droidRoot: directory.file("missing-droid"),
-            qoderRoot: directory.file("missing-qoder"),
-            qoderCliRoot: directory.file("missing-qoder-cli"),
-            openbitfunRoot: directory.file("missing-openbitfun"),
-            commandCodeRoot: directory.file("missing-command-code"),
-            qianwenGoRoot: directory.file("missing-qianwen-go")
+            locations: SessionTests.missingLocations(in: directory)
         ))
         monitor.start()
         defer { monitor.stop() }

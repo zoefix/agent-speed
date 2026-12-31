@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**Feel your AI agents run.** A native racing instrument for the live token speed of Codex, Claude Code, Claude Desktop, DSH (DeepSeek Harness), OpenCode, Gemini CLI, omp, Antigravity, WorkBuddy, WorkBuddy AI, ZCode, Kimi Code CLI, Grok Build and MiniMax Code — calm when idle, on fire at the redline.
+**Feel your AI agents run.** A native racing instrument for the live token speed of Codex, Claude Code, Claude Desktop, DSH (DeepSeek Harness), OpenCode, Gemini CLI, omp, Antigravity, WorkBuddy, WorkBuddy AI, ZCode, Kimi Code CLI, Grok Build, MiniMax Code and Alma — calm when idle, on fire at the redline.
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -122,6 +122,9 @@ Agent Speed reads the transcripts your agents already write on your disk:
 | Command Code (`cmd`, `cmdc`; CLI and VS Code extension) | `~/.commandcode/projects` (`$HOME/.commandcode/projects` when `HOME` is set, also on Windows) |
 | Qianwen Go (千问 Go!, the desktop app's local tasks; Windows and macOS) | `qwen-agent` in the app's data folder (Windows `%LOCALAPPDATA%\Qianwen\User Data`, macOS `~/Library/Application Support/Qianwen`), or one account's `projects` folder |
 | MiniMax Code (`mcode` CLI and the desktop app's local mode) | `~/.minimax/v2/sqlite/runtime-state.sqlite` (Windows `%USERPROFILE%\.minimax`; or `$MINIMAX_DATA_DIR`, `$MAVIS_DATA_DIR`) and every profile folder `~/.minimax-<profile>` |
+| Alma (desktop) | macOS `~/Library/Application Support/alma/chat_threads.db` · Windows `%APPDATA%\alma\chat_threads.db` · Linux `~/.local/share/alma/chat_threads.db` ([`ALMA_DATA_DIR`, XDG](spec/METRICS.md#425-alma)) |
+
+Alma measures speed only for model steps without tools. Steps that run tools and auxiliary calls contribute usage and estimated cost only. Calls delegated to ACP agents are excluded to avoid counting the same work twice.
 
 **OpenAI Skydive on Windows** appears under Codex in Sources. Select Skydive to chart commands, active time and estimated cost. Choose a day to view, sort and export hourly or minute details as CSV. Daily totals remain after the local events expire. Estimates from [local events](spec/METRICS.md#13-skydive-commands-windows) contribute to Codex costs today, in Usage History and in the local weekly quota estimate. The taskbar, orbs, boards and share cards also include these costs. Choose the speed and price per 1,000 credits in **Settings → Data Sources → Codex · Skydive**. Silent listening may be missing. Actual charges depend on your plan and credits.
 

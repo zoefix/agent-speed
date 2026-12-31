@@ -216,23 +216,24 @@ internal sealed partial class HistoryAnalyzer
         var repricing = _entries.Count > 0 && !string.Equals(_store.Meta(PriceVersionMeta), priceVersion, StringComparison.Ordinal);
         var plan = BuildPlan(locations, enabled, zoneChanged, repricing, zoneId, startedMs, cancellationToken);
         PlanHermes(plan, locations, enabled, zoneChanged, repricing, zone);
-        var state = new HistoryProgress(0, plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count
+        var state = new HistoryProgress(0, plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.AlmaSessions.Count + plan.OpenClawDatabases.Count
             + plan.HermesLogs.Count + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count
             + plan.MinimaxCodeSessions.Count, 0,
             plan.Files.Sum(f => f.Size) + plan.HermesLogs.Sum(l => l.Size));
         progress?.Invoke(state);
-        int analyzed = 0, sessions = 0, unreadable = plan.OpenCodeFailures + plan.ZCodeFailures + plan.DevinFailures + plan.QoderFailures
+        int analyzed = 0, sessions = 0, unreadable = plan.OpenCodeFailures + plan.ZCodeFailures + plan.AlmaFailures + plan.DevinFailures + plan.QoderFailures
             + plan.OpenBitFunFailures + plan.MinimaxCodeFailures;
         long bytes = 0;
         var cancelled = false;
         try
         {
-            if (plan.Files.Count > 0 || plan.SessionCount > 0 || plan.ZCodeSessions.Count > 0 || plan.OpenClawDatabases.Count > 0
+            if (plan.Files.Count > 0 || plan.SessionCount > 0 || plan.ZCodeSessions.Count > 0 || plan.AlmaSessions.Count > 0 || plan.OpenClawDatabases.Count > 0
                 || plan.HermesLogs.Count > 0 || plan.DevinSessions.Count > 0 || plan.QoderSessions.Count > 0 || plan.OpenBitFunDates.Count > 0
                 || plan.MinimaxCodeSessions.Count > 0)
             {
                 var ledger = new KeyLedger();
                 var replaced = plan.Files.Select(f => f.Previous?.Id ?? 0).Concat(plan.OpenCode.SelectMany(d => d.Sessions).Select(s => s.Previous?.Id ?? 0)).Concat(plan.ZCodeSessions.Select(s => s.Previous?.Id ?? 0))
+                    .Concat(plan.AlmaSessions.Select(s => s.Previous?.Id ?? 0))
                     .Concat(OpenClawReplacedIds(plan))
                     .Concat(HermesReplacedIds(plan))
                     .Concat(plan.DevinSessions.Select(s => s.Previous?.Id ?? 0))
@@ -275,6 +276,12 @@ internal sealed partial class HistoryAnalyzer
                     {
                         cancelled = !AnalyzeZCodeSessions(plan.ZCodeSessions, ledger, labeler, pending, Flush, ref state, ref sessions,
                             progress, startedMs, cancellationToken);
+                    }
+
+                    if (!cancelled)
+                    {
+                        cancelled = !AnalyzeAlmaSessions(plan.AlmaSessions, ledger, labeler, pending, Flush, ref state, ref sessions,
+                            progress, cancellationToken);
                     }
 
                     if (!cancelled)
@@ -344,7 +351,7 @@ internal sealed partial class HistoryAnalyzer
         }
 
         return new HistoryReport(plan.Discovered,
-            plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.OpenClawDatabases.Count + plan.HermesLogs.Count
+            plan.Files.Count + plan.SessionCount + plan.ZCodeSessions.Count + plan.AlmaSessions.Count + plan.OpenClawDatabases.Count + plan.HermesLogs.Count
             + plan.DevinSessions.Count + plan.QoderSessions.Count + plan.OpenBitFunDates.Count + plan.MinimaxCodeSessions.Count,
             analyzed, bytes, sessions, unreadable,
             stopwatch.ElapsedMilliseconds, cancelled);
@@ -421,6 +428,7 @@ internal sealed partial class HistoryAnalyzer
         }
 
         PlanZCode(plan, locations, enabled, zoneChanged, repricing, nowMs, cancellationToken);
+        PlanAlma(plan, locations, enabled, zoneChanged, repricing, cancellationToken);
         PlanOpenClaw(plan, locations, enabled, zoneChanged, repricing);
         PlanDevin(plan, locations, enabled, zoneChanged, repricing);
         PlanQoder(plan, locations, enabled, zoneChanged, repricing);
@@ -657,6 +665,7 @@ internal sealed partial class HistoryAnalyzer
         public int SessionCount => OpenCode.Sum(d => d.Sessions.Count);
 
         public List<PlannedZCodeSession> ZCodeSessions { get; } = [];
+        public List<PlannedAlmaSession> AlmaSessions { get; } = [];
 
         public List<PlannedOpenClawDatabase> OpenClawDatabases { get; } = [];
 
@@ -678,6 +687,7 @@ internal sealed partial class HistoryAnalyzer
         public TimeZoneInfo? HermesZone { get; set; }
 
         public int ZCodeFailures { get; set; }
+        public int AlmaFailures { get; set; }
 
         public int DevinFailures { get; set; }
 

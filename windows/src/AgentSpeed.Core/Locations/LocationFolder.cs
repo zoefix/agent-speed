@@ -30,6 +30,7 @@ public enum LocationFolder
     CommandCode,
     QianwenGo,
     MinimaxCode,
+    Alma,
 }
 
 public static class LocationFolders
@@ -65,6 +66,7 @@ public static class LocationFolders
         LocationFolder.CommandCode => "commandCode",
         LocationFolder.QianwenGo => "qianwenGo",
         LocationFolder.MinimaxCode => "minimaxCode",
+        LocationFolder.Alma => "alma",
         _ => throw new ArgumentOutOfRangeException(nameof(folder)),
     };
 
@@ -113,6 +115,7 @@ public static class LocationFolders
         SourceKind.CommandCode => LocationFolder.CommandCode,
         SourceKind.QianwenGo => LocationFolder.QianwenGo,
         SourceKind.MinimaxCode => LocationFolder.MinimaxCode,
+        SourceKind.Alma => LocationFolder.Alma,
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 

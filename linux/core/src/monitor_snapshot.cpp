@@ -12,6 +12,7 @@
 #include "agentspeed/opencode_set.hpp"
 #include "agentspeed/price_book.hpp"
 #include "agentspeed/zcode_set.hpp"
+#include "agentspeed/alma.hpp"
 
 // The engine tick (METRICS 6): live rate, today, history buckets, the agents list and the source rows.
 namespace agentspeed {
@@ -436,6 +437,10 @@ Warnings Monitor::warnings() const {
     if (zcode_) {
         for (const auto& source : zcode_->sources()) unreadable += source->unreadable() ? 1 : 0;
         if (zcode_->unsupported()) w.unsupported.push_back(SourceKind::ZCode);
+    }
+    if (alma_) {
+        for (const auto& source : alma_->sources()) unreadable += source->unreadable() ? 1 : 0;
+        if (alma_->unsupported()) w.unsupported.push_back(SourceKind::Alma);
     }
     if (openClaw_ && openClaw_->unsupported()) w.unsupported.push_back(SourceKind::OpenClaw);
     if (devin_) {

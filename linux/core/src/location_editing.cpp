@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <memory>
 
+#include "agentspeed/alma.hpp"
 #include "agentspeed/devin.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
@@ -25,6 +26,7 @@ std::string namedRoot(const std::string& path, RootFamily list) {
     switch (list) {
         case RootFamily::OpenCode: return opencode::Database::databasePath(path);
         case RootFamily::ZCode: return harness::zcodeDatabase(path);
+        case RootFamily::Alma: return alma::databasePath(path);
         case RootFamily::OpenClaw: {
             const auto database = fsx::join(path, kOpenClawDatabase);
             return fsx::isPlainFile(database) ? database : path;

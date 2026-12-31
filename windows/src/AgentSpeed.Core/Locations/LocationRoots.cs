@@ -29,6 +29,7 @@ internal static class LocationRoots
         LocationFolder.WorkBuddy => [Monitoring.SourceLocations.WorkBuddyRootOf(LiveMonitor.DefaultWorkBuddyFolder)],
         LocationFolder.WorkBuddyAi => [Monitoring.SourceLocations.WorkBuddyRootOf(LiveMonitor.DefaultWorkBuddyAiFolder)],
         LocationFolder.ZCode => [LiveMonitor.DefaultZCodeRoot],
+        LocationFolder.Alma => [LiveMonitor.DefaultAlmaRoot],
         LocationFolder.Kimi => [HarnessPaths.SessionsOf(LiveMonitor.DefaultKimiRoot)],
         LocationFolder.GrokBuild => [HarnessPaths.SessionsOf(LiveMonitor.DefaultGrokBuildRoot)],
         LocationFolder.Pi => LiveMonitor.DefaultPiRoots,
@@ -72,6 +73,7 @@ internal static class LocationRoots
         LocationFolder.Antigravity => AntigravityPaths.ConversationsOf(root),
         LocationFolder.OpenCode => OpenCodeDatabase.DatabasePath(root),
         LocationFolder.ZCode => HarnessPaths.ZCodeDatabase(root),
+        LocationFolder.Alma => Alma.AlmaDatabase.DatabasePath(root),
         LocationFolder.OpenClaw => OpenClawDatabaseIn(root) ?? root,
         _ => root,
     };

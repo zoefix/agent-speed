@@ -4,7 +4,7 @@
 
 # Agent Speed
 
-**AI agent が全力で走る瞬間を、目で感じる。** Codex・Claude Code・Claude Desktop・DSH（DeepSeek Harness）・OpenCode・Gemini CLI・omp・Antigravity・WorkBuddy・WorkBuddy AI・ZCode・Kimi Code CLI・Grok Build・MiniMax Code のトークン速度をリアルタイムに映し出すネイティブ計器。待機中は静かに、レッドラインでは燃え上がる。
+**AI agent が全力で走る瞬間を、目で感じる。** Codex・Claude Code・Claude Desktop・DSH（DeepSeek Harness）・OpenCode・Gemini CLI・omp・Antigravity・WorkBuddy・WorkBuddy AI・ZCode・Kimi Code CLI・Grok Build・MiniMax Code・Alma のトークン速度をリアルタイムに映し出すネイティブ計器。待機中は静かに、レッドラインでは燃え上がる。
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -117,6 +117,9 @@ Agent Speed は、agent がすでにローカルに書き出している記録�
 | Command Code（`cmd`・`cmdc`、CLI と VS Code 拡張機能） | `~/.commandcode/projects`（`HOME` が設定されているときは `$HOME/.commandcode/projects`。Windows でも同じ） |
 | 千問 Go!（デスクトップ版のローカルタスク、Windows と macOS） | アプリのデータフォルダ内の `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`、macOS `~/Library/Application Support/Qianwen`）または単一アカウントの `projects` フォルダ |
 | MiniMax Code（`mcode` CLI とデスクトップ版のローカルモード） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows は `%USERPROFILE%\.minimax`。または `$MINIMAX_DATA_DIR`・`$MAVIS_DATA_DIR`）と各プロファイルフォルダー `~/.minimax-<プロファイル>` |
+| Alma（デスクトップ版） | macOS `~/Library/Application Support/alma/chat_threads.db` · Windows `%APPDATA%\alma\chat_threads.db` · Linux `~/.local/share/alma/chat_threads.db` ([`ALMA_DATA_DIR`, XDG](spec/METRICS.md#425-alma)) |
+
+Alma ではツールを使わないモデルのステップだけを計測します。ツールを実行するステップと補助リクエストは使用量と推定費用にのみ含めます。二重集計を避けるため、ACP エージェントに委任した呼び出しは除外します。
 
 **OpenAI Skydive（Windows）** はソースの Codex の下に表示されます。Skydive を選ぶと、コマンド数、稼働時間、推定費用のグラフを切り替えられます。日付を選んで時間別または分ごとの明細を並べ替え、CSV に出力できます。ローカルの記録が期限切れになっても日別の合計は残ります。[ローカル履歴](spec/METRICS.md#13-skydive-commands-windows)からの推定費用は Codex の今日の費用、利用履歴、ローカルの週間利用枠の推定に反映されます。タスクバー、オーブ、ボード、共有カードの費用にも含まれます。「設定 → データソース → Codex · Skydive」で速度とクレジット単価を変更できます。無操作での聴取時間が記録されず、請求額と異なる場合があります。
 

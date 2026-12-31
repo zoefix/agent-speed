@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <set>
 
+#include "agentspeed/alma.hpp"
 #include "agentspeed/codebuddy.hpp"
 #include "agentspeed/droid.hpp"
 #include "agentspeed/fs_util.hpp"
@@ -28,6 +29,7 @@ SourceKind sourceOf(RootFamily family) {
         case RootFamily::WorkBuddyAi: return SourceKind::WorkBuddyAi;
         case RootFamily::OpenCode: return SourceKind::OpenCode;
         case RootFamily::ZCode: return SourceKind::ZCode;
+        case RootFamily::Alma: return SourceKind::Alma;
         case RootFamily::Kimi: return SourceKind::Kimi;
         case RootFamily::GrokBuild: return SourceKind::GrokBuild;
         case RootFamily::Pi: return SourceKind::Pi;
@@ -171,6 +173,7 @@ AutomaticKeys automaticKeys(RootFamily list, const LocationLists& lists, const E
         std::string named = root;
         if (list == RootFamily::OpenCode) named = opencode::Database::databasePath(root);
         if (list == RootFamily::ZCode) named = harness::zcodeDatabase(root);
+        if (list == RootFamily::Alma) named = alma::databasePath(root);
         if (list == RootFamily::OpenClaw || list == RootFamily::MiniMaxCode) named = locationKey(root, list);
         auto key = list == RootFamily::Devin   ? devin::Root::database(root).locationKey()
                    : list == RootFamily::Qoder ? qoder::Root::database(root).locationKey()
@@ -230,6 +233,7 @@ SourceLocations SourceLocations::resolve(const LocationLists& lists, const Envir
     };
     l.openCodeRoots = uniqueDatabases(databaseRoots(RootFamily::OpenCode), openCodeDatabase);
     l.zcodeRoots = uniqueDatabases(databaseRoots(RootFamily::ZCode), harness::zcodeDatabase);
+    l.almaRoots = uniqueDatabases(databaseRoots(RootFamily::Alma), alma::databasePath);
 
     std::vector<std::string> users;
     for (const auto& entry : lists[RootFamily::OpenClaw]) {
@@ -361,7 +365,7 @@ std::vector<std::string> SourceLocations::hermesFolders() const {
 
 bool SourceLocations::readsSame(const SourceLocations& other) const {
     return fileRoots() == other.fileRoots() && geminiSettings == other.geminiSettings && openCodeRoots == other.openCodeRoots &&
-           zcodeRoots == other.zcodeRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
+           zcodeRoots == other.zcodeRoots && almaRoots == other.almaRoots && openClawRoots == other.openClawRoots && openClawUserRoots == other.openClawUserRoots &&
            hermesRoots == other.hermesRoots && devinRoots == other.devinRoots && qoderRoots == other.qoderRoots &&
            openBitFunRoots == other.openBitFunRoots && miniMaxRoots == other.miniMaxRoots &&
            codexAutomatic == other.codexAutomatic && ompAutomatic == other.ompAutomatic &&

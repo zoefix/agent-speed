@@ -1,3 +1,4 @@
+#include "agentspeed/alma.hpp"
 #include "agentspeed/location_entries.hpp"
 
 #include <algorithm>
@@ -20,6 +21,7 @@ bool locationExists(RootFamily list, const std::string& path) {
     // A Qoder IDE folder counts when it holds `local.db` in one of the IDE's layouts.
     if (list == RootFamily::Qoder) return qoder::databaseOf(path).has_value();
     // A MiniMax Code folder counts when it holds the runtime database in one of the runtime's layouts.
+    if (list == RootFamily::Alma) return fsx::isRegularFile(alma::databasePath(path));
     if (list == RootFamily::MiniMaxCode) return minimax::resolveLocation(path).has_value();
     // An OpenBitFun folder counts when it names a ledger or a home.
     if (list == RootFamily::OpenBitFun) {
@@ -39,6 +41,7 @@ std::string defaultOf(RootFamily list, const Environment& environment, const std
         case RootFamily::WorkBuddy: return SourceLocations::defaultRoot(SourceKind::WorkBuddy, environment, home);
         case RootFamily::WorkBuddyAi: return SourceLocations::defaultRoot(SourceKind::WorkBuddyAi, environment, home);
         case RootFamily::ZCode: return SourceLocations::defaultRoot(SourceKind::ZCode, environment, home);
+        case RootFamily::Alma: return SourceLocations::defaultRoot(SourceKind::Alma, environment, home);
         case RootFamily::Kimi: return SourceLocations::defaultRoot(SourceKind::Kimi, environment, home);
         case RootFamily::GrokBuild: return SourceLocations::defaultRoot(SourceKind::GrokBuild, environment, home);
         case RootFamily::Hermes: return SourceLocations::defaultRoot(SourceKind::Hermes, environment, home);

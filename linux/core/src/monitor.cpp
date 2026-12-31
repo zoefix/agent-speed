@@ -20,6 +20,7 @@
 #include "agentspeed/sqlite.hpp"
 #include "agentspeed/tz.hpp"
 #include "agentspeed/zcode_set.hpp"
+#include "agentspeed/alma.hpp"
 
 namespace agentspeed {
 
@@ -49,7 +50,7 @@ std::int64_t nextEpoch() {
 
 std::set<SourceKind> MonitorConfig::allSources() {
     std::set<SourceKind> all;
-    for (int k = 0; k <= static_cast<int>(SourceKind::MiniMaxCode); ++k) all.insert(static_cast<SourceKind>(k));
+    for (int k = 0; k <= static_cast<int>(SourceKind::Alma); ++k) all.insert(static_cast<SourceKind>(k));
     return all;
 }
 
@@ -93,6 +94,7 @@ bool Monitor::familyEnabled(RootFamily family) const {
         case RootFamily::WorkBuddyAi: return e.contains(SourceKind::WorkBuddyAi);
         case RootFamily::OpenCode: return e.contains(SourceKind::OpenCode);
         case RootFamily::ZCode: return e.contains(SourceKind::ZCode);
+        case RootFamily::Alma: return e.contains(SourceKind::Alma);
         case RootFamily::Kimi: return e.contains(SourceKind::Kimi);
         case RootFamily::GrokBuild: return e.contains(SourceKind::GrokBuild);
         case RootFamily::Pi: return e.contains(SourceKind::Pi);
@@ -413,6 +415,9 @@ std::optional<std::string> Monitor::cwdOf(const std::string& id) const {
     if (miniMax_) {
         if (auto cwd = miniMax_->cwdOf(id)) return cwd;
     }
+    if (alma_) {
+        if (auto cwd = alma_->cwdOf(id)) return cwd;
+    }
     const auto remote = remote_->cwds.find(id);
     return remote == remote_->cwds.end() ? std::nullopt : remote->second;
 }
@@ -484,6 +489,8 @@ std::vector<traffic::AgentFacts> Monitor::trafficAgents(std::int64_t nowMs) {
             f.cwdPath = openBitFun_->cwdOf(id);
         } else if (info.source == SourceKind::MiniMaxCode && miniMax_) {
             f.cwdPath = miniMax_->cwdOf(id);
+        } else if (info.source == SourceKind::Alma && alma_) {
+            f.cwdPath = alma_->cwdOf(id);
         }
         const bool stale = info.lastLineMs && nowMs - *info.lastLineMs > 300'000;
         if (info.phase != Phase::Idle && !stale) f.active.emplace_back(nowMs, nowMs);
@@ -629,6 +636,13 @@ int Monitor::sessionCount(SourceKind kind, std::int64_t todayStartMs) const {
     if (kind == SourceKind::OpenBitFun) return openBitFun_ ? openBitFun_->activeSessionCount(todayStartMs) : 0;
     // MiniMax Code: the sessions with a row today, sub-agents not counted (METRICS 4.24).
     if (kind == SourceKind::MiniMaxCode) return miniMax_ ? miniMax_->activeSessionCount(todayStartMs) : 0;
+    if (kind == SourceKind::Alma) {
+        int count = 0;
+        if (alma_) {
+            for (const auto& source : alma_->sources()) count += source->activeSessionCount(todayStartMs);
+        }
+        return count;
+    }
     if (kind == SourceKind::OpenCode || kind == SourceKind::ZCode || kind == SourceKind::OpenClaw) {
         int count = 0;
         for (const auto& [id, agent] : agents_) {

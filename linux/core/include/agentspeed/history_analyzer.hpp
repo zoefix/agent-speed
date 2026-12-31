@@ -79,8 +79,8 @@ private:
     void planFiles(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planOpenCode(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, const std::string& zoneId, Work& work,
                       Report& report);
-    void planZCode(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, const std::string& zoneId, Work& work,
-                   Report& report);
+    void planSessionDatabases(SourceKind source, const SourceLocations& locations, bool force, const std::string& zoneId,
+                              Work& work, Report& report);
     void planOpenClaw(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planHermes(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
     void planDevin(const SourceLocations& locations, const std::set<SourceKind>& enabled, bool force, Work& work, Report& report);
@@ -91,6 +91,7 @@ private:
     void analyzeOpenClaw(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeHermes(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeZCode(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
+    void analyzeAlma(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeOpenCode(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeDevin(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);
     void analyzeQoder(Work& work, KeyLedger& ledger, const DayLabeler& labeler, Report& report);

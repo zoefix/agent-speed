@@ -5903,6 +5903,12 @@
     "en": "MiniMax Code",
     "ja": "MiniMax Code"
   },
+  "source.alma": {
+    "zh-Hant": "Alma",
+    "zh-Hans": "Alma",
+    "en": "Alma",
+    "ja": "Alma"
+  },
 
   "source.commandCode": {
     "zh-Hant": "Command Code",
@@ -5992,6 +5998,12 @@
     "zh-Hans": "MiniMax Code 的数据文件夹，通常位于 ~/.minimax（Windows 为 %USERPROFILE%\\.minimax）；通过 --profile 选项创建的 ~/.minimax-<name> 文件夹也会一并读取，也可以选择其中的 v2/sqlite 文件夹。会计入 mcode 命令行工具和桌面应用本地模式的会话，云端任务不计入。数据库只会以只读方式读取。运行工具的步骤，要等工具运行完才会显示速度。",
     "en": "MiniMax Code's data folder, usually ~/.minimax (Windows: %USERPROFILE%\\.minimax); the ~/.minimax-<name> folders of its --profile option are read too. You can also choose its v2/sqlite folder. Sessions of the mcode command-line tool and of the desktop app's local mode are counted; cloud tasks are not. The database is only read, never written. A step that runs tools shows its speed once its tools finish.",
     "ja": "MiniMax Code のデータフォルダです。通常は ~/.minimax（Windows では %USERPROFILE%\\.minimax）にあり、--profile オプションで作成された ~/.minimax-<name> フォルダも一緒に読み込まれます。その中の v2/sqlite フォルダも選べます。mcode コマンドラインツールと、デスクトップアプリのローカルモードのセッションは集計されますが、クラウドタスクは集計されません。データベースは読み取り専用で読み込みます。ツールを実行するステップでは、ツールの実行が終わってから速度が表示されます。"
+  },
+  "settings.sources.almaHint": {
+    "zh-Hant": "選擇含有 chat_threads.db 的 Alma 資料夾。僅以唯讀方式讀取。執行工具的步驟與輔助請求只計入用量與費用；不重複計入委派給 ACP 的請求。",
+    "zh-Hans": "选择包含 chat_threads.db 的 Alma 文件夹。仅读取数据库。调用工具的步骤和辅助请求只计入用量与费用；不重复统计委托给 ACP 的请求。",
+    "en": "Choose the Alma folder containing chat_threads.db. The database is read-only. Tool steps and auxiliary calls count toward usage and cost, not speed. Delegated ACP calls are excluded.",
+    "ja": "chat_threads.db がある Alma フォルダを選択します。データベースは読み取り専用です。ツール実行ステップと補助リクエストは使用量と費用にのみ含め、ACP に委任した呼び出しは除外します。"
   },
 
   "settings.sources.commandCodeHint": {

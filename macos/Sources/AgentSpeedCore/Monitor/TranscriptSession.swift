@@ -92,7 +92,8 @@ final class TranscriptSession {
     /// …; transcript files count up from 0, OpenClaw windows from `.min`.
     static func opencodeFileID(_ index: Int) -> FileID { -1 - 2 * FileID(index) }
     static func zcodeFileID(_ index: Int) -> FileID { -2 - 2 * FileID(index) }
-    static let lowestDatabaseFileID: FileID = zcodeFileID(SourceLocations.maxEntries - 1)
+    static func almaFileID(_ index: Int) -> FileID { zcodeFileID(SourceLocations.maxEntries - 1) - 1 - FileID(index) }
+    static let lowestDatabaseFileID: FileID = almaFileID(SourceLocations.maxEntries - 1)
 
     let enabledSources: Set<SourceKind>
     let limits: ReadingLimits
@@ -134,6 +135,7 @@ final class TranscriptSession {
     /// OpenCode's databases, when that source is enabled (METRICS 2.1, 4.5, 5.2).
     let opencode: OpencodeSourceSet?
     let zcode: ZcodeSourceSet?
+    let alma: AlmaSourceSet?
     /// OpenClaw's agent databases, when that source is enabled (METRICS 4.14).
     let openclaw: OpenClawSource?
     private var openclawLinks: [String: String] = [:]
@@ -153,6 +155,7 @@ final class TranscriptSession {
     /// Today's start of the last seed or rediscovery, for databases found while running.
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
+    private var almaLinks: [String: String] = [:]
     private var opencodeLinks: [String: String] = [:]
     /// Configured values and WorkBuddy's session-current effort of transcript agents (EXECUTION-MODES, Current values).
     private let modeContext: AgentModeContext
@@ -190,6 +193,7 @@ final class TranscriptSession {
         }
         opencode = configuration.readsOpencode ? OpencodeSourceSet(roots: configuration.resolvedOpencodeRoots) : nil
         zcode = configuration.readsZcode ? ZcodeSourceSet(roots: configuration.resolvedZcodeRoots) : nil
+        alma = configuration.readsAlma ? AlmaSourceSet(roots: configuration.resolvedAlmaRoots) : nil
         openclaw = configuration.readsOpenclaw
             ? OpenClawSource(roots: configuration.resolvedOpenclawRoots, maxLineBytes: limits.maxLineBytes) : nil
         hermes = configuration.readsHermes
@@ -208,7 +212,7 @@ final class TranscriptSession {
     // MARK: - Roots
 
     var hasAvailableRoot: Bool {
-        roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true
+        roots.contains { $0.enabled && $0.detected } || opencode?.isReady == true || zcode?.isReady == true || alma?.isReady == true
             || openclaw?.detected == true || hermes?.detected == true || devin?.detected == true || qoder?.detected == true
             || openbitfun?.detected == true || minimax?.detected == true
     }
@@ -217,6 +221,7 @@ final class TranscriptSession {
         var paths = roots.filter { $0.enabled && $0.available }.map(\.canonicalPath)
         for directory in opencode?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in zcode?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
+        for directory in alma?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in openclaw?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in hermes?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
         for directory in devin?.watchedDirectories ?? [] where !paths.contains(directory) { paths.append(directory) }
@@ -234,6 +239,10 @@ final class TranscriptSession {
     /// The ZCode row's path (the first root whose database exists) and whether any database exists (METRICS 2.1).
     var zcodeLocation: (path: String, available: Bool) {
         (zcode?.displayRoot ?? configuration.resolvedZcodeRoots.first ?? "", zcode?.exists ?? false)
+    }
+    /// The Alma row's path (the first root whose database exists) and whether any database exists (METRICS 2.1).
+    var almaLocation: (path: String, available: Bool) {
+        (alma?.displayRoot ?? configuration.resolvedAlmaRoots.first ?? "", alma?.exists ?? false)
     }
 
     /// The Hermes Agent row's path (the first home or user location that exists) and whether one exists (METRICS 2).
@@ -278,6 +287,7 @@ final class TranscriptSession {
         var changed = false
         if opencode?.refreshAvailability() == true { changed = true }
         if zcode?.refreshAvailability() == true { changed = true }
+        if alma?.refreshAvailability() == true { changed = true }
         var resolvedRoots: Set<String> = []
         for index in roots.indices {
             var available = roots[index].readable && TranscriptDiscovery.isAvailable(root: roots[index].path)
@@ -431,6 +441,12 @@ final class TranscriptSession {
             summary.bytesRead += zcode.databaseBytes
             apply(zcode.seed(todayStartMs: todayStartMs, deduper: &deduper), live: false)
         }
+        if let alma, alma.exists {
+            summary.filesDiscovered += alma.existingCount
+            summary.filesRead += alma.readyCount
+            summary.bytesRead += alma.databaseBytes
+            apply(alma.seed(todayStartMs: todayStartMs, deduper: &deduper), live: false)
+        }
         if let openclaw {
             apply(openclaw.seed(todayStartMs: todayStartMs, deduper: &deduper), live: false)
             summary.filesDiscovered += openclaw.databaseCount
@@ -514,6 +530,7 @@ final class TranscriptSession {
             changed = apply(update, live: true)
         }
         if let zcode { changed = apply(zcode.handleChanges(atCanonicalPaths: paths, deduper: &deduper), live: true) || changed }
+        if let alma { changed = apply(alma.handleChanges(atCanonicalPaths: paths, deduper: &deduper), live: true) || changed }
         if let openclaw {
             changed = apply(openclaw.handleChanges(atCanonicalPaths: paths, todayStartMs: todayStartMs, deduper: &deduper), live: true)
                 || changed
@@ -614,6 +631,7 @@ final class TranscriptSession {
             changed = apply(update, live: true)
         }
         if let update = zcode?.refreshIfChanged(deduper: &deduper) { changed = apply(update, live: true) || changed }
+        if let update = alma?.refreshIfChanged(deduper: &deduper) { changed = apply(update, live: true) || changed }
         if let openclaw { changed = apply(openclaw.refreshIfChanged(deduper: &deduper), live: true) || changed }
         if let hermes { changed = apply(hermes.poll(nowMs: nowMs, deduper: &deduper), live: true) || changed }
         if let devin { changed = apply(devin.poll(deduper: &deduper), live: true) || changed }
@@ -707,6 +725,11 @@ final class TranscriptSession {
         }
         if let zcode {
             let (seeded, live) = zcode.rediscover(todayStartMs: todayStartMs, deduper: &deduper)
+            changed = apply(seeded, live: false) || changed
+            if let live { changed = apply(live, live: true) || changed }
+        }
+        if let alma {
+            let (seeded, live) = alma.rediscover(todayStartMs: todayStartMs, deduper: &deduper)
             changed = apply(seeded, live: false) || changed
             if let live { changed = apply(live, live: true) || changed }
         }
@@ -940,7 +963,7 @@ final class TranscriptSession {
         if parentLinksAreStale {
             let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                 .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
-                .merging(minimaxLinks) { first, _ in first }
+                .merging(almaLinks) { first, _ in first }.merging(minimaxLinks) { first, _ in first }
             parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
         }
         var parents = parentLinks
@@ -964,7 +987,7 @@ final class TranscriptSession {
             if parentLinksAreStale {
                 let direct = opencodeLinks.merging(zcodeLinks) { first, _ in first }.merging(openclawLinks) { first, _ in first }
                     .merging(qoderLinks) { first, _ in first }.merging(openbitfunLinks) { first, _ in first }
-                .merging(minimaxLinks) { first, _ in first }
+                .merging(almaLinks) { first, _ in first }.merging(minimaxLinks) { first, _ in first }
                 parentLinks = AgentParents.resolve(Array(parentMembers.values), direct: direct)
             }
             engine.setParents(remote.hasHosts ? parentLinks.merging(remote.parents) { local, _ in local } : parentLinks)
@@ -1014,7 +1037,7 @@ final class TranscriptSession {
     }
 
     var unreadableFileCount: Int {
-        unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0)
+        unreadablePaths.count + (opencode?.unreadableCount ?? 0) + (zcode?.unreadableCount ?? 0) + (alma?.unreadableCount ?? 0)
             + (openclaw?.unreadableDatabaseCount ?? 0) + (hermes?.unreadableFileCount ?? 0) + (devin?.unreadableCount ?? 0)
             + (qoder?.unreadableCount ?? 0) + (openbitfun?.unreadableCount ?? 0) + (minimax?.unreadableCount ?? 0)
     }
@@ -1030,6 +1053,7 @@ final class TranscriptSession {
         var sources: [SourceKind] = []
         if opencode?.hasUnsupported == true { sources.append(.opencode) }
         if zcode?.hasUnsupported == true { sources.append(.zcode) }
+        if alma?.hasUnsupported == true { sources.append(.alma) }
         if enabledSources.contains(.antigravity), cachedAntigravityUnsupported {
             sources.append(.antigravity)
         }
@@ -1049,6 +1073,7 @@ final class TranscriptSession {
             counts[.opencode] = opencode.activeSessionCount(todayStartMs: todayStartMs)
         }
         if let zcode { counts[.zcode] = zcode.activeSessionCount(todayStartMs: todayStartMs) }
+        if let alma { counts[.alma] = alma.activeSessionCount(todayStartMs: todayStartMs) }
         if let openclaw { counts[.openclaw] = openclaw.activeSessionCount(todayStartMs: todayStartMs) }
         if let hermes { counts[.hermes] = hermes.activeSessionCount(todayStartMs: todayStartMs) }
         if let devin { counts[.devin] = devin.activeSessionCount(todayStartMs: todayStartMs) }
@@ -1132,6 +1157,22 @@ final class TranscriptSession {
         let links = zcode?.parentLinks ?? [:]
         if links != zcodeLinks {
             zcodeLinks = links
+            parentLinksAreStale = true
+        }
+        return !update.isEmpty
+    }
+    @discardableResult
+    private func apply(_ update: AlmaSource.Update, live: Bool) -> Bool {
+        for (upsert, project) in update.upserts {
+            deliver(upsert, project: project, live: live, agent: update.agents[upsert.record.agentId])
+        }
+        for id in update.removedAgents { engine.removeAgent(id: id) }
+        for (id, state) in update.agents {
+            if state.lastLineMs != nil { engine.setAgent(EngineAgent(id: id, state: state, parentId: alma?.parentLinks[id])) }
+        }
+        let links = alma?.parentLinks ?? [:]
+        if links != almaLinks {
+            almaLinks = links
             parentLinksAreStale = true
         }
         return !update.isEmpty

@@ -144,6 +144,11 @@ struct AgentProcessRules: Sendable {
         if isDesktopApp(executable) { return nil }
         let name = platform.name(executable)
         if isQianwenGoHost(executable, name: name) { return .qianwenGo }
+        if name == "alma-server" {
+            let path = platform.normalize(executable)
+            let suffix = platform.isWindows ? "alma-server.exe" : "alma-server"
+            if path.hasSuffix("/alma-server/go/" + suffix) || path.hasSuffix("/alma-server/runtime/" + suffix) { return .alma }
+        }
         if name == "claude" {
             if platform.isUnder(executable, claudeDesktopCode) || ancestorExecutables.contains(where: isClaudeDesktopApp) {
                 return .claudeDesktop
