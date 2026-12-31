@@ -15,7 +15,8 @@ final class HistoryAnalyzer {
     /// 10: the effort and speed of omp, OpenClaw, Kimi, ZCode, Antigravity and Droid responses.
     /// 11: Grok Build reasoning counted apart from its output (METRICS 4.12).
     /// 12: the measured attempts of WorkBuddy calls (METRICS 4.9), which change their duration and `firstMs`.
-    static let analysisVersion: Int64 = 12
+    /// 13: PI-Desktop's transcripts (METRICS 4.13), stored empty where a user location already named them.
+    static let analysisVersion: Int64 = 13
     /// The current price table (`PriceTable.identity`) of the last complete run; when it changes, files with unpriced
     /// responses are analysed again (METRICS 9.7).
     static let priceVersionKey = "priceTableVersion"

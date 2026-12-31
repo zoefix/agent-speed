@@ -40,7 +40,8 @@ extension MonitorConfiguration {
 
     /// The root a user location names for a file-based family: an Antigravity store's `conversations` folder, a
     /// WorkBuddy data folder's or CodeBuddy Code or Command Code config folder's `projects`, a Kimi Code CLI or Grok
-    /// Build data directory's `sessions`, a `.factory` folder's `sessions`; any other location is the root itself.
+    /// Build data directory's `sessions`, a `.factory` folder's `sessions`, a PI-Desktop data folder's `sessions`; any
+    /// other location is the root itself.
     static func userRoot(_ path: String, family: TranscriptFamily) -> URL {
         let url = URL(fileURLWithPath: path, isDirectory: true)
         switch family {
@@ -49,7 +50,8 @@ extension MonitorConfiguration {
         case .kimi, .grokBuild: return TranscriptLocations.sessionsFolder(url)
         case .droid: return DroidPaths.sessionsFolder(url)
         case .qoderCli: return QoderPaths.cliProjectsFolder(url)
-        case .codex, .claude, .dsh, .gemini, .omp, .pi, .qianwenGo: return url
+        case .pi: return PiHome.locationRoot(url)
+        case .codex, .claude, .dsh, .gemini, .omp, .qianwenGo: return url
         }
     }
 
@@ -65,7 +67,7 @@ extension MonitorConfiguration {
             default: urls
             }
         }
-        let fallback = family == .pi ? piHome?.roots : nil
+        let fallback = family == .pi ? piHome?.allRoots : nil
         var urls = replaced ?? fallback ?? TranscriptLocations.defaultRoots(for: family)
         if family == .codex { urls += openclawCodexRoots.map { URL(fileURLWithPath: $0, isDirectory: true) } }
         return urls

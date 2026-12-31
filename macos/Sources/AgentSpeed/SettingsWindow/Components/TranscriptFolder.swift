@@ -139,16 +139,21 @@ extension TranscriptFolder {
                              revealURL: reveal)
     }
 
-    /// The folders the automatic entry names (DESIGN 5): omp and Pi only their default root although profiles and Pi's
-    /// custom session folder are read too, and MiniMax Code its data folder although its profile folders are read too; Antigravity the stores and Orca's session folder found, or the three native
-    /// stores when none is; OpenClaw the state folders found, or `~/.openclaw` when none is; every other source all of
-    /// its defaults.
+    /// The folders the automatic entry names (DESIGN 5): omp only its default root although profiles are read too, and
+    /// MiniMax Code its data folder although its profile folders are read too; Pi its default root and PI-Desktop's folder,
+    /// those found, or the default root when neither is, without its custom session folder; Antigravity the stores and
+    /// Orca's session folder found, or the three native stores when none is; OpenClaw the state folders found, or
+    /// `~/.openclaw` when none is; every other source all of its defaults.
     var automaticShownURLs: [URL] {
         switch self {
         case .omp:
             return [LiveMonitor.defaultOmpRoot]
-        case .pi, .minimaxCode:
+        case .minimaxCode:
             return [defaultURL]
+        case .pi:
+            let named = [defaultURL, LiveMonitor.defaultPiDesktopRoot]
+            let found = defaultURLs.filter { named.contains($0) && isReadable($0) }
+            return found.isEmpty ? [defaultURL] : found
         case .antigravity:
             let found = defaultURLs.filter(isReadable)
             return found.isEmpty ? defaultURLs.filter { !LiveMonitor.isOrcaSessionFolder($0) } : found

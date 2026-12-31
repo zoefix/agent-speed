@@ -60,12 +60,17 @@ struct AgentProcessRules: Sendable {
     private static let workbuddyExecutables: [String: SourceKind] = ["workbuddy": .workbuddy, "workbuddyai": .workbuddyAi]
     private static let workbuddyCLI = "/app.asar.unpacked/cli/"
 
+    /// PI-Desktop runs its agent process on the app's own executable too.
+    private var piDesktopExecutable: String { platform.isWindows ? "pi-desktop" : "PI-Desktop" }
+    private static let piDesktopSidecar = "/agent-runtime/sidecar.js"
+
     /// The rules read a process's arguments only for script hosts, `claude` executables (the Chrome bridge check),
-    /// WorkBuddy's executables, a plain `language_server` and `antigravity`; everything else is decided by the path.
+    /// WorkBuddy's and PI-Desktop's executables, a plain `language_server` and `antigravity`; everything else is decided
+    /// by the path.
     func needsArguments(executable: String, bundleIdentifier: () -> String?) -> Bool {
         let name = platform.name(executable)
         return Self.scriptHosts.contains(name.lowercased()) || isPythonHost(executable) || name == "claude"
-            || name == "language_server" || name == "antigravity"
+            || name == "language_server" || name == "antigravity" || name == piDesktopExecutable
             || platform.isUnder(executable, ["~/.local/share/claude/versions"])
             || workbuddyEdition(executable: executable, bundleIdentifier: bundleIdentifier) != nil
     }
@@ -179,6 +184,7 @@ struct AgentProcessRules: Sendable {
         if name == "pi" || script.contains("/@earendil-works/pi-coding-agent/") || script.contains("/@mariozechner/pi-coding-agent/") {
             return .pi
         }
+        if isPiDesktop(executable: executable, name: name, arguments: arguments) { return .pi }
         if name == "openclaw" || script.contains("/openclaw.mjs") || script.contains("/openclaw/dist/") { return .openclaw }
         if isHermes(executable: executable, arguments: arguments) { return .hermes }
         // Factory Droid is one native executable for the CLI, its `droid exec` children and Factory Desktop's daemon.
@@ -207,6 +213,20 @@ struct AgentProcessRules: Sendable {
             return edition
         }
         return nil
+    }
+
+    /// PI-Desktop's two agent processes (METRICS 10.5): the one that sends the model requests, which runs the sidecar script
+    /// on the app's own executable or, for the headless runtime, on a script host inside a `pi-host…` folder; and the Rust
+    /// host, whose children are the sessions' tools. The app's main process, windows and helpers never count.
+    private func isPiDesktop(executable: String, name: String, arguments: () -> [String]?) -> Bool {
+        if name == "pi-desktop-host-core" { return true }
+        let isApp = name == piDesktopExecutable
+        guard isApp || isScriptHost(executable) else { return false }
+        return (arguments() ?? []).dropFirst().contains { argument in
+            let script = platform.normalize(argument)
+            guard script.hasSuffix(Self.piDesktopSidecar) else { return false }
+            return isApp || script.dropLast(Self.piDesktopSidecar.count).contains("/pi-host")
+        }
     }
 
     /// Qianwen Go's dedicated agent host (METRICS 10.5). The browser, its helpers and its proxy also serve ordinary Qianwen

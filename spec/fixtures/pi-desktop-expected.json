@@ -1,5 +1,5 @@
 {
- "_comment": "PI-Desktop's transcripts (METRICS 4.13), written by spec/tools/pi_desktop_fixtures.py and checked by spec/tools/pi_desktop_reference.py (reference.py --check-fixtures). Paths are relative to the fixtures folder; `pi-desktop/data` plays a data folder. `dataFolders`: the data folder from the environment, the home folder and the relocation pointer's document (null: no such file), and where that file is. `locations`: the root a user location names. `discover`: the files found under a location, sorted; `strays` are skipped. `formats`: whether a file's first line is PI-Desktop's. `order`: the files read completely in this order with one shared dedupe set; `files`: each one's agent state (project and current effort from `pi.sqlite`; `phaseSinceMs` only for PI-Desktop's format, null before the first change), its responses in emission order, its actions (METRICS 6.10) and each response's modes. `traces`: the state after the first n lines. `tailReads`: a file first read from a byte offset. `rewrites`: a file read as `before` and then replaced: `responses` are those of both versions, the later values winning.",
+ "_comment": "PI-Desktop's transcripts (METRICS 4.13), written by spec/tools/pi_desktop_fixtures.py and checked by spec/tools/pi_desktop_reference.py (reference.py --check-fixtures). Paths are relative to the fixtures folder; `pi-desktop/data` plays a data folder. `dataFolders`: the data folder from the environment, the home folder and the relocation pointer's document (null: no such file), and where that file is. `locations`: the root a user location names. `discover`: the files found under a location, sorted; `strays` are skipped. `formats`: whether a file's first line is PI-Desktop's. `order`: the files read completely in this order with one shared dedupe set; `files`: each one's agent state (project and current effort from `pi.sqlite`; `phaseSinceMs` only for PI-Desktop's format, null before the first change), its responses in emission order, its actions (METRICS 6.10) and each response's modes. `traces`: the state after the first n lines. `tailReads`: a file first read from a byte offset. `rewrites`: a file read as `before` and then replaced: `responses` are those of both versions, the later values winning, `actions` the file's after both, `toolResults` how many results the two reads delivered.",
  "version": 1,
  "dataFolders": [
   {
@@ -1787,7 +1787,18 @@
      "reasoning": 0,
      "cacheWrite1hInput": 0
     }
-   ]
+   ],
+   "actions": [
+    {
+     "tool": "Task",
+     "digest": "9f50d4ea2d6004b3",
+     "callMs": 1796230803100,
+     "resultMs": 1796230803200,
+     "failed": false,
+     "model": "nova-large"
+    }
+   ],
+   "toolResults": 1
   }
  ]
 }

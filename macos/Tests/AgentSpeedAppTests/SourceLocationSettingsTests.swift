@@ -82,6 +82,9 @@ struct SourceLocationSettingsTests {
         #expect(TranscriptFolder.gemini.entry(.automatic).shownURLs == LiveMonitor.defaultGeminiRoots,
                 "the automatic entry keeps naming both Gemini CLI folders")
         #expect(TranscriptFolder.omp.entry(.automatic).shownURLs == [LiveMonitor.defaultOmpRoot])
+        let pi = TranscriptFolder.pi.entry(.automatic).shownURLs
+        #expect(!pi.isEmpty && pi.allSatisfy { $0 == TranscriptFolder.pi.defaultURL || $0 == LiveMonitor.defaultPiDesktopRoot },
+                "Pi's default folder and PI-Desktop's, not its custom session folder")
         #expect(TranscriptFolder.openclaw.acceptsDatabaseFile && !TranscriptFolder.hermes.acceptsDatabaseFile)
     }
 

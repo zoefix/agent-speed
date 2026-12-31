@@ -154,7 +154,8 @@ final class TranscriptSession {
     private var todayStartMs: Int64 = 0
     private var zcodeLinks: [String: String] = [:]
     private var opencodeLinks: [String: String] = [:]
-    /// Configured values and WorkBuddy's session-current effort of transcript agents (EXECUTION-MODES, Current values).
+    /// Configured values and session-current facts of transcript agents (EXECUTION-MODES, Current values), and the
+    /// projects of PI-Desktop's sessions.
     private let modeContext: AgentModeContext
     /// Live reporting's watch epoch (METRICS 11.10 *Watch*); nil while it is off.
     private var reportWatch: Int?
@@ -297,8 +298,9 @@ final class TranscriptSession {
         return changed
     }
 
-    /// Pi's automatic roots follow Pi's settings, whose custom session folder may change while the app runs (METRICS
-    /// 4.13): true when they no longer match the roots this session reads. The settings file is read, never written.
+    /// Pi's automatic roots follow Pi's settings, whose custom session folder may change while the app runs, and
+    /// PI-Desktop's relocation pointer (METRICS 4.13): true when they no longer match the roots this session reads. Both
+    /// files are read, never written.
     var piRootsChanged: Bool {
         configuration.resolvedRoots(for: .pi) != roots.filter { $0.family == .pi }.map(\.path)
     }
@@ -728,15 +730,21 @@ final class TranscriptSession {
         return refreshModeContext() || changed
     }
 
-    /// Checks the config files and `workbuddy.db`; agents take what changed.
+    /// Checks the config files, `workbuddy.db` and `pi.sqlite`; agents take what changed.
     @discardableResult
     private func refreshModeContext() -> Bool {
-        var sessions: [String: Set<String>] = [:]
-        for file in files.values where file.family.isWorkBuddy {
-            let state = file.state
-            if state.lastLineMs != nil, !state.isSubagent { sessions[file.root, default: []].insert(Self.sessionId(of: file)) }
+        var workBuddy: [String: Set<String>] = [:]
+        var piDesktop: [String: Set<String>] = [:]
+        for file in files.values {
+            if file.family.isWorkBuddy {
+                let state = file.state
+                if state.lastLineMs != nil, !state.isSubagent { workBuddy[file.root, default: []].insert(Self.sessionId(of: file)) }
+            } else if file.family == .pi, file.parser.isPiDesktop {
+                piDesktop[PiDesktopSession.database(ofTranscript: file.path), default: []]
+                    .insert(PiDesktopSession.id(ofTranscript: file.path))
+            }
         }
-        guard modeContext.refresh(workBuddySessions: sessions) else { return false }
+        guard modeContext.refresh(workBuddySessions: workBuddy, piDesktopSessions: piDesktop) else { return false }
         for file in files.values { syncAgent(file) }
         return true
     }
@@ -756,7 +764,15 @@ final class TranscriptSession {
         var state = file.state
         state.configuredModes = modeContext.configured(family: file.family, root: file.root, model: state.model)
         if file.family.isWorkBuddy { state.sessionModes = modeContext.session(root: file.root, sessionId: Self.sessionId(of: file)) }
+        if let session = piDesktopSession(of: file) {
+            state.sessionModes = session.modes
+            state.project = session.project ?? state.project
+        }
         return state
+    }
+
+    private func piDesktopSession(of file: TrackedFile) -> PiDesktopSession? {
+        file.family == .pi && file.parser.isPiDesktop ? modeContext.piDesktopSession(ofTranscript: file.path) : nil
     }
 
     /// Candidate paths of a root, limited to the most recently modified ones when there are too many.
@@ -1093,7 +1109,7 @@ final class TranscriptSession {
     }
 
     private func projectName(of file: TrackedFile) -> String {
-        file.state.project ?? EngineAgent.fallbackProject(for: file.path)
+        piDesktopSession(of: file)?.project ?? file.state.project ?? EngineAgent.fallbackProject(for: file.path)
     }
 
     // MARK: - OpenCode

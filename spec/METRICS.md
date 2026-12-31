@@ -1553,9 +1553,10 @@ absent) changes nothing here: version 2 only moved images into an envelope of th
 A row is appended when it is complete: an assistant row when its stream has ended, a tool row when the tool has ended.
 A row that changes later keeps its `id`. It is appended once more when it is the last line; otherwise the whole file is
 rewritten through a temporary file renamed over it, a new identity that section 5 reads from the start, where the same
-keys merge as updates (4.4). This happens when a sub-agent that ran in the background ends (its `Task` row), when a
-reply saved early is completed (`status` `streaming`, below), and when the user regenerates an answer or edits a
-message, which removes the rows from that point on.
+keys merge as updates (4.4) and the file's actions carry on, so a tool result read again is not delivered twice (6.10).
+This happens when a sub-agent that ran in the background ends (its `Task` row), when a reply saved early is completed
+(`status` `streaming`, below), and when the user regenerates an answer or edits a message, which removes the rows from
+that point on.
 
 ##### Timing
 
@@ -3857,7 +3858,8 @@ of that call into its outcome `(resultMs, failed)`, matched by call id:
 | MiniMax Code | an element of a call's `tool_calls` with a string `tool_call_id` and `tool_name` and no `parent_tool_call_id`, each id once per agent (4.24) | `tool_name`; `tool_call_args` | the same element, when its `tool_call_status` is 2 or 3 (the row is written after the step's tools ended) | `tool_call_status == 3` |
 | others | — (no actions; no signals, no tool components) | | | |
 
-- A call needs a string id and a string tool name; an id the file already had adds nothing.
+- A call needs a string id and a string tool name; an id the file already had adds nothing. A PI-Desktop transcript
+  keeps its actions when it is replaced (4.13), and with them the ids it had.
 - `callMs` is the time (3.1) of the line that holds the call, `resultMs` the time of the line that holds its first
   result (null until one is read). Command Code writes a round's lines after its tools ran, so its `callMs` is the
   end of the response that holds the call (4.22: `message.meta.createdAt`, else the entry `timestamp`); MiniMax Code
