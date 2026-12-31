@@ -81,6 +81,7 @@ public static class DisplayText
         SourceKind.CommandCode => "source.commandCode",
         SourceKind.QianwenGo => "source.qianwenGo",
         SourceKind.MinimaxCode => "source.minimaxCode",
+        SourceKind.Alma => "source.alma",
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 

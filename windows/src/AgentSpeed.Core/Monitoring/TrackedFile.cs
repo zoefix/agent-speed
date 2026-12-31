@@ -65,6 +65,9 @@ internal enum RootFamily
 
     /// <summary>The folder of a MiniMax Code runtime database read by <see cref="MinimaxCode.MinimaxCodeSource"/>; watched only (METRICS 4.24).</summary>
     MinimaxCode,
+
+    /// <summary>Alma's chat database read by <see cref="Alma.AlmaSource"/>; its folder is neither a root nor watched (METRICS 4.25).</summary>
+    Alma,
 }
 
 /// <summary>Per-family file rules: names, parser and the sources it can produce (METRICS 2 and 4).</summary>
@@ -160,6 +163,7 @@ internal static class Families
         RootFamily.CommandCode => enabled.Contains(SourceKind.CommandCode),
         RootFamily.QianwenGo => enabled.Contains(SourceKind.QianwenGo),
         RootFamily.MinimaxCode => enabled.Contains(SourceKind.MinimaxCode),
+        RootFamily.Alma => enabled.Contains(SourceKind.Alma),
         _ => false,
     };
 
@@ -188,6 +192,7 @@ internal static class Families
         SourceKind.CommandCode => RootFamily.CommandCode,
         SourceKind.QianwenGo => RootFamily.QianwenGo,
         SourceKind.MinimaxCode => RootFamily.MinimaxCode,
+        SourceKind.Alma => RootFamily.Alma,
         _ => RootFamily.Claude,
     };
 }

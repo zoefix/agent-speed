@@ -1,22 +1,9 @@
-using System.Diagnostics;
 using System.Text.Json;
 using AgentSpeed.Core.IO;
 using AgentSpeed.Core.Locations;
 using AgentSpeed.Core.Monitoring;
 
 namespace AgentSpeed.Core.Tests.Locations;
-
-/// <summary>A theory whose tree has a symbolic link to a file; skipped where the user may not create one.</summary>
-public sealed class FileLinkTheoryAttribute : TheoryAttribute
-{
-    public FileLinkTheoryAttribute()
-    {
-        if (!OrcaTree.CanLinkFiles)
-        {
-            Skip = "Needs the right to create symbolic links to files (Windows: developer mode)";
-        }
-    }
-}
 
 /// <summary>
 /// The folders, links and rollouts of codex-homes-expected.json in a scratch folder (METRICS 4.2): <c>home</c> is the user's folder,
@@ -27,15 +14,11 @@ internal sealed class OrcaTree : IDisposable
     public const string Store = "home/.codex/sessions";
     public const string Accounts = "data/orca/codex-accounts";
 
-    private static readonly Lazy<bool> FileLinks = new(TryLinkFile);
-
     private readonly TempDirectory _temp = new();
     private readonly Dictionary<string, ulong> _files = new(LocationPaths.Comparer);
     private ulong _lastFile;
 
     public OrcaTree() => Folder("home");
-
-    public static bool CanLinkFiles => FileLinks.Value;
 
     /// <summary>Tells the tree's files apart: null asks the file system, which only Windows can; elsewhere the steps say which names are one file.</summary>
     public Func<string, FileIdentity?>? Identity => OperatingSystem.IsWindows()
@@ -110,15 +93,7 @@ internal sealed class OrcaTree : IDisposable
     public void HardLink(string path, string target)
     {
         var full = Prepared(path);
-        if (OperatingSystem.IsWindows())
-        {
-            Run("cmd.exe", "/d", "/c", "mklink", "/H", full, At(target));
-        }
-        else
-        {
-            Run("/bin/ln", At(target), full);
-        }
-
+        Links.Hard(full, At(target));
         _files[full] = _files[At(target)];
     }
 
@@ -129,13 +104,9 @@ internal sealed class OrcaTree : IDisposable
         {
             File.CreateSymbolicLink(full, At(target));
         }
-        else if (OperatingSystem.IsWindows())
-        {
-            Run("cmd.exe", "/d", "/c", "mklink", "/J", full, At(target));
-        }
         else
         {
-            Directory.CreateSymbolicLink(full, At(target));
+            Links.ToFolder(full, At(target));
         }
     }
 
@@ -144,27 +115,5 @@ internal sealed class OrcaTree : IDisposable
         var full = At(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         return full;
-    }
-
-    private static void Run(string program, params string[] arguments)
-    {
-        using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
-        var error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, program + ": " + error);
-    }
-
-    private static bool TryLinkFile()
-    {
-        using var temp = new TempDirectory();
-        try
-        {
-            File.CreateSymbolicLink(temp.Combine("link"), temp.WriteFile("target", string.Empty));
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }
