@@ -49,6 +49,8 @@ import devin_reference as devin  # noqa: E402
 import qoder_reference as qoder  # noqa: E402
 import openbitfun_reference as openbitfun  # noqa: E402
 import qianwen_reference as qianwen  # noqa: E402
+import pi_desktop_reference as pi_desktop  # noqa: E402
+import codex_homes_reference as codex_homes  # noqa: E402
 import minimax_reference as minimax  # noqa: E402
 import unpriced as diagnostics  # noqa: E402
 import execution_modes_reference as modes  # noqa: E402
@@ -802,7 +804,10 @@ def process_file(state, dedupe, start_offset=0, max_lines=None):
     handler = {"codex": codex_line, "deepseek": dsh_event, "gemini": gemini_record, "omp": omp_line, "pi": pi_line,
                "workbuddy": workbuddy_line, "workbuddyAi": workbuddy_line,
                "codebuddyCode": workbuddy_line, "commandCode": commandcode_line}.get(state.source, claude_line)
-    if state.source in ("omp", "pi", "commandCode") and start_offset > 0:
+    desktop = state.source == "pi" and pi_desktop.is_transcript(state.path)
+    if desktop and start_offset > 0:
+        pi_desktop.read_header(state)
+    elif state.source in ("omp", "pi", "commandCode") and start_offset > 0:
         omp_read_header(state, dedupe)
     if state.path.endswith(".zstd"):
         lines = zstd_lines(state.path, start_offset)
@@ -821,6 +826,9 @@ def process_file(state, dedupe, start_offset=0, max_lines=None):
             continue
         if not isinstance(obj, dict):
             state.malformed += 1
+            continue
+        if desktop:
+            pi_desktop.line(state, obj, dedupe, raw)  # a row is call and result in one (4.13): it adds its own actions
             continue
         if state.source == "qianwenGo":
             qianwen.line(state, obj, dedupe, raw)  # its tool inputs are weighed as the line stores them (4.23)
@@ -1633,8 +1641,8 @@ def discover_pi(root, limit=20_000):
         dirnames[:] = [d for d in dirnames if not d.startswith(".") and not os.path.islink(os.path.join(dirpath, d))]
         for name in filenames:
             path = os.path.join(dirpath, name)
-            if name.endswith(".jsonl") and not name.startswith(".") and not os.path.islink(path) \
-                    and os.path.isfile(path):
+            if name.endswith(".jsonl") and not name.startswith(".") and not name.endswith(pi_desktop.RETIRED) \
+                    and not os.path.islink(path) and os.path.isfile(path):
                 found.append(path)
     found.sort(key=lambda p: os.path.getmtime(p), reverse=True)
     return found[:limit]
@@ -4231,6 +4239,8 @@ def check_fixtures():
     failures += qoder.check_fixtures(root)
     failures += openbitfun.check_fixtures(root)
     failures += qianwen.check_fixtures(root)
+    failures += pi_desktop.check_fixtures(root)
+    failures += codex_homes.check_fixtures(root)
     attribution = json.load(open(os.path.join(root, "model-attribution-cases.json"), encoding="utf-8"))
     failures += ["model attribution: " + e for e in check_model_attribution(attribution)]
     created = sorted(set(tree()) - set(files_before))
@@ -5188,15 +5198,18 @@ def startup_files(codex_root, claude_root, dsh_root, gemini_dirs=(), omp_dirs=()
     """(time, path, source, root) of every discovered file and Antigravity or OpenClaw database, in startup order (5);
     the root (omp root or WorkBuddy `projects`) decides sub-agents by folder structure. `codex_roots` replaces the
     automatic Codex roots (the Codex setting); by default they are `codex_root` and the Codex homes OpenClaw keeps next
-    to its agent databases (METRICS 2)."""
+    to its agent databases (METRICS 2). A rollout with several names is one file (4.2 *Same file*)."""
     files = []
     if codex_roots is None:
         codex_roots = [codex_root] + openclaw_codex_roots(openclaw_dbs)
+    rollouts = []
     for root in OrderedDict.fromkeys(codex_roots):
-        files += [(p, "codex", None) for p in discover(root, limit=limit, codex=True)]
+        rollouts.append(discover(root, limit=limit, codex=True))
         if include_archived:
             archived = os.path.join(os.path.dirname(root.rstrip(os.sep)), "archived_sessions")
-            files += [(p, "codex", None) for p in discover(archived, limit=limit, codex=True)]
+            rollouts.append(discover(archived, limit=limit, codex=True))
+    files += [(p, "codex", None) for p in codex_homes.one_name_each(
+        [(p, i) for i, found in enumerate(rollouts) for p in found])]
     files += [(p, "claudeCode", None) for p in discover(claude_root, limit=limit)]
     files += [(p, "deepseek", None) for p in discover(dsh_root, limit=limit, deepseek=True)]
     files += [(p, "gemini", None) for d in gemini_dirs for p in discover_gemini(d, limit=limit)]
@@ -5502,7 +5515,8 @@ def main():
     parser.add_argument("--grok", default=None, help="Grok Build sessions folder")
     parser.add_argument("--gemini", action="append", default=None, help="Gemini CLI tmp folder (repeatable)")
     parser.add_argument("--omp", action="append", default=None, help="omp sessions folder (repeatable)")
-    parser.add_argument("--pi", default=None, help="Pi sessions folder (replaces every automatic Pi root)")
+    parser.add_argument("--pi", default=None,
+                        help="Pi sessions folder or PI-Desktop data folder (replaces every automatic Pi root)")
     parser.add_argument("--hermes", default=None,
                         help="Hermes Agent home or one logs folder (replaces the automatic Hermes home)")
     parser.add_argument("--antigravity", action="append", default=None,
@@ -5565,7 +5579,7 @@ def main():
                                                 "opencode", "opencode.db")
     gemini_dirs = args.gemini or gemini_roots()
     omp_dirs = args.omp or omp_roots()
-    pi_dirs = [args.pi] if args.pi else pi_roots()
+    pi_dirs = [pi_desktop.location_root(args.pi)] if args.pi else pi_roots() + [pi_desktop.automatic_root()]
     hermes_dirs = hermes_setting_folders(args.hermes) if args.hermes else hermes_log_folders(hermes_home())
     ag_stores = ([s for a in args.antigravity for s in antigravity_stores(setting=a)] if args.antigravity
                  else antigravity_stores())
@@ -5575,7 +5589,7 @@ def main():
     kimi_root = args.kimi or os.path.join(os.environ.get("KIMI_CODE_HOME") or os.path.join(home, ".kimi-code"), "sessions")
     grok_root = args.grok or os.path.join(os.environ.get("GROK_HOME") or os.path.join(home, ".grok"), "sessions")
     openclaw_dbs = [db for r in ([args.openclaw] if args.openclaw else openclaw_state_dirs()) for db in discover_openclaw(r)]
-    codex_roots = [args.codex] if args.codex else None
+    codex_roots = [args.codex] if args.codex else codex_homes.codex_roots(codex_root, openclaw_codex_roots(openclaw_dbs))
     droid_roots = [droid_root(setting=args.droid)] if args.droid else [droid_root(home)]
     devin_locations = args.devin or ["@auto"]
     qoder_locations = args.qoder or ["@auto"]

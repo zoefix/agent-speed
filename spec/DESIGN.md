@@ -3001,9 +3001,12 @@ with Mica). Sections:
 
   - **Entry row**: folder icon (22 pt; a document icon for a database file), then the path abbreviated with `~`, one
     line, middle-truncated, selectable, the full path as tooltip. The automatic entry names its default folders as
-    before lists existed — Gemini CLI both `tmp` folders on two lines, Antigravity the stores and Orca session folders
-    found (the three native stores when none is), OpenClaw the state folders found (`~/.openclaw` when none is), omp and Pi only their default root
-    although profiles and Pi's custom session folder are read too — and its first line ends with the badge
+    before lists existed — Codex its default root and, below it, each `codex-accounts` folder of Orca found (one line
+    for all its accounts, METRICS 4.2), Gemini CLI both `tmp` folders on two lines, Antigravity the stores and Orca
+    session folders found (the three native stores when none is), OpenClaw the state folders found (`~/.openclaw` when
+    none is), Pi its default root and PI-Desktop's `sessions` folder, those found (the default root when neither is),
+    omp only its default root, although profiles, Pi's custom session folder and the Codex homes of OpenClaw are read
+    too — and its first line ends with the badge
     `settings.sources.default` (預設; caption weight, secondary on a faint capsule, an outline with increased
     contrast); a user location has no badge. When nothing the entry reads exists, its icon and path are dimmed and a
     second line `⚠ source.folderMissing` follows (an automatic entry with several folders dims only the missing ones).
@@ -3022,10 +3025,11 @@ with Mica). Sections:
     位置) reads at the trailing end of the row and as Add's tooltip. Reset is disabled while the list is the automatic
     entry alone. Adding, removing and resetting animate the rows (none with reduce motion).
   - What each automatic entry reads and what each source's status counts: omp the default root and every
-    named-profile root together (caption `settings.sources.ompHint`); Pi the main session files of its automatic roots
-    (`source.sessions`; sub-agent files are not sessions; caption `settings.sources.piHint`; an omp folder that is Pi's,
-    METRICS 4.7, is counted under Pi only); OpenClaw the transcript windows that are not sub-agents of every agent
-    database (a database of OpenClaw 2026.7 or older shows `warning.unsupportedFormat`; caption
+    named-profile root together (caption `settings.sources.ompHint`); Pi the main session files of its automatic roots,
+    PI-Desktop's sessions included (`source.sessions`; sub-agent files are not sessions; caption
+    `settings.sources.piHint`; an omp folder that is Pi's, METRICS 4.7, is counted under Pi only); OpenClaw the
+    transcript windows that are not sub-agents of every agent database (a database of OpenClaw 2026.7 or older shows
+    `warning.unsupportedFormat`; caption
     `settings.sources.openclawHint`, which also says that turns OpenClaw hands to Claude Code, Codex or ACP agents count
     under those agents); Hermes Agent today's main sessions (a home without logs shows `source.sessions` with 0; caption
     `settings.sources.hermesHint`); Factory Droid today's main sessions (Task-tool workers are not counted; caption
@@ -3059,10 +3063,10 @@ with Mica). Sections:
     source order after Grok Build. Devin's
     automatic entry names the CLI folder that holds `sessions.db` (`~/.local/share/devin/cli`); with `$CHISEL_SESSION_DB`
     it names that database's folder and is found while that file exists, whatever its name.
-  - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder
-    (`mac.settings.sources.choosePi` on macOS); OpenClaw a state folder, an agent folder (OpenClaw's `agentDir`) or
-    `openclaw-agent.sqlite` (a file-or-folder picker); Hermes Agent a Hermes home or one `logs` folder; Factory Droid
-    the `.factory` folder or its `sessions` folder; Devin the CLI folder that holds `sessions.db` or its `devin` data
+  - Add Folder… accepts what METRICS 2 names for the source: omp one `sessions` folder; Pi one folder, or PI-Desktop's
+    data folder (`mac.settings.sources.choosePi` on macOS); OpenClaw a state folder, an agent folder (OpenClaw's
+    `agentDir`) or `openclaw-agent.sqlite` (a file-or-folder picker); Hermes Agent a Hermes home or one `logs` folder;
+    Factory Droid the `.factory` folder or its `sessions` folder; Devin the CLI folder that holds `sessions.db` or its `devin` data
     folder (`mac.settings.sources.chooseDevin` on macOS); Qoder IDE the IDE's data folder, its `SharedClientCache`
     folder or the folder that holds `local.db` (`mac.settings.sources.chooseQoder`); Qoder CLI a config folder (`.qoder`)
     or its `projects` folder (`mac.settings.sources.chooseQoderCli`); CodeBuddy Code a config folder (`.codebuddy`) or

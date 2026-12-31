@@ -119,7 +119,10 @@ The relay reads the default roots of every source on the host (METRICS 2) from t
 in (`HOME`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, … — the variables a non-interactive SSH command sees): each source's
 automatic entry. The location lists of the desktop app (METRICS 2.1) never apply to hosts. The set of enabled sources
 is the app's (5.3 `start`). The relay is a Linux program, so it has no Qianwen Go (`qianwenGo`, METRICS 4.23: the
-Qianwen desktop app exists only for Windows and macOS): an enabled Qianwen Go reads nothing on a host.
+Qianwen desktop app exists only for Windows and macOS): an enabled Qianwen Go reads nothing on a host. Codex's entry
+includes the homes of Orca's headless runtime, `~/.local/share/orca/codex-accounts/<id>/home` (METRICS 4.2; Orca keeps
+its accounts for a WSL distro there too, 12), and Pi's the folder of PI-Desktop's `pi-host`, `~/.pi-desktop` (METRICS
+4.13).
 
 ### 3.4 Limits
 
@@ -475,7 +478,10 @@ Not on hosts:
   - `{"t": "quota", "q": {source, observedMs, windows, running, signedIn, status, account, plan, tier}}` whenever it
     changes, at most once a second;
   - `account`: the source's account key (QUOTAS 10.1, from the host's `auth.json` `tokens.account_id` or
-    `~/.claude.json` `oauthAccount`), 16 lowercase hex digits, or null; `plan` and `tier` as QUOTAS 10.2, or null.
+    `~/.claude.json` `oauthAccount`), 16 lowercase hex digits, or null; `plan` and `tier` as QUOTAS 10.2, or null. When
+    several accounts run Codex on the host, `windows`, `account` and `plan` are those of one account: the line that
+    QUOTAS 3 *Several accounts* shows, with the key that steps 1 and 2 of QUOTAS 10.1 *Codex history* give its chain
+    from the lines the relay has read, else null.
     A host's sources and the app's own sources with equal keys are one account unless their fingerprint contradicts it
     (QUOTAS 10.1); the host's streamed responses (5) feed the ledger of QUOTAS 10.3. Older relays send none of the
     three: their sources are accounts of their own;
@@ -501,7 +507,7 @@ Not on hosts:
 
 The relay lists `/proc` every 15 s while `sources` is not empty: each process's `exe`, and for script hosts its
 `cmdline`. Its agent processes match METRICS 10.5's rows. Signed in follows QUOTAS 6 and 9.1 with the host's files
-(`$CODEX_HOME/auth.json`, `~/.claude.json` `oauthAccount`, and so on).
+(`$CODEX_HOME/auth.json` or that of an Orca account home, `~/.claude.json` `oauthAccount`, and so on).
 
 ### 11.3 Claude Code bridge on a host
 

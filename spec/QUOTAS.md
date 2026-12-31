@@ -96,10 +96,27 @@ Codex writes the account's limits into its rollouts with every token count (obse
   - `resets_at`, epoch seconds, when it is a number.
   - Else `resets_in_seconds` (older Codex versions), counted from the line's timestamp.
   - Else null.
-- `observedMs` is the line's timestamp. The reader keeps the snapshot with the newest `observedMs` across every Codex
-  location. A token count with no usable window (both null) replaces nothing.
+- `observedMs` is the line's timestamp. The reader keeps the snapshot with the newest `observedMs` of each account
+  across every Codex location, and shows one account's (*Several accounts*). A token count with no usable window (both
+  null) replaces nothing.
 - Seeding reads the same lines, so the newest snapshot exists right after launch when the newest rollout is within
   the parser's retention (METRICS 6.1). An older one is gone. Its windows would have reset anyway.
+
+**Several accounts** can run Codex at the same time, each in a home of its own (Orca, METRICS 4.2 *Orca's Codex homes*;
+a second `CODEX_HOME` added as a location). A line does not name its account, but an account has one window of each
+length at a time, so the line's longest window (most minutes; the first of two equal ones) stands for it. Lines whose
+longest windows have the same kind and length, with `resetsAtMs` within 2 minutes of the first such line's (or both
+unknown), form a *group*. One line of one group is shown, so windows of different accounts are never mixed, and the
+group changes only with what the user does, not with every line:
+- A line's *turn* is the time of the latest turn start (METRICS 4.2: `event_msg` `task_started` or `user_message`) before
+  it in its rollout, or, when what was read of the rollout has none before it, of the first line read. Lines of
+  sub-agents have none.
+- A group's *activity* is the latest turn of its lines. Its snapshot is its newest line, whatever that line's turn.
+- Shown is the snapshot of the first group in this order: groups whose longest window has not reset yet before those
+  whose has; then the later activity, groups without one last; then the newer `observedMs`.
+
+So the account in which the user last started a turn keeps the display while others work on, until a turn starts in
+another one; with a single account the newest line is shown, as ever. Groups not observed for 8 days are dropped.
 
 Codex's `codex app-server` offers `account/rateLimits/read` (experimental). It is not used: the user chose the local
 records (2026-11-10).
@@ -376,7 +393,7 @@ at least one window.
 
 | Source | Runs | Signed in |
 | --- | --- | --- |
-| `codex` | a `codex` agent process (METRICS 10.5), or the Codex app's main process (macOS `/Applications/Codex.app/Contents/MacOS/Codex`; Windows `WindowsApps\OpenAI.Codex_*\app\Codex.exe`) | `$CODEX_HOME/auth.json`, else `~/.codex/auth.json`, parses as an object with `auth_mode == "chatgpt"` or a `tokens` object |
+| `codex` | a `codex` agent process (METRICS 10.5), or the Codex app's main process (macOS `/Applications/Codex.app/Contents/MacOS/Codex`; Windows `WindowsApps\OpenAI.Codex_*\app\Codex.exe`) | `$CODEX_HOME/auth.json`, else `~/.codex/auth.json`, parses as an object with `auth_mode == "chatgpt"` or a `tokens` object; or the `auth.json` of one of Orca's account homes does (below) |
 | `claudeCode` | a `claudeCode` agent process (METRICS 10.5) | `$CLAUDE_CONFIG_DIR/.claude.json`, else `~/.claude.json`, has an `oauthAccount` object |
 | `claudeDesktop` | Claude Desktop's main process (macOS `/Applications/Claude.app/Contents/MacOS/Claude`, bundle id `com.anthropic.claudefordesktop`; Windows `WindowsApps\Claude_*\app\claude.exe` or `%LOCALAPPDATA%\AnthropicClaude\app-*\claude.exe`; Linux unverified) | its snapshot's `observedMs` is at most 24 hours old: Desktop only refreshes it while signed in and in use: when its window comes to the front, then every few minutes while it stays there (seen 2026-11-11; no refresh at all for over an hour while it ran in the background), so a shorter limit drops a Desktop that is signed in but left in the background |
 | `qianwenGo` | the Qianwen desktop app's main process (Windows: an executable whose path ends with `\QianwenApp\Qianwen.exe`, compared case-insensitively; macOS: `<app>/Contents/MacOS/Qianwen` of the app with bundle id `com.alibaba.tongyi`, usually `/Applications/Qianwen.app` but wherever it is installed), or a `qianwenGo` agent process, the app's agent host (METRICS 10.5); Linux has no Qianwen app | its snapshot's `observedMs` is at most 24 hours old, as for Claude Desktop: the app only refreshes the cache while it is signed in and its quota panel loads (9.11) |
@@ -384,6 +401,9 @@ at least one window.
 - Only the named keys are looked at. `auth.json` and `.claude.json` are parsed in memory and never copied, kept or
   logged.
 - They are read at most once a minute, and again when their modification time changes.
+- Orca's account homes (METRICS 4.2, homes 2 and 3) are found with the same limits and the same rule that `<id>` and
+  `home` are real folders, whether or not their `sessions` folder is a link; an `auth.json` there counts when it is a
+  regular file, never a symbolic link.
 - Processes come from the process table when METRICS 10.10 lists it. Otherwise, while an orb shows the 額度 card or
   the menu bar / taskbar shows the quota block (DESIGN 10, *Menu bar and taskbar*; issue #81), a listing runs every
   15 s (one listing ≈ 1.6 ms on Windows).
@@ -412,10 +432,11 @@ at least one window.
 ## 8. Privacy and risks
 
 - What is read: Codex's rollout lines (already read for speed), the Claude Desktop usage entry, the helper's quota
-  file, the two signed-in markers of section 6, `.claude.json`'s `cachedUsageUtilization` with
-  `oauthAccount.accountUuid` (5.6), and the one points-account value of Qianwen's local storage (9.11), whose account id
-  is compared and dropped. Only the snapshot is kept in memory. Written: the bridge's files
-  (section 5) and the estimate's install id and store (10.1, 10.4), which hold account keys (keyed hashes), never ids.
+  file, the signed-in markers of section 6, a rollout's `creator_account_id` (10.1, hashed as it is read),
+  `.claude.json`'s `cachedUsageUtilization` with `oauthAccount.accountUuid` (5.6), and the one points-account value of
+  Qianwen's local storage (9.11), whose account id is compared and dropped. Only the snapshot is kept in memory.
+  Written: the bridge's files (section 5) and the estimate's install id and store (10.1, 10.4), which hold account keys
+  (keyed hashes), never ids.
 - What leaves the computer: with the 額度 sharing switch on and a service that takes them, the report entries of
   REPORTING-EXTENSIONS 11 (each account's tag for that service, percent, spend, estimate, plan and tier, model mix);
   nothing else, and never an account id, e-mail address or key. Remote hosts receive the account salt over their SSH
@@ -940,7 +961,8 @@ Spend and observations are pooled per account, identified by
 - `installId`: 32 random bytes in `<data>/quota/estimate-salt` (the file keeps its name; permissions 0600 on macOS and
   Linux; created when first needed, with a temporary file and a rename), in hex. It only keys accounts without an id
   (below), so that those stay apart between computers. It never leaves the computer and is never logged.
-- `codex`: `tokens.account_id` of the `auth.json` that section 6 already parses in memory (nothing else of it).
+- `codex`: `tokens.account_id` of the `auth.json` files that section 6 already parses in memory (nothing else of them),
+  and the same id as rollouts name it (*Codex history*).
 - `claudeCode`: `oauthAccount.organizationUuid` and `accountUuid` of `.claude.json` (section 6), as `<org>:<account>`.
 - `claudeDesktop`: the organization uuid of its usage entry's key (4.2). It shares the CLI's account when the uuid
   equals the CLI's `organizationUuid`, the CLI's `organizationType` is a personal plan (`claude_free`, `claude_pro`,
@@ -966,16 +988,37 @@ Spend and observations are pooled per account, identified by
 - **Key timeline.** A source's key can change (`/login`, `codex login`). Spend belongs to the key in force when the
   response ended: the app keeps, per source, the key changes it saw (`<data>/quota/estimate.json`, 10.4) and gives
   the first key it ever saw to the responses before it.
-- **Codex history.** Rollouts do not name the account, and users switch accounts (seen 2026-11-11: three Codex
-  accounts within 8 days, each used until 70–100 %). So a Codex response belongs to the window instances (10.4) of
-  the token count line that reports it (the line right after the response, at most 5 s later, in the same file), and
-  instances named by one line belong to one account (union-find over the instances). A chain observed while
-  `auth.json` gave a key takes that key (the key in force at its newest line read at or after the first key seen;
-equal keys are one account); a chain never seen live is an account of its own, keyed as vendor `codex-chain` with
-  id = its smallest instance tag in string order (`<kind>:<name>:<minutes>@<first R of the instance>`, R in ms). A response without such a
-  line (API-key sign-in, another provider, a bucket other than `codex`) is no subscription spend and is left out.
-- **Remote hosts.** The relay adds `account` (the key) to its quota line (REMOTE 11.1). A host's sources and this
-  computer's sources with equal keys are one account unless their fingerprint contradicts it (an unknown one shares).
+- **Codex history.** A line does not name its account. Users switch accounts (seen 2026-11-11: three Codex accounts
+  within 8 days, each used until 70–100 %), run several at once (issue #139: nine Orca accounts) and go on with a
+  session under another account. So a Codex response belongs to the token count line that reports it (the line right
+  after the response, at most 5 s later, in the same file), and that line's windows tell the account. A response
+  without such a line (API-key sign-in, another provider, a bucket other than `codex`) is no subscription spend and is
+  left out.
+  - *Chains.* The window instance (10.4) of a line's longest window (3 *Several accounts*) decides its account, since an
+    account has one such window at a time. The longest instances whose lines name the same shorter instance are one
+    account too (the long window was reset while the short one ran), and so is that shorter instance where it is a
+    line's only window — unless two of those longest instances run at the same time (their `[R − minutes, R]` overlap by
+    more than 2 minutes): then two accounts began the short window together, and it links nothing. The linked
+    instances (union-find) are a chain, and a chain is one account.
+  - *Keys.* A chain takes the first of these keys that it has; equal keys are one account:
+    1. The creator's: `creator_account_id` of the first `session_meta` (seen in rollouts since Codex 0.177.4, equal to
+       `tokens.account_id`) of a rollout whose first usable token count line, copied history left out, is in the chain.
+       Only a rollout's first line is certain to be its creator's: a session can go on under another account, whose
+       later lines then lie in that account's chain. Creators that disagree mean two accounts whose windows began
+       within the same 2 minutes: each line then takes its own rollout's creator when that is one of them, else the
+       newest one.
+    2. The sign-in at its newest line that has one: for a file under one of Orca's account homes (METRICS 4.2, homes 2
+       and 3) the key of that home's `auth.json`, one account for the home's whole life; for any other file the key of
+       the default `auth.json` in force at the line, when the line was read at or after the first key seen. The default
+       key names no chain while an account home's `sessions` is a link (shared history: the rollouts under `~/.codex`
+       are then any account's), nor for files under Orca's runtime home.
+    3. Its own: vendor `codex-chain` with id = its smallest instance tag in string order
+       (`<kind>:<name>:<minutes>@<first R of the instance>`, R in ms) that no other chain's lines name.
+  - The account Codex spends on now, whose estimate stands beside the shown windows (10.7, 10.8), is that of the line
+    section 3 shows.
+- **Remote hosts.** The relay adds `account` (the key; for Codex, of the account whose windows the line has) to its
+  quota line (REMOTE 11.1). A host's sources and this computer's sources with equal keys are one account unless their
+  fingerprint contradicts it (an unknown one shares).
 
 ### 10.2 Plan and cap class
 
@@ -1049,7 +1092,8 @@ memory (issue #132). The estimate is built at most every 5 s, and no sooner than
     logged name the table does not know, a local runtime or an empty model. A row whose contributions disagree is not
     public.
   - A row that holds a response recorded without counts is *unmeasured*: its counts are unknown, never 0. These are
-    the history's per-file contributions stored before the counts existed (version 1 of the stored form, now 2; each
+    the history's per-file contributions stored before the counts existed (version 1 of the stored form, now 3: 3 adds
+    a Codex rollout's creator key and the time of its first usable token count line, 10.1, one pair per file; each
     platform's history store keeps a version per file): they decode as unmeasured, and a file of an older version is
     analysed again while it is recent (METRICS 8), so its counts come from its logs again. A contribution whose file
     is gone stays unmeasured until it leaves the 8 days. No count is ever made up or carried from another window,
@@ -1206,6 +1250,11 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
 
 - Vendors meter in their own units; API-equivalent dollars approximate them (`mix` in reports shows the models).
 - History before the first launch gives Claude spend to the key read at launch (10.1).
+- Codex accounts (3, 10.1): two accounts whose longest windows began within the same 2 minutes are one group on the
+  display and, when no rollout names a creator, one account in the estimate. A long window the vendor resets early starts
+  a new chain, which is the same account again once a key names it. All Codex spend of a remote host counts for the
+  account its quota line shows. Rollouts of older Codex versions in a history shared by several accounts have no key
+  and stay accounts of their own.
 - The inferred plan (10.2) rests on the user's report that a missing 5-hour window means Ultra, and on Anthropic's
   published 5-hour multipliers; a Pro or Max account that lost its 5-hour window would be called Ultra, an Ultra
   account that kept it gets a Max or no plan, and team and enterprise organizations the CLI does not name are not
@@ -1287,6 +1336,15 @@ bound, so no estimate yet) and Desktop's 7d and Fable 7d had just reset (0 %).
     `usedMicroUsd` still counts it) and an account with no usage (a measured zero). The HTTP and WebSocket examples
     `spec/fixtures/report-examples/report-quotas.json` and `report-quotas-websocket.json` carry the first case's
     entries; `test_reporting_extensions.py` checks that they are equal and valid.
+- Several Codex accounts: `spec/fixtures/codex-accounts-cases.json`, written by `spec/tools/codex_accounts.py --write`
+  and checked with `quota_estimate.py --check-fixtures`:
+  - `shown` (3): two accounts at work with the display on the one whose turn began last, a turn in the other, sub-agents,
+    rollouts read without their turn start, a week that resets, resets 2 and 3 minutes apart, unknown resets, and no
+    window mixed with another account's; after every line, which line is shown;
+  - `signIn` (6): the default home and account homes, signed in with ChatGPT, with a key or not at all;
+  - `accounts` (10.1), in the shape of the `pipeline` cases: two short windows begun together, a session that goes on
+    under another account, both windows begun together, account homes without creators, shared history, a week that
+    resets inside a 5-hour window, a 5-hour window alone, and a creator against the sign-in of the moment.
 - Phase 2: every response shape of section 9 (Grok config from a log and from the API, Devin rows, Antigravity
   summaries and `GetUserStatus`, its servers' executables, agy's usage reports and versions, Kimi current and legacy,
   Gemini buckets, Factory limits, z.ai limits, Qoder and WorkBuddy summaries), named-window labels and order, and

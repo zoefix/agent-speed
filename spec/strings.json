@@ -5977,10 +5977,10 @@
     "ja": "Grok Build の sessions フォルダと各セッションの更新記録を読み取ります。"
   },
   "settings.sources.piHint": {
-    "zh-Hant": "Pi（Pi Coding Agent）的 sessions 資料夾，通常是 ~/.pi/agent/sessions。預設位置也會一起讀取 Pi 設定裡的自訂工作階段資料夾。",
-    "zh-Hans": "Pi（Pi Coding Agent）的 sessions 文件夹，通常是 ~/.pi/agent/sessions。默认位置也会读取 Pi 设置里的自定义会话文件夹。",
-    "en": "The sessions folder of Pi (Pi Coding Agent), usually ~/.pi/agent/sessions. The default location also includes the custom session folder in Pi's settings.",
-    "ja": "Pi（Pi Coding Agent）の sessions フォルダです。通常は ~/.pi/agent/sessions です。デフォルトの場所には Pi の設定にあるカスタムのセッションフォルダも含まれます。"
+    "zh-Hant": "Pi（Pi Coding Agent）的 sessions 資料夾，通常是 ~/.pi/agent/sessions；或是 PI-Desktop 的資料夾，通常是 ~/.pi-desktop。預設位置會一起讀取這兩處，以及 Pi 設定裡的自訂工作階段資料夾。",
+    "zh-Hans": "Pi（Pi Coding Agent）的 sessions 文件夹，通常是 ~/.pi/agent/sessions；或者 PI-Desktop 的数据文件夹，通常是 ~/.pi-desktop。默认位置会同时读取这两处，以及 Pi 设置里的自定义会话文件夹。",
+    "en": "The sessions folder of Pi (Pi Coding Agent), usually ~/.pi/agent/sessions, or the data folder of PI-Desktop, usually ~/.pi-desktop. The default location includes both, plus the custom session folder in Pi's settings.",
+    "ja": "Pi（Pi Coding Agent）の sessions フォルダ（通常は ~/.pi/agent/sessions）、または PI-Desktop のデータフォルダ（通常は ~/.pi-desktop）です。デフォルトの場所にはこの両方と、Pi の設定にあるカスタムのセッションフォルダが含まれます。"
   },
   "settings.sources.openclawHint": {
     "zh-Hant": "OpenClaw 的狀態資料夾，通常是 ~/.openclaw；也可以選擇某個 agent 資料夾或 openclaw-agent.sqlite。交給 Claude Code、Codex 或 ACP agent 執行的對話，會算在那些工具底下。",

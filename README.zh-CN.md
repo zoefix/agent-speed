@@ -92,7 +92,7 @@ Agent Speed 只读取 agent 本来就写在你电脑上的记录：
 
 | 来源 | 文件夹 |
 | --- | --- |
-| Codex（CLI、IDE、桌面版） | `~/.codex/sessions` 与 `archived_sessions`，含压缩记录（或 `$CODEX_HOME`） |
+| Codex（CLI、IDE、桌面版） | `~/.codex/sessions` 与 `archived_sessions`，含压缩记录（或 `$CODEX_HOME`），以及你在 Orca 里添加的每个 Codex 账号 |
 | Claude Code（CLI、IDE） | `~/.claude/projects`（或 `$CLAUDE_CONFIG_DIR/projects`） |
 | Claude Desktop（Code 与 agent 会话） | `~/.claude/projects`，自动区分 |
 | DSH（`dsh`，桌面版与命令行） | `~/.dsh/sessions`（或 `$DSH_HOME/sessions`） |
@@ -105,7 +105,7 @@ Agent Speed 只读取 agent 本来就写在你电脑上的记录：
 | ZCode | `~/.zcode/cli/db/db.sqlite`（或 `$ZCODE_DATA_BASE_DIR/.zcode/cli/db`） |
 | Kimi Code CLI（TypeScript v2） | `~/.kimi-code/sessions`（或 `$KIMI_CODE_HOME/sessions`） |
 | Grok Build | `~/.grok/sessions`（或 `$GROK_HOME/sessions`） |
-| Pi（Pi Coding Agent） | `~/.pi/agent/sessions`（或 `$PI_CODING_AGENT_DIR/sessions`），以及 Pi 自定义的会话文件夹 |
+| Pi（Pi Coding Agent、PI-Desktop） | `~/.pi/agent/sessions`（或 `$PI_CODING_AGENT_DIR/sessions`），以及 Pi 自定义的会话文件夹；PI-Desktop 的 `~/.pi-desktop/sessions`（或 `$PI_DESKTOP_DATA_DIR/sessions`），数据移到别处时也能找到 |
 | OpenClaw（在这台电脑上的 Gateway） | 代理数据库 `~/.openclaw/agents/*/agent/openclaw-agent.sqlite`，每个配置文件夹 `~/.openclaw-<配置>` 也包含在内（或 `$OPENCLAW_STATE_DIR`） |
 | Hermes Agent | `~/.hermes/logs` 与每个配置的 `logs`（Windows 为 `%LOCALAPPDATA%\hermes`；或 `$HERMES_HOME`） |
 | Factory Droid（`droid`、Factory Desktop） | `~/.factory/sessions` |
@@ -144,7 +144,7 @@ Qoder CLI 与 Qoder 桌面 App 使用 Qoder 自家的模型时，Qoder 不会把
 
 局域网（可选）：只在你于“设置 → API → 局域网”开启后运行。局域网内带上访问码的设备可以从一个端口读取实时速度（Bonjour 名称 `_agentspeed._tcp`），应用也会把速度发送到你添加的地址；仅限局域网地址，从不经过代理服务器。发送的只有输出速度、估算比例、工作中的 session 数、一分钟的速度曲线和这台电脑的名称，从不包含对话内容、模型、项目、路径或费用；数据在局域网内以明文传输。网络总开关关闭时，端口会关闭，也不会发送任何数据。
 
-推理强度与加速：大多数 agent 会把这两项写进上面的记录。其他情况下，Agent Speed 会以只读方式多读几个字段，绝不读取对话内容。三个数据库：OpenClaw 的 `trajectory_runtime_events`（只取 `trace.metadata` 行，由查询条件筛选，其中也只保留 think level 与 fast mode；压缩的行只在内存中解开，用完即丢）、WorkBuddy 的 `workbuddy.db`（只读 `sessions.id` 与 `sessions.thought_level`）、Hermes Agent 的 `state.db`（只读该会话的 `model_config.reasoning_config`）。打开这些文件时不会创建 `-wal` 或 `-shm`，Hermes 的数据库也只会短暂打开。配置文件各读一项：Codex `config.toml`（`service_tier`）、Gemini CLI `~/.gemini/settings.json`（匹配该 agent 模型的 override 中的 `thinkingLevel` 或 `thinkingBudget`）、Antigravity `~/.gemini/config/config.json`（`vertexServiceTier`）、WorkBuddy `settings.json`（`reasoningEffort`）、Hermes Agent `config.yaml`（`agent.reasoning_effort`、`agent.service_tier`）。只存在于配置文件的值会加上“配置值”标记，因为 agent 不一定实际使用它；这类值不会计入历史或统计，也不会上报。哪里都没有记录的值就保持未知，绝不猜测。
+推理强度与加速：大多数 agent 会把这两项写进上面的记录。其他情况下，Agent Speed 会以只读方式多读几个字段，绝不读取对话内容。四个数据库：OpenClaw 的 `trajectory_runtime_events`（只取 `trace.metadata` 行，由查询条件筛选，其中也只保留 think level 与 fast mode；压缩的行只在内存中解开，用完即丢）、WorkBuddy 的 `workbuddy.db`（只读 `sessions.id` 与 `sessions.thought_level`）、PI-Desktop 的 `pi.sqlite`（只读会话的 `thinking_level` 与所属项目的文件夹位置）、Hermes Agent 的 `state.db`（只读该会话的 `model_config.reasoning_config`）。打开这些文件时不会创建 `-wal` 或 `-shm`，Hermes 的数据库也只会短暂打开。配置文件各读一项：Codex `config.toml`（`service_tier`）、Gemini CLI `~/.gemini/settings.json`（匹配该 agent 模型的 override 中的 `thinkingLevel` 或 `thinkingBudget`）、Antigravity `~/.gemini/config/config.json`（`vertexServiceTier`）、WorkBuddy `settings.json`（`reasoningEffort`）、Hermes Agent `config.yaml`（`agent.reasoning_effort`、`agent.service_tier`）。只存在于配置文件的值会加上“配置值”标记，因为 agent 不一定实际使用它；这类值不会计入历史或统计，也不会上报。哪里都没有记录的值就保持未知，绝不猜测。
 
 性能分数：Agent Speed 依响应的时间与 token 数，以及工具调用的开始与结束时间、是否出错，计算每个 agent 的性能分数，从不依据提示词、命令或文件的内容；用量历史只保存各模型每天的汇总数字。只有在你开启实时上报、保留模型分享，而且服务支持时，才会把当前的分数和各模型的性能统计（输出与耗时总和、首段延迟分布、思考、缓存、工具调用的次数、耗时与失败数，以及活跃时间）发送给该服务，供排名与统计分析；从不发送单个请求或工具调用的数据，也不含提示词、命令、路径或时间点。
 

@@ -13,6 +13,7 @@ import bisect
 import json
 import math
 
+import codex_accounts
 import quota_estimate as qe
 import quota_reference as qr
 import report_reference as rr
@@ -73,6 +74,7 @@ class Engine:
         self.responses = []
         self.lines = []
         self.codex_auth = []
+        self.shared_history = False
         self.claude_profiles = []
         self.snapshots = []
         self.stored = {"observations": [], "instances": [], "keys": []}
@@ -87,6 +89,8 @@ class Engine:
             self.lines.append(event)
         elif kind == "codexAuth":
             self.codex_auth.append((event["at"], qe.account_key(self.salt, "codex", event["accountId"])))
+        elif kind == "codexHomes":
+            self.shared_history = event["sharedHistory"]
         elif kind == "claudeProfile":
             self.claude_profiles.append((event["at"], event))
         elif kind == "snapshot":
@@ -175,18 +179,18 @@ class Engine:
         for ln in lines:
             for w in ln["windows"]:
                 clusters.setdefault(qe.window_id(w["kind"], w["name"], w["minutes"]), set()).add(w["resetsAtMs"])
-        tag_of = {}
+        instance_of = {}
         for wid, rs in clusters.items():
             first = None
             for r in sorted(rs):
                 if first is None or r - first > qe.INSTANCE_JOIN_MS:
                     first = r
-                tag_of[(wid, r)] = "%s@%d" % (wid, first)
-        chains = qe.Chains()
+                instance_of[(wid, r)] = ("%s@%d" % (wid, first), first)
         for ln in lines:
-            ln["tags"] = [tag_of[(qe.window_id(w["kind"], w["name"], w["minutes"]), w["resetsAtMs"])]
-                          for w in ln["windows"]]
-            chains.link(ln["tags"])
+            named = [instance_of[(qe.window_id(w["kind"], w["name"], w["minutes"]), w["resetsAtMs"])] for w in ln["windows"]]
+            ln["tags"], ln["firsts"] = [tag for tag, _ in named], [first for _, first in named]
+        chains = qe.Chains()
+        codex_accounts.link_chains(lines, chains)
         used = set()
         for ln in lines:
             ln["tLo"] = ln["ts"]
@@ -196,16 +200,9 @@ class Engine:
                     r["_line"] = ln
                     ln["tLo"] = min(ln["ts"], r.get("startMs") or ln["ts"])
                     break
-        keyed = {}
-        for ln in sorted(lines, key=lambda x: x["ts"]):
-            e = tl["codex"] and in_force(tl["codex"], ln["ts"])
-            if e and ln["ts"] >= tl["codex"][0][0]:
-                keyed[chains.find(ln["tags"][0])] = e[1]
-        account = {}
-        for ln in lines:
-            root = chains.find(ln["tags"][0])
-            account[id(ln)] = keyed.get(root) or qe.account_key(
-                self.salt, "codex-chain", min(t for t in set(tag_of.values()) if chains.find(t) == root))
+        keys = codex_accounts.line_accounts(lines, chains, [e[:2] for e in tl["codex"]], self.shared_history,
+                                            lambda vendor, ident: qe.account_key(self.salt, vendor, ident))
+        account = {id(ln): key for ln, key in zip(lines, keys)}
         plans = {}
         for ln in sorted(lines, key=lambda x: x["ts"]):
             p = qe.clean_plan(ln["rateLimits"].get("plan_type"))

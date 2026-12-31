@@ -1,0 +1,19 @@
+{"type":"session","schema":2,"sessionId":"7a9e0006-0000-4000-8000-000000000001","createdAt":"2026-12-02T14:00:00.000Z"}
+not json
+[1,2]
+{"type":"message","id":"nan","createdAt":"2026-12-02T14:00:01.000Z","meta":NaN}
+{"type":"message","role":"user","createdAt":"2026-12-02T14:00:02.000Z"}
+{"type":"message","role":"user","id":7,"createdAt":"2026-12-02T14:00:02.000Z"}
+{"type":"message","role":"user","id":"no-time"}
+{"type":"message","role":"user","id":"bad-time","createdAt":"yesterday"}
+{"type":"tool_review_state","messageId":"x","snapshotId":"y","state":"kept"}
+{"type":"revision","id":"z","createdAt":"2026-12-02T23:00:00.000Z"}
+{"type":"session","schema":2,"sessionId":"again","createdAt":"2026-12-02T23:00:00.000Z"}
+{"type":"message","role":"user","id":"row-01","createdAt":"2026-12-02T14:00:03.000Z","meta":"meta","blocks":{"type":"text"}}
+{"type":"message","role":"assistant","id":"row-02","createdAt":"2026-12-02T14:00:04.000Z","meta":{"status":5,"modelId":6,"usage":[1]},"blocks":"blocks"}
+{"type":"message","role":"assistant","id":"odd","createdAt":"2026-12-02T14:00:05.000Z","meta":{"status":"complete","modelId":"nova-large","responseDurationMs":1500.5,"usage":{"operationId":"","inputTokens":"12","outputTokens":12.9,"cacheReadTokens":-7,"cacheWriteTokens":null,"reasoningTokens":true,"modelId":"","operations":{},"modelCall":[]}},"blocks":[{"type":"text","text":"…"}]}
+{"type":"message","role":"tool","id":"row-04","createdAt":"2026-12-02T14:00:07.000Z","meta":{},"blocks":["x",{"type":"text"},{"type":"tool_call","callId":7,"name":"Bash","completedAt":"soon","durationMs":1000,"result":{"details":{"operations":{}}}}]}
+{"type":"message","role":"tool","id":"call-x","createdAt":"2026-12-02T14:00:09.000Z","toolName":null,"meta":{"status":"complete"},"blocks":[{"type":"tool_call","callId":"call-x","name":null,"args":{},"status":"success","durationMs":1000}]}
+{"type":"message","role":"tool","id":"row-06","createdAt":"2026-12-02T14:00:11.000Z","meta":{},"blocks":[]}
+{"type":"compaction","id":"cmp-x","summary":"…","throughMessageId":"row-01","tokensBefore":1,"createdAt":"2026-12-02T14:00:12.000Z","usage":[1],"modelId":"nova-large"}
+{"type":"message","role":"assistant","id":"row-07","createdAt":"2026-12-02T14:00:13.000Z","meta":{"status":"complete","modelId":"nova-large","responseDurationMs":1000,"modelStreamDurationMs":1000,"usage":{"aggregation":"operation","inputTokens":1e+20,"outputTokens":10,"cacheReadTokens":0,"cacheWriteTokens":0,"reasoningTokens":0,"totalTokens":1e+20,"usageOrigin":"pi","costStatus":"unknown","providerId":"33333333-4444-4555-8666-777777777777","operationId":"y-1","modelId":"nova-large","modelCall":{"durationMs":1000,"stopReason":"stop"}}},"blocks":[{"type":"text","text":"…"}]}

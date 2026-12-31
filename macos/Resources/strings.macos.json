@@ -541,10 +541,10 @@
     "ja": "%@ ms"
   },
   "mac.settings.sources.choosePi": {
-    "zh-Hant": "選擇 Pi 的 sessions 資料夾",
-    "zh-Hans": "选择 Pi 的 sessions 文件夹",
-    "en": "Choose the Pi sessions folder",
-    "ja": "Pi の sessions フォルダを選択"
+    "zh-Hant": "選擇 Pi 的 sessions 資料夾，或 PI-Desktop 的資料夾",
+    "zh-Hans": "选择 Pi 的 sessions 文件夹，或 PI-Desktop 的数据文件夹",
+    "en": "Choose the Pi sessions folder or PI-Desktop's data folder",
+    "ja": "Pi の sessions フォルダ、または PI-Desktop のデータフォルダを選択"
   },
   "mac.settings.sources.chooseOpenClaw": {
     "zh-Hant": "選擇 OpenClaw 的狀態資料夾、agent 資料夾或 openclaw-agent.sqlite",
