@@ -117,6 +117,7 @@ Agent Speed 只读取 agent 本来就写在你电脑上的记录：
 | Command Code（`cmd`、`cmdc`；CLI 与 VS Code 扩展） | `~/.commandcode/projects`（设置了 `HOME` 时为 `$HOME/.commandcode/projects`，Windows 也一样） |
 | 千问 Go!（桌面版的本地任务，Windows 与 macOS） | 应用数据目录中的 `qwen-agent`（Windows `%LOCALAPPDATA%\Qianwen\User Data`，macOS `~/Library/Application Support/Qianwen`），也可选择单个账号的 `projects` 目录 |
 | MiniMax Code（`mcode` 命令行与桌面版的本地模式） | `~/.minimax/v2/sqlite/runtime-state.sqlite`（Windows 为 `%USERPROFILE%\.minimax`；或 `$MINIMAX_DATA_DIR`、`$MAVIS_DATA_DIR`），以及每个配置文件夹 `~/.minimax-<配置>` |
+| Alma（桌面版与 `alma-server`） | `~/Library/Application Support/alma/chat_threads.db`（Windows 为 `%APPDATA%\alma`；Linux 为 `~/.config/alma`，单独运行的 `alma-server` 为 `~/.local/share/alma`；或 `$ALMA_DATA_DIR`） |
 
 **OpenAI Skydive（Windows）** 在「来源 → Codex」下显示今日指令数和最近 5 秒的平均速度。点击 Skydive 可切换指令、活跃时长和费用图表。点一天的柱子可按小时或分钟查看、排序和导出 CSV。本机明细到期后保留每日汇总。按[本地记录](spec/METRICS.md#13-skydive-commands-windows)估算的费用计入 Codex 的今日费用、用量历史和本机周额度估算。任务栏、悬浮球、看板和分享卡的费用也包括这部分用量。可在「设置 → 数据来源 → Codex · Skydive」调整速度档位和积分单价。静默监听可能没有记录，实际扣费以账单为准。
 
@@ -130,7 +131,7 @@ Grok Build 提供每回合、每模型的原生批次记录：Token、API 耗时
 
 完整且可测试的规格见 [`spec/METRICS.md`](spec/METRICS.md)。三个平台的程序都以同一份测试数据，以及一份独立的[参考实现](spec/tools/reference.py)交叉验证。
 
-Claude Desktop 普通聊天对话不会保存在本机，因此无法统计；WorkBuddy 在云端运行的对话，以及 MiniMax Code 桌面版的云端任务与网页版也不计入。
+Claude Desktop 普通聊天对话不会保存在本机，因此无法统计；WorkBuddy 在云端运行的对话，以及 MiniMax Code 桌面版的云端任务与网页版也不计入。Alma 交给 Claude Code、Codex 等其他 agent 处理的聊天，会算在对应 agent 下。
 
 Qoder CLI 与 Qoder 桌面 App 使用 Qoder 自家的模型时，Qoder 不会把 token 用量存到本机（记录里的数字都是 0），只能看到会话和状态。以 `QODER_EXPOSE_TOKEN_USAGE=1`（国内版 `QODERCN_EXPOSE_TOKEN_USAGE=1`）启动 `qodercli` 就会有 token 和速度；桌面 App 要把这个环境变量设给 App 本身再重新打开：Mac 在终端执行 `launchctl setenv QODER_EXPOSE_TOKEN_USAGE 1`（注销或重启后要再执行一次），Windows 新建同名的用户环境变量。
 
