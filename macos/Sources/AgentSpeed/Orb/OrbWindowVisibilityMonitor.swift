@@ -1,9 +1,10 @@
 import AppKit
 
-/// Reports whether the system currently lets the panel be seen: not fully occluded, displays awake and the user
-/// session active. The renderer pauses whenever this is false.
+/// Reports whether the system currently lets the panel be seen: not fully occluded (a window on a Space no display
+/// shows is), displays awake and the user session active. The renderer pauses whenever this is false.
 @MainActor
 final class OrbWindowVisibilityMonitor {
+    /// Something above changed, or the user went to another Space.
     var onChange: (() -> Void)?
 
     /// Read live: a window shown while already covered gets no occlusion notification, because its state does not
@@ -23,6 +24,7 @@ final class OrbWindowVisibilityMonitor {
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
         observe(center, NSWindow.didChangeOcclusionStateNotification, object: window) { _ in }
+        observe(workspace, NSWorkspace.activeSpaceDidChangeNotification) { _ in }
         observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true }
         observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false }
         observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.sessionInactive = true }

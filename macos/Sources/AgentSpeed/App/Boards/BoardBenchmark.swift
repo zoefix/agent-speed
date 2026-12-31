@@ -150,7 +150,7 @@ final class BoardBenchmark {
             switch state.check {
             case .shown: break
             case .hidden: board.hide()
-            case .occluded: occluder = Self.occluder(over: board.effectsPanel.frame)
+            case .occluded: occluder = Self.occluder(over: board.panel.frame)
             }
             // The live speed is a 3 s window: let it reach the state, and idle let every effect end.
             try? await Task.sleep(for: .seconds(state.fraction == 0 ? 6 : 4))

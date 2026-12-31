@@ -1326,6 +1326,12 @@
     "en": "Click-Through",
     "ja": "クリックを透過"
   },
+  "menu.tuck": {
+    "zh-Hant": "貼邊時收起",
+    "zh-Hans": "贴边时收起",
+    "en": "Tuck Away at Screen Edges",
+    "ja": "画面の端で折りたたむ"
+  },
   "menu.settings": {
     "zh-Hant": "設定…",
     "zh-Hans": "设置…",
@@ -1559,6 +1565,18 @@
     "zh-Hans": "空闲 60 秒后隐藏，agent 一开始工作就回来。",
     "en": "Hides after 60 seconds idle and comes back as soon as an agent starts working.",
     "ja": "待機が 60 秒続くと隠れ、エージェントが動き出すとすぐに戻ります。"
+  },
+  "settings.orb.tuck": {
+    "zh-Hant": "貼邊時收起",
+    "zh-Hans": "贴边时收起",
+    "en": "Tuck away at screen edges",
+    "ja": "画面の端で折りたたむ"
+  },
+  "settings.orb.tuckHint": {
+    "zh-Hant": "拖到螢幕邊緣放開後會收成一個小把手，指標移過去就展開。",
+    "zh-Hans": "拖到屏幕边缘松手后会收成一个小把手，指针移过去就展开。",
+    "en": "Drag it to a screen edge and it folds into a small handle. Point at the handle to bring it back.",
+    "ja": "画面の端にドラッグすると小さなつまみに折りたたまれ、ポインタを合わせると元に戻ります。"
   },
   "settings.orb.allSpaces": {
     "zh-Hant": "在所有桌面顯示",
@@ -3035,6 +3053,12 @@
     "zh-Hans": "移到下一个角落",
     "en": "Move to Next Corner",
     "ja": "次の隅へ移動"
+  },
+  "a11y.tuck.handle": {
+    "zh-Hant": "展開 %@，每秒 %@ 個 token",
+    "zh-Hans": "展开 %@，每秒 %@ 个 token",
+    "en": "Show %@, %@ tokens per second",
+    "ja": "%@ を表示、毎秒 %@ トークン"
   },
   "list.separator": {
     "zh-Hant": "、",

@@ -33,6 +33,7 @@ enum PreviewRenderer {
         if wants("boards") {
             BoardSettingsPreviews.render(model: model, into: directory)
         }
+        if wants("tuck") { EdgeHandlePreviews.render(into: directory) }
         if wants("themes") {
             TitleThemePreviews.render(model: model, into: directory)
         }

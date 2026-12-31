@@ -5,6 +5,8 @@ import QuartzCore
 enum OrbWindowMotion: Sendable {
     case spring(response: Double, damping: Double)
     case ease(duration: Double)
+    /// Accelerates from rest: the square of the time.
+    case easeIn(duration: Double)
 
     /// Magnetic edge snap.
     static let snap = OrbWindowMotion.spring(response: 0.35, damping: 0.8)
@@ -18,6 +20,9 @@ enum OrbWindowMotion: Sendable {
     static let entrance = OrbWindowMotion.spring(response: 0.45, damping: 0.78)
     /// The disc following the pointer while dragging near other orbs: critically damped, settle 0.12 s.
     static let follow = OrbWindowMotion.spring(response: 0.12, damping: 1)
+    /// Into an edge handle and out of it (DESIGN 2, *Tuck into the edge*).
+    static let tuck = OrbWindowMotion.easeIn(duration: 0.22)
+    static let untuck = OrbWindowMotion.spring(response: 0.35, damping: 0.8)
 }
 
 /// One animated scalar, sampled in closed form so retargeting keeps position and velocity continuous.
@@ -63,7 +68,7 @@ struct OrbWindowChannel {
         guard let motion else { return false }
         let current = sample(at: time)
         let done: Bool = switch motion {
-        case let .ease(duration): time - startTime >= duration
+        case let .ease(duration), let .easeIn(duration): time - startTime >= duration
         case .spring: abs(current.value - target) < tolerance && abs(current.velocity) < tolerance * 10
         }
         if done { set(target) }
@@ -81,6 +86,10 @@ struct OrbWindowChannel {
             let eased = 1 - pow(1 - p, 3)
             let slope = 3 * pow(1 - p, 2) / duration
             return (origin + (target - origin) * eased, (target - origin) * slope)
+        case let .easeIn(duration):
+            guard duration > 0, t < duration else { return (target, 0) }
+            let p = t / duration
+            return (origin + (target - origin) * p * p, (target - origin) * 2 * p / duration)
         case let .spring(response, damping):
             let omega = 2 * Double.pi / max(response, 0.01)
             if damping >= 1 {

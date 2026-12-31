@@ -18,7 +18,11 @@ final class OrbPresenter {
     }
     /// The 1.03 hover scale of the floating orb.
     var hoverScale: CGFloat = 1 {
-        didSet { if hoverScale != oldValue { canvas.setNeedsFrame() } }
+        didSet { if hoverScale != oldValue { requestFrame() } }
+    }
+    /// The orb is in its edge handle: it draws nothing, and one frame of its current state when it comes out.
+    var isPaused = false {
+        didSet { if oldValue, !isPaused { requestFrame() } }
     }
     var dark: Bool {
         didSet { if dark != oldValue { refreshContent() } }
@@ -94,6 +98,11 @@ final class OrbPresenter {
         contentAdjustment?(&next)
         _ = (feed.gauge.title, feed.gauge.previousTitle)
         content = next
+        requestFrame()
+    }
+
+    private func requestFrame() {
+        guard !isPaused else { return }
         canvas.setNeedsFrame()
     }
 }

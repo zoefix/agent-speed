@@ -13,7 +13,7 @@ public struct OrbDisc: Equatable, Hashable, Sendable {
 }
 
 /// The screen edge a disc is docked to (within `OrbSnap.threshold`).
-public enum OrbDockedEdge: Equatable, Sendable {
+public enum OrbDockedEdge: String, Codable, CaseIterable, Sendable {
     case left, right, top, bottom
 
     public var isVertical: Bool { self == .left || self == .right }

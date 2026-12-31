@@ -5,7 +5,7 @@ import Testing
 
 /// DESIGN 2 *fade when idle*, shared by the orbs and the boards (2c): 60 s of idle dims the window to 45 % of its
 /// opacity in 0.6 s ease-in-out, activity, hover and a drag bring it back at once, Reduce Motion cuts both ways, and a
-/// board dims its square and its effects together.
+/// board and its effects dim as one window.
 @Suite("Board fade when idle")
 @MainActor
 struct BoardIdleFadeTests {
@@ -101,7 +101,7 @@ struct BoardIdleFadeTests {
         #expect(dimmed.last == false, "switching it off restores")
     }
 
-    // MARK: The board's windows
+    // MARK: The board's window
 
     static func board(opacity: Double = 0.8) -> BoardWindowController {
         BoardWindowController(config: BoardConfig(id: "b", style: .neon, opacity: opacity, fadeWhenIdle: true), center: .zero,
@@ -117,15 +117,15 @@ struct BoardIdleFadeTests {
         let board = Self.board()
         defer { board.close() }
         board.reduceMotion = true
-        #expect(board.panel.alphaValue == 0.8 && board.effectsPanel.alphaValue == 0.8)
+        #expect(board.host.window === board.panel && board.driver.overlay.window === board.panel)
+        #expect(abs(board.panel.alphaValue - 0.8) < 0.001)
         board.setDimmed(true)
         #expect(abs(board.panel.alphaValue - 0.36) < 0.001, "45 % of its opacity, at once with Reduce Motion")
-        #expect(abs(board.effectsPanel.alphaValue - 0.36) < 0.001)
         // An opacity change while faded keeps it faded.
         board.apply(BoardConfig(id: "b", style: .neon, opacity: 0.6, fadeWhenIdle: true))
-        #expect(abs(board.panel.alphaValue - 0.27) < 0.001 && abs(board.effectsPanel.alphaValue - 0.27) < 0.001)
+        #expect(abs(board.panel.alphaValue - 0.27) < 0.001)
         board.setDimmed(false)
-        #expect(abs(board.panel.alphaValue - 0.6) < 0.001 && abs(board.effectsPanel.alphaValue - 0.6) < 0.001)
+        #expect(abs(board.panel.alphaValue - 0.6) < 0.001)
     }
 
     @Test func hoverAndDragReachTheDimmer() {

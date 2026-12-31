@@ -74,6 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/zoefix/agent-speed/main/install.sh 
 - **頭像與多設備（選用 API 擴充）**——預覽、更換、移除頭像，以一次性配對碼經原設備核准後合併身分；每台設備保留自己的金鑰，解除不影響已入帳歷史。接收端須支援[新版 API 結構](spec/report-schema.json)。
 - **全原生**——macOS 使用 SwiftUI + AppKit，Windows 使用 WPF 與 Fluent／Mica，Linux 使用 Qt 6。淺色、深色、自動主題；繁體中文、简体中文、English、日本語。
 - **人性化**——特效強度從「關閉」到「熱血全開」，遵循「減少動態效果」與高對比設定，支援滑鼠穿透、邊緣磁吸、記住每個螢幕上的位置、登入時自動啟動。
+- **貼邊收起（macOS）**——開啟「貼邊時收起」後，停靠在螢幕邊緣的懸浮窗或看板會收成一個細長的小把手，上面仍看得到即時速度；指標移過去就展開。
 - **永遠最新**——背景檢查 GitHub Releases，有新版一鍵更新，並以 SHA-256 驗證。
 
 <p align="center"><img src="docs/images/orb-styles.png" width="760" alt="五種懸浮窗樣式：LED 儀表、指針轉速錶、能量液球、反應爐、極簡圓環"></p>

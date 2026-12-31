@@ -38,6 +38,7 @@ public enum OrbEditing {
             clickThrough: template.clickThrough,
             fadeWhenIdle: template.fadeWhenIdle,
             hideWhenIdle: template.hideWhenIdle,
+            tuckAtEdge: template.tuckAtEdge,
             allSpaces: template.allSpaces,
             visible: true,
             titleTheme: template.titleTheme,
